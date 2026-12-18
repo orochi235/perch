@@ -1,0 +1,408 @@
+{
+ "area": "site.figure",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "internal/site/figure/figure.go",
+  "internal/site/figure/highlight.go",
+  "internal/site/figure/symbols.go",
+  "internal/site/figure/tint.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1406882,
+   "minutes": 2.2369666666666665,
+   "at": "2026-12-18T21:00:35.832Z",
+   "findings": 13
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2169616,
+   "minutes": 3.4984833333333336,
+   "at": "2026-12-18T21:04:18.376Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1823585,
+   "minutes": 3.9777666666666667,
+   "at": "2026-12-18T21:08:29.578Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A disabled submenu still opens in the docs preview",
+   "where": "internal/site/figure/figure.go:183 (nodeHTML)",
+   "severity": "medium",
+   "scenario": "A submenu with visible children and `enabled: false` becomes a focusable `row sub label`. The site's hover and focus selectors still open it, while the Swift menu disables the parent item.",
+   "size": "function",
+   "cause": "enabled state affects the label class but not submenu interaction",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Window and Swift actions get an empty command tooltip",
+   "where": "internal/site/figure/figure.go:240 (actionText)",
+   "severity": "medium",
+   "scenario": "The window recipe's `window: open` item has a nonnil action, but its tooltip says `runs ` instead of describing the window action. The Swift snapshot encodes window and Swift actions, but the Go action model drops both fields and the formatter falls through to an empty argv.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "preview action model omits two encoded variants",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Accent tint recolors the whole preview glyph",
+   "where": "internal/site/figure/tint.go:32 (tintAttrs)",
+   "severity": "medium",
+   "scenario": "The staging example's orange `accent` supplies the same whole-icon CSS color as `glyph`. The browser recolors every stroke of the stand-in, whereas the emitted app keeps the primary part in the menu bar's ink and only tints the secondary part.",
+   "fix": [
+    "internal/site/figure/symbols.go",
+    "internal/site/assets/site.css",
+    "internal/site/figure/symbols/"
+   ],
+   "size": "design",
+   "cause": "stand-ins expose no secondary color layer",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Opaque tints keep the default ink on chips and menus",
+   "where": "internal/site/figure/tint.go:36 (tintAttrs)",
+   "severity": "medium",
+   "scenario": "A black chip with opacity 1 renders the icon in the site's default ink. With `wrap: all` this also affects the badge, and with `menu: true` the dropdown rows keep their default ink as well. The Swift app uses contrasting white at that opacity. Default dark ink can disappear against the black patch.",
+   "fix": [
+    "internal/site/figure/figure.go",
+    "internal/site/assets/site.css",
+    "internal/site/figure/tint.go"
+   ],
+   "size": "function",
+   "cause": "tint markup carries patch color without contrasting ink",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Escaped double quotes terminate highlighting before the string ends",
+   "where": "internal/site/figure/highlight.go:107 (closingQuote)",
+   "severity": "low",
+   "scenario": "A valid YAML title such as `text: \"Say \\\"hi\\\" #1\"` closes its highlighted string at the first escaped quote. The remaining string contents are tokenized outside the string and can be colored as an inline comment.",
+   "size": "function",
+   "cause": "quote scanner ignores escapes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A search field disappears when its placeholder resolves to empty",
+   "where": "internal/site/figure/figure.go:157 (nodeHTML)",
+   "severity": "medium",
+   "scenario": "A field uses `field: \"{{settings.data.placeholder}}\"` and the declared string is empty in one state. The emitted Swift still constructs a search field, and its snapshot includes an empty field value. The HTML renderer draws an ordinary blank action row instead.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "empty placeholder doubles as the field discriminator",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Dot tint vanishes on preview artwork",
+   "where": "internal/site/figure/figure.go:87 (iconHTML)",
+   "severity": "medium",
+   "scenario": "Add `tint: teal` to the artwork recipe's app. The runtime draws a dot on the asset as documented. The preview emits an image element for the icon, and the site's dot selector uses an ::after pseudo-element on that replaced element, which cannot display the dot.",
+   "fix": [
+    "internal/site/assets/site.css",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "dot decoration is attached to a replaced element",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Asset previews ignore dark artwork variants",
+   "where": "internal/site/figure/figure.go:87 (iconHTML)",
+   "severity": "low",
+   "scenario": "An artwork example ships both its base PNG and the documented `~dark.png` variant. The stylesheet switches the preview to dark mode, but the icon still loads the light PNG. The emitted app chooses the dark variant, which may be necessary for the artwork to read.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "one unconditional artwork URL",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Plain data-driven badges can get a background patch",
+   "where": "internal/site/figure/figure.go:132 (withBadges)",
+   "severity": "low",
+   "scenario": "A badge expression returns an object with `plain: true` and `bg: red`. Swift's plain-run renderer uses the foreground or secondary label color and ignores the background. The HTML applies a red background and derives white ink from it.",
+   "size": "line",
+   "cause": "plain runs use the pill color path",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Invalid expression colors are treated as valid preview colors",
+   "where": "internal/site/figure/tint.go:40 (cssColor)",
+   "severity": "medium",
+   "scenario": "A badge's background expression resolves to `#zzzzzz`. Swift drops the color and draws an outline pill. The preview drops the outline class and derives white ink from the failed parse, while the browser discards the invalid background.",
+   "size": "function",
+   "cause": "hex colors checked for prefix and length only",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "An apostrophe in an unquoted label starts a spurious quoted string",
+   "where": "internal/site/figure/highlight.go:77 (highlightValue)",
+   "severity": "low",
+   "scenario": "In `text: What's new # shown on update`, YAML parses the apostrophe as part of the label and the remainder after the hash as a comment. The highlighter treats the apostrophe as the start of a quoted value and colors the rest of the line as a string.",
+   "size": "function",
+   "cause": "quotes are recognized inside plain scalars",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Plain scalar URLs and port strings are colored as mappings",
+   "where": "internal/site/figure/highlight.go:94 (highlightValue)",
+   "severity": "low",
+   "scenario": "The valid block value `http: https://example.com` highlights `https` as a key and its colon as punctuation. YAML parses the complete URL as one scalar. A label containing `localhost:8080` has the same problem.",
+   "size": "function",
+   "cause": "colon handling ignores scalar and flow context",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Block scalar contents are highlighted as YAML structure",
+   "where": "internal/site/figure/highlight.go:17 (HighlightYAML)",
+   "severity": "low",
+   "scenario": "A valid `text: |-` label with an indented line `Status: ready` and a line beginning with `#` displays those lines as mapping syntax and a comment. Both lines are literal label text in the parsed spec.",
+   "fix": [
+    "internal/site/figure/highlight.go"
+   ],
+   "size": "function",
+   "cause": "line scanner has no block scalar state",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Menu previews omit the checkmark column on ordinary rows",
+   "where": "internal/site/figure/figure.go:168 (nodeHTML)",
+   "severity": "low",
+   "scenario": "Render the documented LaunchAgent menu containing Stop and Start Worker at Login. AppKit reserves the same checkmark column for both rows, while the preview inserts checkmark space only for the toggle. The two text labels start at different positions, and the renderer cannot show the effect of `gutter: false` on the menus where that setting is allowed.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/backend/swiftappkit/runtime/Preview.swift",
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "gutter represented by individual toggle marks instead of menu layout",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Badge symbols stay the same size when the row font grows",
+   "where": "internal/site/figure/figure.go:128 (withBadges)",
+   "severity": "low",
+   "scenario": "Render a 26-point row with a pill containing a symbol and text. AppKit scales the symbol to the badge font's cap height, while the preview grows the pill and text but holds the glyph at 8px.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "fixed pixel dimensions for pill glyphs",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  }
+ ],
+ "lines": 517
+}

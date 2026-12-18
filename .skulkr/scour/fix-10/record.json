@@ -1,0 +1,193 @@
+{
+ "run": 10,
+ "areas": [
+  {
+   "area": "site.figure",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f659ea4687ef68d5bf480d8ec9c3859b7c25fdcc",
+     "defects": [
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go",
+        "internal/site/assets/site.css",
+        "internal/site/figure/tint.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/tint.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D7",
+       "verdict": "not a defect",
+       "line": "- [D7] Dot tint vanishes on preview artwork (scour): not a defect (no longer applies). 9b3b784 wraps the icon in a `dotted` span that carries the dot, so artwork shows it.",
+       "sha": null
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] Badge symbols stay the same size when the row font grows (scour): fixed c3382e5. The pill's glyph, gap, padding, margin and corner, and the plain run's glyph gap, are now in `em`. CSS only, with no test; I did not look at it in a browser.",
+       "sha": "c3382e5"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] Plain data-driven badges can get a background patch (scour): fixed 254148f",
+       "sha": "254148f"
+      },
+      {
+       "id": "D1",
+       "verdict": "not a defect",
+       "line": "- [D1] A disabled submenu still opens in the docs preview (scour): not a defect (no longer applies). 829f5c0 draws it as a gray row with no focus stop and no nested menu.",
+       "sha": null
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] Window and Swift actions get an empty command tooltip (scour): fixed 08d3798. Window items now read \"opens the window\", and likewise for close and reload. The Swift half needs no fix: a preview with a `swift:` item does not compile (I ran one: `cannot find 'Dash' in scope`), so no tooltip is ever drawn for it.",
+       "sha": "08d3798"
+      },
+      {
+       "id": "D4",
+       "verdict": "not a defect",
+       "line": "- [D4] Opaque tints keep the default ink on chips and menus (scour): not a defect (no longer applies). f504072 gives the icon, badge and menu white or black ink from 60% opacity, the app's own threshold.",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] Invalid expression colors are treated as valid preview colors (scour): fixed 61ff375",
+       "sha": "61ff375"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] Block scalar contents are highlighted as YAML structure (scour): fixed e53083c. One commit covers D5, D11, D12 and D13, because one scanner now decides where every scalar ends. In a throwaway test, its keys matched `yaml.v3`'s unquoted keys in all 49 YAML files and docs fences in the repo. Quoted text inside an unquoted expression, such as `when: x == \"a\"`, is no longer colored as a string, since YAML reads the whole line as one scalar.",
+       "sha": "e53083c"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] An apostrophe in an unquoted label starts a spurious quoted string (scour): fixed e53083c",
+       "sha": "e53083c"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] Plain scalar URLs and port strings are colored as mappings (scour): fixed e53083c",
+       "sha": "e53083c"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] Escaped double quotes terminate highlighting before the string ends (scour): fixed e53083c",
+       "sha": "e53083c"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] Asset previews ignore dark artwork variants (scour): fixed bc1a45c. An asset with a `~dark.png` beside it is drawn as a `<picture>` that switches with the page's color scheme. No docs artwork ships a dark variant yet, so only the tests exercise it; I did not look at it in a browser.",
+       "sha": "bc1a45c"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour10-site.figure-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1484402,
+     "minutes": 4.208966666666667
+    }
+   ]
+  }
+ ],
+ "commit": "f659ea4687ef68d5bf480d8ec9c3859b7c25fdcc",
+ "on": "main",
+ "started": "2026-12-18T21:56:32.177Z"
+}
