@@ -199,25 +199,15 @@ func runRun(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	sources, err := p.SwiftSources()
-	if err != nil {
-		return err
-	}
 	tmp, err := os.MkdirTemp("", "perch-run-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
 
-	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
-	appIcon := ""
-	if _, err := os.Stat(p.AppIconPath()); err == nil {
-		appIcon = p.AppIconPath()
-		app.IconFile = "AppIcon"
-	}
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
-	fmt.Fprintln(e.out, "compiling…")
-	if err := install.BuildBundle(install.BundleOpts{App: app, Sources: sources, Dest: dest, Compile: e.compile, Icons: p.IconsDir(), AppIcon: appIcon}); err != nil {
+	app, err := bundleApp(p, dest, e)
+	if err != nil {
 		return err
 	}
 	bin := filepath.Join(dest, "Contents", "MacOS", app.Executable)
@@ -234,10 +224,6 @@ func runInstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	sources, err := p.SwiftSources()
-	if err != nil {
-		return err
-	}
 	bundle, err := p.BundlePath()
 	if err != nil {
 		return err
@@ -247,14 +233,8 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 
-	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
-	appIcon := ""
-	if _, err := os.Stat(p.AppIconPath()); err == nil {
-		appIcon = p.AppIconPath()
-		app.IconFile = "AppIcon"
-	}
-	fmt.Fprintln(e.out, "compiling…")
-	if err := install.BuildBundle(install.BundleOpts{App: app, Sources: sources, Dest: bundle, Compile: e.compile, Icons: p.IconsDir(), AppIcon: appIcon}); err != nil {
+	app, err := bundleApp(p, bundle, e)
+	if err != nil {
 		return err
 	}
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
