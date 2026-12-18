@@ -527,6 +527,24 @@ func TestBadFlagsFailWithoutRunning(t *testing.T) {
 	}
 }
 
+// The flag package stops at the first positional argument, so a -C after one
+// would otherwise go unread and the command act on the current directory.
+func TestAStrayArgumentFailsWithoutRunning(t *testing.T) {
+	for _, cmd := range []string{"init", "build", "run", "install", "uninstall", "shape", "schema"} {
+		h := newHarness(t, exampleSpec)
+		t.Chdir(h.dir)
+		if got := run([]string{cmd, "widget", "-C", "../widget"}, h.env); got != 2 {
+			t.Errorf("%s: status = %d, want 2", cmd, got)
+		}
+		if h.stdout() != "" || len(h.booted) != 0 {
+			t.Errorf("%s: stdout = %q, launched %v, want nothing to have run", cmd, h.stdout(), h.booted)
+		}
+		if !strings.Contains(h.stderr(), "unexpected argument: widget") {
+			t.Errorf("%s: stderr = %q, want it to name the argument", cmd, h.stderr())
+		}
+	}
+}
+
 func contains(list []string, want string) bool {
 	for _, v := range list {
 		if v == want {

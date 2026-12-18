@@ -122,12 +122,19 @@ func run(args []string, e *env) int {
 // than a failure of the work.
 type badFlag struct{ error }
 
-// parse reports a flag error as a usage failure. Help is asked for, so its text
+// parse reports a flag error as a usage failure. No command takes a positional
+// argument, and the flag package stops at the first one, so a -C after it would
+// go unread and the command act on the wrong project: that is refused too. Help is asked for, so its text
 // goes to stdout and it comes back as flag.ErrHelp.
 func parse(fs *flag.FlagSet, args []string, e *env) error {
 	var said bytes.Buffer
 	fs.SetOutput(&said)
 	err := fs.Parse(args)
+	if err == nil && fs.NArg() > 0 {
+		err = fmt.Errorf("unexpected argument: %s", fs.Arg(0))
+		fmt.Fprintln(&said, err)
+		fs.Usage()
+	}
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(e.out, said.String())
 		return err
