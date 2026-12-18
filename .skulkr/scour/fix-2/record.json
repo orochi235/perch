@@ -1,0 +1,191 @@
+{
+ "run": 2,
+ "areas": [
+  {
+   "area": "site",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go",
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] examples without states published unchecked (scour): fixed ac0dbcd. Every plain `yaml` fence must now parse and emit as a whole `menubar.yaml`; all the current ones do.",
+       "sha": "ac0dbcd"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] previews cannot use repo-local templates (scour): fixed 47adb90",
+       "sha": "47adb90"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] missing static artwork accepted in previews (scour): fixed 8fd280a. The site and `perch build` now share one check, `project.CheckIcons`. An example without states may still name artwork the docs don't have, as the one in `docs/schema.md`'s icons section does.",
+       "sha": "8fd280a"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] misspelled help command published as documentation (scour): fixed c5581aa. `perch <command> -h` now prints to stdout and exits 0; it used to print to stderr and exit 2.",
+       "sha": "c5581aa"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] temporary perch executable left behind by each build (scour): fixed c788868",
+       "sha": "c788868"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] building into the source directory deletes it (scour): fixed b4ed613. The output directory must be absent, empty or an earlier build (one holding `index.html` and `site.css`), so `-o docs` is refused too.",
+       "sha": "b4ed613"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] query strings read as part of a file name (scour): fixed c2d701f. The link checker and the Markdown link rewriter now read links through one URL parser, which also covers percent-encoding, `&amp;` and schemes such as `tel:`.",
+       "sha": "c2d701f"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] `statement` fence taken as preview state (scour): fixed 95c6db1",
+       "sha": "95c6db1"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] longer fences closed early by a shorter one inside (scour): fixed a8925f7. This also covers `~~~` fences and fences indented up to three spaces, and the heading scan uses the same matcher.",
+       "sha": "a8925f7"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] `##` comment in an example cuts a section short (scour): fixed e5aa31a",
+       "sha": "e5aa31a"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] relative Markdown images fail the build (scour): fixed d6395b4. The image is copied into the site at its repo path, and a missing file fails the build by name.",
+       "sha": "d6395b4"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] links to unpublished files lose their heading (scour): fixed 8ac11d2. A link to a published page whose heading the site doesn't know keeps its fragment too.",
+       "sha": "8ac11d2"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour2-site-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3817076,
+     "minutes": 5.5038
+    }
+   ]
+  }
+ ],
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "on": "main",
+ "started": "2026-12-18T21:08:39.255Z"
+}
