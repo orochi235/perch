@@ -5,6 +5,7 @@ package install
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"text/template"
 )
@@ -114,12 +115,26 @@ func AgentPlist(label, program, path string) string {
 const fallbackPATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 // InstallPATH is the PATH the agent runs with: the installing process's own, so
-// that perch run and the installed agent resolve commands identically.
+// that perch run and the installed agent resolve commands identically. launchd
+// starts the agent in /, so a relative entry, the empty one included, is
+// written out against the directory perch runs in.
 func InstallPATH() string {
-	if p := os.Getenv("PATH"); p != "" {
-		return p
+	p := os.Getenv("PATH")
+	if p == "" {
+		return fallbackPATH
 	}
-	return fallbackPATH
+	entries := strings.Split(p, ":")
+	for i, entry := range entries {
+		if filepath.IsAbs(entry) {
+			continue
+		}
+		// This fails only where the working directory is gone, and there the
+		// entry resolves nothing for perch run either.
+		if abs, err := filepath.Abs(entry); err == nil {
+			entries[i] = abs
+		}
+	}
+	return strings.Join(entries, ":")
 }
 
 func escape(s string) string {
