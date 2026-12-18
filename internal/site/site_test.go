@@ -185,6 +185,15 @@ func TestRenderFindsTheRepoTemplates(t *testing.T) {
 	}
 }
 
+// No state reaches the rule, so nothing drawn would show the file missing.
+func TestRenderRefusesAPreviewNamingArtworkThatIsNotThere(t *testing.T) {
+	md := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\nstatus: [{when: \"!w.ok\", icon: {asset: gone}}]\n```\n\n```state up\nw: {out: hi}\n```\n"
+	err := pageOf(md).render(root)
+	if err == nil || !strings.Contains(err.Error(), "status[0].icon: no such file") {
+		t.Errorf("render = %v, want status[0].icon refused", err)
+	}
+}
+
 func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")

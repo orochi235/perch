@@ -80,6 +80,11 @@ func (s *Site) render(root string) error {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
 				if len(b.states) > 0 {
+					// Only a preview draws its artwork; an example beside no
+					// states may name files that live in the reader's repo.
+					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
+						return fmt.Errorf("%s: %w", b.where(p), err)
+					}
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp})
 					continue
 				}
@@ -332,6 +337,9 @@ func (s *Site) navFor(current *Page) []navSection {
 	return out
 }
 
+// iconsDir holds the artwork previews draw.
+func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
+
 func (s *Site) writeAssets(root, out string) error {
 	css, err := assets.ReadFile("assets/site.css")
 	if err != nil {
@@ -341,7 +349,7 @@ func (s *Site) writeAssets(root, out string) error {
 		return err
 	}
 
-	icons, err := filepath.Glob(filepath.Join(root, "docs", "recipes", "icons", "*.png"))
+	icons, err := filepath.Glob(filepath.Join(iconsDir(root), "*.png"))
 	if err != nil || len(icons) == 0 {
 		return err
 	}
