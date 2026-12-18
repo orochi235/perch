@@ -271,12 +271,7 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
-	if len(p.Spec.Watches) > 0 {
-		fmt.Fprintf(e.out, "\nIf a watch reaches the network or a .local host, grant %s access under\n"+
-			"System Settings -> Privacy & Security -> Local Network. Until you do, those\n"+
-			"connections fail silently: the command still exits 0, so .ok stays true and the\n"+
-			"widget looks idle rather than broken.\n", app.Name)
-	}
+	fmt.Fprint(e.out, networkNote(p.Spec))
 	return nil
 }
 
