@@ -1,0 +1,287 @@
+package render
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
+	"github.com/orochi235/perch/v2/internal/celswift"
+	"github.com/orochi235/perch/v2/internal/spec"
+)
+
+// menuGen hands out unique local names so nested submenus and each: loops do
+// not shadow one another.
+type menuGen struct {
+	b      *swift.Buf
+	n      int
+	spec   *spec.Spec
+	file   *celswift.Env
+	scopes map[string]*celswift.Env
+}
+
+func (g *menuGen) envFor(scope string) *celswift.Env {
+	if scope == "" {
+		return g.file
+	}
+	return g.scopes[scope]
+}
+
+func (g *menuGen) name(prefix string) string {
+	g.n++
+	return fmt.Sprintf("%s%d", prefix, g.n)
+}
+
+func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*celswift.Env) (string, error) {
+	b.Line("func renderMenu(_ results: Results) -> [MenuNode] {")
+	b.In()
+	if len(s.Menu) == 0 {
+		b.Line("return []")
+		b.Out()
+		b.Line("}")
+		return b.String(), nil
+	}
+	b.Line("var menu: [MenuNode] = []")
+	g := &menuGen{b: b, spec: s, file: e, scopes: scopes}
+	if err := g.items(s.Menu, "menu", e, ""); err != nil {
+		return "", err
+	}
+	// tidy, not the author: which items a poll leaves out decides which
+	// separators are left with nothing beside them.
+	b.Line("return tidy(menu)")
+	b.Out()
+	b.Line("}")
+	if err := emitQuit(b, s, e, g); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+func (g *menuGen) items(items []spec.Item, into string, e *celswift.Env, scope string) error {
+	for _, it := range items {
+		ie := e
+		if it.Scope != scope {
+			ie = g.envFor(it.Scope)
+		}
+		if err := g.item(it, into, ie); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (g *menuGen) item(it spec.Item, into string, e *celswift.Env) error {
+	path := it.Path()
+	inner := e
+	closes := 0
+	first := "" // set inside an each: with a separator: whether no row is drawn yet
+
+	if it.Each != "" {
+		list, elem, err := e.LowerList(it.Each)
+		if err != nil {
+			return fmt.Errorf("%s.each: %w", path, err)
+		}
+		if it.SeparatorBefore != "" {
+			first = g.name("first")
+			g.b.Line("var %s = true", first)
+		}
+		loopVar := g.name("it")
+		g.b.Line("for %s in %s {", loopVar, list)
+		g.b.In()
+		closes++
+		inner = e.WithEach(elem, loopVar)
+	}
+
+	var conds []string
+	if it.When != "" {
+		cond, err := inner.LowerCondition(it.When)
+		if err != nil {
+			return fmt.Errorf("%s.when: %w", path, err)
+		}
+		conds = append(conds, cond)
+	}
+	if it.Guard != "" {
+		cond, err := inner.LowerCondition(it.Guard)
+		if err != nil {
+			return fmt.Errorf("%s.agent: the verb's guard: %w", path, err)
+		}
+		conds = append(conds, cond)
+	}
+	if len(conds) > 0 {
+		g.b.Line("if %s {", strings.Join(conds, " && "))
+		g.b.In()
+		closes++
+	}
+
+	// An each: decides only the lines between its rows, so its first row
+	// takes no separator:; the separators written around the block are its edges.
+	if it.SeparatorBefore != "" {
+		cond, err := inner.LowerCondition(it.SeparatorBefore)
+		if err != nil {
+			return fmt.Errorf("%s.separator: %w", path, err)
+		}
+		if first != "" {
+			cond = "!" + first + " && " + cond
+		}
+		g.b.Line("if %s { %s.append(.separator) }", cond, into)
+	}
+	if err := g.body(it, into, inner, path); err != nil {
+		return err
+	}
+	if first != "" {
+		g.b.Line("%s = false", first)
+	}
+
+	for ; closes > 0; closes-- {
+		g.b.Out()
+		g.b.Line("}")
+	}
+	return nil
+}
+
+func (g *menuGen) body(it spec.Item, into string, e *celswift.Env, path string) error {
+	if it.Separator {
+		g.b.Line("%s.append(.separator)", into)
+		return nil
+	}
+	if it.Field != "" {
+		return g.field(it, into, e, path)
+	}
+
+	title, err := e.LowerTemplate(it.Text)
+	if err != nil {
+		return fmt.Errorf("%s.text: %w", path, err)
+	}
+	look, err := itemLook(it, e, g.name)
+	if err != nil {
+		return err
+	}
+
+	if len(it.Menu) > 0 {
+		sub := g.name("sub")
+		g.b.Line("var %s: [MenuNode] = []", sub)
+		if err := g.items(it.Menu, sub, e, it.Scope); err != nil {
+			return err
+		}
+		g.b.Line("%s.append(.submenu(%s, %s%s))", into, title, sub, look)
+		return nil
+	}
+
+	if !it.Toggle.IsZero() {
+		return g.toggle(it, into, title, look, e, path)
+	}
+
+	if it.Action.Kind == spec.ActionNone {
+		g.b.Line("%s.append(.item(%s, nil%s))", into, title, look)
+		return nil
+	}
+
+	action, err := g.action(it.Action, e, path, it.Scope)
+	if err != nil {
+		return err
+	}
+	g.b.Line("%s.append(.item(%s, %s%s))", into, title, action, look)
+	return nil
+}
+
+// toggle shows the checkmark from the field as written, and flips the field
+// itself, so a negated toggle still enables what is disabled.
+func (g *menuGen) toggle(it spec.Item, into, title, look string, e *celswift.Env, path string) error {
+	w, err := g.spec.AgentWatch(it.Scope, it.Toggle.Target)
+	if err != nil {
+		return fmt.Errorf("%s.toggle: %w", path, err)
+	}
+	on, err := e.LowerCondition(it.Toggle.Expr())
+	if err != nil {
+		return fmt.Errorf("%s.toggle: %w", path, err)
+	}
+	set, err := e.LowerCondition(it.Toggle.Target + "." + it.Toggle.Field)
+	if err != nil {
+		return fmt.Errorf("%s.toggle: %w", path, err)
+	}
+	g.b.Line("%s.append(.toggle(%s, on: %s, .agent(label: %s, plist: %s, verb: %s ? .disable : .enable)%s))",
+		into, title, on, celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist), set, look)
+	return nil
+}
+
+// field lowers the action inside a closure: the text it hands on is typed after
+// the menu is built, so it cannot be lowered as data like other actions.
+func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string) error {
+	placeholder, err := e.LowerTemplate(it.Field)
+	if err != nil {
+		return fmt.Errorf("%s.field: %w", path, err)
+	}
+	q := g.name("query")
+	action, err := g.action(it.Action, e.WithQuery(q), path, it.Scope)
+	if err != nil {
+		return err
+	}
+	g.b.Line("%s.append(.field(%s, { %s in %s }))", into, placeholder, q, action)
+	return nil
+}
+
+// action writes the verb as data. It is lowered where the menu is built rather
+// than in a closure fired later, so an item runs the arguments it showed.
+func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (string, error) {
+	switch a.Kind {
+	case spec.ActionQuit:
+		return ".quit", nil
+
+	case spec.ActionRun:
+		argv, err := templateArray(e, a.Run)
+		if err != nil {
+			return "", fmt.Errorf("%s.run: %w", path, err)
+		}
+		return ".run(" + argv + ")", nil
+
+	case spec.ActionOpen:
+		target, err := e.LowerURL(a.Open)
+		if err != nil {
+			return "", fmt.Errorf("%s.open: %w", path, err)
+		}
+		return ".open(" + target + ")", nil
+
+	case spec.ActionAgent:
+		w, err := g.spec.AgentWatch(scope, a.Agent)
+		if err != nil {
+			return "", fmt.Errorf("%s.agent: %w", path, err)
+		}
+		return fmt.Sprintf(".agent(label: %s, plist: %s, verb: .%s)",
+			celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist), a.Verb), nil
+
+	case spec.ActionSwift:
+		// Emitted verbatim: a method reference, which is a () -> Void, or in a
+		// field a call taking the text. perch cannot check the target exists;
+		// swiftc does, in the same module.
+		if q, ok := e.Query(); ok {
+			return ".swift({ " + a.Swift + "(" + q + ") })", nil
+		}
+		return ".swift(" + a.Swift + ")", nil
+
+	case spec.ActionWindow:
+		return ".window(." + string(a.Window) + ")", nil
+
+	case spec.ActionPost:
+		url, err := e.LowerTemplate(a.PostURL)
+		if err != nil {
+			return "", fmt.Errorf("%s.post.url: %w", path, err)
+		}
+		body, err := e.LowerJSON(a.PostBody)
+		if err != nil {
+			return "", fmt.Errorf("%s.post.body: %w", path, err)
+		}
+		return ".post(url: " + url + ", body: " + body + ")", nil
+	}
+	return "", fmt.Errorf("%s: unknown action %v", path, a.Kind)
+}
+
+func templateArray(e *celswift.Env, argv []string) (string, error) {
+	parts := make([]string, 0, len(argv))
+	for _, a := range argv {
+		s, err := e.LowerTemplate(a)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, s)
+	}
+	return "[" + strings.Join(parts, ", ") + "]", nil
+}

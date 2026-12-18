@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -21,46 +22,46 @@ func (*Backend) EmitPreview(s *spec.Spec) ([]backend.File, error) {
 	return emitFiles(s, fixed, emitDriver)
 }
 
-func emitDriver(s *spec.Spec, n structNames) string {
-	b := &buf{}
+func emitDriver(s *spec.Spec, n swift.Names) string {
+	b := &swift.Buf{}
 
-	b.line("%s", header)
-	b.line("import Foundation")
-	b.line("")
-	b.line("var frames: [Any] = []")
-	b.line("for state in readStates() {")
-	b.in()
+	b.Line("%s", swift.Header)
+	b.Line("import Foundation")
+	b.Line("")
+	b.Line("var frames: [Any] = []")
+	b.Line("for state in readStates() {")
+	b.In()
 	if len(s.AllWatches()) == 0 {
-		b.line("let results = Results()")
+		b.Line("let results = Results()")
 	} else {
-		b.line("var results = Results()")
+		b.Line("var results = Results()")
 		for _, w := range s.AllWatches() {
 			// A watch a state leaves out is one that never answered, which is
 			// the zero result and not a poll that succeeded with nothing.
-			b.line("if let o = state.watches[%s] {", celswift.SwiftString(w.Key()))
-			b.in()
-			b.line("results.%s = %s", resultPath(w), sampleCall(w, n))
-			b.out()
-			b.line("}")
+			b.Line("if let o = state.watches[%s] {", celswift.SwiftString(w.Key()))
+			b.In()
+			b.Line("results.%s = %s", swift.ResultPath(w), sampleCall(w, n))
+			b.Out()
+			b.Line("}")
 		}
 	}
-	b.line("frames.append(frame(state.name, renderFace(results), renderMenu(results)))")
-	b.out()
-	b.line("}")
-	b.line("emit(frames)")
+	b.Line("frames.append(frame(state.name, renderFace(results), renderMenu(results)))")
+	b.Out()
+	b.Line("}")
+	b.Line("emit(frames)")
 	return b.String()
 }
 
-func sampleCall(w spec.Watch, n structNames) string {
+func sampleCall(w spec.Watch, n swift.Names) string {
 	switch w.Kind {
 	case spec.WatchHTTP:
-		return fmt.Sprintf("%s(HTTPOutcome(sample: o))", n.resultTypeName(w))
+		return fmt.Sprintf("%s(HTTPOutcome(sample: o))", n.ResultType(w))
 	case spec.WatchExists:
-		return fmt.Sprintf("%s(exists: o.exists ?? false)", n.resultTypeName(w))
+		return fmt.Sprintf("%s(exists: o.exists ?? false)", n.ResultType(w))
 	case spec.WatchLaunchAgent:
 		return fmt.Sprintf("%s(LaunchAgentOutcome(sample: o, label: %s, plist: %s))",
-			n.resultTypeName(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
+			n.ResultType(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
 	default:
-		return fmt.Sprintf("%s(RunOutcome(sample: o))", n.resultTypeName(w))
+		return fmt.Sprintf("%s(RunOutcome(sample: o))", n.ResultType(w))
 	}
 }

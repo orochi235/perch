@@ -13,7 +13,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
-// PerchKit compiles runtime/Icon.swift and runtime/StatusItem.swift as their
+// PerchKit compiles runtime/icon/Icon.swift and runtime/icon/StatusItem.swift as their
 // own module; this proves the public surface from outside it.
 func TestPerchKitBuildsAsAModule(t *testing.T) {
 	swiftc, err := exec.LookPath("swiftc")
@@ -23,7 +23,7 @@ func TestPerchKitBuildsAsAModule(t *testing.T) {
 	dir := t.TempDir()
 	out, err := exec.Command(swiftc, "-emit-module", "-parse-as-library", "-module-name", "PerchKit",
 		"-emit-module-path", filepath.Join(dir, "PerchKit.swiftmodule"),
-		"runtime/Icon.swift", "runtime/StatusItem.swift").CombinedOutput()
+		"runtime/icon/Icon.swift", "runtime/icon/StatusItem.swift").CombinedOutput()
 	if err != nil {
 		t.Fatalf("PerchKit does not build: %v\n%s", err, out)
 	}
@@ -47,46 +47,36 @@ import PerchKit
 	}
 }
 
-// Every runtime file is either one of PerchKit's sources or excluded from it,
-// so a new one is a decision rather than a SwiftPM warning.
-func TestPackageSwiftCoversTheRuntime(t *testing.T) {
+// PerchKit is everything in runtime/icon, so a file added there joins a public
+// module. This makes that a decision.
+func TestPerchKitIsTheIconFolder(t *testing.T) {
 	src, err := os.ReadFile("../../../Package.swift")
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := func(key string) []string {
-		m := regexp.MustCompile(key + `: \[([^\]]*)\]`).FindSubmatch(src)
-		if m == nil {
-			t.Fatalf("Package.swift has no %s list", key)
-		}
-		var names []string
-		for _, q := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(m[1], -1) {
-			names = append(names, string(q[1]))
-		}
-		return names
+	if want := `path: "internal/backend/swiftappkit/runtime/icon"`; !strings.Contains(string(src), want) {
+		t.Errorf("Package.swift does not say %s", want)
 	}
-	sources, exclude := list("sources"), list("exclude")
-	if want := []string{"Icon.swift", "StatusItem.swift"}; !slices.Equal(sources, want) {
-		t.Errorf("PerchKit sources = %v, want %v", sources, want)
-	}
-	entries, err := os.ReadDir("runtime")
+	entries, err := os.ReadDir("runtime/icon")
 	if err != nil {
 		t.Fatal(err)
 	}
+	var names []string
 	for _, e := range entries {
-		if !slices.Contains(sources, e.Name()) && !slices.Contains(exclude, e.Name()) {
-			t.Errorf("runtime/%s is neither a PerchKit source nor excluded in Package.swift", e.Name())
-		}
+		names = append(names, e.Name())
+	}
+	if want := []string{"Icon.swift", "StatusItem.swift"}; !slices.Equal(names, want) {
+		t.Errorf("runtime/icon holds %v, want %v", names, want)
 	}
 }
 
 // perchTint's defaults are app.tint's, which the parser decides.
 func TestPerchKitDefaultsMatchTheParser(t *testing.T) {
-	icon, err := os.ReadFile("runtime/Icon.swift")
+	icon, err := os.ReadFile("runtime/icon/Icon.swift")
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := os.ReadFile("runtime/StatusItem.swift")
+	item, err := os.ReadFile("runtime/icon/StatusItem.swift")
 	if err != nil {
 		t.Fatal(err)
 	}

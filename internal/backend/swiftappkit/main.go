@@ -2,73 +2,72 @@ package swiftappkit
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
 // emitMain writes main.swift: the app itself. It polls, hands what came back to
 // Render.swift to decide, and hands that to the runtime to draw.
-func emitMain(s *spec.Spec, n structNames) string {
-	b := &buf{}
+func emitMain(s *spec.Spec, n swift.Names) string {
+	b := &swift.Buf{}
 
-	b.line("%s", header)
-	b.line("import AppKit")
+	b.Line("%s", swift.Header)
+	b.Line("import AppKit")
 	if s.App.Hotkey.IsSet() {
-		b.line("import Carbon.HIToolbox")
+		b.Line("import Carbon.HIToolbox")
 	}
-	b.line("import Foundation")
-	b.line("")
+	b.Line("import Foundation")
+	b.Line("")
 
 	conformance := "NSObject, NSApplicationDelegate, NSMenuDelegate"
 	if s.Window != nil {
 		conformance += ", WindowActions, NSMenuItemValidation"
 	}
-	b.line("final class Controller: %s {", conformance)
-	b.in()
-	b.line("private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)")
+	b.Line("final class Controller: %s {", conformance)
+	b.In()
+	b.Line("private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)")
 	// fileprivate: the mirrored menu's closure reads both.
-	b.line("fileprivate var results = Results()")
-	b.line("private var timer: Timer?")
-	b.line("private var menuOpen = false")
-	b.line("private var polling = false")
-	b.line("private var pollQueued = false")
+	b.Line("fileprivate var results = Results()")
+	b.Line("private var timer: Timer?")
+	b.Line("private var menuOpen = false")
+	b.Line("private var polling = false")
+	b.Line("private var pollQueued = false")
 	if s.App.Hotkey.IsSet() {
-		b.line("private var hotkey: Hotkey?")
+		b.Line("private var hotkey: Hotkey?")
 	}
-	b.line("")
+	b.Line("")
 	emitWindowMembers(b, s)
-	b.line("override init() {")
-	b.in()
-	b.line("super.init()")
-	b.line("let menu = NSMenu()")
-	b.line("menu.delegate = self")
-	b.line("statusItem.menu = menu")
-	b.line("StatusButton.follow({ [weak menu] in menu }) { [weak self] open in")
-	b.in()
-	b.line("self?.menuOpen = open")
-	b.line("self?.refresh()")
-	b.out()
-	b.line("}")
+	b.Line("override init() {")
+	b.In()
+	b.Line("super.init()")
+	b.Line("let menu = NSMenu()")
+	b.Line("menu.delegate = self")
+	b.Line("statusItem.menu = menu")
+	b.Line("StatusButton.follow({ [weak menu] in menu }) { [weak self] open in")
+	b.In()
+	b.Line("self?.menuOpen = open")
+	b.Line("self?.refresh()")
+	b.Out()
+	b.Line("}")
 	if s.TintsMenu() {
-		b.line("MenuGlass.follow { [weak self] in self.flatMap { renderFace($0.results).tint } }")
+		b.Line("MenuGlass.follow { [weak self] in self.flatMap { renderFace($0.results).tint } }")
 	}
-	b.line("refresh()")
-	b.line("poll()")
-	b.line("timer = Timer.scheduledTimer(withTimeInterval: %s, repeats: true) { [weak self] _ in", swiftDouble(s.App.Interval.Seconds()))
-	b.in()
-	b.line("self?.poll(queueIfBusy: false)")
-	b.out()
-	b.line("}")
+	b.Line("refresh()")
+	b.Line("poll()")
+	b.Line("timer = Timer.scheduledTimer(withTimeInterval: %s, repeats: true) { [weak self] _ in", swift.Double(s.App.Interval.Seconds()))
+	b.In()
+	b.Line("self?.poll(queueIfBusy: false)")
+	b.Out()
+	b.Line("}")
 	if s.Window != nil {
-		b.line("setUpWindow()")
+		b.Line("setUpWindow()")
 	}
 	emitHotkey(b, s)
-	b.out()
-	b.line("}")
-	b.line("")
+	b.Out()
+	b.Line("}")
+	b.Line("")
 
 	emitPoll(b, s, n)
 	emitDraw(b, s)
@@ -76,88 +75,88 @@ func emitMain(s *spec.Spec, n structNames) string {
 	emitQuitDelegate(b, s)
 	emitWindowSetup(b, s)
 
-	b.out()
-	b.line("}")
-	b.line("")
-	b.line("let app = NSApplication.shared")
-	b.line("app.setActivationPolicy(.accessory)")
-	b.line("let controller = Controller()")
-	b.line("app.delegate = controller")
-	b.line("app.run()")
+	b.Out()
+	b.Line("}")
+	b.Line("")
+	b.Line("let app = NSApplication.shared")
+	b.Line("app.setActivationPolicy(.accessory)")
+	b.Line("let controller = Controller()")
+	b.Line("app.delegate = controller")
+	b.Line("app.run()")
 	return b.String()
 }
 
-func emitPoll(b *buf, s *spec.Spec, n structNames) {
+func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	// A tick that finds the last poll still out is dropped rather than stacked
 	// behind it; anything else asking, an action, gets one poll once it is in.
-	b.line("fileprivate func poll(queueIfBusy: Bool = true) {")
-	b.in()
+	b.Line("fileprivate func poll(queueIfBusy: Bool = true) {")
+	b.In()
 	if len(s.AllWatches()) == 0 {
-		b.line("refresh()")
-		b.out()
-		b.line("}")
-		b.line("")
+		b.Line("refresh()")
+		b.Out()
+		b.Line("}")
+		b.Line("")
 		return
 	}
 
-	b.line("guard !polling else {")
-	b.in()
-	b.line("if queueIfBusy { pollQueued = true }")
-	b.line("return")
-	b.out()
-	b.line("}")
-	b.line("polling = true")
-	b.line("let group = DispatchGroup()")
-	b.line("let sync = DispatchQueue(label: %s)", celswift.SwiftString(s.App.ID+".results"))
-	b.line("var next = Results()")
-	b.line("")
+	b.Line("guard !polling else {")
+	b.In()
+	b.Line("if queueIfBusy { pollQueued = true }")
+	b.Line("return")
+	b.Out()
+	b.Line("}")
+	b.Line("polling = true")
+	b.Line("let group = DispatchGroup()")
+	b.Line("let sync = DispatchQueue(label: %s)", celswift.SwiftString(s.App.ID+".results"))
+	b.Line("var next = Results()")
+	b.Line("")
 	for _, w := range s.AllWatches() {
-		b.line("group.enter()")
-		b.line("DispatchQueue.global(qos: .utility).async {")
-		b.in()
-		b.line("let r = %s", watchCall(w, n))
-		b.line("sync.async {")
-		b.in()
-		b.line("next.%s = r", resultPath(w))
-		b.line("group.leave()")
-		b.out()
-		b.line("}")
-		b.out()
-		b.line("}")
-		b.line("")
+		b.Line("group.enter()")
+		b.Line("DispatchQueue.global(qos: .utility).async {")
+		b.In()
+		b.Line("let r = %s", watchCall(w, n))
+		b.Line("sync.async {")
+		b.In()
+		b.Line("next.%s = r", swift.ResultPath(w))
+		b.Line("group.leave()")
+		b.Out()
+		b.Line("}")
+		b.Out()
+		b.Line("}")
+		b.Line("")
 	}
-	b.line("group.notify(queue: .main) { [weak self] in")
-	b.in()
-	b.line("guard let self else { return }")
-	b.line("self.results = sync.sync { next }")
-	b.line("self.refresh()")
-	b.line("if let menu = self.statusItem.menu, menu.numberOfItems > 0 { self.menuNeedsUpdate(menu) }")
-	b.line("self.polling = false")
-	b.line("if self.pollQueued {")
-	b.in()
-	b.line("self.pollQueued = false")
-	b.line("self.poll()")
-	b.out()
-	b.line("}")
-	b.out()
-	b.line("}")
-	b.out()
-	b.line("}")
-	b.line("")
+	b.Line("group.notify(queue: .main) { [weak self] in")
+	b.In()
+	b.Line("guard let self else { return }")
+	b.Line("self.results = sync.sync { next }")
+	b.Line("self.refresh()")
+	b.Line("if let menu = self.statusItem.menu, menu.numberOfItems > 0 { self.menuNeedsUpdate(menu) }")
+	b.Line("self.polling = false")
+	b.Line("if self.pollQueued {")
+	b.In()
+	b.Line("self.pollQueued = false")
+	b.Line("self.poll()")
+	b.Out()
+	b.Line("}")
+	b.Out()
+	b.Line("}")
+	b.Out()
+	b.Line("}")
+	b.Line("")
 }
 
 // watchCall polls one watch and makes its result out of what came back.
-func watchCall(w spec.Watch, n structNames) string {
+func watchCall(w spec.Watch, n swift.Names) string {
 	switch w.Kind {
 	case spec.WatchHTTP:
-		return fmt.Sprintf("%s(Watcher.http(%s))", n.resultTypeName(w), celswift.SwiftString(w.HTTP))
+		return fmt.Sprintf("%s(Watcher.http(%s))", n.ResultType(w), celswift.SwiftString(w.HTTP))
 	case spec.WatchExists:
-		return fmt.Sprintf("%s(exists: Watcher.exists(%s))", n.resultTypeName(w), celswift.SwiftString(w.Exists))
+		return fmt.Sprintf("%s(exists: Watcher.exists(%s))", n.ResultType(w), celswift.SwiftString(w.Exists))
 	case spec.WatchLaunchAgent:
 		return fmt.Sprintf("%s(Watcher.launchAgent(label: %s, plist: %s))",
-			n.resultTypeName(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
+			n.ResultType(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
 	default:
-		return fmt.Sprintf("%s(Watcher.run(%s, timeout: %s))", n.resultTypeName(w), swiftArray(w.Run), swiftDouble(w.Timeout.Seconds()))
+		return fmt.Sprintf("%s(Watcher.run(%s, timeout: %s))", n.ResultType(w), swift.Array(w.Run), swift.Double(w.Timeout.Seconds()))
 	}
 }
 
@@ -170,35 +169,17 @@ func gutterArg(s *spec.Spec) string {
 	return ""
 }
 
-func emitDraw(b *buf, s *spec.Spec) {
-	b.line("func refresh() {")
-	b.in()
-	b.line("guard let button = statusItem.button else { return }")
-	b.line("Draw.face(renderFace(results), on: button, menuOpen: menuOpen)")
-	b.out()
-	b.line("}")
-	b.line("")
-	b.line("func menuNeedsUpdate(_ menu: NSMenu) {")
-	b.in()
-	b.line("Draw.menu(renderMenu(results), into: menu%s) { [weak self] in self?.poll() }", gutterArg(s))
-	b.out()
-	b.line("}")
-}
-
-func swiftArray(argv []string) string {
-	parts := make([]string, 0, len(argv))
-	for _, a := range argv {
-		parts = append(parts, celswift.SwiftString(a))
-	}
-	return "[" + strings.Join(parts, ", ") + "]"
-}
-
-// swiftDouble always spells a decimal point, so the emitted literal reads as a
-// TimeInterval rather than an Int.
-func swiftDouble(v float64) string {
-	s := strconv.FormatFloat(v, 'f', -1, 64)
-	if !strings.Contains(s, ".") {
-		s += ".0"
-	}
-	return s
+func emitDraw(b *swift.Buf, s *spec.Spec) {
+	b.Line("func refresh() {")
+	b.In()
+	b.Line("guard let button = statusItem.button else { return }")
+	b.Line("Draw.face(renderFace(results), on: button, menuOpen: menuOpen)")
+	b.Out()
+	b.Line("}")
+	b.Line("")
+	b.Line("func menuNeedsUpdate(_ menu: NSMenu) {")
+	b.In()
+	b.Line("Draw.menu(renderMenu(results), into: menu%s) { [weak self] in self?.poll() }", gutterArg(s))
+	b.Out()
+	b.Line("}")
 }

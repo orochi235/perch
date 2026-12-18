@@ -12,9 +12,7 @@ let package = Package(
     targets: [
         .target(
             name: "PerchKit",
-            path: "internal/backend/swiftappkit/runtime",
-            exclude: ["Runtime.swift", "Actions.swift", "Menu.swift", "Badge.swift", "Look.swift", "Preview.swift", "Window.swift", "Field.swift", "Hotkey.swift"],
-            sources: ["Icon.swift", "StatusItem.swift"]
+            path: "internal/backend/swiftappkit/runtime/icon"
         ),
     ]
 )

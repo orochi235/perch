@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -74,7 +75,7 @@ func TestFaceDrawsBeforeTheFirstPoll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("spec.Parse: %v", err)
 	}
-	probe := func(*spec.Spec, structNames) string {
+	probe := func(*spec.Spec, swift.Names) string {
 		return "import Foundation\n" +
 			"print(\"badge=\\(renderFace(Results()).badge)|\")\n" +
 			"print(\"nodes=\\(renderMenu(Results()).count)\")\n"

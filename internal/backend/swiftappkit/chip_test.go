@@ -153,7 +153,7 @@ func TestPerchKitFollowsALateMenuAndClearsABadge(t *testing.T) {
 
 func statusItemSwift(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile("runtime/StatusItem.swift")
+	b, err := os.ReadFile("runtime/icon/StatusItem.swift")
 	if err != nil {
 		t.Fatal(err)
 	}

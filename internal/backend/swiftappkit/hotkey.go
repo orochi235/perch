@@ -3,6 +3,7 @@ package swiftappkit
 import (
 	"strings"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -50,19 +51,19 @@ func carbonModifiers(h spec.Hotkey) string {
 
 // emitHotkey registers app.hotkey to open the menu, which hands a field: the
 // keyboard as a click would.
-func emitHotkey(b *buf, s *spec.Spec) {
+func emitHotkey(b *swift.Buf, s *spec.Spec) {
 	h := s.App.Hotkey
 	if !h.IsSet() {
 		return
 	}
-	b.line("hotkey = Hotkey(key: %s, modifiers: %s) { [weak self] in", carbonKeys[h.Key], carbonModifiers(h))
-	b.in()
-	b.line("self?.statusItem.button?.performClick(nil)")
-	b.out()
-	b.line("}")
-	b.line("if hotkey == nil {")
-	b.in()
-	b.line("NSLog(\"%%@\", %s)", celswift.SwiftString("perch: the system refused the hotkey "+h.String()+"; another app may hold it"))
-	b.out()
-	b.line("}")
+	b.Line("hotkey = Hotkey(key: %s, modifiers: %s) { [weak self] in", carbonKeys[h.Key], carbonModifiers(h))
+	b.In()
+	b.Line("self?.statusItem.button?.performClick(nil)")
+	b.Out()
+	b.Line("}")
+	b.Line("if hotkey == nil {")
+	b.In()
+	b.Line("NSLog(\"%%@\", %s)", celswift.SwiftString("perch: the system refused the hotkey "+h.String()+"; another app may hold it"))
+	b.Out()
+	b.Line("}")
 }

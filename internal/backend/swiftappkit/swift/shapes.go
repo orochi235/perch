@@ -1,4 +1,4 @@
-package swiftappkit
+package swift
 
 import (
 	"fmt"
@@ -6,30 +6,30 @@ import (
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
-// structNames assigns every object in every declared shape a Swift struct name
+// Names assigns every object in every declared shape a Swift struct name
 // that is unique across the emitted file. Deriving a name from the field path
 // alone is not enough: a field a_b and a field b nested under a both read as
 // FleetDataAB, and the second declaration is what the compiler complains about.
-type structNames struct {
+type Names struct {
 	shape  map[*spec.Type]string
 	result map[string]string // Watch.Key() -> its result struct
 	use    map[string]string // use name -> its struct
 }
 
-func nameStructs(s *spec.Spec) structNames {
-	n := structNames{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}}
+func NameStructs(s *spec.Spec) Names {
+	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}}
 	taken := map[string]bool{}
 	for _, u := range s.Uses {
-		n.use[u.Name] = unique(exported(u.Name)+"Use", taken)
+		n.use[u.Name] = unique(Exported(u.Name)+"Use", taken)
 	}
 	// Result names are claimed before shapes, so a shape never takes one out
-	// from under the watch it belongs to. Watch names differ but exported() can
+	// from under the watch it belongs to. Watch names differ but Exported() can
 	// flatten two of them together: a_b and aB both read as AB.
 	for _, w := range s.AllWatches() {
-		n.result[w.Key()] = unique(exported(w.Scope)+exported(w.Name)+"Result", taken)
+		n.result[w.Key()] = unique(Exported(w.Scope)+Exported(w.Name)+"Result", taken)
 	}
 	for _, w := range s.AllWatches() {
-		n.assign(w.Shape, exported(w.Scope)+exported(w.Name)+"Data", taken)
+		n.assign(w.Shape, Exported(w.Scope)+Exported(w.Name)+"Data", taken)
 	}
 	return n
 }
@@ -45,7 +45,7 @@ func unique(base string, taken map[string]bool) string {
 
 // assign walks in the order emitObjects writes, so a suffixed name lands on the
 // same struct every build.
-func (n structNames) assign(t *spec.Type, base string, taken map[string]bool) {
+func (n Names) assign(t *spec.Type, base string, taken map[string]bool) {
 	if t == nil {
 		return
 	}
@@ -56,13 +56,13 @@ func (n structNames) assign(t *spec.Type, base string, taken map[string]bool) {
 		name := unique(base, taken)
 		n.shape[t] = name
 		for _, f := range t.Fields {
-			n.assign(f.Type, name+exported(f.Name), taken)
+			n.assign(f.Type, name+Exported(f.Name), taken)
 		}
 	}
 }
 
 // swiftType names the Swift type a declared shape lowers to.
-func (n structNames) swiftType(t *spec.Type) string {
+func (n Names) swiftType(t *spec.Type) string {
 	switch t.Kind {
 	case spec.TypeString:
 		return "String"
@@ -80,7 +80,7 @@ func (n structNames) swiftType(t *spec.Type) string {
 	return "JSONValue"
 }
 
-func (n structNames) swiftZero(t *spec.Type) string {
+func (n Names) swiftZero(t *spec.Type) string {
 	switch t.Kind {
 	case spec.TypeString:
 		return `""`
@@ -96,20 +96,20 @@ func (n structNames) swiftZero(t *spec.Type) string {
 	return "JSONValue.null"
 }
 
-// emitShapes writes one Decodable struct per object in every declared shape.
+// EmitShapes writes one Decodable struct per object in every declared shape.
 // Each field falls back to its zero value, so a command that prints a partial
 // document still opens a menu.
-func emitShapes(s *spec.Spec, n structNames) string {
-	b := &buf{}
+func EmitShapes(s *spec.Spec, n Names) string {
+	b := &Buf{}
 	var any bool
 	for _, w := range s.AllWatches() {
 		if w.Shape == nil {
 			continue
 		}
 		if !any {
-			b.line("%s", header)
-			b.line("import Foundation")
-			b.line("")
+			b.Line("%s", Header)
+			b.Line("import Foundation")
+			b.Line("")
 			any = true
 		}
 		emitObjects(b, w.Shape, n)
@@ -121,7 +121,7 @@ func emitShapes(s *spec.Spec, n structNames) string {
 }
 
 // emitObjects writes t's struct and every struct nested inside it, deepest last.
-func emitObjects(b *buf, t *spec.Type, n structNames) {
+func emitObjects(b *Buf, t *spec.Type, n Names) {
 	switch t.Kind {
 	case spec.TypeList:
 		emitObjects(b, t.Elem, n)
@@ -131,48 +131,48 @@ func emitObjects(b *buf, t *spec.Type, n structNames) {
 		return
 	}
 
-	b.line("struct %s: Decodable, Equatable, Blank {", n.shape[t])
-	b.in()
+	b.Line("struct %s: Decodable, Equatable, Blank {", n.shape[t])
+	b.In()
 	for _, f := range t.Fields {
-		b.line("var %s: %s = %s", decl(f.Name), n.swiftType(f.Type), n.swiftZero(f.Type))
+		b.Line("var %s: %s = %s", Decl(f.Name), n.swiftType(f.Type), n.swiftZero(f.Type))
 	}
 	if len(t.Fields) > 0 {
-		b.line("")
+		b.Line("")
 	}
-	b.line("init() {}")
-	b.line("")
+	b.Line("init() {}")
+	b.Line("")
 	// Swift refuses a raw type on an enum with no cases, so an empty object
 	// decodes from nothing.
 	if len(t.Fields) == 0 {
-		b.line("init(from decoder: Decoder) throws {}")
-		b.out()
-		b.line("}")
-		b.line("")
+		b.Line("init(from decoder: Decoder) throws {}")
+		b.Out()
+		b.Line("}")
+		b.Line("")
 		return
 	}
 	keys := keysName(t)
-	b.line("private enum %s: String, CodingKey {", keys)
-	b.in()
+	b.Line("private enum %s: String, CodingKey {", keys)
+	b.In()
 	for _, f := range t.Fields {
-		b.line("case %s", decl(f.Name))
+		b.Line("case %s", Decl(f.Name))
 	}
-	b.out()
-	b.line("}")
-	b.line("")
-	b.line("init(from decoder: Decoder) throws {")
-	b.in()
-	b.line("let c = try decoder.container(keyedBy: %s.self)", keys)
+	b.Out()
+	b.Line("}")
+	b.Line("")
+	b.Line("init(from decoder: Decoder) throws {")
+	b.In()
+	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
 	for _, f := range t.Fields {
 		// Qualified with self. because a field named self binds to the instance
 		// otherwise, backticks and all, and the assignment stops compiling.
-		b.line("self.%s = (try? c.decode(%s.self, forKey: .%s)) ?? %s",
-			decl(f.Name), n.swiftType(f.Type), decl(f.Name), n.swiftZero(f.Type))
+		b.Line("self.%s = (try? c.decode(%s.self, forKey: .%s)) ?? %s",
+			Decl(f.Name), n.swiftType(f.Type), Decl(f.Name), n.swiftZero(f.Type))
 	}
-	b.out()
-	b.line("}")
-	b.out()
-	b.line("}")
-	b.line("")
+	b.Out()
+	b.Line("}")
+	b.Out()
+	b.Line("}")
+	b.Line("")
 
 	for _, f := range t.Fields {
 		emitObjects(b, f.Type, n)
@@ -190,21 +190,21 @@ func keysName(t *spec.Type) string {
 }
 
 // resultTypeName is the struct holding one watch's poll outcome.
-func (n structNames) resultTypeName(w spec.Watch) string { return n.result[w.Key()] }
+func (n Names) ResultType(w spec.Watch) string { return n.result[w.Key()] }
 
 // useTypeName is the struct holding one use's watches and states.
-func (n structNames) useTypeName(u spec.Use) string { return n.use[u.Name] }
+func (n Names) UseType(u spec.Use) string { return n.use[u.Name] }
 
-// resultPath is where a watch's result lives in Results: its own property, or
+// ResultPath is where a watch's result lives in Results: its own property, or
 // one inside its use's.
-func resultPath(w spec.Watch) string {
+func ResultPath(w spec.Watch) string {
 	if w.Scope == "" {
-		return decl(w.Name)
+		return Decl(w.Name)
 	}
-	return decl(w.Scope) + "." + decl(w.Name)
+	return Decl(w.Scope) + "." + Decl(w.Name)
 }
 
-func (n structNames) dataTypeAndZero(w spec.Watch) (string, string, bool) {
+func (n Names) DataTypeAndZero(w spec.Watch) (string, string, bool) {
 	if !w.JSON {
 		return "", "", false
 	}
