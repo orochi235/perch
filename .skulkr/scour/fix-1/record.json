@@ -1,0 +1,189 @@
+{
+ "run": 1,
+ "areas": [
+  {
+   "area": "schema",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] Editor accepts holes in the status item's icon and an empty `app.icon` (scour): fixed ba638ab. An empty `status[].icon` still passes, because the build reads it as no icon.",
+       "sha": "ba638ab"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] Duration pattern differs from the parser's (scour): fixed 2f9bd41. `interval` and `timeout` share one definition. It still takes a nonzero duration that Go truncates to zero, such as `0.5ns`.",
+       "sha": "2f9bd41"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] Editor accepts a repeated shortcut modifier (scour): fixed 0a22f46. `app.hotkey` and `key:` share one definition.",
+       "sha": "0a22f46"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] Editor accepts `_` as a name (scour): fixed 716709e, for watch, state, use and shape field names.",
+       "sha": "716709e"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] Editor accepts a window URL without a scheme or host (scour): fixed 4c3b681. It checks for a scheme and a host only, so a malformed port still shows up first at build.",
+       "sha": "4c3b681"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] Editor rejects an empty `fg:` or `bg:` (scour): fixed 7d26bd2, for icons and badges.",
+       "sha": "7d26bd2"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] Editor rejects spaces around a toggle's `!` (scour): fixed b6af997.",
+       "sha": "b6af997"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] Editor accepts badges the parser rejects (scour): fixed 8aa01d3. It also refuses an empty `badges:` expression and one with `{{ }}`. In a template, `bg: ${bg}` beside `plain: true` still passes, since the parameter may be empty.",
+       "sha": "8aa01d3"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] Editor accepts `header: true` with an action or submenu (scour): fixed 08dc9c3. It also refuses `key:` or `toggle:` beside any `header:`, and the description now explains conditional headers.",
+       "sha": "08dc9c3"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] Template color reference resolves to nothing (scour): fixed a4898d6. A test now resolves every `$ref` in both schemas.",
+       "sha": "a4898d6"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] Template schema emits null descriptions (scour): fixed 83556f2.",
+       "sha": "83556f2"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] Template `weight:` refuses a parameter (scour): fixed 3c47a7f. A throwaway sweep found no other scalar field in the template schema that refuses one.",
+       "sha": "3c47a7f"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour1-schema-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5348642000000003,
+     "minutes": 7.623983333333333
+    }
+   ]
+  }
+ ],
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "on": "main",
+ "started": "2026-12-18T21:00:58.435Z"
+}

@@ -1,0 +1,559 @@
+{
+ "area": "schema",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "internal/schema/schema.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2081791,
+   "minutes": 2.3347166666666666,
+   "at": "2026-12-18T20:44:32.106Z",
+   "findings": 16
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.28476789999999996,
+   "minutes": 2.8911166666666666,
+   "at": "2026-12-18T20:47:27.934Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 18
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.23300539999999997,
+   "minutes": 2.3812,
+   "at": "2026-12-18T20:49:55.130Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Template JSON Schema emits null descriptions",
+   "where": "internal/schema/schema.go:351 (acceptParams)",
+   "severity": "medium",
+   "scenario": "Run `perch schema -template`. Widening the menu item's boolean `quit` field emits `\"description\": null` because its original schema has no description. Draft-07 requires descriptions to be strings, so a validator that checks the schema against its meta-schema rejects it before checking any template.",
+   "size": "line",
+   "cause": "missing description copied as nil",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Template color schema references a path removed by parameter widening",
+   "where": "internal/schema/schema.go:331 (TemplateJSON)",
+   "severity": "medium",
+   "scenario": "Generate the template schema and check a menu icon with `fg: teal`. Widening wraps `tintColor` in `anyOf`, but `iconColor` still refers to `#/definitions/tintColor/oneOf/1`. The reference cannot resolve, so the editor cannot validate system colors correctly even after the schema's null descriptions are corrected.",
+   "size": "function",
+   "cause": "reference into a rewritten definition",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Template font weights cannot use parameter defaults in the editor",
+   "where": "internal/schema/schema.go:380 (refusesHole)",
+   "severity": "medium",
+   "scenario": "Declare template parameter `emphasis: bold` and use `weight: ${emphasis}` on a menu row. Substitution gives the parser the valid weight `bold`, but the editor rejects the source because neither branch of the weight's `anyOf` matches the hole and refusesHole only inspects `oneOf`.",
+   "size": "function",
+   "cause": "union detection omits anyOf",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Editor accepts rule sequences that perch refuses",
+   "where": "internal/schema/schema.go:93 (JSON), internal/schema/schema.go:115 (JSON), internal/schema/schema.go:35 (JSON)",
+   "severity": "medium",
+   "scenario": "Move a state fallback ahead of a conditional state, leave the last state conditional, or append a conditional status or quit rule after an unconditional rule. Each sequence passes editor validation, but CheckStates or spec validation refuses it during the build because the sequence can leave no fallback or contains unreachable rules.",
+   "size": "design",
+   "cause": "item schemas omit ordering constraints",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Editor rejects fractional durations that perch builds and accepts zero durations that it rejects",
+   "where": "internal/schema/schema.go:31 (JSON), internal/schema/schema.go:87 (JSON)",
+   "severity": "medium",
+   "scenario": "Set `app.interval: .5s` or a run watch's `timeout: .5s`. The documented Go duration is accepted by time.ParseDuration, while the editor requires digits before the decimal. Conversely, the editor accepts `0s` for either field, but both parser paths require a positive duration.",
+   "size": "function",
+   "cause": "duration regex diverges from the parser",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Editor accepts watch qualifiers that the build rejects",
+   "where": "internal/schema/schema.go:73 (JSON)",
+   "severity": "medium",
+   "scenario": "Add `json: true` to an exists watch, add a shape to a run watch without `json: true`, or move a run watch's `timeout: 2m` unchanged to an HTTP watch. Each passes editor validation and then fails the build. The same applies to leaving a nonempty `plist` on a non-launchagent watch.",
+   "size": "design",
+   "cause": "watch kind alternatives constrain only the selector keys",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Editor accepts incompatible menu item actions and layouts",
+   "where": "internal/schema/schema.go:208 (JSON)",
+   "severity": "medium",
+   "scenario": "Add a submenu to an existing row with `open: /Applications`, keep both `run` and `open` while changing the action, or pair `toggle: worker.enabled` with an explicit action. The editor accepts the row and perch refuses it. Quit buttons have the same missing action exclusivity at line 48.",
+   "size": "design",
+   "cause": "menu and quit-button properties are validated independently",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Editor accepts search fields that cannot submit or draw as specified",
+   "where": "internal/schema/schema.go:215 (JSON)",
+   "severity": "medium",
+   "scenario": "Add `field: Search` without an action, or replace a normal row's text with a field while keeping its icon or agent action. The editor accepts these combinations and the parser rejects them in checkField. The schema also accepts the field alongside a submenu or badges, which the same check refuses.",
+   "size": "design",
+   "cause": "field rows lack their own action and appearance constraints",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Editor accepts badge entries that the parser rejects",
+   "where": "internal/schema/schema.go:217 (JSON)",
+   "severity": "medium",
+   "scenario": "Change an existing pill to `plain: true` while retaining `bg: teal`, or clear its only content with `text: \"\"`. Both pass the schema but fail parseBadge. The first case requires dropping the background and the second requires a nonempty text or symbol.",
+   "size": "function",
+   "cause": "badge rules check field presence and types only",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "Editor accepts tint controls that the build rejects and describes conflicting opacity as valid",
+   "where": "internal/schema/schema.go:184 (JSON)",
+   "severity": "medium",
+   "scenario": "Change a dot with `size: medium` to `style: chip`, put `wrap: all` on the default dot, or enter `opacity: 1.5`. The editor accepts all three and ParseTint rejects them. It also accepts explicit opacity with an eight-digit hex color and says opacity replaces that alpha, but both the reference and ParseTint forbid combining them.",
+   "size": "design",
+   "cause": "tint schema omits range and style-dependent constraints",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "Editor accepts repeated shortcut modifiers that perch refuses",
+   "where": "internal/schema/schema.go:34 (JSON), internal/schema/schema.go:223 (JSON)",
+   "severity": "low",
+   "scenario": "Edit `cmd+r` to `cmd+cmd+r` in either a global hotkey or an actionable menu item. The editor accepts it because the modifier groups can repeat without limits, while ParseHotkey diagnoses the second cmd.",
+   "size": "function",
+   "cause": "shortcut patterns omit modifier uniqueness",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "Editor accepts menu shortcuts with no runnable target",
+   "where": "internal/schema/schema.go:223 (JSON)",
+   "severity": "medium",
+   "scenario": "Add `key: cmd+r` to a plain label, an action repeated through `each:`, or a conditional header with an action. The shortcut string passes editor validation, but checkLook rejects each combination. The editor's hover description also omits toggle rows, which are valid shortcut targets.",
+   "size": "design",
+   "cause": "shortcut validity checks only the string pattern",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "Editor accepts empty and interpolated status icon names that the build rejects",
+   "where": "internal/schema/schema.go:29 (JSON), internal/schema/schema.go:125 (JSON)",
+   "severity": "medium",
+   "scenario": "Copy the documented conditional symbol expression from an each row into `app.icon` or `status[].icon`. The editor accepts the string, but ParseIcon refuses holes there. Clearing `app.icon` to an empty quoted value also passes the editor and fails spec validation because the required icon is missing.",
+   "size": "function",
+   "cause": "unrestricted string alternatives for static icons",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Editor rejects empty optional colors accepted by the build",
+   "where": "internal/schema/schema.go:161 (JSON)",
+   "severity": "low",
+   "scenario": "Write `icon: {symbol: folder, fg: \"\", bg: teal}` to let the renderer choose foreground contrast, or leave the foreground empty on a badge. ParseIcon and ParseBadges treat an empty color as absent, while none of the editor schema's color alternatives accepts it.",
+   "size": "line",
+   "cause": "color alternatives omit the parser's empty value",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "Editor rejects spaces accepted around toggle negation",
+   "where": "internal/schema/schema.go:214 (JSON)",
+   "severity": "low",
+   "scenario": "Write `toggle: \"! worker.enabled\"` for a LaunchAgent. The parser trims the target after stripping the negation and emits the same inverse checkmark as `!worker.enabled`; the editor requires the watch name immediately after the exclamation point.",
+   "size": "line",
+   "cause": "toggle pattern omits parser whitespace normalization",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Editor accepts window zoom bounds in reverse order",
+   "where": "internal/schema/schema.go:145 (JSON)",
+   "severity": "low",
+   "scenario": "Enter `zoom: {min: 2, max: 0.5, step: 0.1}` after swapping the two values. Every field is positive so the editor accepts it, while window validation rejects a minimum at or above the maximum.",
+   "size": "design",
+   "cause": "draft-07 schema checks each bound independently",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "The quit button schema permits multiple actions",
+   "where": "internal/schema/schema.go:51 (JSON)",
+   "severity": "medium",
+   "scenario": "Add `agent: worker.stop` to a labeled quit button that already has `run: [cleanup]` → the editor accepts both actions. parseQuitButton delegates to actionFrom, which refuses multiple actions.",
+   "size": "design",
+   "cause": "missing action mutual exclusion",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Editor name rules allow a bare underscore that the parser reserves",
+   "where": "internal/schema/schema.go:70 (JSON)",
+   "severity": "low",
+   "scenario": "Use `_` as a watch or state name, a use alias, or a declared shape field → the editor's identifier pattern accepts it and the reserved-name list omits it, but node.CheckName rejects it.",
+   "size": "function",
+   "cause": "reserved identifier missing from editor rules",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Editor accepts a literal header that carries an action or submenu",
+   "where": "internal/schema/schema.go:224 (JSON)",
+   "severity": "low",
+   "scenario": "Turn an existing clickable row into `header: true` while leaving its run action or submenu in place → the editor accepts it, but checkLook refuses the unreachable behavior. A conditional header can validly share a row with either, which the current description also fails to explain.",
+   "size": "function",
+   "cause": "missing conditional header constraints",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Editor accepts a submenu gutter setting on a leaf item",
+   "where": "internal/schema/schema.go:225 (JSON)",
+   "severity": "medium",
+   "scenario": "Add `gutter: false` to a text-only menu item → the editor accepts it although parseLook rejects the setting because there is no submenu to apply it to.",
+   "size": "design",
+   "cause": "no dependency on the submenu property",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "Editor accepts window actions when no window is defined",
+   "where": "internal/schema/schema.go:241 (JSON)",
+   "severity": "low",
+   "scenario": "Remove the top-level window block while a nested menu item still says `window: open` → the editor accepts the remaining configuration, but validateAction reports that there is no window to open.",
+   "size": "design",
+   "cause": "menu schema does not depend on the enclosing window declaration",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Editor accepts a plain string in a window URL field that needs a scheme and host",
+   "where": "internal/schema/schema.go:142 (JSON)",
+   "severity": "low",
+   "scenario": "`window: {url: localhost:4747}` gets no inline error and then fails the build. Adding `http://` supplies the URL structure expected by the parser.",
+   "fix": [
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "window URL validated as an unconstrained string",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 450
+}
