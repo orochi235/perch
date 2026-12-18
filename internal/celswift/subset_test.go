@@ -40,7 +40,7 @@ func TestLowerSupportedSubset(t *testing.T) {
 		// size, both spellings
 		{"fleet.data.jobs.size() == 0", "(fleet.data.jobs.count == 0)"},
 		{"size(fleet.data.jobs) == 0", "(fleet.data.jobs.count == 0)"},
-		{"fleet.data.label.size() > 0", "(fleet.data.label.count > 0)"},
+		{"fleet.data.label.size() > 0", "(fleet.data.label.unicodeScalars.count > 0)"},
 		// indexing
 		{`fleet.data.jobs[0].id == "x"`, `(fleet.data.jobs.at(0).id == "x")`},
 		// string functions

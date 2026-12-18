@@ -181,7 +181,7 @@ extension JSONValue {
         switch self {
         case .array(let a): return a.count
         case .object(let o): return o.count
-        case .string(let s): return s.count
+        case .string(let s): return s.unicodeScalars.count
         default: return 0
         }
     }

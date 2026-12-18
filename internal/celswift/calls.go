@@ -79,8 +79,11 @@ func (e *Env) lowerSize(c celast.CallExpr, args []celast.Expr, src string) (valu
 		return value{}, err
 	}
 	switch target.typ.Kind {
-	case spec.TypeList, spec.TypeString:
+	case spec.TypeList:
 		return value{swift: target.swift + ".count", typ: typ(spec.TypeInt)}, nil
+	case spec.TypeString:
+		// CEL counts code points, where String.count counts grapheme clusters.
+		return value{swift: target.swift + ".unicodeScalars.count", typ: typ(spec.TypeInt)}, nil
 	case spec.TypeAny:
 		return value{swift: target.swift + ".size", typ: typ(spec.TypeInt)}, nil
 	}
