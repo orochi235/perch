@@ -161,6 +161,8 @@ func TestLowerLiterals(t *testing.T) {
 		{"1.5", "1.5"},
 		{"true", "true"},
 		{`"x"`, `"x"`},
+		// swiftc refuses a raw control character in its source.
+		{`"\u001b[0m\x7f\t"`, `"\u{1B}[0m\u{7F}\t"`},
 	}
 	for _, c := range cases {
 		got, err := e.LowerExpr(c.cel)
