@@ -78,10 +78,15 @@ menu: [{text: Q, quit: true}]
 	}
 
 	hotkey := nameRule(t, "properties", "app", "properties", "hotkey")
-	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter"} {
+	itemKey := nameRule(t, "definitions", "menu", "items", "oneOf", "1", "properties", "key")
+	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter", "cmd+cmd+r", "shift+cmd+shift+r", "opt+shift+opt+f5", "ctrl+opt+shift+cmd+k"} {
 		agree(t, key, hotkey, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(key)+`}
 menu: [{text: Q, quit: true}]
+`)
+		agree(t, key, itemKey, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 `)
 	}
 
