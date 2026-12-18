@@ -3,7 +3,6 @@ package schema
 import (
 	"encoding/json"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,34 +50,12 @@ func TestSchemaRefusesUnknownTopLevelKeys(t *testing.T) {
 	}
 }
 
-// nameRule reads one of the schema's name constraints back out: a pattern, and
-// the enum of words a "not" excludes.
+// nameRule is the part of the schema at path, as a check on a string.
 func nameRule(t *testing.T, path ...string) func(string) bool {
 	t.Helper()
-	dotted := strings.Join(path, ".")
-	sub, ok := walk(t, decoded(t), dotted).(map[string]any)
-	if !ok {
-		t.Fatalf("%v: not a schema object", path)
-	}
-	src, ok := sub["pattern"].(string)
-	if !ok {
-		t.Fatalf("%v: no pattern", path)
-	}
-	re, err := regexp.Compile(src)
-	if err != nil {
-		t.Fatalf("%v: %v", path, err)
-	}
-	denied := map[string]bool{}
-	if not, ok := sub["not"].(map[string]any); ok {
-		list, ok := not["enum"].([]any)
-		if !ok {
-			t.Fatalf("%v: a not without an enum", path)
-		}
-		for _, v := range list {
-			denied[v.(string)] = true
-		}
-	}
-	return func(v string) bool { return re.MatchString(v) && !denied[v] }
+	doc := decoded(t)
+	sub := walk(t, doc, strings.Join(path, "."))
+	return func(v string) bool { return takes(t, doc, sub, v) }
 }
 
 // The schema exists so an editor refuses what perch would. Names are where the
@@ -101,15 +78,43 @@ menu: [{text: Q, quit: true}]
 	}
 
 	hotkey := nameRule(t, "properties", "app", "properties", "hotkey")
-	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter"} {
+	itemKey := nameRule(t, "definitions", "menu", "items", "oneOf", "1", "properties", "key")
+	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter", "cmd+cmd+r", "shift+cmd+shift+r", "opt+shift+opt+f5", "ctrl+opt+shift+cmd+k"} {
 		agree(t, key, hotkey, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(key)+`}
+menu: [{text: Q, quit: true}]
+`)
+		agree(t, key, itemKey, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
+`)
+	}
+
+	windowURL := nameRule(t, "properties", "window", "properties", "url")
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "http://", "http:///x", ""} {
+		agree(t, u, windowURL, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: `+strconv.Quote(u)+`}
+menu: [{text: Q, quit: true}]
+`)
+	}
+
+	appIcon := nameRule(t, "properties", "app", "properties", "icon")
+	statusIcon := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", "icon")
+	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", ""} {
+		agree(t, icon, appIcon, `
+app: {name: a, id: dev.a, icon: `+strconv.Quote(icon)+`, interval: 1s}
+menu: [{text: Q, quit: true}]
+`)
+		agree(t, icon, statusIcon, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{icon: `+strconv.Quote(icon)+`}]
 menu: [{text: Q, quit: true}]
 `)
 	}
 
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
-	for _, name := range []string{"fleet", "my_fleet", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
+	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {`+strconv.Quote(name)+`: {run: [x]}}
@@ -118,7 +123,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	useName := nameRule(t, "properties", "use", "propertyNames")
-	for _, name := range []string{"daemon", "my-daemon", "it", "self", "package", "init", "Type", "Protocol"} {
+	for _, name := range []string{"daemon", "my-daemon", "_", "it", "self", "package", "init", "Type", "Protocol"} {
 		agree(t, name, useName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 use: {`+strconv.Quote(name)+`: {service: {label: dev.a.x}}}
@@ -127,7 +132,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	stateName := nameRule(t, "properties", "state", "items", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_"} {
 		agree(t, name, stateName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 state: [{`+strconv.Quote(name)+`: null}]
@@ -136,12 +141,50 @@ menu: [{text: Q, quit: true}]
 	}
 
 	fieldName := nameRule(t, "definitions", "shape", "oneOf", "2", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count", "_"} {
 		agree(t, name, fieldName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {w: {run: [x], json: true, shape: {`+strconv.Quote(name)+`: string}}}
 menu: [{text: Q, quit: true}]
 `)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
+		`{text: a, icon: {symbol: folder, fg: plaid}}`,
+		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
+		`{text: a, badges: [{text: b, plain: true, fg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: false, bg: teal}]}`,
+		`{text: a, badges: [{text: ""}]}`,
+		`{text: a, badges: [{text: "", symbol: bolt}]}`,
+		`{text: a, badges: [{symbol: ""}]}`,
+		`{text: a, badges: ""}`,
+		`{text: a, badges: "{{it.badges}}"}`,
+		`{text: a, header: true}`,
+		`{text: a, header: true, run: [x]}`,
+		`{text: a, header: "true", open: "http://x"}`,
+		`{text: a, header: true, post: {url: "http://x"}}`,
+		`{text: a, header: true, quit: true}`,
+		`{text: a, header: true, agent: worker.stop}`,
+		`{text: a, header: true, swift: Dash.show}`,
+		`{text: a, header: true, window: open}`,
+		`{text: a, header: true, menu: [{text: b}]}`,
+		`{text: a, header: false, run: [x]}`,
+		`{text: a, header: worker.ok, run: [x]}`,
+		`{text: a, header: worker.ok, menu: [{text: b}]}`,
+		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
+		`{header: worker.ok, toggle: worker.enabled}`,
+		`{toggle: "!worker.enabled"}`,
+		`{toggle: "! worker.enabled"}`,
+		`{toggle: " worker.enabled "}`,
+		`{toggle: "worker .enabled"}`,
+		`{toggle: "!!worker.enabled"}`,
+	} {
+		agreeOnItem(t, item)
 	}
 }
 
@@ -177,19 +220,70 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 			"${label}": true, "dev.x.${name}": true, "dev.example.worker": true, "dev example": false,
 		},
 		"properties.watch.additionalProperties.properties.json": {"${decode}": true, "yes": false},
-		"definitions.tint": {"${color}": true, "teal": true, "plaid": false},
+		"definitions.tint":      {"${color}": true, "teal": true, "plaid": false},
+		"definitions.iconColor": {"${color}": true, "teal": true, "#ff0000": true, "{{it.fg}}": true, "plaid": false},
+		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.weight": {"${emphasis}": true, "bold": true, "{{it.w}}": true, "chunky": false},
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.window": {"${verb}": true, "open": true, "shut": false},
 	} {
 		for v, want := range values {
-			if got := matchesString(t, doc, walk(t, doc, path), v); got != want {
+			if got := takes(t, doc, walk(t, doc, path), v); got != want {
 				t.Errorf("%s: %q: matches = %v, want %v", path, v, got, want)
 			}
 		}
 	}
 
 	main := decoded(t)
-	if matchesString(t, main, walk(t, main, "properties.watch.additionalProperties.properties.launchagent"), "${label}") {
+	if takes(t, main, walk(t, main, "properties.watch.additionalProperties.properties.launchagent"), "${label}") {
 		t.Error("JSON()'s launchagent takes a ${param}, which no launchd label holds")
+	}
+}
+
+// An editor drops a schema that is not valid draft-07, so a $ref that resolves
+// to nothing or a null description costs every check in the file.
+func TestSchemasAreSoundDraft07(t *testing.T) {
+	for name, doc := range map[string]map[string]any{"JSON": decoded(t), "TemplateJSON": templateDecoded(t)} {
+		var check func(v any, path string)
+		check = func(v any, path string) {
+			switch v := v.(type) {
+			case map[string]any:
+				for key, sub := range v {
+					at := path + "." + key
+					if sub == nil {
+						t.Errorf("%s%s is null", name, at)
+					}
+					if ref, ok := sub.(string); ok && key == "$ref" {
+						walk(t, doc, strings.ReplaceAll(strings.TrimPrefix(ref, "#/"), "/", "."))
+					}
+					check(sub, at)
+				}
+			case []any:
+				for i, sub := range v {
+					check(sub, path+"."+strconv.Itoa(i))
+				}
+			}
+		}
+		check(doc, "")
+	}
+}
+
+// A field one value would refuse is not refused for a ${param}, which may be
+// filled with another.
+func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
+	doc := templateDecoded(t)
+	for src, want := range map[string]bool{
+		`[{text: a, badges: [{text: b, plain: true, bg: "${bg}"}]}]`:    true,
+		`[{text: a, badges: [{text: b, plain: "${plain}", bg: teal}]}]`: true,
+		`[{text: a, badges: [{text: b, plain: true, bg: teal}]}]`:       false,
+		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
+		`[{text: a, header: true, run: [x]}]`:                           false,
+	} {
+		var items any
+		if err := yaml.Unmarshal([]byte(src), &items); err != nil {
+			t.Fatal(err)
+		}
+		if got := takes(t, doc, walk(t, doc, "definitions.templateMenu"), items); got != want {
+			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
+		}
 	}
 }
 
@@ -213,55 +307,26 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 		t.Fatal("service.yaml: watch.agent.launchagent is empty")
 	}
 	tmpl := templateDecoded(t)
-	if !matchesString(t, tmpl, walk(t, tmpl, "properties.watch.additionalProperties.properties.launchagent"), label) {
+	if !takes(t, tmpl, walk(t, tmpl, "properties.watch.additionalProperties.properties.launchagent"), label) {
 		t.Errorf("the template schema refuses service.yaml's launchagent %q", label)
 	}
 }
 
-// matchesString reports whether schema s takes the string v, for the keywords
-// a string can meet in perch's schemas.
-func matchesString(t *testing.T, doc map[string]any, s any, v string) bool {
+// agreeOnItem checks one menu item, written as YAML, in an otherwise good file.
+func agreeOnItem(t *testing.T, item string) {
 	t.Helper()
-	m, ok := s.(map[string]any)
-	if !ok {
-		t.Fatalf("schema %v is not an object", s)
+	src := `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {worker: {launchagent: dev.a.worker}}
+window: {url: "http://localhost:4747"}
+menu: [` + item + `]
+`
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
+		t.Fatalf("%s: %v", item, err)
 	}
-	if ref, ok := m["$ref"].(string); ok {
-		return matchesString(t, doc, walk(t, doc, strings.ReplaceAll(strings.TrimPrefix(ref, "#/"), "/", ".")), v)
-	}
-	if branches, ok := m["anyOf"].([]any); ok {
-		return slices.ContainsFunc(branches, func(b any) bool { return matchesString(t, doc, b, v) })
-	}
-	if branches, ok := m["oneOf"].([]any); ok {
-		n := 0
-		for _, b := range branches {
-			if matchesString(t, doc, b, v) {
-				n++
-			}
-		}
-		return n == 1
-	}
-	switch ty := m["type"].(type) {
-	case string:
-		if ty != "string" {
-			return false
-		}
-	case []any:
-		if !slices.Contains(ty, any("string")) {
-			return false
-		}
-	case nil:
-		if m["enum"] == nil && m["pattern"] == nil {
-			return false
-		}
-	}
-	if enum, ok := m["enum"].([]any); ok && !slices.Contains(enum, any(v)) {
-		return false
-	}
-	if p, ok := m["pattern"].(string); ok && !regexp.MustCompile(p).MatchString(v) {
-		return false
-	}
-	return true
+	schema := decoded(t)
+	agree(t, item, func(string) bool { return takes(t, schema, schema, doc) }, src)
 }
 
 func agree(t *testing.T, value string, allowed func(string) bool, doc string) {

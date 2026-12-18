@@ -26,12 +26,12 @@ const body = `{
       "properties": {
         "name": {"type": "string", "pattern": "^[^./\\\\][^/\\\\]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
-        "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons.", "oneOf": [{"type": "string"}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
+        "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "minLength": 1, "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
         "tint": {"$ref": "#/definitions/tint"},
-        "interval": {"type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$", "description": "Poll interval, e.g. 5s or 1m30s."},
+        "interval": {"$ref": "#/definitions/duration", "description": "Poll interval, e.g. 5s or 1m30s."},
         "sign": {"type": "string", "description": "Keychain code signing identity for the .app. Omit to sign ad-hoc."},
         "gutter": {"type": "boolean", "description": "false drops the menu's checkmark column, so its rows sit left. A toggle: item then has nowhere to draw and is refused."},
-        "hotkey": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20."},
+        "hotkey": {"$ref": "#/definitions/shortcut", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20."},
         "quit": {
           "type": "array",
           "description": "What quitting asks first. First matching rule wins; the last takes no when:.",
@@ -68,7 +68,7 @@ const body = `{
     "watch": {
       "type": "object",
       "description": "Named sources, polled concurrently every interval.",
-      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}},
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}},
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -84,7 +84,7 @@ const body = `{
           "exists": {"type": "string", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
-          "timeout": {"type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
+          "timeout": {"$ref": "#/definitions/duration", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
           "json": {"type": "boolean", "description": "Decode the output into .data."},
           "shape": {"$ref": "#/definitions/shape"}
         }
@@ -98,13 +98,13 @@ const body = `{
         "minProperties": 1,
         "maxProperties": 1,
         "additionalProperties": {"type": ["string", "null"], "description": "CEL condition reaching this state; omit on the last one."},
-        "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
+        "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
       }
     },
     "use": {
       "type": "object",
       "description": "Named uses of templates. Each takes exactly one template, and its arguments.",
-      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}},
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}},
       "additionalProperties": {
         "type": "object",
         "minProperties": 1,
@@ -122,7 +122,7 @@ const body = `{
             "additionalProperties": false,
             "properties": {
               "when": {"type": "string", "description": "CEL condition; omit to always match."},
-              "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons.", "oneOf": [{"type": "string"}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
+              "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
               "tint": {"$ref": "#/definitions/tint", "description": "Replaces app.tint while this rule holds."},
               "dim": {"type": "boolean"},
               "badge": {"type": "string", "description": "CEL expression shown beside the icon."}
@@ -139,7 +139,7 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"type": "string", "description": "The page the window loads."},
+        "url": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?[^/?#@\\s]", "description": "The page the window loads: a URL with a scheme and a host, e.g. http://localhost:4747."},
         "title": {"type": "string", "description": "Window title; defaults to app.name."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
@@ -158,11 +158,14 @@ const body = `{
     "menu": {"$ref": "#/definitions/menu"}
   },
   "definitions": {
+    "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
+    "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
+    "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
-      "description": "#rrggbb or a macOS system color; {{ }} holes are CEL, and one that resolves to nothing is left out.",
+      "description": "#rrggbb or a macOS system color; {{ }} holes are CEL. An empty color, or one that resolves to nothing, is left out.",
       "oneOf": [
-        {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
-        {"$ref": "#/definitions/tintColor/oneOf/1"},
+        {"type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$"},
+        {"$ref": "#/definitions/systemColor"},
         {"type": "string", "pattern": "\\{\\{.*\\}\\}"}
       ]
     },
@@ -170,7 +173,7 @@ const body = `{
       "description": "#rrggbb, #rrggbbaa, or a macOS system color, which shifts between a light and a dark menu bar.",
       "oneOf": [
         {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
-        {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]}
+        {"$ref": "#/definitions/systemColor"}
       ]
     },
     "tint": {
@@ -198,7 +201,7 @@ const body = `{
       "oneOf": [
         {"type": "string", "enum": ["string", "int", "double", "bool", "any"]},
         {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/definitions/shape"}},
-        {"type": "object", "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["self", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}, "additionalProperties": {"$ref": "#/definitions/shape"}}
+        {"type": "object", "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "self", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}, "additionalProperties": {"$ref": "#/definitions/shape"}}
       ]
     },
     "menu": {
@@ -208,20 +211,32 @@ const body = `{
           {"type": "string", "enum": ["separator", "outlet"]},
           {
             "type": "object",
+            "not": {"anyOf": [
+              {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
+              {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
+              {"required": ["header", "run"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}, "open": {"minLength": 1}}},
+              {"required": ["header", "post"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "quit"], "properties": {"header": {"enum": [true, "true"]}, "quit": {"enum": [true]}}},
+              {"required": ["header", "agent"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "swift"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "window"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "menu"], "properties": {"header": {"enum": [true, "true"]}, "menu": {"minItems": 1}}}
+            ]},
             "additionalProperties": false,
             "properties": {
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
-              "toggle": {"type": "string", "pattern": "^!?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled$", "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
+              "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
               "field": {"type": "string", "description": "A search field; this is its placeholder. Enter fires the item's run, open, post or swift with the typed text bound as query. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|\\{\\{[^}]*\\}\\})+$"}}}]},
-              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"]}, {"required": ["symbol"]}], "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"enum": ["start", "end"], "description": "Which side of the label. Default end."}, "plain": {"type": "boolean", "description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. Takes no bg."}}}}]},
+              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"enum": ["start", "end"], "description": "Which side of the label. Default end."}, "plain": {"type": "boolean", "description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. Takes no bg."}}}}]},
               "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
               "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "\\{\\{.*\\}\\}"}]},
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
               "enabled": {"type": ["string", "boolean"], "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
-              "key": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item."},
-              "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). A header takes no action, submenu or key."},
+              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item."},
+              "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
               "when": {"type": "string", "description": "CEL condition deciding whether the item appears."},
@@ -348,7 +363,11 @@ func acceptParams(s any) any {
 	if !refusesHole(m) {
 		return m
 	}
-	return map[string]any{"description": m["description"], "anyOf": []any{m, map[string]any{"$ref": "#/definitions/param"}}}
+	widened := map[string]any{"anyOf": []any{m, map[string]any{"$ref": "#/definitions/param"}}}
+	if d, ok := m["description"]; ok {
+		widened["description"] = d
+	}
+	return widened
 }
 
 // acceptParamsWithin widens what s holds but not s itself. A oneOf's branches
@@ -374,6 +393,22 @@ func acceptParamsWithin(s map[string]any) {
 			}
 		}
 	}
+	if not, ok := s["not"].(map[string]any); ok {
+		spareParams(not)
+	}
+}
+
+// spareParams keeps s, what a not refuses, from matching a property that holds
+// a ${param}: plain: true refuses a bg:, but ${bg} may be filled with nothing.
+func spareParams(s map[string]any) {
+	props, _ := s["properties"].(map[string]any)
+	for name, sub := range props {
+		props[name] = map[string]any{"allOf": []any{sub, map[string]any{"not": map[string]any{"$ref": "#/definitions/param"}}}}
+	}
+	branches, _ := s["anyOf"].([]any)
+	for _, b := range branches {
+		spareParams(b.(map[string]any))
+	}
 }
 
 // refusesHole reports whether a scalar schema refuses a string like "${x}".
@@ -384,7 +419,8 @@ func refusesHole(s map[string]any) bool {
 	if _, ok := s["pattern"]; ok {
 		return true
 	}
-	if branches, ok := s["oneOf"].([]any); ok {
+	for _, key := range []string{"oneOf", "anyOf"} {
+		branches, _ := s[key].([]any)
 		for _, b := range branches {
 			if m, ok := b.(map[string]any); ok && refusesHole(m) {
 				return true

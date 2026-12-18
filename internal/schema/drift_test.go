@@ -183,25 +183,19 @@ func TestSchemaClosesEveryMappingTheParserCloses(t *testing.T) {
 }
 
 // app.interval and a watch's timeout are Go durations, which the schema
-// restates as a pattern. The pattern can only check the spelling: perch
-// additionally requires the duration to be positive, which no pattern of this
-// shape can express.
-func TestSchemaDurationPatternsMatchWhatGoParsesAsADuration(t *testing.T) {
+// restates as patterns: one for the spelling, one for perch's rule that it is
+// positive.
+func TestSchemaTakesThePositiveDurationsGoParses(t *testing.T) {
 	for name, path := range map[string][]string{
 		"app.interval":  {"properties", "app", "properties", "interval"},
 		"watch.timeout": {"properties", "watch", "additionalProperties", "properties", "timeout"},
 	} {
 		rule := nameRule(t, path...)
-		for _, v := range []string{"5s", "1m30s", "500ms", "1.5h", "1\u00b5s", "1us", "0s", "1ns", "2h45m", "5", "s", "5 s", "", "5sec", "1d"} {
-			_, err := time.ParseDuration(v)
-			if parses, matches := err == nil, rule(v); parses != matches {
-				t.Errorf("%s %q: Go parses it = %v, the schema takes it = %v", name, v, parses, matches)
+		for _, v := range []string{"5s", "1m30s", "500ms", "1.5h", "1\u00b5s", "1us", "0s", "0.0s", "0h0m", "-1s", ".5s", "5.s", "1h.5m", "+5s", "1\u03bcs", ".s", "1.2.3s", "1ns", "2h45m", "5", "s", "5 s", "", "5sec", "1d"} {
+			d, err := time.ParseDuration(v)
+			if want, got := err == nil && d > 0, rule(v); want != got {
+				t.Errorf("%s %q: perch takes it = %v, the schema takes it = %v", name, v, want, got)
 			}
-		}
-		// Negative durations spell correctly and are still refused, so the
-		// pattern is deliberately narrower than time.ParseDuration here.
-		if rule("-1s") {
-			t.Errorf("%s: the schema takes a negative duration", name)
 		}
 	}
 }
@@ -324,7 +318,7 @@ func TestTemplateOutletMapKeysArePlainNames(t *testing.T) {
 }
 
 func TestSchemaOffersTheSystemColorsTheParserAccepts(t *testing.T) {
-	enum, _ := walk(t, decoded(t), "definitions.tintColor.oneOf.1.enum").([]any)
+	enum, _ := walk(t, decoded(t), "definitions.systemColor.enum").([]any)
 	var got []string
 	for _, v := range enum {
 		got = append(got, v.(string))
