@@ -4,3 +4,4 @@
 {"area":"site","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D10","ruling":"fixed","why":"A block's line is now counted from the start of docs/schema.md.","in":"b58b260","date":"2026-12-18T22:29:24.623Z"}
 {"area":"spec.look","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D3","ruling":"fixed","why":"Asset, color, and weight checks now share the CEL-aware hole reader (node.HoleEnd) with lowering, and it reads across lines.","in":"f4d15e1","date":"2026-12-18T22:29:24.984Z"}
 {"area":"site","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D9","ruling":"filed","why":"Same defect as preview D6, which carries the ruling.","in":"scour preview D6","date":"2026-12-18T22:29:25.324Z"}
+{"area":"site.figure","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D6","ruling":"filed","why":"Same defect as preview D4, which carries the ruling.","in":"scour preview D4","date":"2026-12-18T22:29:25.654Z"}
