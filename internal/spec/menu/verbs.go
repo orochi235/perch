@@ -10,7 +10,8 @@ var verbLabel = map[AgentVerb]string{
 }
 
 // verbGuard is when a verb can work, written against the watch the item acts
-// on. start is bootstrap, which fails on a label launchd already holds.
+// on. start is bootstrap, which fails on a label launchd already holds. enable
+// and disable set a flag launchd keeps by label, so they need no plist.
 func verbGuard(target string, v AgentVerb) string {
 	switch v {
 	case AgentStart:
@@ -18,9 +19,9 @@ func verbGuard(target string, v AgentVerb) string {
 	case AgentStop:
 		return target + ".loaded"
 	case AgentEnable:
-		return target + ".installed && !" + target + ".enabled"
+		return "!" + target + ".enabled"
 	case AgentDisable:
-		return target + ".installed && " + target + ".enabled"
+		return target + ".enabled"
 	}
 	return target + ".installed"
 }
