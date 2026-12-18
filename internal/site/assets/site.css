@@ -326,6 +326,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   border-radius: 0 6px 6px 6px;
   box-shadow: var(--shadow);
   font-size: 13px;
+  font-weight: 400; /* a submenu sits inside its row, whose weight is the label's alone */
 }
 
 .menu-tinted .menu { background: linear-gradient(var(--tint), var(--tint)), var(--menu-bg); }
