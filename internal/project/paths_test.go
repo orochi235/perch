@@ -148,6 +148,21 @@ func TestSwiftSourcesSaysToBuildFirst(t *testing.T) {
 	}
 }
 
+// The generated files compile without the hand-written ones, so Sources/ going
+// missing from under the build has to be said: the app would run without them.
+func TestSwiftSourcesReportsASourcesDirectoryItCannotRead(t *testing.T) {
+	p := scratch(t)
+	if err := p.WriteGenerated([]backend.File{{Name: "main.swift", Body: []byte("//")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("moved", p.SourcesDir()); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.SwiftSources(); err == nil {
+		t.Errorf("SwiftSources = %v, want the broken Sources link reported", got)
+	}
+}
+
 // WriteGenerated removes the directory before writing it, so a failure there
 // has to surface rather than leave a half-written build behind.
 func TestWriteGeneratedReportsAnUnusableDirectory(t *testing.T) {
