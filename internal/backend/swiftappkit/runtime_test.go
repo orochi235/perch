@@ -91,6 +91,9 @@ for v in vals {
 }
 print("contains=\(JSONValue.parse("[1,2]").contains(JSONValue(2)))|\(JSONValue.parse("[1,2]").contains(JSONValue(3)))|\(JSONValue.parse("{}").contains(JSONValue(1)))")
 
+let held = JSONValue.parse("[{\"id\":\"a\"},[1],\"a\"]")
+print("contains whole=\(held.contains(held[0]))|\(held.contains(held[1]))|\(held.contains(held[2]))")
+
 // An action item carries its own closure; a menu built from one that never
 // fires opens and does nothing.
 var fired = 0
@@ -173,6 +176,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"{} bool=false int=0 double=0.0 string= size=0 array=0",
 		`{"a":1} bool=true int=0 double=0.0 string= size=1 array=0`,
 		"contains=true|false|false",
+		"contains whole=false|false|true",
 		"item title=Go fired=1",
 		"run repolled=true",
 		"done run=true fail=false open=false badurl=false alerts=3",

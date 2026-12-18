@@ -186,7 +186,14 @@ extension JSONValue {
         }
     }
 
-    func contains(_ needle: JSONValue) -> Bool { asArray.contains(needle) }
+    /// in looks for a single value, so an object or a list is never found, even
+    /// where the list holds its equal.
+    func contains(_ needle: JSONValue) -> Bool {
+        switch needle {
+        case .array, .object: return false
+        default: return asArray.contains(needle)
+        }
+    }
 }
 
 // MARK: - Boxes
