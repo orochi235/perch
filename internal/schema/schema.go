@@ -40,7 +40,7 @@ const body = `{
             "required": ["confirm"],
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "description": "CEL condition; omit on the last rule."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit on the last rule."},
               "confirm": {"type": "string", "description": "The question."},
               "detail": {"type": "string", "description": "The smaller text under it."},
               "buttons": {
@@ -52,9 +52,9 @@ const body = `{
                   "additionalProperties": false,
                   "properties": {
                     "text": {"type": "string"},
-                    "run": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                    "run": {"$ref": "#/definitions/argv"},
                     "open": {"type": "string"},
-                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"type": "string"}, "body": {}}},
+                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
                     "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
                   }
@@ -79,8 +79,8 @@ const body = `{
           {"required": ["launchagent"]}
         ],
         "properties": {
-          "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
-          "http": {"type": "string", "description": "URL; .ok is a 2xx."},
+          "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
+          "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
           "exists": {"type": "string", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
@@ -97,7 +97,7 @@ const body = `{
         "type": "object",
         "minProperties": 1,
         "maxProperties": 1,
-        "additionalProperties": {"type": ["string", "null"], "description": "CEL condition reaching this state; omit on the last one."},
+        "additionalProperties": {"type": ["string", "null"], "minLength": 1, "description": "CEL condition reaching this state; omit on the last one."},
         "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
       }
     },
@@ -121,7 +121,7 @@ const body = `{
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "description": "CEL condition; omit to always match."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
               "tint": {"$ref": "#/definitions/tint", "description": "Replaces app.tint while this rule holds."},
               "dim": {"type": "boolean"},
@@ -139,7 +139,7 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?[^/?#@\\s]", "description": "The page the window loads: a URL with a scheme and a host, e.g. http://localhost:4747."},
+        "url": {"$ref": "#/definitions/httpURL", "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747."},
         "title": {"type": "string", "description": "Window title; defaults to app.name."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
@@ -159,6 +159,9 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "minLength": 1}], "additionalItems": {"type": "string"}, "description": "argv, never a shell."},
+    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?[^/?#@:\\s]", "description": "An http or https URL with a host."},
+    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
@@ -239,16 +242,16 @@ const body = `{
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
-              "when": {"type": "string", "description": "CEL condition deciding whether the item appears."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
-              "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
+              "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
               "open": {"type": "string", "description": "URL or path."},
               "post": {
                 "type": "object",
                 "required": ["url"],
                 "additionalProperties": false,
-                "properties": {"url": {"type": "string"}, "body": {}}
+                "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},

@@ -74,11 +74,8 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 	case n == nil || n.Kind == 0:
 		return Icon{}, nil
 	case n.Kind == yaml.ScalarNode:
-		var s string
-		if err := n.Decode(&s); err != nil {
-			return Icon{}, fmt.Errorf("%s: %w", path, err)
-		}
-		return Icon{Symbol: s}, nil
+		s, err := node.String(n, path)
+		return Icon{Symbol: s}, err
 	case n.Kind == yaml.MappingNode:
 		var raw rawIcon
 		if err := node.Strict(n, &raw, path); err != nil {

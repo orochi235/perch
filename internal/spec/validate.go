@@ -118,12 +118,13 @@ func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) er
 func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	switch a.Kind {
 	case ActionRun:
-		if len(a.Run) == 0 {
-			return fmt.Errorf("%s.run: empty; run takes the argv of a command", path)
-		}
+		return node.CheckArgv(path+".run", a.Run)
 	case ActionPost:
 		if a.PostURL == "" {
 			return fmt.Errorf("%s.post: needs a url", path)
+		}
+		if err := checkPostURL(path+".post.url", a.PostURL); err != nil {
+			return err
 		}
 	case ActionAgent:
 		if _, err := s.AgentWatch(scope, a.Agent); err != nil {
@@ -133,6 +134,19 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 		if s.Window == nil {
 			return fmt.Errorf("%s.window: this file declares no window: block, so there is nothing to %s", path, a.Window)
 		}
+	}
+	return nil
+}
+
+// checkPostURL checks what is written of a post: target. A {{ }} hole ahead of
+// the scheme can supply it, so such a target is known only once the app polls.
+func checkPostURL(path, target string) error {
+	if hole := look.Hole.FindStringIndex(target); hole != nil && !strings.ContainsAny(target[:hole[0]], ":/?#") {
+		return nil
+	}
+	// A digit can stand for a hole in a host, a port or a path.
+	if node.CheckHTTPURL(path, look.Hole.ReplaceAllString(target, "1")) != nil {
+		return node.CheckHTTPURL(path, target)
 	}
 	return nil
 }

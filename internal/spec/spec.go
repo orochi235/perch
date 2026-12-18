@@ -55,12 +55,12 @@ type rawSpec struct {
 }
 
 type rawApp struct {
-	Name     string    `yaml:"name"`
-	ID       string    `yaml:"id"`
+	Name     yaml.Node `yaml:"name"`
+	ID       yaml.Node `yaml:"id"`
 	Icon     yaml.Node `yaml:"icon"`
 	Tint     yaml.Node `yaml:"tint"`
 	Interval string    `yaml:"interval"`
-	Sign     string    `yaml:"sign"`
+	Sign     yaml.Node `yaml:"sign"`
 	Quit     yaml.Node `yaml:"quit"`
 	Hotkey   string    `yaml:"hotkey"`
 	Gutter   *bool     `yaml:"gutter"`
@@ -76,33 +76,41 @@ func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("")) }
 func ParseIdentity(src []byte) (*Spec, error) {
 	var raw struct {
 		App struct {
-			Name string `yaml:"name"`
-			ID   string `yaml:"id"`
+			Name yaml.Node `yaml:"name"`
+			ID   yaml.Node `yaml:"id"`
 		} `yaml:"app"`
 	}
 	if err := yaml.Unmarshal(src, &raw); err != nil {
 		return nil, err
 	}
-	s := &Spec{App: App{Name: raw.App.Name, ID: raw.App.ID}}
+	name, id, err := parseIdentity(&raw.App.Name, &raw.App.ID)
+	if err != nil {
+		return nil, err
+	}
+	s := &Spec{App: App{Name: name, ID: id}}
 	if err := s.validateIdentity(); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
+func parseIdentity(name, id *yaml.Node) (appName, appID string, err error) {
+	if appName, err = node.String(name, "app.name"); err != nil {
+		return "", "", err
+	}
+	appID, err = node.String(id, "app.id")
+	return appName, appID, err
+}
+
 // ParseWith reads a menubar.yaml document into a Spec, finding the templates its
 // use: block names in ts.
 func ParseWith(src []byte, ts template.Source) (*Spec, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
-		return nil, err
-	}
-	if len(doc.Content) == 0 {
-		return nil, fmt.Errorf("empty document")
-	}
-	root, err := node.ResolveAliases(doc.Content[0])
+	root, err := node.Document(src)
 	if err != nil {
 		return nil, err
+	}
+	if root == nil {
+		return nil, fmt.Errorf("empty document")
 	}
 	var raw rawSpec
 	// No path: project.Load has already named the file.
@@ -121,12 +129,20 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
+	name, id, err := parseIdentity(&raw.App.Name, &raw.App.ID)
+	if err != nil {
+		return nil, err
+	}
+	sign, err := node.String(&raw.App.Sign, "app.sign")
+	if err != nil {
+		return nil, err
+	}
 	s := &Spec{App: App{
-		Name: raw.App.Name,
-		ID:   raw.App.ID,
+		Name: name,
+		ID:   id,
 		Icon: appIcon,
 		Tint: appTint,
-		Sign: raw.App.Sign,
+		Sign: sign,
 	}}
 	if raw.App.Interval != "" {
 		d, err := time.ParseDuration(raw.App.Interval)

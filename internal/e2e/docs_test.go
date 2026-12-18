@@ -112,7 +112,8 @@ func TestDocumentedExamplesBuild(t *testing.T) {
 }
 
 // templateStub is a menubar.yaml using the template once, passing a placeholder
-// that is also a valid launchd label for every parameter it requires.
+// for every parameter it requires: a URL for one named url, and otherwise a
+// name that is also a valid launchd label.
 func templateStub(t *testing.T, b block) string {
 	t.Helper()
 	var tmpl struct {
@@ -124,7 +125,11 @@ func templateStub(t *testing.T, b block) string {
 	var args []string
 	for i := 0; i+1 < len(tmpl.Params.Content); i += 2 {
 		if v := tmpl.Params.Content[i+1]; v.Tag == "!!null" {
-			args = append(args, tmpl.Params.Content[i].Value+": dev.example.x")
+			name, value := tmpl.Params.Content[i].Value, "dev.example.x"
+			if name == "url" {
+				value = `"http://localhost:4747"`
+			}
+			args = append(args, name+": "+value)
 		}
 	}
 	return "app: {name: x, id: dev.example.x, icon: circle, interval: 5s}\n" +

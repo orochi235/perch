@@ -2,7 +2,6 @@ package spec
 
 import (
 	"fmt"
-	"net/url"
 
 	"gopkg.in/yaml.v3"
 
@@ -35,10 +34,10 @@ const (
 )
 
 type rawWindow struct {
-	URL   string   `yaml:"url"`
-	Title string   `yaml:"title"`
-	Size  []int    `yaml:"size"`
-	Zoom  *rawZoom `yaml:"zoom"`
+	URL   yaml.Node `yaml:"url"`
+	Title yaml.Node `yaml:"title"`
+	Size  yaml.Node `yaml:"size"`
+	Zoom  *rawZoom  `yaml:"zoom"`
 }
 
 type rawZoom struct {
@@ -57,21 +56,21 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err := node.Strict(n, &raw, "window"); err != nil {
 		return nil, err
 	}
-	w := &Window{
-		URL:    raw.URL,
-		Title:  raw.Title,
-		Width:  defaultWindowWidth,
-		Height: defaultWindowHeight,
+	width, height, err := parseWindowSize(&raw.Size)
+	if err != nil {
+		return nil, err
 	}
+	url, err := node.String(&raw.URL, "window.url")
+	if err != nil {
+		return nil, err
+	}
+	title, err := node.String(&raw.Title, "window.title")
+	if err != nil {
+		return nil, err
+	}
+	w := &Window{URL: url, Title: title, Width: width, Height: height}
 	if w.Title == "" {
 		w.Title = appName
-	}
-	switch len(raw.Size) {
-	case 0:
-	case 2:
-		w.Width, w.Height = raw.Size[0], raw.Size[1]
-	default:
-		return nil, fmt.Errorf("window.size: want [width, height], got %d value(s)", len(raw.Size))
 	}
 	if raw.Zoom != nil {
 		w.Zoom = &Zoom{Min: raw.Zoom.Min, Max: raw.Zoom.Max, Step: raw.Zoom.Step}
@@ -79,13 +78,34 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	return w, nil
 }
 
+// parseWindowSize reads [width, height], or the default when size: is left out.
+func parseWindowSize(n *yaml.Node) (width, height int, err error) {
+	if n.Kind == 0 {
+		return defaultWindowWidth, defaultWindowHeight, nil
+	}
+	if n.Kind != yaml.SequenceNode {
+		return 0, 0, fmt.Errorf("window.size: want [width, height]")
+	}
+	if len(n.Content) != 2 {
+		return 0, 0, fmt.Errorf("window.size: want [width, height], got %d value(s)", len(n.Content))
+	}
+	var size [2]int
+	for i, c := range n.Content {
+		// yaml.v3 drops a float's fraction on the way into an int.
+		var exact float64
+		if c.Decode(&size[i]) != nil || c.Decode(&exact) != nil || float64(size[i]) != exact {
+			return 0, 0, fmt.Errorf("window.size[%d]: want a whole number of points, got %q", i, c.Value)
+		}
+	}
+	return size[0], size[1], nil
+}
+
 func (w *Window) validate() error {
 	if w.URL == "" {
 		return fmt.Errorf("window.url: required (the page the window loads)")
 	}
-	u, err := url.Parse(w.URL)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return fmt.Errorf("window.url: %q is not a URL with a scheme and a host", w.URL)
+	if err := node.CheckHTTPURL("window.url", w.URL); err != nil {
+		return err
 	}
 	if w.Width <= 0 || w.Height <= 0 {
 		return fmt.Errorf("window.size: both values must be positive, got %dx%d", w.Width, w.Height)

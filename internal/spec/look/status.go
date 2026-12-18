@@ -32,7 +32,7 @@ func (r StatusRule) Path() string { return r.path }
 func (r StatusRule) Outlet() (name string, ok bool) { return r.outlet, r.isOutlet }
 
 type rawStatusRule struct {
-	When  string    `yaml:"when"`
+	When  yaml.Node `yaml:"when"`
 	Icon  yaml.Node `yaml:"icon"`
 	Tint  yaml.Node `yaml:"tint"`
 	Dim   bool      `yaml:"dim"`
@@ -59,6 +59,10 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err := node.Strict(c, &raw, at); err != nil {
 			return nil, err
 		}
+		when, err := node.Condition(&raw.When, at+".when")
+		if err != nil {
+			return nil, err
+		}
 		icon, err := ParseIcon(&raw.Icon, at+".icon", HolesRefused)
 		if err != nil {
 			return nil, err
@@ -67,7 +71,7 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, StatusRule{When: raw.When, Icon: icon, Tint: tint, Dim: raw.Dim, Badge: raw.Badge, path: at})
+		out = append(out, StatusRule{When: when, Icon: icon, Tint: tint, Dim: raw.Dim, Badge: raw.Badge, path: at})
 	}
 	return out, nil
 }

@@ -46,8 +46,15 @@ func (w Watch) Validate() error {
 	if err := node.CheckBound(path, w.Name, "watch"); err != nil {
 		return err
 	}
-	if w.Kind == WatchRun && len(w.Run) == 0 {
-		return fmt.Errorf("%s.run: empty; run takes the argv of a command", path)
+	if w.Kind == WatchRun {
+		if err := node.CheckArgv(path+".run", w.Run); err != nil {
+			return err
+		}
+	}
+	if w.Kind == WatchHTTP {
+		if err := node.CheckHTTPURL(path+".http", w.HTTP); err != nil {
+			return err
+		}
 	}
 	if w.Kind == WatchExists && w.JSON {
 		return fmt.Errorf("%s: json has no meaning on an exists watch, which only binds .ok", path)
