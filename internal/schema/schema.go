@@ -211,6 +211,18 @@ const body = `{
           {"type": "string", "enum": ["separator", "outlet"]},
           {
             "type": "object",
+            "not": {"anyOf": [
+              {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
+              {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
+              {"required": ["header", "run"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}, "open": {"minLength": 1}}},
+              {"required": ["header", "post"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "quit"], "properties": {"header": {"enum": [true, "true"]}, "quit": {"enum": [true]}}},
+              {"required": ["header", "agent"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "swift"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "window"], "properties": {"header": {"enum": [true, "true"]}}},
+              {"required": ["header", "menu"], "properties": {"header": {"enum": [true, "true"]}, "menu": {"minItems": 1}}}
+            ]},
             "additionalProperties": false,
             "properties": {
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
@@ -224,7 +236,7 @@ const body = `{
               "enabled": {"type": ["string", "boolean"], "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
               "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item."},
-              "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). A header takes no action, submenu or key."},
+              "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
               "when": {"type": "string", "description": "CEL condition deciding whether the item appears."},
