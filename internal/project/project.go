@@ -4,9 +4,14 @@
 package project
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/orochi235/perch/v2/internal/backend"
@@ -73,26 +78,68 @@ func (p *Project) AppIconPath() string {
 	return filepath.Join(p.Root, "menubar", "AppIcon.png")
 }
 
-// CheckIcons refuses a spec naming artwork that is not in dir. The app would
-// otherwise build, install and run with no status item image at all, which
-// looks like the poller failing rather than a missing file.
+// CheckIcons refuses a spec naming artwork that bundling would not copy from
+// dir, or that is not a PNG. The app would otherwise build, install and run
+// with no status item image at all, which looks like the poller failing rather
+// than a missing file.
 func CheckIcons(s *spec.Spec, dir string) error {
+	var bundled []string
+	listed := false
+	checked := map[string]bool{}
 	for path, icon := range s.Icons() {
-		if icon.Asset == "" {
+		if icon.Asset == "" || checked[icon.Asset] {
 			continue
 		}
+		checked[icon.Asset] = true
+		if !listed {
+			var err error
+			if bundled, err = files.WithExt(dir, ".png"); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			listed = true
+		}
 		file := filepath.Join(dir, icon.Asset+".png")
-		if _, err := os.Stat(file); err != nil {
+		if !slices.Contains(bundled, file) {
+			// A volume that ignores case opens logo.PNG as logo.png.
+			if _, err := os.Stat(file); err == nil {
+				return fmt.Errorf("%s: no such file: %s (one differs only in case; rename it to match)", path, file)
+			}
 			return fmt.Errorf("%s: no such file: %s", path, file)
+		}
+		if err := checkPNG(file); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		dark := filepath.Join(dir, icon.Asset+"~dark.png")
+		if !slices.Contains(bundled, dark) {
+			continue
+		}
+		if err := checkPNG(dark); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
 	return nil
 }
 
+// checkPNG decodes the whole file, so an export cut short is refused too.
+func checkPNG(file string) error {
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
+		return fmt.Errorf("%s is not a usable PNG: %w", file, err)
+	}
+	return nil
+}
+
 // WriteGenerated replaces the generated directory outright, so a file the spec
-// no longer produces cannot linger. It touches nothing else.
+// no longer produces cannot linger. It touches nothing else, and refuses a
+// menubar/ that is a link out of the project.
 func (p *Project) WriteGenerated(files []backend.File) error {
 	dir := p.GeneratedDir()
+	if err := p.checkInside(filepath.Dir(dir)); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
@@ -105,6 +152,34 @@ func (p *Project) WriteGenerated(files []backend.File) error {
 		}
 	}
 	return nil
+}
+
+// checkInside refuses a dir that links lead out of the project. One that is not
+// there yet is fine: it will be made where its path says.
+func (p *Project) checkInside(dir string) error {
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	root, err := realPath(p.Root)
+	if err != nil {
+		return err
+	}
+	real, err := realPath(dir)
+	if err != nil {
+		return err
+	}
+	if rel, err := filepath.Rel(root, real); err != nil || !filepath.IsLocal(rel) {
+		return fmt.Errorf("%s links to %s, outside the project, and a build would replace files there; link the directories inside it that you share instead, such as menubar/Sources", dir, real)
+	}
+	return nil
+}
+
+func realPath(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(abs)
 }
 
 // SwiftSources is every file the compiler needs: emitted and hand-written.

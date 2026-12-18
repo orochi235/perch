@@ -1,6 +1,9 @@
 package project
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,5 +113,89 @@ func TestLoadRefusesAMenuItemIconThatIsNotThere(t *testing.T) {
 	_, err := Load(root)
 	if err == nil || !strings.Contains(err.Error(), "menu[0].icon: no such file") {
 		t.Errorf("Load = %v, want menu[0].icon refused", err)
+	}
+}
+
+// Bundling copies what is named *.png, and the app draws only what decodes.
+// Artwork failing either leaves the status item blank.
+func TestLoadRefusesArtworkTheAppCannotDraw(t *testing.T) {
+	var art bytes.Buffer
+	if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, 36, 36))); err != nil {
+		t.Fatal(err)
+	}
+	good := art.Bytes()
+	for name, c := range map[string]struct {
+		files map[string][]byte
+		want  string
+	}{
+		"drawable":       {map[string][]byte{"logo.png": good, "logo~dark.png": good}, ""},
+		"empty":          {map[string][]byte{"logo.png": nil}, "logo.png is not a usable PNG"},
+		"cut short":      {map[string][]byte{"logo.png": good[:len(good)/2]}, "logo.png is not a usable PNG"},
+		"empty dark":     {map[string][]byte{"logo.png": good, "logo~dark.png": nil}, "logo~dark.png is not a usable PNG"},
+		"uppercase .PNG": {map[string][]byte{"logo.PNG": good}, "no such file"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &Project{Root: t.TempDir()}
+			if err := os.MkdirAll(p.IconsDir(), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for file, body := range c.files {
+				if err := os.WriteFile(filepath.Join(p.IconsDir(), file), body, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			yaml := "app: {name: onto, id: dev.onto.menubar, icon: {asset: logo}, interval: 1s}\nmenu: [{text: Quit, quit: true}]\n"
+			if err := os.WriteFile(p.SpecPath(), []byte(yaml), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(p.Root)
+			if c.want == "" {
+				if err != nil {
+					t.Errorf("Load = %v, want it accepted", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "app.icon: ") || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("Load = %v, want app.icon refused with %q", err, c.want)
+			}
+		})
+	}
+}
+
+// A menubar/ linked to another checkout's would have a build here replace the
+// Generated/ there. Sharing only Sources/ is the way to share Swift.
+func TestWriteGeneratedStaysInsideTheProject(t *testing.T) {
+	main := []backend.File{{Name: "main.swift", Body: []byte("ours")}}
+	other := scratch(t)
+	if err := other.WriteGenerated([]backend.File{{Name: "main.swift", Body: []byte("theirs")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(other.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	p := scratch(t)
+	menubar := filepath.Dir(p.GeneratedDir())
+	if err := os.Symlink(filepath.Dir(other.GeneratedDir()), menubar); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.WriteGenerated(main); err == nil || !strings.Contains(err.Error(), "outside the project") {
+		t.Errorf("WriteGenerated = %v, want the link refused", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(other.GeneratedDir(), "main.swift")); err != nil || string(b) != "theirs" {
+		t.Errorf("the other checkout's main.swift = %q, %v, want it untouched", b, err)
+	}
+
+	if err := os.Remove(menubar); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(menubar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other.SourcesDir(), p.SourcesDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.WriteGenerated(main); err != nil {
+		t.Errorf("WriteGenerated with only Sources linked = %v, want it accepted", err)
 	}
 }

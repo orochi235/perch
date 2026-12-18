@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -275,10 +278,14 @@ func TestInstallBuildsBundlesWritesThePlistAndLoadsIt(t *testing.T) {
 func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
 	h := newHarness(t, "")
 	parent := h.dir
-	for _, name := range []string{"Tools l", "Tools [local]"} {
+	for i, name := range []string{"Tools l", "Tools [local]"} {
+		var art bytes.Buffer
+		if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, i+1, 1))); err != nil {
+			t.Fatal(err)
+		}
 		h.dir = filepath.Join(parent, name)
 		h.write(project.SpecFile, strings.Replace(exampleSpec, "icon: rectangle.3.group", "icon: {asset: logo}", 1))
-		h.write("menubar/Icons/logo.png", name)
+		h.write("menubar/Icons/logo.png", art.String())
 		if got := h.run("install"); got != 0 {
 			t.Fatalf("%s: status = %d, want 0\n%s", name, got, h.stderr())
 		}
@@ -288,7 +295,7 @@ func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
 			}
 		}
 		logo := filepath.Join(h.home, "Applications", "onto.app", "Contents", "Resources", "logo.png")
-		if body, err := os.ReadFile(logo); err != nil || string(body) != name {
+		if body, err := os.ReadFile(logo); err != nil || !bytes.Equal(body, art.Bytes()) {
 			t.Errorf("%s: bundled logo = %q, %v, want the project's own", name, body, err)
 		}
 	}
