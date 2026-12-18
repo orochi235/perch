@@ -1,1 +1,3 @@
 {"area":"celswift","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D2","ruling":"fixed","why":"An untyped index that is not a whole number now selects nothing from a declared list.","in":"7106a97","date":"2026-12-18T22:29:23.818Z"}
+{"area":"cmd","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D9","ruling":"fixed","why":"CheckOwner compares the bundle's CFBundleIdentifier with app.id before install replaces it or uninstall removes it.","in":"318c986","date":"2026-12-18T22:29:24.209Z"}
+{"area":"cmd","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D10","ruling":"fixed","why":"CheckOwner compares the bundle's CFBundleIdentifier with app.id before install replaces it or uninstall removes it.","in":"318c986","date":"2026-12-18T22:29:24.209Z"}
