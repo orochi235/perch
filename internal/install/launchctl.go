@@ -16,7 +16,8 @@ type Launchctl interface {
 	Bootstrap(plist string) error
 }
 
-// Wait tunes the poll between bootout and bootstrap.
+// Wait tunes the poll between bootout and bootstrap: how many times to sleep
+// before giving up. Every sleep is followed by a check.
 type Wait struct {
 	Tries int
 	Sleep func()
@@ -34,13 +35,13 @@ func DefaultWait() Wait {
 func Reload(lc Launchctl, label, plist string, w Wait) error {
 	_ = lc.Bootout(label) // not loaded is not a failure
 
-	for i := 0; i < w.Tries; i++ {
-		if err := lc.Print(label); err != nil {
-			return lc.Bootstrap(plist)
+	for slept := 0; lc.Print(label) == nil; slept++ {
+		if slept == w.Tries {
+			return fmt.Errorf("launchd still holds %s after %d checks; not bootstrapping into the gap", label, slept+1)
 		}
 		w.Sleep()
 	}
-	return fmt.Errorf("launchd still holds %s after %d checks; not bootstrapping into the gap", label, w.Tries)
+	return lc.Bootstrap(plist)
 }
 
 // CLI runs the real launchctl against the caller's GUI domain.

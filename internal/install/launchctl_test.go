@@ -74,6 +74,15 @@ func TestReloadBootstrapsImmediatelyWhenNothingIsLoaded(t *testing.T) {
 	}
 }
 
+// Giving up leaves the app stopped, so a label released during the last sleep
+// still has to be noticed.
+func TestReloadChecksAgainAfterItsLastSleep(t *testing.T) {
+	f := &fakeLaunchctl{loaded: true, releaseAfter: 3}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); err != nil {
+		t.Errorf("Reload: %v", err)
+	}
+}
+
 func TestReloadGivesUpRatherThanBootstrappingIntoTheGap(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 100}
 	err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
