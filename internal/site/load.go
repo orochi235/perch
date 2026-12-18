@@ -15,7 +15,9 @@ type Site struct {
 	Sections []*Section
 	pages    []*Page
 	anchors  map[string]*Page // "docs/schema.md#icon-assets" -> the page holding it
+	images   []string         // repo paths of the images pages show
 	perchBin string           // built once, for the usage text the commands page quotes
+	perchDir string           // holds perchBin, until clean
 }
 
 // Load reads every page named in the nav, splitting docs/schema.md into the
@@ -36,11 +38,11 @@ func Load(root string) (*Site, error) {
 				src = string(body)
 				sources[p.Source] = src
 			}
-			body, err := s.bodyFor(p, src)
+			body, line, err := s.bodyFor(p, src)
 			if err != nil {
 				return nil, err
 			}
-			p.markdown, p.blocks = extractFences(body)
+			p.markdown, p.blocks = extractFences(body, line)
 			p.anchors = headings(p.markdown)
 			if err := checkSubs(p); err != nil {
 				return nil, err
@@ -65,51 +67,66 @@ func checkSubs(p *Page) error {
 	return nil
 }
 
-func (s *Site) bodyFor(p *Page, src string) (string, error) {
+// bodyFor is the markdown a page publishes, and the line of its source that
+// markdown starts on.
+func (s *Site) bodyFor(p *Page, src string) (string, int, error) {
 	if p.Schema == "" {
-		return src, nil
+		return src, 1, nil
 	}
-	section, ok := schemaSection(src, p.Schema)
+	section, line, ok := schemaSection(src, p.Schema)
 	if !ok {
-		return "", fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
+		return "", 0, fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
 	}
-	return section, nil
+	return section, line, nil
 }
 
 // schemaSection returns one `##` section of schema.md as its own page, with its
-// headings promoted so the page starts at a first-level heading.
-func schemaSection(src, slug string) (string, bool) {
+// headings promoted so the page starts at a first-level heading, and the
+// line of schema.md it starts on.
+func schemaSection(src, slug string) (string, int, bool) {
 	lines := strings.Split(src, "\n")
+	starts := sectionStarts(lines)
 	if slug == introSection {
-		for i, line := range lines {
-			if strings.HasPrefix(line, "## ") {
-				return strings.Join(lines[:i], "\n"), true
-			}
+		if len(starts) == 0 {
+			return src, 1, true
 		}
-		return src, true
+		return strings.Join(lines[:starts[0]], "\n"), 1, true
 	}
-	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") || anchor(strings.TrimPrefix(line, "## ")) != slug {
+	for n, start := range starts {
+		if sectionSlug(lines[start]) != slug {
 			continue
 		}
 		end := len(lines)
-		for j := i + 1; j < len(lines); j++ {
-			if strings.HasPrefix(lines[j], "## ") {
-				end = j
-				break
-			}
+		if n+1 < len(starts) {
+			end = starts[n+1]
 		}
-		return promote(lines[i:end]), true
+		return promote(lines[start:end]), start + 1, true
 	}
-	return "", false
+	return "", 0, false
 }
+
+// sectionStarts is every line that opens a `##` section. A fenced line that
+// looks like one is a comment in an example.
+func sectionStarts(lines []string) []int {
+	var out []int
+	fenced := inFence(lines)
+	for i, line := range lines {
+		if strings.HasPrefix(line, "## ") && !fenced[i] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func sectionSlug(heading string) string { return anchor(strings.TrimPrefix(heading, "## ")) }
 
 // promote lifts every heading by one level, since the section's own heading is
 // now the page's title and nothing may skip a level under it.
 func promote(lines []string) string {
 	out := make([]string, len(lines))
+	fenced := inFence(lines)
 	for i, line := range lines {
-		if strings.HasPrefix(line, "##") && !inFence(lines, i) {
+		if strings.HasPrefix(line, "##") && !fenced[i] {
 			out[i] = strings.TrimPrefix(line, "#")
 			continue
 		}
@@ -118,14 +135,21 @@ func promote(lines []string) string {
 	return strings.Join(out, "\n")
 }
 
-func inFence(lines []string, upto int) bool {
-	open := false
-	for i := 0; i < upto; i++ {
-		if strings.HasPrefix(lines[i], "```") {
-			open = !open
+// inFence marks the lines that are a fenced block, its fences included.
+func inFence(lines []string) []bool {
+	out := make([]bool, len(lines))
+	for i := 0; i < len(lines); i++ {
+		f, ok := fenceAt(lines[i])
+		if !ok {
+			continue
 		}
+		end := f.end(lines, i)
+		for ; i < len(lines) && i <= end; i++ {
+			out[i] = true
+		}
+		i--
 	}
-	return open
+	return out
 }
 
 // checkSchemaIsPublished fails the build when schema.md grows a section the nav
@@ -141,11 +165,8 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 		}
 	}
 	lines := strings.Split(src, "\n")
-	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") || inFence(lines, i) {
-			continue
-		}
-		if slug := anchor(strings.TrimPrefix(line, "## ")); !published[slug] {
+	for _, start := range sectionStarts(lines) {
+		if slug := sectionSlug(lines[start]); !published[slug] {
 			return fmt.Errorf("docs/schema.md has a section %q that no page publishes; add it to internal/site/nav.go", slug)
 		}
 	}
@@ -157,8 +178,9 @@ var headingLine = regexp.MustCompile(`(?m)^#{1,4} +(.+)$`)
 func headings(md string) []string {
 	var out []string
 	lines := strings.Split(md, "\n")
+	fenced := inFence(lines)
 	for i, line := range lines {
-		if inFence(lines, i) {
+		if fenced[i] {
 			continue
 		}
 		if m := headingLine.FindStringSubmatch(line); m != nil {

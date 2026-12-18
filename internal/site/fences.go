@@ -28,37 +28,41 @@ type stateFence struct {
 
 func (b *block) placeholder() string { return fmt.Sprintf("<!--perch-block-%d-->", b.id) }
 
+// where is the block's place in its source, for an error to name.
+func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.line) }
+
 // extractFences rewrites src with every fenced block replaced by a placeholder.
 // A yaml fence directly followed by state fences is one block: the file, and
-// what it builds.
-func extractFences(src string) (string, []*block) {
+// what it builds. first is the line of the source file src starts on.
+func extractFences(src string, first int) (string, []*block) {
 	lines := strings.Split(src, "\n")
 	var out []string
 	var blocks []*block
 
 	for i := 0; i < len(lines); i++ {
-		info, ok := fenceInfo(lines[i])
+		f, ok := fenceAt(lines[i])
 		if !ok {
 			out = append(out, lines[i])
 			continue
 		}
-		body, end := fenceBody(lines, i)
-		b := &block{id: len(blocks), line: i + 2}
+		body, end := f.body(lines, i)
+		b := &block{id: len(blocks), line: first + i + 1}
+		kind, rest := splitInfo(f.info)
 		switch {
-		case info == "yaml":
+		case kind == "yaml" && rest == "":
 			b.yaml = body
 			end = collectStates(lines, end, b)
-		case strings.HasPrefix(info, "state"), info == "yaml template":
+		case kind == "state", kind == "yaml" && rest == "template":
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
 			b.lang, b.code = "yaml", body
-		case strings.HasPrefix(info, "help "):
-			b.help = strings.TrimSpace(strings.TrimPrefix(info, "help"))
+		case kind == "help" && rest != "":
+			b.help = rest
 		default:
-			b.lang, b.code = info, body
+			b.lang, b.code = f.info, body
 		}
 		blocks = append(blocks, b)
-		out = append(out, b.placeholder())
+		out = append(out, strings.Repeat(" ", f.indent)+b.placeholder())
 		i = end
 	}
 	return strings.Join(out, "\n"), blocks
@@ -72,34 +76,84 @@ func collectStates(lines []string, from int, b *block) int {
 		if strings.TrimSpace(lines[i]) == "" {
 			continue
 		}
-		info, ok := fenceInfo(lines[i])
-		if !ok || !strings.HasPrefix(info, "state") {
+		f, ok := fenceAt(lines[i])
+		kind, name := splitInfo(f.info)
+		if !ok || kind != "state" {
 			return end
 		}
-		body, stop := fenceBody(lines, i)
-		b.states = append(b.states, stateFence{
-			name: strings.TrimSpace(strings.TrimPrefix(info, "state")),
-			body: body,
-		})
+		body, stop := f.body(lines, i)
+		b.states = append(b.states, stateFence{name: name, body: body})
 		i, end = stop, stop
 	}
 	return end
 }
 
-func fenceInfo(line string) (string, bool) {
-	if !strings.HasPrefix(line, "```") {
-		return "", false
-	}
-	return strings.TrimSpace(strings.TrimPrefix(line, "```")), true
+// splitInfo separates a fence's first word, which says what it holds, from what
+// follows it.
+func splitInfo(info string) (kind, rest string) {
+	kind, rest, _ = strings.Cut(strings.ReplaceAll(info, "\t", " "), " ")
+	return kind, strings.TrimSpace(rest)
 }
 
-// fenceBody returns what is inside the fence opening at start, and the line the
-// fence closes on.
-func fenceBody(lines []string, start int) (string, int) {
+// fence is the line that opens a fenced block.
+type fence struct {
+	indent int
+	mark   byte // '`' or '~'
+	length int
+	info   string
+}
+
+// fenceAt reads a line as a markdown parser outside any fence would: up to
+// three spaces, then three or more of one mark.
+func fenceAt(line string) (fence, bool) {
+	indent, mark, length := fenceRun(line)
+	if length < 3 {
+		return fence{}, false
+	}
+	info := strings.TrimSpace(line[indent+length:])
+	if mark == '`' && strings.Contains(info, "`") {
+		return fence{}, false // a code span, on a line of its own
+	}
+	return fence{indent: indent, mark: mark, length: length, info: info}, true
+}
+
+// closes reports whether line ends the fence: its own mark, at least as long as
+// it opened, and nothing after. A shorter run is part of what the fence shows.
+func (f fence) closes(line string) bool {
+	indent, mark, length := fenceRun(line)
+	return mark == f.mark && length >= f.length && strings.TrimSpace(line[indent+length:]) == ""
+}
+
+// fenceRun measures the run of one fence mark a line starts with; length is 0
+// when there is none, or when it is indented far enough to be code.
+func fenceRun(line string) (indent int, mark byte, length int) {
+	rest := strings.TrimLeft(line, " ")
+	indent = len(line) - len(rest)
+	if indent > 3 || rest == "" || rest[0] != '`' && rest[0] != '~' {
+		return 0, 0, 0
+	}
+	return indent, rest[0], len(rest) - len(strings.TrimLeft(rest, rest[:1]))
+}
+
+// end is the line the fence opening at start closes on. One left open runs to
+// the end of the page, as it does in markdown.
+func (f fence) end(lines []string, start int) int {
 	for i := start + 1; i < len(lines); i++ {
-		if strings.HasPrefix(strings.TrimSpace(lines[i]), "```") {
-			return strings.Join(lines[start+1:i], "\n"), i
+		if f.closes(lines[i]) {
+			return i
 		}
 	}
-	return strings.Join(lines[start+1:], "\n"), len(lines) - 1
+	return len(lines)
+}
+
+// body returns what is inside the fence opening at start, less the fence's own
+// indent, and the line it closes on.
+func (f fence) body(lines []string, start int) (string, int) {
+	end := f.end(lines, start)
+	inside := make([]string, 0, end-start)
+	for _, line := range lines[start+1 : end] {
+		own := len(line) - len(strings.TrimLeft(line, " "))
+		inside = append(inside, line[min(own, f.indent):])
+	}
+	return strings.Join(inside, "\n"), end
 }

@@ -2,9 +2,11 @@ package site
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"html"
 	"html/template"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +15,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -21,12 +25,17 @@ import (
 //go:embed assets
 var assets embed.FS
 
-// Build renders the site from the repo at root into out.
+// Build renders the site from the repo at root into out, replacing the site
+// built there before.
 func Build(root, out string) error {
+	if err := checkReplaceable(out); err != nil {
+		return err
+	}
 	s, err := Load(root)
 	if err != nil {
 		return err
 	}
+	defer s.clean()
 	if err := s.render(root); err != nil {
 		return err
 	}
@@ -36,9 +45,28 @@ func Build(root, out string) error {
 	return checkLinks(out)
 }
 
+// checkReplaceable refuses an out that holds anything but an earlier build,
+// since write deletes it whole: -o naming the checkout would take the source.
+func checkReplaceable(out string) error {
+	entries, err := os.ReadDir(out)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"index.html", "site.css"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			return fmt.Errorf("%s is not empty and holds no site built before (no %s); building would delete it, so name another directory or remove it first", out, name)
+		}
+	}
+	return nil
+}
+
 type previewJob struct {
 	page  *Page
 	block *block
+	spec  *spec.Spec
 }
 
 func (s *Site) render(root string) error {
@@ -46,14 +74,25 @@ func (s *Site) render(root string) error {
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch {
-			case b.yaml != "" && len(b.states) > 0:
-				jobs = append(jobs, previewJob{page: p, block: b})
 			case b.yaml != "":
+				sp, err := buildable(root, b.yaml)
+				if err != nil {
+					return fmt.Errorf("%s: %w", b.where(p), err)
+				}
+				if len(b.states) > 0 {
+					// Only a preview draws its artwork; an example beside no
+					// states may name files that live in the reader's repo.
+					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
+						return fmt.Errorf("%s: %w", b.where(p), err)
+					}
+					jobs = append(jobs, previewJob{page: p, block: b, spec: sp})
+					continue
+				}
 				b.html = codeHTML("yaml", b.yaml)
 			case b.help != "":
 				text, err := s.help(root, b.help)
 				if err != nil {
-					return err
+					return fmt.Errorf("%s: %w", p.Source, err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			default:
@@ -70,6 +109,22 @@ func (s *Site) render(root string) error {
 		}
 	}
 	return nil
+}
+
+// buildable is the spec a yaml fence holds, once perch has accepted it: every
+// such fence is a whole menubar.yaml a reader may copy, with states or without.
+// It finds templates where a menubar.yaml at root would.
+func buildable(root, src string) (*spec.Spec, error) {
+	p := project.Project{Root: root}
+	s, err := spec.ParseWith([]byte(src), spec.TemplatesIn(p.TemplatesDir()))
+	if err != nil {
+		return nil, err
+	}
+	// Expressions are checked as they are lowered, so a parse is not enough.
+	if _, err := swiftappkit.New().Emit(s); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // runPreviews compiles and runs each page's previews. Every one is a swiftc
@@ -107,20 +162,16 @@ func runPreviews(jobs []previewJob) error {
 }
 
 func (j previewJob) run(r preview.Renderer) error {
-	where := fmt.Sprintf("%s:%d", j.page.Source, j.block.line)
-	s, err := spec.Parse([]byte(j.block.yaml))
-	if err != nil {
-		return fmt.Errorf("%s: %w", where, err)
-	}
+	where := j.block.where(j.page)
 	states := make([]preview.State, 0, len(j.block.states))
 	for _, fence := range j.block.states {
-		state, err := preview.ParseState(fence.name, []byte(fence.body), s)
+		state, err := preview.ParseState(fence.name, []byte(fence.body), j.spec)
 		if err != nil {
 			return fmt.Errorf("%s: %w", where, err)
 		}
 		states = append(states, state)
 	}
-	frames, err := r.Render(s, states)
+	frames, err := r.Render(j.spec, states)
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
@@ -147,9 +198,9 @@ func (s *Site) help(root, command string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, _ := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
-	if len(out) == 0 {
-		return "", fmt.Errorf("perch %s -h printed nothing", command)
+	out, err := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}
 	return strings.TrimRight(string(out), "\n"), nil
 }
@@ -162,6 +213,7 @@ func (s *Site) perch(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	s.perchDir = dir
 	bin := filepath.Join(dir, "perch")
 	cmd := exec.Command("go", "build", "-o", bin, "./cmd/perch")
 	cmd.Dir = root
@@ -170,6 +222,14 @@ func (s *Site) perch(root string) (string, error) {
 	}
 	s.perchBin = bin
 	return bin, nil
+}
+
+// clean removes the perch built for its usage text.
+func (s *Site) clean() {
+	if s.perchDir != "" {
+		_ = os.RemoveAll(s.perchDir)
+	}
+	s.perchDir, s.perchBin = "", ""
 }
 
 type pageData struct {
@@ -203,6 +263,13 @@ func (s *Site) write(root, out string) error {
 	if err := os.RemoveAll(out); err != nil {
 		return err
 	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	// Before the pages, so a build cut short still reads as one to replace.
+	if err := s.writeAssets(root, out); err != nil {
+		return err
+	}
 	for i, p := range s.pages {
 		data := pageData{
 			Title:    p.Title,
@@ -230,7 +297,7 @@ func (s *Site) write(root, out string) error {
 			return err
 		}
 	}
-	return s.writeAssets(root, out)
+	return nil
 }
 
 // titleHTML renders a nav title, where a backquoted span names API surface and
@@ -270,6 +337,9 @@ func (s *Site) navFor(current *Page) []navSection {
 	return out
 }
 
+// iconsDir holds the artwork previews draw.
+func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
+
 func (s *Site) writeAssets(root, out string) error {
 	css, err := assets.ReadFile("assets/site.css")
 	if err != nil {
@@ -279,7 +349,21 @@ func (s *Site) writeAssets(root, out string) error {
 		return err
 	}
 
-	icons, err := filepath.Glob(filepath.Join(root, "docs", "recipes", "icons", "*.png"))
+	for _, image := range s.images {
+		body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(image)))
+		if err != nil {
+			return fmt.Errorf("a page shows an image that cannot be read: %w", err)
+		}
+		dest := filepath.Join(out, filepath.FromSlash(image))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(dest, body, 0o644); err != nil {
+			return err
+		}
+	}
+
+	icons, err := filepath.Glob(filepath.Join(iconsDir(root), "*.png"))
 	if err != nil || len(icons) == 0 {
 		return err
 	}
@@ -336,13 +420,11 @@ func checkLinks(out string) error {
 // resolve turns one link into the file it wants, or reports that it leaves the
 // site.
 func resolve(out, from, link string) (string, bool) {
-	if link == "" || strings.Contains(link, "://") || strings.HasPrefix(link, "#") || strings.HasPrefix(link, "mailto:") {
+	u, ok := relativeLink(html.UnescapeString(link))
+	if !ok || u.Path == "" {
 		return "", false
 	}
-	path, _, _ := strings.Cut(link, "#")
-	if path == "" {
-		return "", false
-	}
+	path := u.Path
 	target := filepath.Join(filepath.Dir(from), filepath.FromSlash(path))
 	if strings.HasSuffix(path, "/") || filepath.Ext(path) == "" {
 		target = filepath.Join(target, "index.html")

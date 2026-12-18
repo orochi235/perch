@@ -3,7 +3,9 @@ package site
 import (
 	"bytes"
 	"html"
+	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -41,7 +43,7 @@ func (s *Site) renderMarkdown(p *Page) error {
 }
 
 // links sends every relative link somewhere that exists on the site, and
-// everything else to the file on GitHub.
+// everything else to the file on GitHub. An image is published with the page.
 type links struct {
 	site *Site
 	page *Page
@@ -52,8 +54,11 @@ func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
-		if link, ok := n.(*ast.Link); ok {
-			link.Destination = []byte(t.site.rewrite(t.page, string(link.Destination)))
+		switch n := n.(type) {
+		case *ast.Link:
+			n.Destination = []byte(t.site.rewrite(t.page, string(n.Destination)))
+		case *ast.Image:
+			n.Destination = []byte(t.site.publishImage(t.page, string(n.Destination)))
 		}
 		return ast.WalkContinue, nil
 	})
@@ -63,10 +68,11 @@ func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 // into a schema.md section that is now its own page is the case that matters:
 // the text is unchanged and the target moved.
 func (s *Site) rewrite(p *Page, dest string) string {
-	if dest == "" || strings.Contains(dest, "://") || strings.HasPrefix(dest, "mailto:") {
+	u, ok := relativeLink(dest)
+	if !ok {
 		return dest
 	}
-	path, frag, _ := strings.Cut(dest, "#")
+	path, frag := u.Path, u.Fragment
 
 	if path == "" {
 		if target, ok := s.anchors[p.Source+"#"+frag]; ok && target != p {
@@ -82,9 +88,37 @@ func (s *Site) rewrite(p *Page, dest string) string {
 		}
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target)
+		return p.linkTo(target) + (&url.URL{Fragment: frag}).String()
 	}
-	return repo + "/blob/main/" + source
+	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String()
+}
+
+// publishImage queues the file an image shows for writeAssets to copy, at its
+// path in the repo, and returns where the page finds it.
+func (s *Site) publishImage(p *Page, dest string) string {
+	u, ok := relativeLink(dest)
+	if !ok {
+		return dest
+	}
+	source := filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
+	if !filepath.IsLocal(source) {
+		return dest // outside the repo: checkLinks names it
+	}
+	if !slices.Contains(s.images, source) {
+		s.images = append(s.images, source)
+	}
+	return p.root() + (&url.URL{Path: source}).EscapedPath()
+}
+
+// relativeLink reads a link as a URL, its path decoded, or reports that it
+// names another host or scheme.
+func relativeLink(link string) (*url.URL, bool) {
+	u, err := url.Parse(link)
+	if err != nil {
+		// Not a URL, so a path to nothing, which checkLinks then names.
+		return &url.URL{Path: link}, true
+	}
+	return u, u.Scheme == "" && u.Host == ""
 }
 
 // pageFor is the page a whole file reads as: for schema.md, the one holding

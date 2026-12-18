@@ -102,6 +102,9 @@ func run(args []string, e *env) int {
 		fmt.Fprintf(e.err, "perch: unknown command %q\n\n%s", cmd, usage)
 		return 2
 	}
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
 	if err != nil {
 		// The flag package has already printed the complaint and the flags the
 		// command takes; saying it again just buries the usage.
@@ -119,24 +122,33 @@ func run(args []string, e *env) int {
 // than a failure of the work.
 type badFlag struct{ error }
 
-// parse reports a flag error as a usage failure.
-func parse(fs *flag.FlagSet, args []string) error {
-	if err := fs.Parse(args); err != nil {
+// parse reads a command's flags. Asked for help, it prints the command's usage
+// to stdout and returns flag.ErrHelp; any other failure is a badFlag, with the
+// same usage on stderr.
+func parse(fs *flag.FlagSet, args []string, e *env) error {
+	var said bytes.Buffer
+	fs.SetOutput(&said)
+	err := fs.Parse(args)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, flag.ErrHelp):
+		fmt.Fprint(e.out, said.String())
+		return err
+	default:
+		fmt.Fprint(e.err, said.String())
 		return badFlag{err}
 	}
-	return nil
 }
 
 // newFlags reports a bad flag rather than exiting, so a test sees the status
 // run would have returned.
-func newFlags(name string, e *env) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(e.err)
-	return fs
+func newFlags(name string) *flag.FlagSet {
+	return flag.NewFlagSet(name, flag.ContinueOnError)
 }
 
-func flags(name string, e *env) (*flag.FlagSet, *string) {
-	fs := newFlags(name, e)
+func flags(name string) (*flag.FlagSet, *string) {
+	fs := newFlags(name)
 	dir := fs.String("C", ".", "project directory holding menubar.yaml")
 	return fs, dir
 }
@@ -161,8 +173,8 @@ func emit(dir string, e *env) (*project.Project, error) {
 }
 
 func runBuild(args []string, e *env) error {
-	fs, dir := flags("build", e)
-	if err := parse(fs, args); err != nil {
+	fs, dir := flags("build")
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	p, err := emit(*dir, e)
@@ -174,8 +186,8 @@ func runBuild(args []string, e *env) error {
 }
 
 func runRun(args []string, e *env) error {
-	fs, dir := flags("run", e)
-	if err := parse(fs, args); err != nil {
+	fs, dir := flags("run")
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	p, err := emit(*dir, e)
@@ -209,8 +221,8 @@ func runRun(args []string, e *env) error {
 }
 
 func runInstall(args []string, e *env) error {
-	fs, dir := flags("install", e)
-	if err := parse(fs, args); err != nil {
+	fs, dir := flags("install")
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	p, err := emit(*dir, e)
@@ -270,8 +282,8 @@ func runInstall(args []string, e *env) error {
 }
 
 func runUninstall(args []string, e *env) error {
-	fs, dir := flags("uninstall", e)
-	if err := parse(fs, args); err != nil {
+	fs, dir := flags("uninstall")
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	p, err := project.LoadIdentity(*dir)
@@ -306,11 +318,11 @@ func (r *repeated) String() string     { return strings.Join(*r, ", ") }
 func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 
 func runShape(args []string, e *env) error {
-	fs := newFlags("shape", e)
+	fs := newFlags("shape")
 	var from, samples repeated
 	fs.Var(&from, "from", "command to run once, as argv (no shell); repeatable")
 	fs.Var(&samples, "sample", "JSON file to read instead of running a command; repeatable")
-	if err := parse(fs, args); err != nil {
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	if len(from) == 0 && len(samples) == 0 {
@@ -365,10 +377,10 @@ func runOnce(argv []string) ([]byte, error) {
 }
 
 func runSchema(args []string, e *env) error {
-	fs := newFlags("schema", e)
+	fs := newFlags("schema")
 	out := fs.String("o", "", "write to a file instead of stdout")
 	template := fs.Bool("template", false, "write the schema for a template file instead")
-	if err := parse(fs, args); err != nil {
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	body := schema.JSON()

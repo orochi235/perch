@@ -32,7 +32,7 @@ func Load(root string) (*Project, error) {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	p.Spec = s
-	if err := p.checkIcons(); err != nil {
+	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	return p, nil
@@ -72,15 +72,15 @@ func (p *Project) AppIconPath() string {
 	return filepath.Join(p.Root, "menubar", "AppIcon.png")
 }
 
-// checkIcons refuses a spec naming artwork that is not there. The app would
+// CheckIcons refuses a spec naming artwork that is not in dir. The app would
 // otherwise build, install and run with no status item image at all, which
 // looks like the poller failing rather than a missing file.
-func (p *Project) checkIcons() error {
-	for path, icon := range p.Spec.Icons() {
+func CheckIcons(s *spec.Spec, dir string) error {
+	for path, icon := range s.Icons() {
 		if icon.Asset == "" {
 			continue
 		}
-		file := filepath.Join(p.IconsDir(), icon.Asset+".png")
+		file := filepath.Join(dir, icon.Asset+".png")
 		if _, err := os.Stat(file); err != nil {
 			return fmt.Errorf("%s: no such file: %s", path, file)
 		}
