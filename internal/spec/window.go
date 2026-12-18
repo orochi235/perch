@@ -34,8 +34,8 @@ const (
 )
 
 type rawWindow struct {
-	URL   string    `yaml:"url"`
-	Title string    `yaml:"title"`
+	URL   yaml.Node `yaml:"url"`
+	Title yaml.Node `yaml:"title"`
 	Size  yaml.Node `yaml:"size"`
 	Zoom  *rawZoom  `yaml:"zoom"`
 }
@@ -60,7 +60,15 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Window{URL: raw.URL, Title: raw.Title, Width: width, Height: height}
+	url, err := node.String(&raw.URL, "window.url")
+	if err != nil {
+		return nil, err
+	}
+	title, err := node.String(&raw.Title, "window.title")
+	if err != nil {
+		return nil, err
+	}
+	w := &Window{URL: url, Title: title, Width: width, Height: height}
 	if w.Title == "" {
 		w.Title = appName
 	}

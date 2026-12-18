@@ -301,3 +301,30 @@ func TestAnEmptyConditionIsNotAMissingOne(t *testing.T) {
 	}
 	parse(t, app+", quit: [{confirm: sure}]}\nstate: [{up: }]\nstatus: [{dim: true}]\nmenu: [{text: a}]\n")
 }
+
+// Uninstall finds an app by ParseIdentity, so it has to read a name as build does.
+func TestAppStringsAreNotCoerced(t *testing.T) {
+	for where, doc := range map[string]string{
+		"app.name":            "app: {name: true, id: dev.a, icon: circle, interval: 1s}",
+		"app.id":              "app: {name: a, id: 123, icon: circle, interval: 1s}",
+		"app.icon":            "app: {name: a, id: dev.a, icon: 1.5, interval: 1s}",
+		"app.sign":            "app: {name: a, id: dev.a, icon: circle, interval: 1s, sign: 42}",
+		"app.quit[0].confirm": "app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: [{confirm: true}]}",
+		"window.title":        "app: {name: a, id: dev.a, icon: circle, interval: 1s}\nwindow: {url: \"http://x/\", title: 2048}",
+	} {
+		want := where + ": want a string"
+		if got := parseErr(t, doc); !strings.Contains(got, want) {
+			t.Errorf("error = %q, want %q", got, want)
+		}
+		if where != "app.name" && where != "app.id" {
+			continue
+		}
+		if _, err := ParseIdentity([]byte(doc)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("ParseIdentity = %v, want %q", err, want)
+		}
+	}
+	const quoted = "x: &n \"123\"\napp: {name: *n, id: \"123\"}"
+	if s, err := ParseIdentity([]byte(quoted)); err != nil || s.App.Name != "123" || s.App.ID != "123" {
+		t.Errorf("ParseIdentity of quoted digits = %+v, %v", s, err)
+	}
+}
