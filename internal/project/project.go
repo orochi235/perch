@@ -5,8 +5,10 @@ package project
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,9 +133,13 @@ func checkPNG(file string) error {
 }
 
 // WriteGenerated replaces the generated directory outright, so a file the spec
-// no longer produces cannot linger. It touches nothing else.
+// no longer produces cannot linger. It touches nothing else, and refuses a
+// menubar/ that is a link out of the project.
 func (p *Project) WriteGenerated(files []backend.File) error {
 	dir := p.GeneratedDir()
+	if err := p.checkInside(filepath.Dir(dir)); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
@@ -146,6 +152,34 @@ func (p *Project) WriteGenerated(files []backend.File) error {
 		}
 	}
 	return nil
+}
+
+// checkInside refuses a dir that links lead out of the project. One that is not
+// there yet is fine: it will be made where its path says.
+func (p *Project) checkInside(dir string) error {
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	root, err := realPath(p.Root)
+	if err != nil {
+		return err
+	}
+	real, err := realPath(dir)
+	if err != nil {
+		return err
+	}
+	if rel, err := filepath.Rel(root, real); err != nil || !filepath.IsLocal(rel) {
+		return fmt.Errorf("%s links to %s, outside the project, and a build would replace files there; link the directories inside it that you share instead, such as menubar/Sources", dir, real)
+	}
+	return nil
+}
+
+func realPath(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(abs)
 }
 
 // SwiftSources is every file the compiler needs: emitted and hand-written.

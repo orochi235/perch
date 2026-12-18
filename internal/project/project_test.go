@@ -161,3 +161,41 @@ func TestLoadRefusesArtworkTheAppCannotDraw(t *testing.T) {
 		})
 	}
 }
+
+// A menubar/ linked to another checkout's would have a build here replace the
+// Generated/ there. Sharing only Sources/ is the way to share Swift.
+func TestWriteGeneratedStaysInsideTheProject(t *testing.T) {
+	main := []backend.File{{Name: "main.swift", Body: []byte("ours")}}
+	other := scratch(t)
+	if err := other.WriteGenerated([]backend.File{{Name: "main.swift", Body: []byte("theirs")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(other.SourcesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	p := scratch(t)
+	menubar := filepath.Dir(p.GeneratedDir())
+	if err := os.Symlink(filepath.Dir(other.GeneratedDir()), menubar); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.WriteGenerated(main); err == nil || !strings.Contains(err.Error(), "outside the project") {
+		t.Errorf("WriteGenerated = %v, want the link refused", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(other.GeneratedDir(), "main.swift")); err != nil || string(b) != "theirs" {
+		t.Errorf("the other checkout's main.swift = %q, %v, want it untouched", b, err)
+	}
+
+	if err := os.Remove(menubar); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(menubar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other.SourcesDir(), p.SourcesDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.WriteGenerated(main); err != nil {
+		t.Errorf("WriteGenerated with only Sources linked = %v, want it accepted", err)
+	}
+}
