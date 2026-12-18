@@ -390,6 +390,13 @@ func TestParseStateRefusesAKeyStatedTwice(t *testing.T) {
 	}
 }
 
+func TestParseStateRefusesASecondDocument(t *testing.T) {
+	_, err := ParseState("x", []byte("health: true\n---\ndaemon: {agent: {pid: 1}}\n"), parse(t, watchAndUseDoc))
+	if err == nil || !strings.Contains(err.Error(), "want one YAML document") {
+		t.Errorf("err = %v, want the second document refused", err)
+	}
+}
+
 func TestRenderShowsAUsesReadout(t *testing.T) {
 	s := parse(t, useDoc)
 	frames := render(t, s, []State{state(t, s, "running", "daemon: {agent: {running: true, pid: 42}}")})

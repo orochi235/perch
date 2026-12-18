@@ -1,8 +1,10 @@
 package preview
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"gopkg.in/yaml.v3"
 
@@ -25,11 +27,16 @@ type value struct {
 
 func unmarshal(src []byte, into *[]entry) error {
 	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(src))
+	if err := dec.Decode(&doc); err == io.EOF {
+		return nil
+	} else if err != nil {
 		return err
 	}
-	if len(doc.Content) == 0 {
-		return nil
+	if err := dec.Decode(new(yaml.Node)); err == nil {
+		return fmt.Errorf("want one YAML document, got another after ---")
+	} else if err != io.EOF {
+		return err
 	}
 	root, err := node.ResolveAliases(doc.Content[0])
 	if err != nil {
