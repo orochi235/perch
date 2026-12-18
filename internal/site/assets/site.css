@@ -133,7 +133,7 @@ a:hover { text-decoration: underline; }
 
 .sidebar a.current { color: var(--accent); border-left-color: var(--accent); background: var(--bg-sunk); }
 
-main { min-width: 0; max-width: 760px; }
+main { min-width: 0; max-width: 760px; overflow-wrap: break-word; }
 
 .crumb {
   margin: 0 0 10px;
@@ -194,10 +194,11 @@ p code, li code, td code, h1 code, h2 code, h3 code {
 
 /* Tables */
 
+.table { margin: 0 0 22px; overflow-x: auto; }
+
 table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0 0 22px;
   font-size: 14.5px;
   font-variant-numeric: tabular-nums;
 }

@@ -34,7 +34,8 @@ func (s *Site) renderMarkdown(p *Page) error {
 	if err := md.Convert([]byte(p.markdown), &out); err != nil {
 		return err
 	}
-	rendered := out.String()
+	// A table can be wider than a phone, so it scrolls in a box of its own.
+	rendered := strings.NewReplacer("<table>", `<div class="table"><table>`, "</table>", "</table></div>").Replace(out.String())
 	for _, b := range p.blocks {
 		rendered = strings.Replace(rendered, b.placeholder(), b.html, 1)
 	}
