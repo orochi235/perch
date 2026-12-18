@@ -324,7 +324,7 @@ func TestTemplateOutletMapKeysArePlainNames(t *testing.T) {
 }
 
 func TestSchemaOffersTheSystemColorsTheParserAccepts(t *testing.T) {
-	enum, _ := walk(t, decoded(t), "definitions.tintColor.oneOf.1.enum").([]any)
+	enum, _ := walk(t, decoded(t), "definitions.systemColor.enum").([]any)
 	var got []string
 	for _, v := range enum {
 		got = append(got, v.(string))

@@ -158,11 +158,12 @@ const body = `{
     "menu": {"$ref": "#/definitions/menu"}
   },
   "definitions": {
+    "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
       "description": "#rrggbb or a macOS system color; {{ }} holes are CEL, and one that resolves to nothing is left out.",
       "oneOf": [
         {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
-        {"$ref": "#/definitions/tintColor/oneOf/1"},
+        {"$ref": "#/definitions/systemColor"},
         {"type": "string", "pattern": "\\{\\{.*\\}\\}"}
       ]
     },
@@ -170,7 +171,7 @@ const body = `{
       "description": "#rrggbb, #rrggbbaa, or a macOS system color, which shifts between a light and a dark menu bar.",
       "oneOf": [
         {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
-        {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]}
+        {"$ref": "#/definitions/systemColor"}
       ]
     },
     "tint": {

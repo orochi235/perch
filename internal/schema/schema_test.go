@@ -154,7 +154,8 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 			"${label}": true, "dev.x.${name}": true, "dev.example.worker": true, "dev example": false,
 		},
 		"properties.watch.additionalProperties.properties.json": {"${decode}": true, "yes": false},
-		"definitions.tint": {"${color}": true, "teal": true, "plaid": false},
+		"definitions.tint":      {"${color}": true, "teal": true, "plaid": false},
+		"definitions.iconColor": {"${color}": true, "teal": true, "#ff0000": true, "{{it.fg}}": true, "plaid": false},
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.window": {"${verb}": true, "open": true, "shut": false},
 	} {
 		for v, want := range values {
@@ -170,8 +171,8 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 	}
 }
 
-// An editor drops a schema that is not valid draft-07, so a null
-// description costs every check in the file.
+// An editor drops a schema that is not valid draft-07, so a $ref that resolves
+// to nothing or a null description costs every check in the file.
 func TestSchemasAreSoundDraft07(t *testing.T) {
 	for name, doc := range map[string]map[string]any{"JSON": decoded(t), "TemplateJSON": templateDecoded(t)} {
 		var check func(v any, path string)
@@ -182,6 +183,9 @@ func TestSchemasAreSoundDraft07(t *testing.T) {
 					at := path + "." + key
 					if sub == nil {
 						t.Errorf("%s%s is null", name, at)
+					}
+					if ref, ok := sub.(string); ok && key == "$ref" {
+						walk(t, doc, strings.ReplaceAll(strings.TrimPrefix(ref, "#/"), "/", "."))
 					}
 					check(sub, at)
 				}
