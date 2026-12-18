@@ -159,6 +159,9 @@ func TestLowerLiterals(t *testing.T) {
 		{"3", "3"},
 		{"3u", "3"},
 		{"1.5", "1.5"},
+		{"string(1.0)", "String(1.0)"},
+		{"string(raw.ok ? 1.0 : -2.0)", "String((raw.ok ? 1.0 : -2.0))"},
+		{"1e6", "1000000.0"},
 		{"true", "true"},
 		{`"x"`, `"x"`},
 		// swiftc refuses a raw control character in its source.

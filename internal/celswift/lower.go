@@ -160,7 +160,7 @@ func literal(v any, src string) (value, error) {
 	case types.Uint:
 		return value{swift: strconv.FormatUint(uint64(l), 10), typ: typ(spec.TypeInt)}, nil
 	case types.Double:
-		return value{swift: strconv.FormatFloat(float64(l), 'g', -1, 64), typ: typ(spec.TypeDouble)}, nil
+		return value{swift: SwiftDouble(float64(l)), typ: typ(spec.TypeDouble)}, nil
 	case types.String:
 		return value{swift: SwiftString(string(l)), typ: typ(spec.TypeString)}, nil
 	case types.Bool:
@@ -315,6 +315,16 @@ func displayName(fn string) string {
 
 // SwiftString renders s as a Swift string literal.
 func SwiftString(s string) string { return `"` + escapeInterpolated(s) + `"` }
+
+// SwiftDouble renders v as a Swift literal. It always spells a decimal point:
+// without one Swift infers an Int wherever the context does not say Double.
+func SwiftDouble(v float64) string {
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s
+}
 
 // hint says why a particular missing field is missing, where naming the fields
 // that do exist does not answer it. A launchagent watch has no .ok because
