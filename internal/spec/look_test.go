@@ -49,6 +49,7 @@ func TestLookRefusesWhatAnItemCannotWear(t *testing.T) {
 		"gutter, leaf":    {"", "", "{text: a, gutter: false}", "it has no menu:"},
 		"toggle, app":     {", gutter: false", agent, "{text: a, toggle: svc.enabled}", "app.gutter: false"},
 		"toggle, sub":     {"", agent, "{text: s, gutter: false, menu: [{text: a, toggle: svc.enabled}]}", "menu[0].gutter: false"},
+		"field indent":    {"", "", "{field: Find, open: 'https://x/?q={{query}}', indent: 1}", "takes no size:, weight:, indent:"},
 		"field weight":    {"", "", "{field: Find, open: 'https://x/?q={{query}}', weight: bold}", "takes no size:"},
 	} {
 		doc := "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s" + c.app + "}\n" + c.extra +

@@ -674,7 +674,8 @@ menu:
 The action is one of `run`, `open`, `post` or `swift`, and is required. A field
 also takes `when` and `each`; inside `each`, `it` and `query` are both bound.
 It takes no `text` (the placeholder is its label), no `icon` (the field draws a
-magnifier), and no submenu.
+magnifier), no submenu, and nothing that styles a label, such as `size` or
+`indent`.
 
 | Action | What `{{query}}` becomes |
 |---|---|
