@@ -118,7 +118,12 @@ extension JSONValue {
         }
     }
 
-    var exists: Bool { self != .null }
+    /// Whether the document spells the key at all, even with null for a value,
+    /// which the subscript cannot tell from a missing key.
+    func has(_ key: String) -> Bool {
+        if case .object(let o) = self { return o[key] != nil }
+        return false
+    }
 
     var asBool: Bool {
         switch self {

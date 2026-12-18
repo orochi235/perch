@@ -145,7 +145,7 @@ func TestLowerHasIsConstantOnAShapeAndAnExistenceCheckOnDynamicData(t *testing.T
 	if err != nil {
 		t.Fatalf("LowerExpr: %v", err)
 	}
-	if got != `raw.data["count"].exists` {
+	if got != `raw.data.has("count")` {
 		t.Errorf("got %q", got)
 	}
 	if _, err := e.LowerExpr("has(fleet.data.nope)"); err == nil {

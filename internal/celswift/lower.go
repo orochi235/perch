@@ -188,12 +188,11 @@ func (e *Env) lowerSelect(s celast.SelectExpr, src string) (value, error) {
 		}
 		return value{}, fmt.Errorf("%q: %s has no field %q; it has %s%s", src, recv.shown(), name, fieldNames(recv.typ), hint(recv.typ, name))
 	case spec.TypeAny:
-		acc := fmt.Sprintf("%s[%q]", recv.swift, name)
 		shown := recv.shown() + "." + name
 		if s.IsTestOnly() {
-			return value{swift: acc + ".exists", typ: typ(spec.TypeBool), display: shown}, nil
+			return value{swift: fmt.Sprintf("%s.has(%q)", recv.swift, name), typ: typ(spec.TypeBool), display: shown}, nil
 		}
-		return value{swift: acc, typ: typ(spec.TypeAny), display: shown}, nil
+		return value{swift: fmt.Sprintf("%s[%q]", recv.swift, name), typ: typ(spec.TypeAny), display: shown}, nil
 	default:
 		return value{}, fmt.Errorf("%q: cannot select %q from a %v", src, name, recv.typ.Kind)
 	}

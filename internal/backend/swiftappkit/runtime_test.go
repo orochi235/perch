@@ -63,7 +63,7 @@ if kept > 0 { kill(kept, SIGKILL) }
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
 let keyed = JSONValue.parse("{\"k\": [10, 20]}")
-print("dynamic=\(keyed[JSONValue("k")][JSONValue(1)].asInt)|\(keyed[JSONValue("k")][JSONValue(1.0)].asInt)|\(keyed[JSONValue(true)].exists)")
+print("dynamic=\(keyed[JSONValue("k")][JSONValue(1)].asInt)|\(keyed[JSONValue("k")][JSONValue(1.0)].asInt)|\(keyed[JSONValue(true)] != .null)")
 print("past end=\([String]().at(0))|\([1, 2].at(-1))|\([[3]].at(5).count)|\([1, 2].at(1))")
 
 let flood = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'"])
@@ -73,10 +73,12 @@ print("flood ok=\(flood.ok) out=\(flood.out.count) said=\(flood.err.contains("st
 print("huge int=\(JSONValue.parse("1e30").asInt)")
 print("huge string=\(JSONValue.parse("{\"v\": 1e30}")["v"].asString)")
 print("round string=\(JSONValue.parse("[2.0]")[0].asString)")
-print("missing=\(JSONValue.parse("{}")["nope"].asString)|\(JSONValue.parse("{}")["nope"].exists)")
-print("garbage=\(JSONValue.parse("not json").exists)")
-print("outofrange=\(JSONValue.parse("[1]")[7].exists)")
+print("missing=\(JSONValue.parse("{}")["nope"].asString)|\(JSONValue.parse("{}")["nope"] != .null)")
+print("garbage=\(JSONValue.parse("not json") != .null)")
+print("outofrange=\(JSONValue.parse("[1]")[7] != .null)")
 
+let spelled = JSONValue.parse("{\"at\":null,\"n\":1}")
+print("has=\(spelled.has("at"))|\(spelled.has("n"))|\(spelled.has("nope"))|\(JSONValue.parse("[1]").has("at"))")
 print("exists=\(Watcher.exists("~"))|\(Watcher.exists("/no/such/path"))")
 
 // Every lowered expression bottoms out in one of these, so a coercion that is
@@ -155,6 +157,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"missing=|false",
 		"garbage=false",
 		"outofrange=false",
+		"has=true|true|false|false",
 		"exists=true|false",
 		"null bool=false int=0 double=0.0 string= size=0 array=0",
 		"true bool=true int=1 double=1.0 string=true size=0 array=0",
