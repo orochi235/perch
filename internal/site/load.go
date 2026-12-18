@@ -81,29 +81,40 @@ func (s *Site) bodyFor(p *Page, src string) (string, error) {
 // headings promoted so the page starts at a first-level heading.
 func schemaSection(src, slug string) (string, bool) {
 	lines := strings.Split(src, "\n")
+	starts := sectionStarts(lines)
 	if slug == introSection {
-		for i, line := range lines {
-			if strings.HasPrefix(line, "## ") {
-				return strings.Join(lines[:i], "\n"), true
-			}
+		if len(starts) == 0 {
+			return src, true
 		}
-		return src, true
+		return strings.Join(lines[:starts[0]], "\n"), true
 	}
-	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") || anchor(strings.TrimPrefix(line, "## ")) != slug {
+	for n, start := range starts {
+		if sectionSlug(lines[start]) != slug {
 			continue
 		}
 		end := len(lines)
-		for j := i + 1; j < len(lines); j++ {
-			if strings.HasPrefix(lines[j], "## ") {
-				end = j
-				break
-			}
+		if n+1 < len(starts) {
+			end = starts[n+1]
 		}
-		return promote(lines[i:end]), true
+		return promote(lines[start:end]), true
 	}
 	return "", false
 }
+
+// sectionStarts is every line that opens a `##` section. A fenced line that
+// looks like one is a comment in an example.
+func sectionStarts(lines []string) []int {
+	var out []int
+	fenced := inFence(lines)
+	for i, line := range lines {
+		if strings.HasPrefix(line, "## ") && !fenced[i] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func sectionSlug(heading string) string { return anchor(strings.TrimPrefix(heading, "## ")) }
 
 // promote lifts every heading by one level, since the section's own heading is
 // now the page's title and nothing may skip a level under it.
@@ -150,12 +161,8 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 		}
 	}
 	lines := strings.Split(src, "\n")
-	fenced := inFence(lines)
-	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") || fenced[i] {
-			continue
-		}
-		if slug := anchor(strings.TrimPrefix(line, "## ")); !published[slug] {
+	for _, start := range sectionStarts(lines) {
+		if slug := sectionSlug(lines[start]); !published[slug] {
 			return fmt.Errorf("docs/schema.md has a section %q that no page publishes; add it to internal/site/nav.go", slug)
 		}
 	}

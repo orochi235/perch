@@ -118,6 +118,16 @@ func TestSchemaSectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 	}
 }
 
+func TestSchemaSectionRunsPastACommentInAnExample(t *testing.T) {
+	src := "intro\n\n```yaml\n## Not a section\n```\n\nstill intro\n\n## watch\n\n```yaml\n## Running locally\na: 1\n```\n\nafter\n\n## status\n"
+	if section, ok := schemaSection(src, "watch"); !ok || !strings.Contains(section, "## Running locally\na: 1\n```\n\nafter") || strings.Contains(section, "status") {
+		t.Errorf("section is:\n%s", section)
+	}
+	if intro, _ := schemaSection(src, introSection); !strings.Contains(intro, "still intro") || strings.Contains(intro, "watch") {
+		t.Errorf("intro is:\n%s", intro)
+	}
+}
+
 // A link written for a reader of schema.md has to land on whichever page the
 // section it names ended up on.
 func TestLinksFollowASectionToItsPage(t *testing.T) {
