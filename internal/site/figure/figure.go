@@ -172,11 +172,13 @@ func nodeHTML(root string, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	if n.Subtitle != "" {
-		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
-	}
+	// The key floats right from where it is written, so it precedes the
+	// subtitle's line.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
+	}
+	if n.Subtitle != "" {
+		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
 	}
 	look := lookAttrs(n)
 	if len(n.Items) > 0 && !live(n) {
