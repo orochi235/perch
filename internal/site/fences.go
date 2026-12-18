@@ -33,8 +33,8 @@ func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.
 
 // extractFences rewrites src with every fenced block replaced by a placeholder.
 // A yaml fence directly followed by state fences is one block: the file, and
-// what it builds.
-func extractFences(src string) (string, []*block) {
+// what it builds. first is the line of the source file src starts on.
+func extractFences(src string, first int) (string, []*block) {
 	lines := strings.Split(src, "\n")
 	var out []string
 	var blocks []*block
@@ -46,7 +46,7 @@ func extractFences(src string) (string, []*block) {
 			continue
 		}
 		body, end := f.body(lines, i)
-		b := &block{id: len(blocks), line: i + 2}
+		b := &block{id: len(blocks), line: first + i + 1}
 		kind, rest := splitInfo(f.info)
 		switch {
 		case kind == "yaml" && rest == "":

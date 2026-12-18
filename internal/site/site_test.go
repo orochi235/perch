@@ -14,7 +14,7 @@ const root = "../.."
 
 func TestExtractFencesGroupsAFileWithTheStatesBelowIt(t *testing.T) {
 	md := "text\n\n```yaml\napp: {}\n```\n\n```state healthy\nw: true\n```\n\n```state broken\nw: false\n```\n\nmore\n"
-	out, blocks := extractFences(md)
+	out, blocks := extractFences(md, 1)
 	if len(blocks) != 1 {
 		t.Fatalf("got %d blocks, want the file and its states as one", len(blocks))
 	}
@@ -30,21 +30,21 @@ func TestExtractFencesGroupsAFileWithTheStatesBelowIt(t *testing.T) {
 }
 
 func TestExtractFencesLeavesAFileWithNoStatesAsCode(t *testing.T) {
-	_, blocks := extractFences("```yaml\napp: {}\n```\n\ntext\n")
+	_, blocks := extractFences("```yaml\napp: {}\n```\n\ntext\n", 1)
 	if len(blocks) != 1 || len(blocks[0].states) != 0 {
 		t.Fatalf("blocks are %+v", blocks)
 	}
 }
 
 func TestExtractFencesShowsATemplateAsCode(t *testing.T) {
-	_, blocks := extractFences("```yaml template\nparams: {}\n```\n")
+	_, blocks := extractFences("```yaml template\nparams: {}\n```\n", 1)
 	if len(blocks) != 1 || blocks[0].yaml != "" || blocks[0].lang != "yaml" || blocks[0].code != "params: {}" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
 	}
 }
 
 func TestExtractFencesTakesOnlyAStateFenceAsAState(t *testing.T) {
-	_, blocks := extractFences("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n")
+	_, blocks := extractFences("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n", 1)
 	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].code != "select 1" {
 		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
 	}
@@ -55,7 +55,7 @@ func TestExtractFencesTakesOnlyAStateFenceAsAState(t *testing.T) {
 func TestExtractFencesKeepsAShorterFenceInsideALongerOne(t *testing.T) {
 	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
 	for _, mark := range []string{"````", "~~~"} {
-		out, blocks := extractFences(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
+		out, blocks := extractFences(mark+"markdown\n"+inner+"\n"+mark+"\n\nafter\n", 1)
 		if len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].code != inner {
 			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
 		}
@@ -66,7 +66,7 @@ func TestExtractFencesKeepsAShorterFenceInsideALongerOne(t *testing.T) {
 }
 
 func TestExtractFencesKeepsAFenceInItsListItem(t *testing.T) {
-	out, blocks := extractFences("- item\n\n  ```sh\n  if x; then\n    y\n  ```\n")
+	out, blocks := extractFences("- item\n\n  ```sh\n  if x; then\n    y\n  ```\n", 1)
 	if len(blocks) != 1 || blocks[0].code != "if x; then\n  y" || !strings.Contains(out, "\n  "+blocks[0].placeholder()) {
 		t.Errorf("markdown is:\n%s\nblocks are %+v", out, blocks)
 	}
@@ -94,16 +94,19 @@ func TestCheckSubsRefusesAHeadingThePageLacks(t *testing.T) {
 }
 
 func TestSchemaSectionMatchesACodeHeading(t *testing.T) {
-	if _, ok := schemaSection("# x\n\n## `watch`\n\nbody\n", "watch"); !ok {
+	if _, _, ok := schemaSection("# x\n\n## `watch`\n\nbody\n", "watch"); !ok {
 		t.Error("no watch section")
 	}
 }
 
 func TestSchemaSectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 	src := "# menubar.yaml\n\nintro\n\n## watch\n\nbody\n\n### shape\n\ndeeper\n\n## status\n\nother\n"
-	section, ok := schemaSection(src, "watch")
+	section, line, ok := schemaSection(src, "watch")
 	if !ok {
 		t.Fatal("no watch section")
+	}
+	if line != 5 {
+		t.Errorf("the section starts on line %d, want 5, where schema.md has it", line)
 	}
 	if !strings.HasPrefix(section, "# watch") {
 		t.Errorf("the section does not start at its own heading:\n%s", section)
@@ -112,7 +115,7 @@ func TestSchemaSectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 		t.Errorf("section is:\n%s", section)
 	}
 
-	intro, ok := schemaSection(src, introSection)
+	intro, _, ok := schemaSection(src, introSection)
 	if !ok || strings.Contains(intro, "## watch") {
 		t.Errorf("intro is:\n%s", intro)
 	}
@@ -120,10 +123,10 @@ func TestSchemaSectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 
 func TestSchemaSectionRunsPastACommentInAnExample(t *testing.T) {
 	src := "intro\n\n```yaml\n## Not a section\n```\n\nstill intro\n\n## watch\n\n```yaml\n## Running locally\na: 1\n```\n\nafter\n\n## status\n"
-	if section, ok := schemaSection(src, "watch"); !ok || !strings.Contains(section, "## Running locally\na: 1\n```\n\nafter") || strings.Contains(section, "status") {
+	if section, _, ok := schemaSection(src, "watch"); !ok || !strings.Contains(section, "## Running locally\na: 1\n```\n\nafter") || strings.Contains(section, "status") {
 		t.Errorf("section is:\n%s", section)
 	}
-	if intro, _ := schemaSection(src, introSection); !strings.Contains(intro, "still intro") || strings.Contains(intro, "watch") {
+	if intro, _, _ := schemaSection(src, introSection); !strings.Contains(intro, "still intro") || strings.Contains(intro, "watch") {
 		t.Errorf("intro is:\n%s", intro)
 	}
 }
@@ -235,7 +238,7 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.markdown, p.blocks = extractFences(markdown)
+	p.markdown, p.blocks = extractFences(markdown, 1)
 	return &Site{pages: []*Page{p}, anchors: map[string]*Page{}}
 }
 

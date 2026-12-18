@@ -38,11 +38,11 @@ func Load(root string) (*Site, error) {
 				src = string(body)
 				sources[p.Source] = src
 			}
-			body, err := s.bodyFor(p, src)
+			body, line, err := s.bodyFor(p, src)
 			if err != nil {
 				return nil, err
 			}
-			p.markdown, p.blocks = extractFences(body)
+			p.markdown, p.blocks = extractFences(body, line)
 			p.anchors = headings(p.markdown)
 			if err := checkSubs(p); err != nil {
 				return nil, err
@@ -67,27 +67,30 @@ func checkSubs(p *Page) error {
 	return nil
 }
 
-func (s *Site) bodyFor(p *Page, src string) (string, error) {
+// bodyFor is the markdown a page publishes, and the line of its source that
+// markdown starts on.
+func (s *Site) bodyFor(p *Page, src string) (string, int, error) {
 	if p.Schema == "" {
-		return src, nil
+		return src, 1, nil
 	}
-	section, ok := schemaSection(src, p.Schema)
+	section, line, ok := schemaSection(src, p.Schema)
 	if !ok {
-		return "", fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
+		return "", 0, fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
 	}
-	return section, nil
+	return section, line, nil
 }
 
 // schemaSection returns one `##` section of schema.md as its own page, with its
-// headings promoted so the page starts at a first-level heading.
-func schemaSection(src, slug string) (string, bool) {
+// headings promoted so the page starts at a first-level heading, and the
+// line of schema.md it starts on.
+func schemaSection(src, slug string) (string, int, bool) {
 	lines := strings.Split(src, "\n")
 	starts := sectionStarts(lines)
 	if slug == introSection {
 		if len(starts) == 0 {
-			return src, true
+			return src, 1, true
 		}
-		return strings.Join(lines[:starts[0]], "\n"), true
+		return strings.Join(lines[:starts[0]], "\n"), 1, true
 	}
 	for n, start := range starts {
 		if sectionSlug(lines[start]) != slug {
@@ -97,9 +100,9 @@ func schemaSection(src, slug string) (string, bool) {
 		if n+1 < len(starts) {
 			end = starts[n+1]
 		}
-		return promote(lines[start:end]), true
+		return promote(lines[start:end]), start + 1, true
 	}
-	return "", false
+	return "", 0, false
 }
 
 // sectionStarts is every line that opens a `##` section. A fenced line that
