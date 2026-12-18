@@ -134,6 +134,20 @@ func TestRunHelpSucceedsOnStdout(t *testing.T) {
 	}
 }
 
+func TestCommandHelpSucceedsOnStdout(t *testing.T) {
+	for _, cmd := range []string{"init", "build", "run", "install", "uninstall", "shape", "schema"} {
+		for _, arg := range []string{"-h", "--help"} {
+			h := newHarness(t, exampleSpec)
+			if got := run([]string{cmd, arg}, h.env); got != 0 {
+				t.Errorf("%s %s: status = %d, want 0", cmd, arg, got)
+			}
+			if !strings.Contains(h.stdout(), "Usage of "+cmd) || h.stderr() != "" {
+				t.Errorf("%s %s: stdout = %q, stderr = %q, want the usage on stdout", cmd, arg, h.stdout(), h.stderr())
+			}
+		}
+	}
+}
+
 func TestBuildEmitsSwiftAndNamesEveryFile(t *testing.T) {
 	h := newHarness(t, exampleSpec)
 	if got := h.run("build"); got != 0 {

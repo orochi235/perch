@@ -44,10 +44,10 @@ func defaultID(name string) string {
 }
 
 func runInit(args []string, e *env) error {
-	fs, dir := flags("init", e)
+	fs, dir := flags("init")
 	name := fs.String("name", "", "app.name (defaults to the directory's name)")
 	id := fs.String("id", "", "app.id, the bundle id and LaunchAgent label (defaults to dev.<name>.menubar)")
-	if err := parse(fs, args); err != nil {
+	if err := parse(fs, args, e); err != nil {
 		return err
 	}
 	root, err := filepath.Abs(*dir)
