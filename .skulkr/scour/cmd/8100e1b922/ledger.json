@@ -1,0 +1,455 @@
+{
+ "area": "cmd",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "cmd/perch/init.go",
+  "cmd/perch/main.go",
+  "cmd/site/main.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1486263,
+   "minutes": 2.7818833333333335,
+   "at": "2026-12-18T20:19:03.364Z",
+   "findings": 13
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2340578,
+   "minutes": 2.6091333333333333,
+   "at": "2026-12-18T20:21:49.551Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2032459,
+   "minutes": 4.6080000000000005,
+   "at": "2026-12-18T20:26:39.346Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A schema write failure leaves init unable to complete on retry",
+   "where": "cmd/perch/init.go:78 (runInit)",
+   "severity": "medium",
+   "scenario": "If menubar.schema.json is a directory, init writes menubar.yaml and then fails to write the schema. Move the directory aside and retry, and init refuses because it already created menubar.yaml.",
+   "size": "function",
+   "cause": "partial initialization with no recovery",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/init.go"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Init can overwrite a spec created by another init",
+   "where": "cmd/perch/init.go:75 (runInit)",
+   "severity": "medium",
+   "scenario": "Two init invocations with different -name values can both see that menubar.yaml is absent before either writes it. Both report success and the later write silently replaces the first spec.",
+   "size": "function",
+   "cause": "nonexclusive creation after existence check",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/init.go"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Shape and schema reject the documented project directory flag",
+   "where": "cmd/perch/main.go:309 (runShape), cmd/perch/main.go:368 (runSchema)",
+   "severity": "medium",
+   "scenario": "Run perch shape -C ./widget --sample result.json or perch schema -C ./widget -o menubar.schema.json from its parent. Both abort on the unknown -C flag even though the README and command guide promise it for every command.",
+   "size": "design",
+   "cause": "commands use newFlags without registering the project directory option",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "A stray positional argument silently discards later flags",
+   "where": "cmd/perch/main.go:124 (parse)",
+   "severity": "high",
+   "scenario": "From a project directory, perch uninstall widget -C ../widget stops parsing at widget and uninstalls the current project. No command consumes positional arguments, so this invocation should fail before doing any work.",
+   "size": "function",
+   "cause": "unconsumed arguments are ignored",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/site/main.go"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Subcommand help exits with a usage error",
+   "where": "cmd/perch/main.go:108 (run)",
+   "severity": "low",
+   "scenario": "perch install --help prints the requested help but returns status 2, while perch --help returns 0. Go's flag.ErrHelp follows the same error path as an unknown flag.",
+   "size": "function",
+   "cause": "successful help request treated as invalid flags",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Shape cannot pass a filename containing spaces as one argument",
+   "where": "cmd/perch/main.go:322 (runShape)",
+   "severity": "medium",
+   "scenario": "With a JSON sample named My Sample.json, perch shape --from 'cat \"My Sample.json\"' passes two filenames with literal quote characters to cat. Omitting the quotes also splits the filename. There is no way to use that argument through the advertised argv interface.",
+   "size": "design",
+   "cause": "whitespace splitting cannot represent arbitrary argv",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "The documented Ctrl-C exit leaves the development bundle behind",
+   "where": "cmd/perch/main.go:192 (runRun)",
+   "severity": "medium",
+   "scenario": "Follow the printed ctrl-c to stop instruction while the app is running in the foreground. SIGINT terminates perch with its default signal behavior, bypassing the deferred RemoveAll, so repeated development runs leave temporary app bundles behind.",
+   "size": "function",
+   "cause": "foreground process has no interrupt handling for cleanup",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Uninstall removes files and claims success after a failed bootout",
+   "where": "cmd/perch/main.go:289 (runUninstall)",
+   "severity": "medium",
+   "scenario": "Install the agent, then run uninstall with a PATH that omits launchctl. Bootout fails to start, but perch says the agent was not loaded, deletes its files, and exits successfully while the agent can still be running.",
+   "fix": [
+    "internal/install/launchctl.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "every bootout error is treated as an absent service",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Uninstall can delete another app with the same display name",
+   "where": "cmd/perch/main.go:292 (runUninstall)",
+   "severity": "high",
+   "scenario": "Install an app named Dashboard with ID dev.team.dashboard. From a separate repo with name Dashboard and ID dev.personal.dashboard, uninstall succeeds even if the personal app was never installed. It removes the team app's bundle because BundlePath uses only the name, leaving the team LaunchAgent pointing to a missing executable.",
+   "size": "design",
+   "cause": "bundle deletion skips bundle identity verification",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/install/plist.go",
+    "internal/install/bundle.go"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "Install can replace another app with the same display name",
+   "where": "cmd/perch/main.go:240 (runInstall)",
+   "severity": "high",
+   "scenario": "Install two valid specs named Dashboard with different IDs. The second BuildBundle replaces the first app at ~/Applications/Dashboard.app and leaves both LaunchAgent plists pointing to the same executable. Installing the second should refuse the conflicting bundle or use a distinct path.",
+   "size": "design",
+   "cause": "bundle replacement skips bundle identity verification",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/install/plist.go",
+    "internal/install/bundle.go"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "The install message gives the wrong failure behavior for HTTP watches",
+   "where": "cmd/perch/main.go:264 (runInstall)",
+   "severity": "low",
+   "scenario": "Install a widget with an http watch on a local service and deny Local Network access. The install message says the command still exits 0 and .ok stays true. An HTTP watch runs no command, and its Swift runtime reports .ok false on a failed request.",
+   "size": "line",
+   "cause": "one command-specific diagnosis printed for all watch kinds",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "The site CLI allows its output to erase the source docs",
+   "where": "cmd/site/main.go:20 (main)",
+   "severity": "high",
+   "scenario": "Run the site builder with -o docs from the repository root. After reading and rendering the source, site.Build calls RemoveAll on the output before writing, deleting the Markdown and any uncommitted changes. The CLI should reject an output path covering its inputs.",
+   "fix": [
+    "internal/site/build.go",
+    "cmd/site/main.go"
+   ],
+   "size": "function",
+   "cause": "output accepts paths overlapping the inputs of a destructive rebuild",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Install replaces the working bundle before it can write the agent plist",
+   "where": "cmd/perch/main.go:253 (runInstall)",
+   "severity": "medium",
+   "scenario": "Reinstall an existing app after its LaunchAgents plist becomes read-only. The new bundle has already replaced the old one when the plist write fails. Install reports failure without reloading, but the existing agent now points to the replacement binary and can run it on its next launch.",
+   "fix": [
+    "internal/install/bundle.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "bundle replacement commits before the rest of installation can succeed",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Init feeds the app name to the CEL template parser as source",
+   "where": "cmd/perch/init.go:71 (runInit)",
+   "severity": "low",
+   "scenario": "Run init with the valid app name `Widget {{draft}}`. YAML scalar quoting preserves the braces, and spec.Parse accepts the starter. On the next build, render/menu.go lowers text as a template, resolves draft as an undeclared CEL name, and rejects the generated starter. Init should produce a buildable starter with literal label text.",
+   "fix": [
+    "cmd/perch/init.go"
+   ],
+   "size": "function",
+   "cause": "YAML escaping does not escape CEL interpolation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Extra positional arguments to the site CLI can silently hide later flags",
+   "where": "cmd/site/main.go:17 (main)",
+   "severity": "medium",
+   "scenario": "`perch install widget -C widget` in a directory that also has a spec installs the current project's app. Go's flag parser stops at widget and both CLI entry points ignore the unparsed tail. An accidental positional argument should fail before build, install, or uninstall acts on the default target. The site command similarly ignores flags after a positional argument.",
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/site/main.go"
+   ],
+   "size": "function",
+   "cause": "leftover positional arguments are never checked",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "An AppIcon path error silently produces a generic Dock tile",
+   "where": "cmd/perch/main.go:197 (runRun), cmd/perch/main.go:235 (runInstall)",
+   "severity": "low",
+   "scenario": "Replace menubar/AppIcon.png with a symlink that accidentally points to itself. Stat fails with a symlink-loop error, but run and install treat the artwork as omitted and bundle the app without its configured icon. They should report the invalid artwork path.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "optional file probe treats every stat error as absence",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  }
+ ],
+ "lines": 511
+}

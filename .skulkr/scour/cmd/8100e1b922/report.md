@@ -1,0 +1,53 @@
+# cmd: saturation
+
+Repeated blind reviews of the area `cmd` (3 files, 511 lines) at the frozen commit
+`8100e1b922`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $1.32, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (4.5%). The next defect should cost about $0.33. `skulkr scour report cmd` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       13 |  13 |       13 |  13 |   0 |          – |      – |        – | $0.15 |    $0.01 |     2.8 |
+|   2 | codex  |       13 |   3 |       16 |   4 |  12 |       16.3 |    0.3 |     2.0% | $0.23 |    $0.02 |     2.6 |
+|   3 | codex  |       12 |   0 |       16 |   3 |   2 |       17.5 |    1.5 |     4.5% | $0.20 |    $0.04 |     4.6 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         3 |       16 |       17.5 |    1.5 |     4.5% |       – |
+| all sources | Chao2     |         3 |       16 |        3.0 |    1.5 |     4.5% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                   | where                                                               | first | codex | severity |
+|-----|--------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
+| D1  | A schema write failure leaves init unable to complete on retry           | cmd/perch/init.go:78 (runInit)                                      |     1 |     3 | medium   |
+| D2  | Init can overwrite a spec created by another init                        | cmd/perch/init.go:75 (runInit)                                      |     1 |     3 | medium   |
+| D3  | Shape and schema reject the documented project directory flag            | cmd/perch/main.go:309 (runShape), cmd/perch/main.go:368 (runSchema) |     1 |     3 | medium   |
+| D4  | A stray positional argument silently discards later flags                | cmd/perch/main.go:124 (parse)                                       |     1 |     3 | high     |
+| D5  | Subcommand help exits with a usage error                                 | cmd/perch/main.go:108 (run)                                         |     1 |     2 | low      |
+| D6  | Shape cannot pass a filename containing spaces as one argument           | cmd/perch/main.go:322 (runShape)                                    |     1 |     3 | medium   |
+| D7  | The documented Ctrl-C exit leaves the development bundle behind          | cmd/perch/main.go:192 (runRun)                                      |     1 |     3 | medium   |
+| D8  | Uninstall removes files and claims success after a failed bootout        | cmd/perch/main.go:289 (runUninstall)                                |     1 |     3 | medium   |
+| D9  | Uninstall can delete another app with the same display name              | cmd/perch/main.go:292 (runUninstall)                                |     1 |     3 | high     |
+| D10 | Install can replace another app with the same display name               | cmd/perch/main.go:240 (runInstall)                                  |     1 |     3 | high     |
+| D11 | The install message gives the wrong failure behavior for HTTP watches    | cmd/perch/main.go:264 (runInstall)                                  |     1 |     3 | low      |
+| D12 | The site CLI allows its output to erase the source docs                  | cmd/site/main.go:20 (main)                                          |     1 |     2 | high     |
+| D13 | Install replaces the working bundle before it can write the agent plist  | cmd/perch/main.go:253 (runInstall)                                  |     1 |     3 | medium   |
+| D14 | Init feeds the app name to the CEL template parser as source             | cmd/perch/init.go:71 (runInit)                                      |     2 |     1 | low      |
+| D15 | Extra positional arguments to the site CLI can silently hide later flags | cmd/site/main.go:17 (main)                                          |     2 |     1 | medium   |
+| D16 | An AppIcon path error silently produces a generic Dock tile              | cmd/perch/main.go:197 (runRun), cmd/perch/main.go:235 (runInstall)  |     2 |     1 | low      |

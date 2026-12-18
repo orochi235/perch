@@ -1,0 +1,166 @@
+{
+ "run": 3,
+ "areas": [
+  {
+   "area": "cmd",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
+     "defects": [
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go",
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] subcommand `--help` exits 2 (scour): fixed f024f04. Every command's `-h`/`--help` now prints to stdout and exits 0.",
+       "sha": "f024f04"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a stray positional argument drops later flags in perch (scour): fixed 7b1d7b6. Every command now exits 2 before doing any work.",
+       "sha": "7b1d7b6"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] Ctrl-C leaves the temporary bundle behind (scour): fixed cc393ed. This also covers SIGTERM and SIGHUP, and the `.perch-build-*` directory that `install` stages in `~/Applications`. The exit status stays 128 plus the signal number (130 for Ctrl-C). A signal sent only to perch during a compile takes effect when `swiftc` returns.",
+       "sha": "cc393ed"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] an unreadable `AppIcon.png` is treated as absent (scour): fixed 5b3530f. `run` and `install` now share one lookup, and a dangling link is also an error.",
+       "sha": "5b3530f"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] the install note is wrong for `http:` watches (scour): fixed 193c98c. The note now depends on which watch kinds the spec has, counts watches that come from `use:`, and is left out when no watch is `run:` or `http:`. I corrected the same claim in `docs/guide/install.md`.",
+       "sha": "193c98c"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] a stray positional argument hides later flags in the site CLI (scour): fixed ac096e6. The perch half of this finding is fixed in 7b1d7b6.",
+       "sha": "ac096e6"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] `site -o docs` erases the source docs (scour): fixed 412ff31. `site.Build` now replaces only an absent directory, an empty one, or an earlier build, which it recognizes by `index.html` plus `site.css`. This is stricter than checking for overlap with the inputs: any other non-empty directory is refused too.",
+       "sha": "412ff31"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] `init` puts the app name into a template unescaped (scour): fixed 2081438.",
+       "sha": "2081438"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] concurrent `init` runs overwrite each other's spec (scour): fixed e92e401. The spec is created exclusively, and removed if the write fails.",
+       "sha": "e92e401"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a schema write failure blocks an `init` retry (scour): fixed 45a8e92. The schema is now written before the spec.",
+       "sha": "45a8e92"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour3-cmd-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3703610000000002,
+     "minutes": 6.162716666666666
+    }
+   ]
+  }
+ ],
+ "commit": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
+ "on": "main",
+ "started": "2026-12-18T21:14:16.012Z"
+}
