@@ -1,0 +1,163 @@
+{
+ "run": 13,
+ "areas": [
+  {
+   "area": "spec.look",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+     "defects": [
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/tint.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/tint.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/badge.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] A boolean icon value builds as an unknown symbol (scour): fixed 9c5daed. Booleans, numbers and other non-string values are refused in `icon:`, `icon.symbol` and a badge's `symbol`. Asset names still take an unquoted number, because it can name a real file.",
+       "sha": "9c5daed"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] A blank scalar icon silently drops the override (scour): fixed 4b13ac2. Null and whitespace-only values are refused too, and the schema now says the same. Question: a template can no longer pass an empty `${param}` as `icon:` to mean \"no icon\" (D7 and D8 do the same to a status rule's `when:` and `badge:`). Is that wanted? No shipped template does it.",
+       "sha": "4b13ac2"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] An icon mapping can give both forms if one is empty (scour): fixed a2ba2c0. The check now looks at which keys are written, so `{asset: x, fg: \"\"}` is refused as well.",
+       "sha": "a2ba2c0"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] A multiline interpolation is rejected in icon and badge colors (scour): fixed 1f72efb. The build checks and CEL lowering now share one hole reader, moved from `celswift` to `internal/spec/node/hole.go`. That also fixes `weight:` across lines and an asset hole that quotes `}}`.",
+       "sha": "1f72efb"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] A null status entry becomes a matching rule (scour): fixed fd30e41.",
+       "sha": "fd30e41"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] An empty status condition becomes an unconditional match (scour): fixed 3e21d7b. The schema now refuses it too.",
+       "sha": "3e21d7b"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] An empty status badge expression bypasses validation (scour): fixed 3e21d7b. `badge: '\"\"'` still builds.",
+       "sha": "3e21d7b"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Quoted whitespace lets an out-of-range opacity build (scour): fixed 1e6c8ab.",
+       "sha": "1e6c8ab"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Hexadecimal opacity literals bypass the range check (scour): fixed 1e6c8ab. `2u` and `(2)` are now range-checked too.",
+       "sha": "1e6c8ab"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] A CEL string containing double braces is mistaken for a badge template (scour): fixed 856d5c7. The \"takes no {{ }}\" error now appears only when CEL cannot parse the expression. `celswift` and the spec checks share one CEL parser, in `internal/spec/node/cel.go`.",
+       "sha": "856d5c7"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour13-spec.look-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6334655999999999,
+     "minutes": 7.867116666666667
+    }
+   ]
+  }
+ ],
+ "commit": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+ "on": "main",
+ "started": "2026-12-18T22:13:43.292Z"
+}
