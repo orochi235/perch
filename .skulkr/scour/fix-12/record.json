@@ -1,0 +1,143 @@
+{
+ "run": 12,
+ "areas": [
+  {
+   "area": "spec.menu",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+     "defects": [
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/look.go",
+        "internal/spec/node/number.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/verbs.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] A shortcut on an item inside a repeated submenu was accepted (scour): fixed da44c9b. The check now covers an `each:` at any level above the item.",
+       "sha": "da44c9b"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] `indent:` on a search field was never checked or drawn (scour): fixed 5b2b564. It is refused at build time, like the field's other look keys.",
+       "sha": "5b2b564"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] An action key with a blank value silently became a label (scour): fixed 1d3cd41. Covers `run`, `open`, `post`, `quit`, `agent`, `swift`, `window` and `toggle`, whether the value is blank or null, plus quit buttons and a whitespace-only `post.url`. The schema's `open` and `post.url` now match.",
+       "sha": "1d3cd41"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] An argv with a blank executable built and failed on every click (scour): fixed 4543adb. Blank later arguments are still allowed. The schema does not express this rule; the parser enforces it.",
+       "sha": "4543adb"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] A quit block whose last rule has a `when:` was accepted (scour): fixed 6c50c52. A file that has only guarded quit rules now fails to build, as the reference already says it should.",
+       "sha": "6c50c52"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] A constant size of zero or less was refused (scour): fixed 7ea3c68. Literals are now checked the same quoted or not, so plain `size: 0` is accepted as well as `\"0\"`. `2` and `\" 90 \"` are refused.",
+       "sha": "7ea3c68"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] `header: \" true \"` got past the action restriction (scour): fixed c2819ba, in the parser and the schema.",
+       "sha": "c2819ba"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] The login enable and disable items disappeared when the plist was missing (scour): fixed 47c026f. An existing test pinned the old guard, so I changed it to match the reference. launchd counts a label it has no entry for as enabled, so `worker.disable` now also shows for a job that was never installed.",
+       "sha": "47c026f"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour12-spec.menu-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0386002,
+     "minutes": 4.8559
+    }
+   ]
+  }
+ ],
+ "commit": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+ "on": "main",
+ "started": "2026-12-18T22:08:40.856Z"
+}
