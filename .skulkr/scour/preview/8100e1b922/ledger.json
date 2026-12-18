@@ -1,0 +1,275 @@
+{
+ "area": "preview",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "internal/preview/preview.go",
+  "internal/preview/yaml.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1600296,
+   "minutes": 1.9949666666666668,
+   "at": "2026-12-18T20:35:03.700Z",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.1857196,
+   "minutes": 2.7793666666666668,
+   "at": "2026-12-18T20:37:50.791Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1753699,
+   "minutes": 3.9538166666666665,
+   "at": "2026-12-18T20:42:01.220Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "LaunchAgent samples silently accept and discard output",
+   "where": "internal/preview/preview.go:262 (parseSample)",
+   "severity": "medium",
+   "scenario": "A docs author writes `worker: {out: running}` for a launchagent watch. The parser accepts it as a sample, and Swift's LaunchAgentOutcome ignores out and defaults to installed but stopped. The fence should reject out, consistent with sampleKeys and with validation of other unsupported fields.",
+   "size": "line",
+   "cause": "out case has no watch-kind guard",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Repeated sample fields silently overwrite earlier values",
+   "where": "internal/preview/preview.go:260 (parseSample)",
+   "severity": "medium",
+   "scenario": "A fence contains `server: {status: 503, status: 200}`. The parser accepts both keys and renders the healthy frame. It should reject the duplicate as it does for repeated watch names.",
+   "fix": [
+    "internal/preview/yaml.go"
+   ],
+   "size": "function",
+   "cause": "manual mapping traversal bypasses duplicate-key validation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Swift and window actions lose their identity in preview frames",
+   "where": "internal/preview/preview.go:69 (Action)",
+   "severity": "medium",
+   "scenario": "The dashboard example in docs/schema.md uses `window: open`. The Swift preview emits an action with `\"window\":\"open\"`, but Go decodes it as an empty Action, so the site renders an actionable row with no action text. A `swift:` row likewise loses the emitted `\"swift\":true` marker. Frames should retain the emitted action information so the corresponding tooltip can describe it.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "Go action schema omits two emitted variants",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A search field disappears when its placeholder resolves to empty",
+   "where": "internal/preview/preview.go:88 (Node)",
+   "severity": "medium",
+   "scenario": "A search item uses `field: \"{{settings.data.hint}}\"` with an empty string in the sample. The app still creates a field, and Swift emits a field node with an empty placeholder. Go stores it in the same zero-valued string as an ordinary item, so figure.nodeHTML displays a blank action row instead of the search input.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "field presence is conflated with nonempty placeholder text",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A second YAML document in a state fence is silently discarded",
+   "where": "internal/preview/yaml.go:30 (unmarshal)",
+   "severity": "low",
+   "scenario": "A docs author combines two watch samples with a YAML document separator, writing `disk: true` followed by `---` and `server: {status: 503}` in the same fence. yaml.Unmarshal consumes only the first document, so the server is treated as if it never answered. A state fence takes one mapping and should reject the extra document.",
+   "size": "function",
+   "cause": "single-document unmarshal does not check for trailing documents",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Preview executables accumulate after ordinary example edits",
+   "where": "internal/preview/preview.go:414 (Renderer.binary)",
+   "severity": "low",
+   "scenario": "Rebuilding the docs after each edit to emitted Swift stores a new executable in the user cache. The cache persists across site builds and has no eviction, so routine revisions and branch switches leave every distinct executable on disk indefinitely.",
+   "size": "design",
+   "cause": "content-addressed disk cache has no retention bound",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Preview frames discard menu gutter settings",
+   "where": "internal/preview/preview.go:100 (Node), internal/preview/preview.go:107 (Frame)",
+   "severity": "low",
+   "scenario": "A spec sets `app.gutter: false` or `gutter: false` on a submenu. AppKit removes that menu's checkmark column, but the preview emits neither setting and both Go frame types lack a place to carry it. The site renders the same menu layout for either setting.",
+   "fix": [
+    "internal/backend/swiftappkit/preview.go",
+    "internal/backend/swiftappkit/runtime/Preview.swift",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "menu layout setting omitted from the preview protocol",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Preview compilation cannot resolve hand-written Swift actions",
+   "where": "internal/preview/preview.go:404 (Renderer.binary)",
+   "severity": "medium",
+   "scenario": "A docs author adds a state fence to an example with `swift: Dash.showPreferences`. The generated menu still references that method, but Renderer only writes and compiles EmitPreview's generated files. The docs build fails with an unresolved Swift name even though the app builds with the documented method under menubar/Sources. The preview driver already has a representation for the presence of a Swift action without executing it.",
+   "fix": [
+    "internal/backend/swiftappkit/preview.go",
+    "internal/backend/swiftappkit/render/menu.go"
+   ],
+   "size": "design",
+   "cause": "production action references in standalone preview",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "YAML aliases change literal output into JSON strings",
+   "where": "internal/preview/yaml.go:87 (value.text)",
+   "severity": "low",
+   "scenario": "A state supplies `first: {out: &env staging}` and `second: {out: *env}` for two command watches. The first watch outputs `staging`. The second falls through to YAML decoding and JSON marshaling because its node is an alias, so its output includes double quotes and a condition such as `second.out == \"staging\"` is false.",
+   "size": "function",
+   "cause": "classification before alias dereference",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Standard YAML boolean spellings fail in state fences",
+   "where": "internal/preview/yaml.go:61 (value.bool)",
+   "severity": "low",
+   "scenario": "Write `disk: False` for an exists watch, or `running: True` for a LaunchAgent watch → the YAML parser recognizes the scalar as a boolean but the preview rejects it. These spellings should produce the same states as lowercase YAML booleans.",
+   "size": "function",
+   "cause": "boolean parser compares raw scalar spelling",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 529
+}

@@ -1,0 +1,98 @@
+{
+ "run": 7,
+ "areas": [
+  {
+   "area": "preview",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
+     "defects": [
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/preview/yaml.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/preview/yaml.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/preview/yaml.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/preview/yaml.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- `[D2]` Repeated sample fields silently overwrite earlier values (scour): fixed 17616de. The fence now goes through `node.ResolveAliases`, the resolver `menubar.yaml` uses, which refuses a key written twice in any mapping. It replaces `ParseState`'s own repeated-watch check, so that error now reads `\"health\" is written twice in one mapping, on lines 1 and 2`.",
+       "sha": "17616de"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- `[D5]` A second YAML document in a state fence is silently discarded (scour): fixed 874e85e. A bare trailing `---` is refused too, since it opens a second, empty document.",
+       "sha": "874e85e"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- `[D10]` Standard YAML boolean spellings fail in state fences (scour): fixed f72f99b. Numbers broke the same rule and now read as YAML integers as well (`0x10` works). Question: quoted `\"true\"` and `\"503\"` used to be accepted and are now refused, as `menubar.yaml` already refuses a quoted boolean; is that strict call right?",
+       "sha": "f72f99b"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- `[D9]` YAML aliases change literal output into JSON strings (scour): fixed 17616de. Aliases are resolved once, when the fence is read, so every reader (text, booleans, numbers, mappings) sees the value the alias points at.",
+       "sha": "17616de"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- `[D1]` LaunchAgent samples silently accept and discard output (scour): fixed d525943. `sampleKeys` now decides which fields every watch kind accepts, replacing the separate guard on each case.",
+       "sha": "d525943"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour7-preview-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5263686000000001,
+     "minutes": 2.087466666666667
+    }
+   ]
+  }
+ ],
+ "commit": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
+ "on": "main",
+ "started": "2026-12-18T21:50:47.362Z"
+}
