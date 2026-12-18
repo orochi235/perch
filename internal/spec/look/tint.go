@@ -155,7 +155,7 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 			return Tint{}, fmt.Errorf("%s.opacity: want a number from 0 to 1, or a CEL expression giving one", path)
 		}
 		t.Opacity = raw.Opacity.Value
-		if f, err := strconv.ParseFloat(t.Opacity, 64); err == nil {
+		if f, ok := node.LiteralNumber(t.Opacity); ok {
 			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}
