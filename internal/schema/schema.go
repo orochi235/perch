@@ -214,14 +214,14 @@ const body = `{
             "not": {"anyOf": [
               {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
               {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "run"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "post"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "quit"], "properties": {"header": {"enum": [true, "true"]}, "quit": {"enum": [true]}}},
-              {"required": ["header", "agent"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "swift"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "window"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "menu"], "properties": {"header": {"enum": [true, "true"]}, "menu": {"minItems": 1}}}
+              {"required": ["header", "run"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "open"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "post"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "quit"], "properties": {"header": {"$ref": "#/definitions/always"}, "quit": {"enum": [true]}}},
+              {"required": ["header", "agent"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "swift"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "window"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "menu"], "properties": {"header": {"$ref": "#/definitions/always"}, "menu": {"minItems": 1}}}
             ]},
             "additionalProperties": false,
             "properties": {
@@ -260,6 +260,7 @@ const body = `{
         ]
       }
     },
+    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^\\s*true\\s*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",
