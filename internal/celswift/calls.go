@@ -114,9 +114,9 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 	if err != nil {
 		return value{}, err
 	}
-	swiftName := "contains"
+	swiftName := "includes"
 	if name == "startsWith" {
-		swiftName = "hasPrefix"
+		swiftName = "begins"
 	}
 	rs, err := textOperand(recv, name, src)
 	if err != nil {

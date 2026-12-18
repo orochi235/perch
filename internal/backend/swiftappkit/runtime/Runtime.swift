@@ -75,6 +75,13 @@ extension Array where Element: Blank {
     func at(_ index: Int) -> Element { indices.contains(index) ? self[index] : Element() }
 }
 
+/// CEL's string predicates match code points. Swift's contains and hasPrefix
+/// match whole characters, so they miss the \n inside a \r\n.
+extension String {
+    func includes(_ text: String) -> Bool { text.isEmpty || range(of: text, options: .literal) != nil }
+    func begins(_ text: String) -> Bool { unicodeScalars.starts(with: text.unicodeScalars) }
+}
+
 extension JSONValue {
     init() { self = .null }
     init(_ v: Bool) { self = .bool(v) }

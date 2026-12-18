@@ -117,7 +117,7 @@ func TestLowerTemplateSkipsClosersInsideStrings(t *testing.T) {
 		"{{fleet.ok // watch's health\n}} x":       `"\(String(fleet.ok)) x"`,
 		"{{fleet.ok // watch's health}} x":         `"\(String(fleet.ok)) x"`,
 		"{{// \"why\n'a//b}}c' // }}":              `"\("a//b}}c")"`,
-		`{{fleet.out.contains("}}") ? "y" : "n"}}`: `"\((fleet.out.contains("}}") ? "y" : "n"))"`,
+		`{{fleet.out.contains("}}") ? "y" : "n"}}`: `"\((fleet.out.includes("}}") ? "y" : "n"))"`,
 	} {
 		got, err := runWatch(t).LowerTemplate(src)
 		if err != nil {
