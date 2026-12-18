@@ -72,13 +72,29 @@ func runInit(args []string, e *env) error {
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
-	if err := os.WriteFile(specPath, []byte(body), 0o644); err != nil {
+	if err := writeNew(specPath, []byte(body)); errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("%s already exists", specPath)
+	} else if err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(root, schemaFile), []byte(schema.JSON()), 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "  %s\n  %s\nperch run to see it\n", project.SpecFile, schemaFile)
+	return nil
+}
+
+// writeNew writes a file that must not be there yet, and leaves none behind when
+// it fails.
+func writeNew(path string, body []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(body)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
 	return nil
 }
 
