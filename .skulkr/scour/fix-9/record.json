@@ -1,0 +1,47 @@
+{
+ "run": 9,
+ "areas": [
+  {
+   "area": "shape",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4372dd38965d228b10a3a25b6075e92c0d824ccd",
+     "defects": [
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go",
+        "internal/shape/infer_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "`fixed 3573a78`: [D2] inference accepts trailing characters that are illegal JSON whitespace (scour). Only space, tab, CR and LF may now follow the document. The new test failed on the old code and passes now. Swift's `JSONDecoder`, run directly, also refuses the form feed. I compared `parseDocument` with `json.Valid` on 1.1M generated inputs using a throwaway test, since deleted. The mismatches it listed (24 of 480) were all a form feed after the document; I did not rerun the comparison after the fix.",
+       "sha": "3573a78"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour9-shape-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2834438,
+     "minutes": 0.9351833333333334
+    }
+   ]
+  }
+ ],
+ "commit": "4372dd38965d228b10a3a25b6075e92c0d824ccd",
+ "on": "main",
+ "started": "2026-12-18T21:55:22.261Z"
+}

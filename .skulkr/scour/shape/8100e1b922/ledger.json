@@ -1,0 +1,125 @@
+{
+ "area": "shape",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "internal/shape/infer.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.0949001,
+   "minutes": 1.0994,
+   "at": "2026-12-18T20:45:27.028Z",
+   "findings": 3
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.16082449999999998,
+   "minutes": 2.013,
+   "at": "2026-12-18T20:47:34.852Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1603956,
+   "minutes": 1.70875,
+   "at": "2026-12-18T20:49:26.293Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "An empty sample list erases the element shape learned from populated samples",
+   "where": "internal/shape/infer.go:184 (parseArray)",
+   "severity": "medium",
+   "scenario": "Run `perch shape` with an idle sample `{\"jobs\":[]}` and a busy sample `{\"jobs\":[{\"id\":\"j1\"}]}`. The merged declaration is `jobs: [any]` in either order. The generated Swift decodes each row as JSONValue, so CEL accepts a misspelling such as `it.di` and it renders blank. The empty sample supplies no conflicting element, so the merge should retain `jobs: [{id: string}]` and the build should reject the misspelling. A list observed only as empty can still render as `[any]`.",
+   "fix": [
+    "internal/shape/infer.go",
+    "internal/shape/infer_test.go"
+   ],
+   "size": "design",
+   "cause": "no observations and conflicting observations share the same element type",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Inference accepts trailing characters that are illegal JSON whitespace",
+   "where": "internal/shape/infer.go:113 (parseDocument)",
+   "severity": "low",
+   "scenario": "Pass a sample containing `{\"count\":2}` followed by a form feed (for example, a command appends a page separator to its report). Inference emits `count: int` because bytes.TrimSpace removes the form feed. JSON permits only space, tab, CR and LF outside tokens. The Swift JSON decoder used for the watch rejects this output, so the inferred field cannot supply the displayed count. Shape inference should reject the same malformed sample.",
+   "fix": [
+    "internal/shape/infer.go",
+    "internal/shape/infer_test.go"
+   ],
+   "size": "line",
+   "cause": "Unicode whitespace trimming at a JSON document boundary",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Merging a list of sparse objects repeatedly copies the accumulated fields",
+   "where": "internal/shape/infer.go:226 (unifyObjects)",
+   "severity": "medium",
+   "scenario": "A sample contains a large list of sparse records, with each record introducing a different field, such as a metrics export with one named metric per object. Each element causes inference to copy the entire union and rebuild its field index. A 10,000-element list with one new key per element reindexes about 50 million prior fields, with the same quadratic growth in temporary allocation. Inference should accumulate the fields and their index across merges so processing scales with the observations.",
+   "fix": [
+    "internal/shape/infer.go",
+    "internal/shape/infer_test.go"
+   ],
+   "size": "design",
+   "cause": "rebuilding the field slice and index for every merge",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 319
+}
