@@ -1,0 +1,307 @@
+{
+ "area": "celswift",
+ "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+ "files": [
+  "internal/celswift/calls.go",
+  "internal/celswift/coerce.go",
+  "internal/celswift/env.go",
+  "internal/celswift/lower.go",
+  "internal/celswift/template.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1400385,
+   "minutes": 2.8004,
+   "at": "2026-12-18T20:19:01.301Z",
+   "findings": 6
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2481119,
+   "minutes": 3.565233333333333,
+   "at": "2026-12-18T20:22:38.970Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2045877,
+   "minutes": 5.30035,
+   "at": "2026-12-18T20:28:13.424Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2096271,
+   "minutes": 4.5953,
+   "at": "2026-12-18T20:33:00.628Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Whole-number double literals are emitted as Swift integers",
+   "where": "internal/celswift/lower.go:162 (literal)",
+   "severity": "medium",
+   "scenario": "A badge of `string(1.0)` emits `String(1)` and displays `1` instead of the `1.0` produced by stringifying a declared double with the same value. A literal-only double ternary such as `string(w.ok ? 1.0 : 2.0)` likewise becomes an integer ternary when Swift infers the argument type.",
+   "size": "line",
+   "cause": "float formatting omits the decimal point without preserving the Swift type",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "internal/celswift/lower.go",
+    "internal/celswift/dynamic_test.go"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "An invalid dynamic index can select a real row from a declared list",
+   "where": "internal/celswift/calls.go:29 (lowerIndex)",
+   "severity": "medium",
+   "scenario": "Given declared `jobs: [{name: string}]` and `selected: any`, `w.data.jobs[w.data.selected].name` displays the first job when JSON supplies `selected: null` or `selected: \"none\"`. The coercion converts either to zero before the bounds check. The equivalent untyped array access selects nothing for those values. Fractional indices also round to real positions in the declared path.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/celswift/dynamic_test.go"
+   ],
+   "size": "design",
+   "cause": "list indexing uses a defaulting numeric conversion",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "String predicates accept statically non-string arguments",
+   "where": "internal/celswift/calls.go:118 (lowerStringMethod)",
+   "severity": "medium",
+   "scenario": "With `w.code` a run watch's integer exit status, `w.code.startsWith(\"0\")` is accepted and shows the guarded item when the command succeeds. The supported string predicate has no integer receiver overload. Likewise, `w.out.contains(true)` searches for the text \"true\" instead of rejecting the boolean argument during the build.",
+   "size": "function",
+   "cause": "string predicates reuse display conversion instead of checking operand types",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Untyped membership can match an array or object despite the scalar-only rule",
+   "where": "internal/celswift/calls.go:66 (lowerIn)",
+   "severity": "medium",
+   "scenario": "A JSON watch returns `{\"needle\":{\"id\":\"a\"},\"items\":[{\"id\":\"a\"}]}`. The condition `raw.data.needle in raw.data.items` evaluates true through synthesized JSONValue equality, although the schema restricts untyped membership to single values. Declaring the needle as an object makes the same expression a build error.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "scalar validation only sees statically declared types",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Presence checks on untyped JSON treat explicit null as an absent key",
+   "where": "internal/celswift/lower.go:194 (lowerSelect)",
+   "severity": "medium",
+   "scenario": "A JSON watch returns `{\"finishedAt\":null}` while a job runs. `has(raw.data.finishedAt)` evaluates false just as it does for `{}`, so a condition cannot distinguish a present field from an omitted one. CEL's presence test checks for the key, which is present in the first document.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/celswift/dynamic_test.go"
+   ],
+   "size": "function",
+   "cause": "presence is tested after the subscript collapses missing keys and null values",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "String size counts grapheme clusters instead of CEL code points",
+   "where": "internal/celswift/calls.go:82 (lowerSize)",
+   "severity": "medium",
+   "scenario": "A watch supplies a decomposed French label ending in e followed by a combining acute accent. `size(\"Cafe\\u0301\")` evaluates to 4 through Swift String.count, while CEL counts 5 Unicode code points. The same error occurs for untyped JSON via JSONValue.size.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "Swift String.count counts extended grapheme clusters",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A comment inside a multiline template hole can hide its closing delimiter",
+   "where": "internal/celswift/template.go:131 (holeEnd)",
+   "severity": "low",
+   "scenario": "In a YAML literal block, a hole with `{{w.ok // watch's health` on one line and `}}` on the next is rejected as an unclosed hole. CEL's lexer skips the comment, but holeEnd interprets the apostrophe as an opening string delimiter and scans past the closing braces.",
+   "size": "function",
+   "cause": "the hole scanner does not skip CEL line comments",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   },
+   "fix": [
+    "internal/celswift/template_test.go"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Consecutive negations get erased before operand types are validated",
+   "where": "internal/celswift/lower.go:103 (lowerString)",
+   "severity": "low",
+   "scenario": "With a shaped int field `w.data.count`, a menu label `{{!!w.data.count}}` builds and displays the count. The CEL parse-only API collapses an even number of consecutive negations before lowerNot can check the operand. Writing the same expression as `!(!w.data.count)` correctly fails because the operand is an int. Both spellings should produce a build error.",
+   "size": "design",
+   "cause": "parse-time simplification drops operators before type validation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Mixed comparisons round fractional watch values to integer thresholds",
+   "where": "internal/celswift/coerce.go:98 (coerceTo)",
+   "severity": "medium",
+   "scenario": "With an unshaped JSON watch reporting {\"load\":2.6}, w.data.load >= 3 is true because asInt rounds 2.6 to 3. The same reported load compared with the corresponding untyped JSON threshold of 3 is below the threshold through JSONValue.order.",
+   "fix": [
+    "internal/celswift/coerce.go",
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "comparison reuses a lossy display-oriented numeric conversion",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Escaped control characters can become illegal Swift source",
+   "where": "internal/celswift/template.go:118 (escapeInterpolated)",
+   "severity": "low",
+   "scenario": "A menu hole using a CEL string literal with an escaped U+001B, such as a label that compares the escape character against command output, decodes the escape and emits a raw ESC in the Swift string literal. Swift source needs an escape for this ASCII control character, so the generated app can fail to compile.",
+   "fix": [
+    "internal/celswift/template.go"
+   ],
+   "size": "function",
+   "cause": "the string escaper covers only a few ASCII controls",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 985
+}

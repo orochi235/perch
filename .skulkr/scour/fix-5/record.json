@@ -1,0 +1,140 @@
+{
+ "run": 5,
+ "areas": [
+  {
+   "area": "celswift",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "130c31de8590e030bdcb060701ca555df657e319",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/coerce.go",
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/lower.go",
+        "internal/celswift/dynamic_test.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "internal/celswift/dynamic_test.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/calls.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/template.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/template_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] Untyped `in` can match an array or object (scour): fixed dcf5934",
+       "sha": "dcf5934"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] String `size()` counts grapheme clusters (scour): fixed d52c9ea",
+       "sha": "d52c9ea"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] Mixed comparisons round a fraction to the integer threshold (scour): fixed 5ffc822. This also makes two `JSONValue` numbers equal by value. Without that, D1's fix would have stopped `2.0 in raw.data.xs` from finding a JSON `2`.",
+       "sha": "5ffc822"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] Whole-number double literals emitted as Swift integers (scour): fixed 0fc1866",
+       "sha": "0fc1866"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] `has()` treats an explicit null as an absent key (scour): fixed 72bbf93. An app that used `has()` as a not-null test now sees true for a null field. `docs/schema.md` says so.",
+       "sha": "72bbf93"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] String predicates accept non-string arguments (scour): fixed 5d7a1f9. This removes `TestLowerStringMethodsAcceptANumericReceiver`, which pinned the old behavior as a known divergence from CEL. An expression such as `w.code.startsWith(\"0\")` is now a build error that points to `string()`. Untyped values are still read as text.",
+       "sha": "5d7a1f9"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] Escaped control characters become illegal Swift source (scour): fixed 3248570. I confirmed that swiftc refuses raw U+0001, U+000C, U+001B and U+007F in a string literal.",
+       "sha": "3248570"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] A comment in a template hole hides its closing delimiter (scour): fixed 554aeea. A `}}` inside a comment still closes the hole, as before, so `{{w.ok // note}}` keeps working.",
+       "sha": "554aeea"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour5-celswift-b1",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0664044000000001,
+     "minutes": 6.772483333333334
+    }
+   ]
+  }
+ ],
+ "commit": "130c31de8590e030bdcb060701ca555df657e319",
+ "on": "main",
+ "started": "2026-12-18T21:40:11.992Z"
+}
