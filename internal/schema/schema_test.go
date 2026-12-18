@@ -90,11 +90,17 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 `)
 	}
 
+	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "http://", "http:///x", ""} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", ""} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
+menu: [{text: Q, quit: true}]
+`)
+		agree(t, u, watchURL, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: {http: `+strconv.Quote(u)+`}}
 menu: [{text: Q, quit: true}]
 `)
 	}
@@ -174,6 +180,13 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, header: true, window: open}`,
 		`{text: a, header: true, menu: [{text: b}]}`,
 		`{text: a, header: false, run: [x]}`,
+		`{text: a, post: {url: "localhost:4747/refresh"}}`,
+		`{text: a, post: {url: "localhost:{{worker.pid}}/refresh"}}`,
+		`{text: a, post: {url: "/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}/x"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "{{worker.label}}/refresh"}}`,
+		`{text: a, post: {url: "http{{worker.ok ? 's' : ''}}://localhost/"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,

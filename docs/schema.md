@@ -152,7 +152,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 | Key | Takes |
 |---|---|
 | `run` | A list of at least one string: argv. Never a shell, so no pipes, no globbing, no `~`. |
-| `http` | A string: the URL to GET. |
+| `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
 
@@ -534,7 +534,7 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
-Only `url` is required.
+Only `url` is required. It is an `http://` or `https://` URL.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an
@@ -595,7 +595,7 @@ Then at most one action, which is what activating the item does:
 |---|---|
 | `run` | A list of at least one string: argv, never a shell. |
 | `open` | A string: a URL, or a path with `~` expanded. |
-| `post` | A mapping of `url` (a string) and `body` (any YAML, sent as JSON). |
+| `post` | A mapping of `url` (an `http://` or `https://` URL) and `body` (any YAML, sent as JSON). |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
 | `quit` | `true`. Ends the app. |
 | `swift` | A string, `<Type>.<method>`: a static method in `menubar/Sources/`. |

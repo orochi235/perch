@@ -2,7 +2,6 @@ package spec
 
 import (
 	"fmt"
-	"net/url"
 
 	"gopkg.in/yaml.v3"
 
@@ -97,9 +96,8 @@ func (w *Window) validate() error {
 	if w.URL == "" {
 		return fmt.Errorf("window.url: required (the page the window loads)")
 	}
-	u, err := url.Parse(w.URL)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return fmt.Errorf("window.url: %q is not a URL with a scheme and a host", w.URL)
+	if err := node.CheckHTTPURL("window.url", w.URL); err != nil {
+		return err
 	}
 	if w.Width <= 0 || w.Height <= 0 {
 		return fmt.Errorf("window.size: both values must be positive, got %dx%d", w.Width, w.Height)

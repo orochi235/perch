@@ -54,7 +54,7 @@ const body = `{
                     "text": {"type": "string"},
                     "run": {"type": "array", "minItems": 1, "items": {"type": "string"}},
                     "open": {"type": "string"},
-                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"type": "string"}, "body": {}}},
+                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
                     "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
                   }
@@ -80,7 +80,7 @@ const body = `{
         ],
         "properties": {
           "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
-          "http": {"type": "string", "description": "URL; .ok is a 2xx."},
+          "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
           "exists": {"type": "string", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
@@ -139,7 +139,7 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?[^/?#@\\s]", "description": "The page the window loads: a URL with a scheme and a host, e.g. http://localhost:4747."},
+        "url": {"$ref": "#/definitions/httpURL", "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747."},
         "title": {"type": "string", "description": "Window title; defaults to app.name."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
@@ -159,6 +159,8 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
+    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?[^/?#@:\\s]", "description": "An http or https URL with a host."},
+    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
@@ -248,7 +250,7 @@ const body = `{
                 "type": "object",
                 "required": ["url"],
                 "additionalProperties": false,
-                "properties": {"url": {"type": "string"}, "body": {}}
+                "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},

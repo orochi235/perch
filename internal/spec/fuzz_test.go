@@ -19,7 +19,7 @@ func FuzzParse(f *testing.F) {
 		"status: [{when: x, badge: y}]\n",
 		"menu: [separator]\n",
 		"menu: [{each: xs, text: a, menu: [{text: b}]}]\n",
-		"menu: [{text: a, post: {url: u, body: {k: v}}}]\n",
+		"menu: [{text: a, post: {url: \"http://u/\", body: {k: v}}}]\n",
 		"[]", "null", "- a", "a: *x", "&a b", "!!binary x",
 		"a: &x {b: *x}", "app: {interval: 99999999999999999999s}",
 		"\x00", "app: {name: \"../evil\"}", "watch: {it: {run: [x]}}",
