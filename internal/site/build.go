@@ -406,13 +406,11 @@ func checkLinks(out string) error {
 // resolve turns one link into the file it wants, or reports that it leaves the
 // site.
 func resolve(out, from, link string) (string, bool) {
-	if link == "" || strings.Contains(link, "://") || strings.HasPrefix(link, "#") || strings.HasPrefix(link, "mailto:") {
+	u, ok := relativeLink(html.UnescapeString(link))
+	if !ok || u.Path == "" {
 		return "", false
 	}
-	path, _, _ := strings.Cut(link, "#")
-	if path == "" {
-		return "", false
-	}
+	path := u.Path
 	target := filepath.Join(filepath.Dir(from), filepath.FromSlash(path))
 	if strings.HasSuffix(path, "/") || filepath.Ext(path) == "" {
 		target = filepath.Join(target, "index.html")

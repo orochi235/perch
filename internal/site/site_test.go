@@ -147,6 +147,26 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	}
 }
 
+func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
+	out := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(out, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("site.css", "")
+	write("a b.png", "")
+	write("index.html", `<a href="site.css?v=2&amp;w=1#top"><img src="a%20b.png"><a href="tel:5551234"><a href="?q=1">`)
+	if err := checkLinks(out); err != nil {
+		t.Error(err)
+	}
+	write("index.html", `<a href="gone.css?v=2">`)
+	if err := checkLinks(out); err == nil || !strings.Contains(err.Error(), "gone.css?v=2") {
+		t.Errorf("checkLinks = %v, want gone.css?v=2 named", err)
+	}
+}
+
 func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)

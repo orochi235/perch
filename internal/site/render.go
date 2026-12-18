@@ -3,6 +3,7 @@ package site
 import (
 	"bytes"
 	"html"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -63,10 +64,11 @@ func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 // into a schema.md section that is now its own page is the case that matters:
 // the text is unchanged and the target moved.
 func (s *Site) rewrite(p *Page, dest string) string {
-	if dest == "" || strings.Contains(dest, "://") || strings.HasPrefix(dest, "mailto:") {
+	u, ok := relativeLink(dest)
+	if !ok {
 		return dest
 	}
-	path, frag, _ := strings.Cut(dest, "#")
+	path, frag := u.Path, u.Fragment
 
 	if path == "" {
 		if target, ok := s.anchors[p.Source+"#"+frag]; ok && target != p {
@@ -84,7 +86,18 @@ func (s *Site) rewrite(p *Page, dest string) string {
 	if target := s.pageFor(source); target != nil {
 		return p.linkTo(target)
 	}
-	return repo + "/blob/main/" + source
+	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery}).String()
+}
+
+// relativeLink reads a link as a URL, its path decoded, or reports that it
+// names another host or scheme.
+func relativeLink(link string) (*url.URL, bool) {
+	u, err := url.Parse(link)
+	if err != nil {
+		// Not a URL, so a path to nothing, which checkLinks then names.
+		return &url.URL{Path: link}, true
+	}
+	return u, u.Scheme == "" && u.Host == ""
 }
 
 // pageFor is the page a whole file reads as: for schema.md, the one holding
