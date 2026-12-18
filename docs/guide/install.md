@@ -43,8 +43,9 @@ That matters for anything macOS asks you to allow once. A widget that polls a
 host on your network needs Local Network access, and macOS remembers that grant
 against the app's code signature. An ad-hoc signature has no identity beyond
 the exact bytes, so the next `perch install` presents as a different app and
-the grant no longer applies. Nothing reports this: a blocked connection still
-exits 0, so `.ok` stays true and the widget looks idle rather than broken.
+the grant no longer applies. Nothing reports this. A `run:` command can still
+exit 0, so `.ok` stays true and the widget looks idle rather than broken; an
+`http:` watch gets no answer, so its `.ok` is false.
 
 Naming a code signing identity fixes it, because the signature then says who
 signed it rather than what the bytes were:

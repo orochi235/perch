@@ -26,7 +26,7 @@ import (
 var assets embed.FS
 
 // Build renders the site from the repo at root into out, replacing the site
-// built there before.
+// already there. It refuses an out holding anything else.
 func Build(root, out string) error {
 	if err := checkReplaceable(out); err != nil {
 		return err
@@ -46,7 +46,9 @@ func Build(root, out string) error {
 }
 
 // checkReplaceable refuses an out that holds anything but an earlier build,
-// since write deletes it whole: -o naming the checkout would take the source.
+// since write deletes it whole: a mistyped -o could take the docs it reads or
+// the checkout. A build is known by its front page and stylesheet, which no
+// source directory holds together.
 func checkReplaceable(out string) error {
 	entries, err := os.ReadDir(out)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
@@ -57,7 +59,7 @@ func checkReplaceable(out string) error {
 	}
 	for _, name := range []string{"index.html", "site.css"} {
 		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
-			return fmt.Errorf("%s is not empty and holds no site built before (no %s); building would delete it, so name another directory or remove it first", out, name)
+			return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, name)
 		}
 	}
 	return nil
@@ -266,7 +268,8 @@ func (s *Site) write(root, out string) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	// Before the pages, so a build cut short still reads as one to replace.
+	// The stylesheet and then the front page go first: checkReplaceable knows a
+	// build by them, so one that fails on a later page can still be built over.
 	if err := s.writeAssets(root, out); err != nil {
 		return err
 	}

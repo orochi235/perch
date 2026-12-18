@@ -57,13 +57,13 @@ func (e *env) waiter() install.Wait {
 	return install.DefaultWait()
 }
 
-func (e *env) run(bin string) error {
+func (e *env) run(bin string, s *stops) error {
 	if e.start != nil {
 		return e.start(bin)
 	}
 	c := exec.Command(bin)
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
-	return c.Run()
+	return s.runChild(c)
 }
 
 func main() {
@@ -112,6 +112,10 @@ func run(args []string, e *env) int {
 		if errors.As(err, &bad) {
 			return 2
 		}
+		var stop stopped
+		if errors.As(err, &stop) {
+			return 128 + int(stop.sig) // what a shell reports for the signal
+		}
 		fmt.Fprintf(e.err, "perch: %v\n", err)
 		return 1
 	}
@@ -124,11 +128,18 @@ type badFlag struct{ error }
 
 // parse reads a command's flags. Asked for help, it prints the command's usage
 // to stdout and returns flag.ErrHelp; any other failure is a badFlag, with the
-// same usage on stderr.
+// same usage on stderr. No command takes a positional argument, and the flag
+// package stops at the first one, so a -C after it would go unread and the
+// command act on the wrong project: that is refused too.
 func parse(fs *flag.FlagSet, args []string, e *env) error {
 	var said bytes.Buffer
 	fs.SetOutput(&said)
 	err := fs.Parse(args)
+	if err == nil && fs.NArg() > 0 {
+		err = fmt.Errorf("unexpected argument: %s", fs.Arg(0))
+		fmt.Fprintln(&said, err)
+		fs.Usage()
+	}
 	switch {
 	case err == nil:
 		return nil
@@ -194,30 +205,25 @@ func runRun(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	sources, err := p.SwiftSources()
-	if err != nil {
-		return err
-	}
+	s := catchStops()
+	defer s.release()
 	tmp, err := os.MkdirTemp("", "perch-run-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
 
-	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
-	appIcon := ""
-	if _, err := os.Stat(p.AppIconPath()); err == nil {
-		appIcon = p.AppIconPath()
-		app.IconFile = "AppIcon"
-	}
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
-	fmt.Fprintln(e.out, "compiling…")
-	if err := install.BuildBundle(install.BundleOpts{App: app, Sources: sources, Dest: dest, Compile: e.compile, Icons: p.IconsDir(), AppIcon: appIcon}); err != nil {
+	app, err := bundleApp(p, dest, e, s)
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
+	if err != nil {
 		return err
 	}
 	bin := filepath.Join(dest, "Contents", "MacOS", app.Executable)
 	fmt.Fprintf(e.out, "running %s (ctrl-c to stop)\n", bin)
-	return e.run(bin)
+	return e.run(bin, s)
 }
 
 func runInstall(args []string, e *env) error {
@@ -226,10 +232,6 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	p, err := emit(*dir, e)
-	if err != nil {
-		return err
-	}
-	sources, err := p.SwiftSources()
 	if err != nil {
 		return err
 	}
@@ -242,14 +244,13 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 
-	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
-	appIcon := ""
-	if _, err := os.Stat(p.AppIconPath()); err == nil {
-		appIcon = p.AppIconPath()
-		app.IconFile = "AppIcon"
+	s := catchStops()
+	app, err := bundleApp(p, bundle, e, s)
+	s.release()
+	if stop := s.caught(); stop != nil {
+		return stop
 	}
-	fmt.Fprintln(e.out, "compiling…")
-	if err := install.BuildBundle(install.BundleOpts{App: app, Sources: sources, Dest: bundle, Compile: e.compile, Icons: p.IconsDir(), AppIcon: appIcon}); err != nil {
+	if err != nil {
 		return err
 	}
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
@@ -272,12 +273,7 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
-	if len(p.Spec.Watches) > 0 {
-		fmt.Fprintf(e.out, "\nIf a watch reaches the network or a .local host, grant %s access under\n"+
-			"System Settings -> Privacy & Security -> Local Network. Until you do, those\n"+
-			"connections fail silently: the command still exits 0, so .ok stays true and the\n"+
-			"widget looks idle rather than broken.\n", app.Name)
-	}
+	fmt.Fprint(e.out, networkNote(p.Spec))
 	return nil
 }
 

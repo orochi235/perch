@@ -1,9 +1,11 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/orochi235/perch/v2/internal/project"
@@ -57,6 +59,67 @@ func TestInitRefusesANameTheSpecRefuses(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(h.dir, project.SpecFile)); err == nil {
 		t.Error("init wrote a spec it refused")
+	}
+}
+
+// A name is literal text, but a menu item's text: is a template.
+func TestInitKeepsBracesInANameLiteral(t *testing.T) {
+	h := newHarness(t, "")
+	if got := h.run("init", "-name", "Widget {{draft}}"); got != 0 {
+		t.Fatalf("status = %d\n%s", got, h.stderr())
+	}
+	if got := h.run("build"); got != 0 {
+		t.Fatalf("the starter does not build: %d\n%s", got, h.stderr())
+	}
+	p, err := project.Load(h.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Spec.App.Name != "Widget {{draft}}" {
+		t.Errorf("app.name = %q", p.Spec.App.Name)
+	}
+}
+
+// Only one of several inits at once may write the spec, and the rest have to
+// say they did not.
+func TestInitsAtOnceWriteOneSpec(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
+	status := make([]int, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			status[i] = run([]string{"init", "-C", dir, "-name", name}, &env{out: io.Discard, err: io.Discard})
+		}()
+	}
+	wg.Wait()
+	p, err := project.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range names {
+		if won := name == p.Spec.App.Name; (status[i] == 0) != won {
+			t.Errorf("init -name %s: status = %d, and the spec is %s's", name, status[i], p.Spec.App.Name)
+		}
+	}
+}
+
+func TestInitCanBeRetriedAfterTheSchemaFails(t *testing.T) {
+	h := newHarness(t, "")
+	blocker := filepath.Join(h.dir, schemaFile)
+	if err := os.Mkdir(blocker, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 1 {
+		t.Fatalf("status = %d, want 1", got)
+	}
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 0 {
+		t.Errorf("retry: status = %d\n%s", got, h.stderr())
 	}
 }
 
