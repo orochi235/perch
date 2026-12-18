@@ -1,0 +1,99 @@
+{
+ "run": 8,
+ "areas": [
+  {
+   "area": "project",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go",
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Build accepts icon assets that cannot supply artwork (scour): fixed 7190087. The build now decodes each named asset, and its `~dark` variant when there is one. A directory, an empty file or a cut-short export is refused at the key that names it. Question: this is the strict call, so a JPEG renamed to `.png`, which macOS may well draw, is now refused too; the docs say `.png` files.",
+       "sha": "7190087"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] `logo.PNG` passes the build check but is skipped by bundling (scour): fixed 7190087. The check now looks for the asset in the same file listing that bundling copies from, and the error says when a file differs only in case.",
+       "sha": "7190087"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] A symlinked `menubar` redirects generated-file replacement outside the project (scour): fixed c873388. Question: this is the strict call, so any `menubar` link that resolves outside the project is refused, even when only one project uses it. A link that stays inside the project still works, and so does linking only `menubar/Sources`.",
+       "sha": "c873388"
+      },
+      {
+       "id": "D2",
+       "verdict": "not a defect",
+       "line": "[D2] Project paths containing brackets are read as globs (scour): not a defect (no longer applies). 1d15213 replaced both globs with `files.WithExt`, which lists the literal directory, and `TestInstallReadsAProjectWhosePathHoldsBrackets` covers Swift sources and artwork.",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "not a defect",
+       "line": "[D4] An unreadable `Sources` directory silently omits hand-written Swift (scour): not a defect (no longer applies). 1d15213 also made the read error surface; a throwaway test with a mode-0 `Sources` got `permission denied` from `SwiftSources`.",
+       "sha": null
+      }
+     ],
+     "commits": 3,
+     "branch": "scour8-project-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6257148,
+     "minutes": 1.8631833333333334
+    }
+   ]
+  }
+ ],
+ "commit": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+ "on": "main",
+ "started": "2026-12-18T21:53:08.977Z"
+}
