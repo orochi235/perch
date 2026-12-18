@@ -270,6 +270,30 @@ func TestInstallBuildsBundlesWritesThePlistAndLoadsIt(t *testing.T) {
 	}
 }
 
+// A project directory is a path, not a pattern: read as one, "Tools [local]"
+// matches the "Tools l" beside it.
+func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
+	h := newHarness(t, "")
+	parent := h.dir
+	for _, name := range []string{"Tools l", "Tools [local]"} {
+		h.dir = filepath.Join(parent, name)
+		h.write(project.SpecFile, strings.Replace(exampleSpec, "icon: rectangle.3.group", "icon: {asset: logo}", 1))
+		h.write("menubar/Icons/logo.png", name)
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("%s: status = %d, want 0\n%s", name, got, h.stderr())
+		}
+		for _, src := range h.sources {
+			if filepath.Dir(src) != filepath.Join(h.dir, "menubar", "Generated") {
+				t.Errorf("%s: compiled %s", name, src)
+			}
+		}
+		logo := filepath.Join(h.home, "Applications", "onto.app", "Contents", "Resources", "logo.png")
+		if body, err := os.ReadFile(logo); err != nil || string(body) != name {
+			t.Errorf("%s: bundled logo = %q, %v, want the project's own", name, body, err)
+		}
+	}
+}
+
 // The note is about watches, so a spec with none must not print it.
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
@@ -281,6 +305,31 @@ menu: [{text: Quit, quit: true}]
 	}
 	if strings.Contains(h.stdout(), "Local Network") {
 		t.Errorf("stdout = %q, want no note for a spec with no watches", h.stdout())
+	}
+}
+
+// app.name names the bundle and two specs can share one, so neither installing
+// nor uninstalling the second may touch the app the first agent runs.
+func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("first install: %d\n%s", got, h.stderr())
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "dev.onto.menubar", "dev.other.menubar", 1))
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "belongs to dev.onto.menubar") {
+		t.Errorf("second install: status = %d, stderr = %q, want it to name the app already there", got, h.stderr())
+	}
+	if len(h.loaded) != 1 {
+		t.Errorf("bootstrapped %v, want only the first app", h.loaded)
+	}
+	if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "belongs to dev.onto.menubar") {
+		t.Errorf("uninstall: status = %d, stdout = %q, want it to say why the app stays", got, h.stdout())
+	}
+	if err := install.CheckOwner(filepath.Join(h.home, "Applications", "onto.app"), "dev.onto.menubar"); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")); err != nil {
+		t.Errorf("the first app is gone: %v", err)
 	}
 }
 

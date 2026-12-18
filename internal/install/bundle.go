@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // Compiler turns Swift sources into one executable. It is a function so a test
@@ -59,7 +61,7 @@ type BundleOpts struct {
 }
 
 // BuildBundle stages a complete .app in a temporary directory and only then
-// replaces Dest. Two failures this avoids: a failed compile damaging a working
+// replaces Dest, refusing one that is another app's. Two failures this avoids: a failed compile damaging a working
 // install, and a resource dropped from the build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
 	if o.Compile == nil {
@@ -67,6 +69,9 @@ func BuildBundle(o BundleOpts) error {
 	}
 	if o.Sign == nil {
 		o.Sign = Codesign
+	}
+	if err := CheckOwner(o.Dest, o.App.ID); err != nil {
+		return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
 	}
 	// Staged beside Dest rather than in the system temp dir: the final step is a
 	// rename, and a rename across filesystems fails.
@@ -121,7 +126,7 @@ func copyIcons(src, dest string) error {
 	if src == "" {
 		return nil
 	}
-	matches, err := filepath.Glob(filepath.Join(src, "*.png"))
+	matches, err := files.WithExt(src, ".png")
 	if err != nil || len(matches) == 0 {
 		return err
 	}

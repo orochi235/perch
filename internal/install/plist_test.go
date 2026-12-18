@@ -1,6 +1,7 @@
 package install
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -78,6 +79,21 @@ func TestInstallPATHMatchesTheInstallingProcess(t *testing.T) {
 	t.Setenv("PATH", "/custom/bin:/usr/bin")
 	if got := InstallPATH(); got != "/custom/bin:/usr/bin" {
 		t.Errorf("InstallPATH = %q, want the installing process's PATH", got)
+	}
+}
+
+// perch run resolves ./bin against the directory it was started in; launchd
+// starts the agent in /.
+func TestInstallPATHResolvesRelativeEntries(t *testing.T) {
+	t.Chdir(t.TempDir())
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "./bin:/usr/bin::tools")
+	want := dir + "/bin:/usr/bin:" + dir + ":" + dir + "/tools"
+	if got := InstallPATH(); got != want {
+		t.Errorf("InstallPATH = %q, want %q", got, want)
 	}
 }
 

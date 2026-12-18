@@ -31,7 +31,9 @@ needs the generator.
 | `~/Library/LaunchAgents/<id>.plist` | the LaunchAgent that starts it at login |
 
 `perch uninstall` removes both and unloads the agent. Re-running `perch install`
-over a running copy replaces it and restarts it.
+over a running copy replaces it and restarts it. The `.app` is named by
+`app.name`, so installing over one whose `app.id` is different is refused, and
+uninstalling leaves it alone.
 
 ## Signing, and why a rebuild can lose a permission
 
