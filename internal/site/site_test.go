@@ -108,6 +108,16 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	}
 }
 
+func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
+	s := &Site{}
+	if text, err := s.help(root, "build"); err != nil || !strings.Contains(text, "project directory") {
+		t.Errorf("help build = %q, %v", text, err)
+	}
+	if text, err := s.help(root, "buidl"); err == nil {
+		t.Errorf("help buidl was published as %q", text)
+	}
+}
+
 func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")

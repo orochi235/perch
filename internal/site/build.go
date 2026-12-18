@@ -53,7 +53,7 @@ func (s *Site) render(root string) error {
 			case b.help != "":
 				text, err := s.help(root, b.help)
 				if err != nil {
-					return err
+					return fmt.Errorf("%s: %w", p.Source, err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			default:
@@ -147,9 +147,9 @@ func (s *Site) help(root, command string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, _ := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
-	if len(out) == 0 {
-		return "", fmt.Errorf("perch %s -h printed nothing", command)
+	out, err := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}
 	return strings.TrimRight(string(out), "\n"), nil
 }
