@@ -16,10 +16,11 @@ func TestSizeTakesANumberOrAnExpression(t *testing.T) {
 
 func TestSizeRefusesWhatCannotBeAFont(t *testing.T) {
 	for name, c := range map[string]struct{ item, want string }{
-		"tiny":  {"{text: a, size: 2}", "outside 6 to 32"},
-		"huge":  {"{text: a, size: 90}", "outside 6 to 32"},
-		"list":  {"{text: a, size: [15]}", "want a font size"},
-		"field": {"{field: Search, open: 'https://x/?q={{query}}', size: 15}", "takes no size:"},
+		"tiny":   {"{text: a, size: 2}", "outside 6 to 32"},
+		"quoted": {"{text: a, size: ' 90 '}", "outside 6 to 32"},
+		"huge":   {"{text: a, size: 90}", "outside 6 to 32"},
+		"list":   {"{text: a, size: [15]}", "want a font size"},
+		"field":  {"{field: Search, open: 'https://x/?q={{query}}', size: 15}", "takes no size:"},
 	} {
 		_, err := Parse([]byte(badgeHead + "menu: [" + c.item + ", {text: Quit, quit: true}]\n"))
 		if err == nil || !strings.Contains(err.Error(), c.want) {

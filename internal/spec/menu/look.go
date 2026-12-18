@@ -27,11 +27,11 @@ type Look struct {
 }
 
 func parseLook(f itemFields, path string) (Look, error) {
-	size, err := node.Number(&f.Size, path+".size", 6, 32, "a font size in points")
+	size, err := node.Number(&f.Size, path+".size", 6, 32, true, "a font size in points")
 	if err != nil {
 		return Look{}, err
 	}
-	indent, err := node.Number(&f.Indent, path+".indent", 0, 15, "an indent level")
+	indent, err := node.Number(&f.Indent, path+".indent", 0, 15, false, "an indent level")
 	if err != nil {
 		return Look{}, err
 	}
