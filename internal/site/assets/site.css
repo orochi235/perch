@@ -89,7 +89,7 @@ a:hover { text-decoration: underline; }
   background: var(--accent);
 }
 
-.top-nav { display: flex; gap: 20px; font-size: 14px; }
+.top-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
 .top-nav a { color: var(--ink-soft); }
 .top-nav a:hover { color: var(--accent); }
 .top-meta { margin-left: auto; color: var(--ink-faint); font-size: 13px; }
