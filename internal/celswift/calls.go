@@ -22,18 +22,14 @@ func (e *Env) lowerIndex(args []celast.Expr, src string) (value, error) {
 	shown := recv.shown() + "[" + idx.shown() + "]"
 	switch recv.typ.Kind {
 	case spec.TypeList:
-		var i string
 		switch idx.typ.Kind {
-		case spec.TypeInt:
-			i = idx.swift
-		case spec.TypeAny:
-			i = idx.swift + ".asInt"
+		case spec.TypeInt, spec.TypeAny:
 		default:
 			return value{}, fmt.Errorf("%q: a list index must be an int, got %v", src, idx.typ.Kind)
 		}
 		// at() reads past the end as the element's zero value. A list is empty
 		// until the first poll lands, so a subscript would trap at launch.
-		return value{swift: recv.swift + ".at(" + i + ")", typ: recv.typ.Elem, display: shown}, nil
+		return value{swift: recv.swift + ".at(" + idx.swift + ")", typ: recv.typ.Elem, display: shown}, nil
 	case spec.TypeAny:
 		switch idx.typ.Kind {
 		case spec.TypeInt, spec.TypeString, spec.TypeAny:
@@ -79,8 +75,11 @@ func (e *Env) lowerSize(c celast.CallExpr, args []celast.Expr, src string) (valu
 		return value{}, err
 	}
 	switch target.typ.Kind {
-	case spec.TypeList, spec.TypeString:
+	case spec.TypeList:
 		return value{swift: target.swift + ".count", typ: typ(spec.TypeInt)}, nil
+	case spec.TypeString:
+		// CEL counts code points, where String.count counts grapheme clusters.
+		return value{swift: target.swift + ".unicodeScalars.count", typ: typ(spec.TypeInt)}, nil
 	case spec.TypeAny:
 		return value{swift: target.swift + ".size", typ: typ(spec.TypeInt)}, nil
 	}
@@ -111,15 +110,15 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 	if err != nil {
 		return value{}, err
 	}
-	swiftName := "contains"
+	swiftName := "includes"
 	if name == "startsWith" {
-		swiftName = "hasPrefix"
+		swiftName = "begins"
 	}
-	rs, err := asString(recv, src)
+	rs, err := textOperand(recv, name, src)
 	if err != nil {
 		return value{}, err
 	}
-	as, err := asString(arg, src)
+	as, err := textOperand(arg, name, src)
 	if err != nil {
 		return value{}, err
 	}
@@ -127,6 +126,18 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 		swift: fmt.Sprintf("%s.%s(%s)", rs, swiftName, as),
 		typ:   typ(spec.TypeBool),
 	}, nil
+}
+
+// textOperand takes a string or an untyped value. It is not asString, which
+// gives any scalar the text a label shows for it.
+func textOperand(v value, name, src string) (string, error) {
+	switch v.typ.Kind {
+	case spec.TypeString, spec.TypeAny:
+		return asString(v, src)
+	case spec.TypeObject, spec.TypeList:
+		return "", fmt.Errorf("%q: %s() works on strings, not %s", src, name, describe(v.typ))
+	}
+	return "", fmt.Errorf("%q: %s() works on strings, not %s; string() converts one", src, name, describe(v.typ))
 }
 
 // soleOperand accepts both spellings CEL allows: f(x) and x.f().

@@ -23,7 +23,9 @@ func TestLowerRefusesIllTypedOperands(t *testing.T) {
 		{"fleet.ok[0]", "cannot index"},
 		{"fleet.ok.size()", "size() needs a list or a string"},
 		{"string(fleet.data.jobs)", "no text form"},
-		{"fleet.data.label.startsWith(fleet.data.jobs)", "no text form"},
+		{"fleet.data.label.startsWith(fleet.data.jobs)", "works on strings"},
+		{`raw.code.startsWith("0")`, "works on strings, not an int; string() converts one"},
+		{"raw.out.contains(true)", "works on strings, not a bool"},
 		{"fleet.ok.field", "cannot select"},
 		{"fleet.ok > true", "not bools"},
 		{"raw.data.up <= fleet.ok", "not bools"},
@@ -47,18 +49,6 @@ func TestLowerRefusesIllTypedOperands(t *testing.T) {
 
 // CEL accepts these spellings; perch's lowering must reject them rather than
 // index past the end of an argument list.
-// asString stringifies any scalar, so a string method on a number lowers rather
-// than failing — a divergence from CEL, which rejects it at type-check time.
-func TestLowerStringMethodsAcceptANumericReceiver(t *testing.T) {
-	got, err := mixed(t).LowerExpr(`fleet.data.count.startsWith("1")`)
-	if err != nil {
-		t.Fatalf("LowerExpr: %v", err)
-	}
-	if got != `String(fleet.data.count).hasPrefix("1")` {
-		t.Errorf("got %q", got)
-	}
-}
-
 func TestLowerRefusesWrongArity(t *testing.T) {
 	e := mixed(t)
 	for _, src := range []string{

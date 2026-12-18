@@ -40,12 +40,12 @@ func TestLowerSupportedSubset(t *testing.T) {
 		// size, both spellings
 		{"fleet.data.jobs.size() == 0", "(fleet.data.jobs.count == 0)"},
 		{"size(fleet.data.jobs) == 0", "(fleet.data.jobs.count == 0)"},
-		{"fleet.data.label.size() > 0", "(fleet.data.label.count > 0)"},
+		{"fleet.data.label.size() > 0", "(fleet.data.label.unicodeScalars.count > 0)"},
 		// indexing
 		{`fleet.data.jobs[0].id == "x"`, `(fleet.data.jobs.at(0).id == "x")`},
 		// string functions
-		{`fleet.data.label.startsWith("id")`, `fleet.data.label.hasPrefix("id")`},
-		{`fleet.data.label.contains("dl")`, `fleet.data.label.contains("dl")`},
+		{`fleet.data.label.startsWith("id")`, `fleet.data.label.begins("id")`},
+		{`fleet.data.label.contains("dl")`, `fleet.data.label.includes("dl")`},
 		{`string(fleet.data.count) == "3"`, `(String(fleet.data.count) == "3")`},
 		// in
 		{`"a" in fleet.data.tags`, `fleet.data.tags.contains("a")`},

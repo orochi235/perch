@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // LowerTemplate lowers text containing {{ }} holes to a Swift String
@@ -115,19 +116,26 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 // escapeInterpolated escapes literal text for a Swift interpolated string
 // literal. The backslash case must come first, and \( is what makes an
 // interpolation, so a literal one has to be escaped too.
-func escapeInterpolated(s string) string {
-	r := strings.NewReplacer(
-		`\`, `\\`,
-		`"`, `\"`,
-		"\n", `\n`,
-		"\t", `\t`,
-		"\r", `\r`,
-	)
-	return r.Replace(s)
+func escapeInterpolated(s string) string { return swiftEscapes.Replace(s) }
+
+var swiftEscapes = newSwiftEscapes()
+
+// newSwiftEscapes covers every ASCII control character: swiftc refuses a source
+// file holding one raw, even inside a string literal.
+func newSwiftEscapes() *strings.Replacer {
+	pairs := []string{`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`, "\r", `\r`}
+	for c := rune(0); c <= 0x7f; c++ {
+		if unicode.IsControl(c) && !strings.ContainsRune("\n\t\r", c) {
+			pairs = append(pairs, string(c), fmt.Sprintf(`\u{%X}`, c))
+		}
+	}
+	return strings.NewReplacer(pairs...)
 }
 
 // holeEnd is the offset of the }} that closes a hole, skipping any inside a CEL
-// string literal: "a}}b" is one string, not the end of the hole. -1 if none.
+// string literal: "a}}b" is one string, not the end of the hole. A quote in a
+// // comment opens no string, but a }} there still closes, so that
+// {{w.ok // note}} is a whole hole. -1 if none.
 func holeEnd(s string) int {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
@@ -138,6 +146,10 @@ func holeEnd(s string) int {
 				return -1
 			}
 			i = end - 1
+		case c == '/' && i+1 < len(s) && s[i+1] == '/':
+			for i+1 < len(s) && s[i+1] != '\n' && !strings.HasPrefix(s[i+1:], "}}") {
+				i++
+			}
 		case c == '}' && i+1 < len(s) && s[i+1] == '}':
 			return i
 		}

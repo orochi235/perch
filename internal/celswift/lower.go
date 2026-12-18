@@ -160,7 +160,7 @@ func literal(v any, src string) (value, error) {
 	case types.Uint:
 		return value{swift: strconv.FormatUint(uint64(l), 10), typ: typ(spec.TypeInt)}, nil
 	case types.Double:
-		return value{swift: strconv.FormatFloat(float64(l), 'g', -1, 64), typ: typ(spec.TypeDouble)}, nil
+		return value{swift: SwiftDouble(float64(l)), typ: typ(spec.TypeDouble)}, nil
 	case types.String:
 		return value{swift: SwiftString(string(l)), typ: typ(spec.TypeString)}, nil
 	case types.Bool:
@@ -188,12 +188,11 @@ func (e *Env) lowerSelect(s celast.SelectExpr, src string) (value, error) {
 		}
 		return value{}, fmt.Errorf("%q: %s has no field %q; it has %s%s", src, recv.shown(), name, fieldNames(recv.typ), hint(recv.typ, name))
 	case spec.TypeAny:
-		acc := fmt.Sprintf("%s[%q]", recv.swift, name)
 		shown := recv.shown() + "." + name
 		if s.IsTestOnly() {
-			return value{swift: acc + ".exists", typ: typ(spec.TypeBool), display: shown}, nil
+			return value{swift: fmt.Sprintf("%s.has(%q)", recv.swift, name), typ: typ(spec.TypeBool), display: shown}, nil
 		}
-		return value{swift: acc, typ: typ(spec.TypeAny), display: shown}, nil
+		return value{swift: fmt.Sprintf("%s[%q]", recv.swift, name), typ: typ(spec.TypeAny), display: shown}, nil
 	default:
 		return value{}, fmt.Errorf("%q: cannot select %q from a %v", src, name, recv.typ.Kind)
 	}
@@ -315,6 +314,16 @@ func displayName(fn string) string {
 
 // SwiftString renders s as a Swift string literal.
 func SwiftString(s string) string { return `"` + escapeInterpolated(s) + `"` }
+
+// SwiftDouble renders v as a Swift literal. It always spells a decimal point:
+// without one Swift infers an Int wherever the context does not say Double.
+func SwiftDouble(v float64) string {
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s
+}
 
 // hint says why a particular missing field is missing, where naming the fields
 // that do exist does not answer it. A launchagent watch has no .ok because

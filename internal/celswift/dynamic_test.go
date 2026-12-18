@@ -30,17 +30,18 @@ menu: [{text: Quit, quit: true}]
 func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 	e := mixed(t)
 	cases := []struct{ cel, want string }{
-		{`raw.data.n == 3`, `(raw.data["n"].asInt == 3)`},
+		{`raw.data.n == 3`, `(raw.data["n"].order(3) == 0)`},
 		{`raw.data.a > raw.data.b`, `(raw.data["a"].order(raw.data["b"]).map { $0 > 0 } ?? false)`},
 		{`raw.data.xs[raw.data.i]`, `raw.data["xs"][raw.data["i"]]`},
-		{`fleet.data.tags[raw.data.i]`, `fleet.data.tags.at(raw.data["i"].asInt)`},
+		{`fleet.data.tags[raw.data.i]`, `fleet.data.tags.at(raw.data["i"])`},
 		{`fleet.data.jobs[0] in fleet.data.jobs`, `fleet.data.jobs.contains(fleet.data.jobs.at(0))`},
 		{`(fleet.ok ? fleet.data.jobs[0] : fleet.data.jobs[1]).id`, `(fleet.ok ? fleet.data.jobs.at(0) : fleet.data.jobs.at(1)).id`},
-		{`3 == raw.data.n`, `(3 == raw.data["n"].asInt)`},
+		{`3 == raw.data.n`, `(0 == raw.data["n"].order(3))`},
+		{`3 <= raw.data.n`, `(0 <= raw.data["n"].order(3))`},
 		{`raw.data.f > 1.5`, `(raw.data["f"].asDouble > 1.5)`},
 		{`raw.data.s == "x"`, `(raw.data["s"].asString == "x")`},
 		{`raw.data.b == true`, `(raw.data["b"].asBool == true)`},
-		{`raw.data.n == fleet.data.count`, `(raw.data["n"].asInt == fleet.data.count)`},
+		{`raw.data.n == fleet.data.count`, `(raw.data["n"].order(fleet.data.count) == 0)`},
 		// Two dynamic operands stay JSONValue on both sides.
 		{`raw.data.a == raw.data.b`, `(raw.data["a"] == raw.data["b"])`},
 	}
@@ -145,7 +146,7 @@ func TestLowerHasIsConstantOnAShapeAndAnExistenceCheckOnDynamicData(t *testing.T
 	if err != nil {
 		t.Fatalf("LowerExpr: %v", err)
 	}
-	if got != `raw.data["count"].exists` {
+	if got != `raw.data.has("count")` {
 		t.Errorf("got %q", got)
 	}
 	if _, err := e.LowerExpr("has(fleet.data.nope)"); err == nil {
@@ -159,8 +160,13 @@ func TestLowerLiterals(t *testing.T) {
 		{"3", "3"},
 		{"3u", "3"},
 		{"1.5", "1.5"},
+		{"string(1.0)", "String(1.0)"},
+		{"string(raw.ok ? 1.0 : -2.0)", "String((raw.ok ? 1.0 : -2.0))"},
+		{"1e6", "1000000.0"},
 		{"true", "true"},
 		{`"x"`, `"x"`},
+		// swiftc refuses a raw control character in its source.
+		{`"\u001b[0m\x7f\t"`, `"\u{1B}[0m\u{7F}\t"`},
 	}
 	for _, c := range cases {
 		got, err := e.LowerExpr(c.cel)

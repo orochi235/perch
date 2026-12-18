@@ -1,7 +1,6 @@
 package swift
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/celswift"
@@ -15,12 +14,5 @@ func Array(argv []string) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-// Double always spells a decimal point, so the emitted literal reads as a
-// TimeInterval rather than an Int.
-func Double(v float64) string {
-	s := strconv.FormatFloat(v, 'f', -1, 64)
-	if !strings.Contains(s, ".") {
-		s += ".0"
-	}
-	return s
-}
+// Double renders v as a Swift Double literal.
+func Double(v float64) string { return celswift.SwiftDouble(v) }

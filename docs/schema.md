@@ -704,16 +704,24 @@ What the typing settles:
 - An `int` compared against a `double` is refused rather than quietly widened.
 - `< <= > >=` order numbers and strings, never bools. Two untyped values order
   only when both are numbers or both are strings; any other pair compares false.
+- An untyped number is compared with an `int` by value, never rounded: 2.6 is
+  less than 3.
 - Both arms of a `? :` must have the same type. Two objects match only when they
   are the same declaration: `w.data.a` and `w.data.b` differ even with the same
   fields.
 - `in` against a declared list requires the element type to match. Against an
-  untyped list, it looks for a single value, not an object or a list.
+  untyped list, it looks for a single value, not an object or a list: declared as
+  one, the operand is refused, and untyped, it is never found.
+- `size()` of a string counts Unicode code points.
+- `startsWith()` and `contains()` take strings. Any other declared type is
+  refused; convert it with `string()` first.
 - Indexing a declared list past its end gives the element's zero value, the
   same as a field the output left out. Every declared list is empty until the
-  first poll lands. An untyped value takes an int or a string index.
+  first poll lands. An untyped index that is not a whole number gives the zero
+  value too. An untyped value takes an int or a string index.
 - `has()` on a field a shape declares is a build-time constant, because the
-  shape has already said the field is there.
+  shape has already said the field is there. On untyped data it asks whether the
+  key is present, so a key holding `null` counts.
 
 There is no `null` literal.
 

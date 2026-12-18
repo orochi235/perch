@@ -73,6 +73,14 @@ extension Array: Blank {}
 
 extension Array where Element: Blank {
     func at(_ index: Int) -> Element { indices.contains(index) ? self[index] : Element() }
+    func at(_ index: JSONValue) -> Element { index.wholeNumber.map { at($0) } ?? Element() }
+}
+
+/// CEL's string predicates match code points. Swift's contains and hasPrefix
+/// match whole characters, so they miss the \n inside a \r\n.
+extension String {
+    func includes(_ text: String) -> Bool { text.isEmpty || range(of: text, options: .literal) != nil }
+    func begins(_ text: String) -> Bool { unicodeScalars.starts(with: text.unicodeScalars) }
 }
 
 extension JSONValue {
@@ -95,13 +103,16 @@ extension JSONValue {
     /// An index that is itself untyped: a string selects a key, a whole number
     /// an element, and anything else selects nothing.
     subscript(dynamic: JSONValue) -> JSONValue {
-        switch dynamic {
-        case .string(let key): return self[key]
-        case .int(let i): return self[i]
-        case .double(let d):
-            guard let i = Int(exactly: d) else { return .null }
-            return self[i]
-        default: return .null
+        if case .string(let key) = dynamic { return self[key] }
+        return dynamic.wholeNumber.map { self[$0] } ?? .null
+    }
+
+    /// This value as a list index, or nil when it is not a whole number.
+    var wholeNumber: Int? {
+        switch self {
+        case .int(let i): return i
+        case .double(let d): return Int(exactly: d)
+        default: return nil
         }
     }
 
@@ -118,7 +129,32 @@ extension JSONValue {
         }
     }
 
-    var exists: Bool { self != .null }
+    /// Whether the document spells the key at all, even with null for a value,
+    /// which the subscript cannot tell from a missing key.
+    func has(_ key: String) -> Bool {
+        if case .object(let o) = self { return o[key] != nil }
+        return false
+    }
+
+    /// How this value orders against a whole number. A fraction is compared as
+    /// it is, not rounded; anything else is read as asInt reads it.
+    func order(_ other: Int) -> Int {
+        if case .double = self { return order(.int(other)) ?? 0 }
+        let i = asInt
+        return i < other ? -1 : i == other ? 0 : 1
+    }
+
+    /// Numbers are equal by value, so a declared 2.0 is found in an untyped [2].
+    static func == (a: JSONValue, b: JSONValue) -> Bool {
+        switch (a, b) {
+        case (.null, .null): return true
+        case (.bool(let x), .bool(let y)): return x == y
+        case (.string(let x), .string(let y)): return x == y
+        case (.array(let x), .array(let y)): return x == y
+        case (.object(let x), .object(let y)): return x == y
+        default: return a.order(b) == 0
+        }
+    }
 
     var asBool: Bool {
         switch self {
@@ -176,12 +212,19 @@ extension JSONValue {
         switch self {
         case .array(let a): return a.count
         case .object(let o): return o.count
-        case .string(let s): return s.count
+        case .string(let s): return s.unicodeScalars.count
         default: return 0
         }
     }
 
-    func contains(_ needle: JSONValue) -> Bool { asArray.contains(needle) }
+    /// in looks for a single value, so an object or a list is never found, even
+    /// where the list holds its equal.
+    func contains(_ needle: JSONValue) -> Bool {
+        switch needle {
+        case .array, .object: return false
+        default: return asArray.contains(needle)
+        }
+    }
 }
 
 // MARK: - Boxes
