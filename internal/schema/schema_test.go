@@ -183,6 +183,7 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: ""}]}`,
 		`{text: a, badges: [{text: "", symbol: bolt}]}`,
 		`{text: a, badges: [{symbol: ""}]}`,
+		`{text: a, badges: [{text: b, at: ""}]}`,
 		`{text: a, badges: ""}`,
 		`{text: a, badges: "{{it.badges}}"}`,
 		`{text: a, badges: "it.ok ? 'a' : {{it.badges}}"}`,

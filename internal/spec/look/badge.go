@@ -101,6 +101,9 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if raw.Plain && raw.BG != "" {
 		return Badge{}, fmt.Errorf("%s.bg: a plain: badge is a run of text with no pill to fill", path)
 	}
+	if node.IsBlank(node.ValueAt(n, "at")) {
+		return Badge{}, fmt.Errorf("%s.at: blank; leave it out to take the default, end", path)
+	}
 	at := BadgeAt(raw.At)
 	switch at {
 	case "":
