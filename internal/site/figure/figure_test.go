@@ -125,3 +125,9 @@ func TestAPlainBadgeHasNoPatch(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+func TestAWindowItemSaysWhatItDoes(t *testing.T) {
+	if got := actionText(preview.Action{Window: "open"}); got != "opens the window" {
+		t.Errorf("window: open says %q", got)
+	}
+}

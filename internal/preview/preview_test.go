@@ -222,6 +222,19 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	}
 }
 
+func TestRenderSaysWhatAWindowItemDoes(t *testing.T) {
+	s := parse(t, `
+app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
+window: {url: "http://127.0.0.1:8765"}
+menu:
+  - {text: Open, window: open}
+`)
+	menu := render(t, s, []State{state(t, s, "up", "{}")})[0].Menu
+	if got := menu[0].Action; got == nil || got.Window != "open" {
+		t.Errorf("Open does %+v", got)
+	}
+}
+
 const useDoc = `
 app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
 use:

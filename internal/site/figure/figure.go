@@ -265,6 +265,8 @@ func actionText(a preview.Action) string {
 		return "posts " + a.Post.Body + " to " + a.Post.URL
 	case a.Agent != nil:
 		return a.Agent.Verb + "s " + a.Agent.Label
+	case a.Window != "":
+		return a.Window + "s the window"
 	default:
 		return "runs " + strings.Join(a.Run, " ")
 	}
