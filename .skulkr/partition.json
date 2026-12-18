@@ -1,0 +1,201 @@
+[
+ {
+  "id": "celswift",
+  "files": [
+   "internal/celswift/calls.go",
+   "internal/celswift/coerce.go",
+   "internal/celswift/env.go",
+   "internal/celswift/lower.go",
+   "internal/celswift/template.go"
+  ]
+ },
+ {
+  "id": "cmd",
+  "files": [
+   "cmd/perch/init.go",
+   "cmd/perch/main.go",
+   "cmd/site/main.go"
+  ]
+ },
+ {
+  "id": "install",
+  "files": [
+   "internal/install/bundle.go",
+   "internal/install/icns.go",
+   "internal/install/launchctl.go",
+   "internal/install/plist.go"
+  ]
+ },
+ {
+  "id": "preview",
+  "files": [
+   "internal/preview/preview.go",
+   "internal/preview/yaml.go"
+  ]
+ },
+ {
+  "id": "project",
+  "files": [
+   "internal/project/project.go"
+  ]
+ },
+ {
+  "id": "schema",
+  "files": [
+   "internal/schema/schema.go"
+  ]
+ },
+ {
+  "id": "shape",
+  "files": [
+   "internal/shape/infer.go"
+  ]
+ },
+ {
+  "id": "site",
+  "files": [
+   "internal/site/build.go",
+   "internal/site/fences.go",
+   "internal/site/load.go",
+   "internal/site/nav.go",
+   "internal/site/render.go"
+  ]
+ },
+ {
+  "id": "site.assets",
+  "files": [
+   "internal/site/assets/layout.html",
+   "internal/site/assets/site.css"
+  ]
+ },
+ {
+  "id": "site.figure",
+  "files": [
+   "internal/site/figure/figure.go",
+   "internal/site/figure/highlight.go",
+   "internal/site/figure/symbols.go",
+   "internal/site/figure/tint.go"
+  ]
+ },
+ {
+  "id": "spec",
+  "files": [
+   "internal/spec/icons.go",
+   "internal/spec/spec.go",
+   "internal/spec/types.go",
+   "internal/spec/validate.go",
+   "internal/spec/window.go"
+  ]
+ },
+ {
+  "id": "spec.look",
+  "files": [
+   "internal/spec/look/badge.go",
+   "internal/spec/look/icon.go",
+   "internal/spec/look/status.go",
+   "internal/spec/look/tint.go"
+  ]
+ },
+ {
+  "id": "spec.menu",
+  "files": [
+   "internal/spec/menu/hotkey.go",
+   "internal/spec/menu/look.go",
+   "internal/spec/menu/menu.go",
+   "internal/spec/menu/quit.go",
+   "internal/spec/menu/quit_item.go",
+   "internal/spec/menu/verbs.go"
+  ]
+ },
+ {
+  "id": "spec.node",
+  "files": [
+   "internal/spec/node/alias.go",
+   "internal/spec/node/name.go",
+   "internal/spec/node/number.go",
+   "internal/spec/node/outlet.go",
+   "internal/spec/node/strict.go"
+  ]
+ },
+ {
+  "id": "spec.template",
+  "files": [
+   "internal/spec/template/outlets.go",
+   "internal/spec/template/params.go",
+   "internal/spec/template/shipped/shipped.go",
+   "internal/spec/template/source.go",
+   "internal/spec/template/state.go",
+   "internal/spec/template/use.go"
+  ]
+ },
+ {
+  "id": "spec.watch",
+  "files": [
+   "internal/spec/watch/shape.go",
+   "internal/spec/watch/validate.go",
+   "internal/spec/watch/watch.go"
+  ]
+ },
+ {
+  "id": "swift",
+  "files": [
+   "internal/backend/swiftappkit/emit.go",
+   "internal/backend/swiftappkit/hotkey.go",
+   "internal/backend/swiftappkit/main.go",
+   "internal/backend/swiftappkit/preview.go",
+   "internal/backend/swiftappkit/window.go"
+  ]
+ },
+ {
+  "id": "swift.code",
+  "files": [
+   "internal/backend/swiftappkit/swift/code.go",
+   "internal/backend/swiftappkit/swift/literal.go",
+   "internal/backend/swiftappkit/swift/shapes.go"
+  ]
+ },
+ {
+  "id": "swift.render",
+  "files": [
+   "internal/backend/swiftappkit/render/badge.go",
+   "internal/backend/swiftappkit/render/face.go",
+   "internal/backend/swiftappkit/render/look.go",
+   "internal/backend/swiftappkit/render/menu.go",
+   "internal/backend/swiftappkit/render/quit.go",
+   "internal/backend/swiftappkit/render/render.go",
+   "internal/backend/swiftappkit/render/results.go",
+   "internal/backend/swiftappkit/render/states.go"
+  ]
+ },
+ {
+  "id": "swift.runtime",
+  "files": [
+   "internal/backend/swiftappkit/runtime/Actions.swift",
+   "internal/backend/swiftappkit/runtime/Preview.swift",
+   "internal/backend/swiftappkit/runtime/Runtime.swift"
+  ]
+ },
+ {
+  "id": "swift.runtime.icon",
+  "files": [
+   "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+   "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+  ]
+ },
+ {
+  "id": "swift.runtime.menu",
+  "files": [
+   "internal/backend/swiftappkit/runtime/menu/Badge.swift",
+   "internal/backend/swiftappkit/runtime/menu/Field.swift",
+   "internal/backend/swiftappkit/runtime/menu/Look.swift",
+   "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+  ]
+ },
+ {
+  "id": "swift.runtime.window",
+  "files": [
+   "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+   "internal/backend/swiftappkit/runtime/window/Window.swift"
+  ]
+ }
+]
