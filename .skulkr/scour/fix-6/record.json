@@ -1,0 +1,127 @@
+{
+ "run": 6,
+ "areas": [
+  {
+   "area": "install",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+     "defects": [
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go",
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/install/plist.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/install/plist.go",
+        "internal/spec/node/name.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/name.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] installing two apps with the same name overwrites the first (scour): fixed 62e1584. Install now refuses, before compiling, a bundle whose `CFBundleIdentifier` is another app's or can't be read. Uninstall had the same fault: it now removes its own plist and leaves the other app's bundle, saying why. After changing `app.id` in a spec, reinstalling under the same name is refused until the old app is removed.",
+       "sha": "62e1584"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] repository paths containing brackets drop icon assets (scour): fixed 7e6d4d6. The Swift source listing had the same fault; both now use one directory lister, `internal/files`.",
+       "sha": "7e6d4d6"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] unreadable artwork directories silently ignored (scour): fixed 7e6d4d6. Same cause and same commit as D1.",
+       "sha": "7e6d4d6"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] project-local PATH entries stop resolving after installation (scour): fixed 0bee147. Every relative entry, including an empty one, is written out against the directory perch was started in, which is what `perch run` resolves it against.",
+       "sha": "0bee147"
+      },
+      {
+       "id": "D8",
+       "verdict": "not a defect",
+       "line": "[D8] a carriage return in the app name changes its executable path in both plists (scour): not a defect (macOS reads it back unchanged). I fed a raw carriage return in a minimal plist to `plutil` and to libxpc's `xpc_create_from_plist`, and both returned it exactly. Escaping it would break it: libxpc decodes `&#xD;` as `\\x03`. I did not load such an agent into launchd itself.",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "not a defect",
+       "line": "[D10] a valid YAML app name can produce a malformed plist (scour): not a defect (macOS reads it back unchanged). The same two parsers accepted a raw ESC byte and returned it exactly, though strict XML parsers such as Python's `plistlib` refuse it. Rejecting the name would refuse one those parsers read correctly.",
+       "sha": null
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Reload can time out even though launchd releases the label within the wait (scour): fixed 2d9a155. Every sleep is now followed by a check, so giving up takes one more `launchctl print` than before.",
+       "sha": "2d9a155"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour6-install-b1",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0842308000000003,
+     "minutes": 3.2866666666666666
+    }
+   ]
+  }
+ ],
+ "commit": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+ "on": "main",
+ "started": "2026-12-18T21:47:08.026Z"
+}
