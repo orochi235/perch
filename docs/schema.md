@@ -1067,12 +1067,12 @@ status:
 ```
 
 Every `.png` in that directory is copied into the bundle, and `perch build`
-refuses a spec naming one that is not there — otherwise the app installs and
-runs with no image at all, which reads as the poller failing. A menu item's
-icon with `{{ }}` holes is the exception: its name is known only once the app
-has polled, so nothing checks it, and one that names no file draws no icon.
-Holes are refused in `app.icon` and `status:`, where that would leave the
-status item blank.
+refuses a spec naming one that is not there or is not a PNG — otherwise the app
+installs and runs with no image at all, which reads as the poller failing. A
+menu item's icon with `{{ }}` holes is the exception: its name is known only
+once the app has polled, so nothing checks it, and one that names no file draws
+no icon. Holes are refused in `app.icon` and `status:`, where that would leave
+the status item blank.
 
 Ship artwork at twice the size you want it drawn: it is scaled to the menu
 bar's 18pt height with its aspect kept, or to 16pt beside a menu item. Where an icon has to read against both
