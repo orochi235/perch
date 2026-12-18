@@ -90,6 +90,15 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 `)
 	}
 
+	windowURL := nameRule(t, "properties", "window", "properties", "url")
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "http://", "http:///x", ""} {
+		agree(t, u, windowURL, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: `+strconv.Quote(u)+`}
+menu: [{text: Q, quit: true}]
+`)
+	}
+
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
 	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `

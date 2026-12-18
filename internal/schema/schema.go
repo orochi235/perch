@@ -139,7 +139,7 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"type": "string", "description": "The page the window loads."},
+        "url": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?[^/?#@\\s]", "description": "The page the window loads: a URL with a scheme and a host, e.g. http://localhost:4747."},
         "title": {"type": "string", "description": "Window title; defaults to app.name."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
