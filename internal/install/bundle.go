@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // Compiler turns Swift sources into one executable. It is a function so a test
@@ -121,7 +123,7 @@ func copyIcons(src, dest string) error {
 	if src == "" {
 		return nil
 	}
-	matches, err := filepath.Glob(filepath.Join(src, "*.png"))
+	matches, err := files.WithExt(src, ".png")
 	if err != nil || len(matches) == 0 {
 		return err
 	}

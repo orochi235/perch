@@ -126,6 +126,23 @@ func TestBuildBundleFailsWhenSigningFails(t *testing.T) {
 	}
 }
 
+// Artwork the bundle goes without is an app that draws nothing in its place, so
+// a directory that cannot be listed stops the build.
+func TestBuildBundleReportsAnIconsDirectoryItCannotRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+	o := opts(filepath.Join(t.TempDir(), "onto.app"), stubCompiler("BINARY"))
+	o.Icons = iconsDir(t)
+	if err := os.Chmod(o.Icons, 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(o.Icons, 0o755) })
+	if err := BuildBundle(o); err == nil {
+		t.Error("a bundle was built without the artwork it could not list")
+	}
+}
+
 func iconsDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

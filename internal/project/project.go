@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -110,7 +111,7 @@ func (p *Project) WriteGenerated(files []backend.File) error {
 func (p *Project) SwiftSources() ([]string, error) {
 	var out []string
 	for _, dir := range []string{p.GeneratedDir(), p.SourcesDir()} {
-		matches, err := filepath.Glob(filepath.Join(dir, "*.swift"))
+		matches, err := files.WithExt(dir, ".swift")
 		if err != nil {
 			return nil, err
 		}

@@ -270,6 +270,30 @@ func TestInstallBuildsBundlesWritesThePlistAndLoadsIt(t *testing.T) {
 	}
 }
 
+// A project directory is a path, not a pattern: read as one, "Tools [local]"
+// matches the "Tools l" beside it.
+func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
+	h := newHarness(t, "")
+	parent := h.dir
+	for _, name := range []string{"Tools l", "Tools [local]"} {
+		h.dir = filepath.Join(parent, name)
+		h.write(project.SpecFile, strings.Replace(exampleSpec, "icon: rectangle.3.group", "icon: {asset: logo}", 1))
+		h.write("menubar/Icons/logo.png", name)
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("%s: status = %d, want 0\n%s", name, got, h.stderr())
+		}
+		for _, src := range h.sources {
+			if filepath.Dir(src) != filepath.Join(h.dir, "menubar", "Generated") {
+				t.Errorf("%s: compiled %s", name, src)
+			}
+		}
+		logo := filepath.Join(h.home, "Applications", "onto.app", "Contents", "Resources", "logo.png")
+		if body, err := os.ReadFile(logo); err != nil || string(body) != name {
+			t.Errorf("%s: bundled logo = %q, %v, want the project's own", name, body, err)
+		}
+	}
+}
+
 // The note is about watches, so a spec with none must not print it.
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
