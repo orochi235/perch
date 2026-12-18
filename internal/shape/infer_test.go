@@ -98,6 +98,15 @@ func TestInferRejectsInvalidJSON(t *testing.T) {
 	}
 }
 
+func TestInferAllowsOnlyJSONWhitespaceAfterTheDocument(t *testing.T) {
+	if _, err := Infer([]byte("{\"count\": 2} \t\r\n")); err != nil {
+		t.Fatalf("JSON whitespace after the document: %v", err)
+	}
+	if _, err := Infer([]byte("{\"count\": 2}\n\f")); err == nil {
+		t.Fatal("want an error for a form feed after the document, got nil")
+	}
+}
+
 // An inferred shape is only useful if perch can read it back.
 func TestInferredShapeParsesBackAsASpec(t *testing.T) {
 	for _, doc := range []string{
