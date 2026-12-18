@@ -57,7 +57,9 @@ func ParseBadges(n *yaml.Node, path string) (Badges, error) {
 		if expr == "" {
 			return Badges{}, fmt.Errorf("%s: want a list of badges, or an expression naming one", path)
 		}
-		if strings.Contains(expr, "{{") {
+		// A {{ inside a CEL string is the author's own text, so only one that
+		// CEL cannot read is a hole.
+		if _, err := node.ParseCEL(expr); err != nil && strings.Contains(expr, "{{") {
 			return Badges{}, fmt.Errorf("%s: a string here is an expression naming a list, so it takes no {{ }}; write it bare, as it.badges", path)
 		}
 		return Badges{Expr: expr}, nil

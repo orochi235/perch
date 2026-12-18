@@ -66,3 +66,10 @@ func TestAPlainBadgeTakesNoBackground(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestABadgesExpressionMayQuoteBraces(t *testing.T) {
+	s := parse(t, badgeHead+"menu: [{text: a, badges: \"source.data['{{']\"}]\n")
+	if got := s.Menu[0].Badges.Expr; got != "source.data['{{']" {
+		t.Errorf("badges expression = %q", got)
+	}
+}
