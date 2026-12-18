@@ -72,12 +72,14 @@ func runInit(args []string, e *env) error {
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
+	// The spec goes last: init refuses a directory that has one, so a failure
+	// after it was written could not be retried.
+	if err := os.WriteFile(filepath.Join(root, schemaFile), []byte(schema.JSON()), 0o644); err != nil {
+		return err
+	}
 	if err := writeNew(specPath, []byte(body)); errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("%s already exists", specPath)
 	} else if err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(root, schemaFile), []byte(schema.JSON()), 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "  %s\n  %s\nperch run to see it\n", project.SpecFile, schemaFile)

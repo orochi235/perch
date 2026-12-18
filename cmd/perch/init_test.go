@@ -106,6 +106,23 @@ func TestInitsAtOnceWriteOneSpec(t *testing.T) {
 	}
 }
 
+func TestInitCanBeRetriedAfterTheSchemaFails(t *testing.T) {
+	h := newHarness(t, "")
+	blocker := filepath.Join(h.dir, schemaFile)
+	if err := os.Mkdir(blocker, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 1 {
+		t.Fatalf("status = %d, want 1", got)
+	}
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 0 {
+		t.Errorf("retry: status = %d\n%s", got, h.stderr())
+	}
+}
+
 func TestDefaultIDIsABundleID(t *testing.T) {
 	for name, want := range map[string]string{
 		"brick-icons": "dev.brick-icons.menubar",
