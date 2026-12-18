@@ -99,6 +99,20 @@ menu: [{text: Q, quit: true}]
 `)
 	}
 
+	appIcon := nameRule(t, "properties", "app", "properties", "icon")
+	statusIcon := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", "icon")
+	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", ""} {
+		agree(t, icon, appIcon, `
+app: {name: a, id: dev.a, icon: `+strconv.Quote(icon)+`, interval: 1s}
+menu: [{text: Q, quit: true}]
+`)
+		agree(t, icon, statusIcon, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{icon: `+strconv.Quote(icon)+`}]
+menu: [{text: Q, quit: true}]
+`)
+	}
+
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
 	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `
