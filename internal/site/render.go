@@ -84,9 +84,9 @@ func (s *Site) rewrite(p *Page, dest string) string {
 		}
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target)
+		return p.linkTo(target) + (&url.URL{Fragment: frag}).String()
 	}
-	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery}).String()
+	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String()
 }
 
 // relativeLink reads a link as a URL, its path decoded, or reports that it

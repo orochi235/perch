@@ -145,6 +145,9 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	if got := s.rewrite(from, "superpowers/specs/2026-09-05-perch-design.md"); !strings.HasPrefix(got, repo+"/blob/main/") {
 		t.Errorf("a file the site does not publish resolves to %q", got)
 	}
+	if got := s.rewrite(from, "../README.md?plain=1#install"); got != repo+"/blob/main/README.md?plain=1#install" {
+		t.Errorf("a heading in a file the site does not publish resolves to %q", got)
+	}
 }
 
 func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
