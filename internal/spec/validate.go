@@ -120,7 +120,7 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	case ActionRun:
 		return node.CheckArgv(path+".run", a.Run)
 	case ActionPost:
-		if a.PostURL == "" {
+		if strings.TrimSpace(a.PostURL) == "" {
 			return fmt.Errorf("%s.post: needs a url", path)
 		}
 		if err := checkPostURL(path+".post.url", a.PostURL); err != nil {
@@ -221,6 +221,9 @@ func (s *Spec) validateQuit() error {
 		}
 		if r.When == "" && i != len(s.App.Quit)-1 {
 			return fmt.Errorf("%s: a rule with no when: always matches, so it must be last; %d rule(s) after it can never apply", path, len(s.App.Quit)-1-i)
+		}
+		if r.When != "" && i == len(s.App.Quit)-1 {
+			return fmt.Errorf("%s: the last rule takes no when:, so that quitting always asks; add a rule with no when: after it", path)
 		}
 		for j, b := range r.Buttons {
 			bp := fmt.Sprintf("%s.buttons[%d]", path, j)

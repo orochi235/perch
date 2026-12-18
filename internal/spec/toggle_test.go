@@ -73,10 +73,10 @@ menu:
   - agent: worker.enable
   - agent: worker.disable
 `)
-	if got := s.Menu[0]; got.Text != "Start at Login" || got.Guard != "worker.installed && !worker.enabled" {
+	if got := s.Menu[0]; got.Text != "Start at Login" || got.Guard != "!worker.enabled" {
 		t.Errorf("enable = %q guard %q", got.Text, got.Guard)
 	}
-	if got := s.Menu[1]; got.Text != "Don't Start at Login" || got.Guard != "worker.installed && worker.enabled" {
+	if got := s.Menu[1]; got.Text != "Don't Start at Login" || got.Guard != "worker.enabled" {
 		t.Errorf("disable = %q guard %q", got.Text, got.Guard)
 	}
 }

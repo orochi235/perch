@@ -81,7 +81,7 @@ menu:
 
 | Key | Takes |
 |---|---|
-| `when` | A string: the condition. Omit it to match always, which means it must be last. |
+| `when` | A string: the condition. Omit it to match always. The last rule must omit it, and no other may. |
 | `confirm` | A string: the question. Required. |
 | `detail` | A string: the smaller text under it. |
 | `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. |
@@ -589,11 +589,12 @@ Everything else is a mapping:
 | `each` | A string: an expression naming a list. The item repeats, with `it` bound to each element. |
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
-Then at most one action, which is what activating the item does:
+Then at most one action, which is what activating the item does. An action key
+written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, the command first, never a shell. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty. |
 | `open` | A string: a URL, or a path with `~` expanded. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and `body` (any YAML, sent as JSON). |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
@@ -674,7 +675,8 @@ menu:
 The action is one of `run`, `open`, `post` or `swift`, and is required. A field
 also takes `when` and `each`; inside `each`, `it` and `query` are both bound.
 It takes no `text` (the placeholder is its label), no `icon` (the field draws a
-magnifier), and no submenu.
+magnifier), no submenu, and nothing that styles a label, such as `size` or
+`indent`.
 
 | Action | What `{{query}}` becomes |
 |---|---|
@@ -984,8 +986,8 @@ regular.
 a smaller second line under the label, with `{{ }}` holes, on macOS 14 and
 later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
-or a `toggle:` takes one, and not an `each:` item, whose rows would all share
-it.
+or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
+where every row would share it.
 
 ### Headers, separators and enabled
 

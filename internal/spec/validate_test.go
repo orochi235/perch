@@ -328,3 +328,13 @@ func TestAppStringsAreNotCoerced(t *testing.T) {
 		t.Errorf("ParseIdentity of quoted digits = %+v, %v", s, err)
 	}
 }
+
+func TestValidateRejectsAnActionWithNoCommand(t *testing.T) {
+	got := parseErr(t, `
+app: {name: a, id: b, icon: circle, interval: 1s}
+menu: [{text: Go, run: ["", "--refresh"]}]
+`)
+	if !strings.Contains(got, "menu[0].run[0]: empty") {
+		t.Errorf("error = %q, want it to name the empty command", got)
+	}
+}

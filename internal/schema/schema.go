@@ -53,7 +53,7 @@ const body = `{
                   "properties": {
                     "text": {"type": "string"},
                     "run": {"$ref": "#/definitions/argv"},
-                    "open": {"type": "string"},
+                    "open": {"type": "string", "pattern": "\\S"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
                     "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
@@ -159,7 +159,7 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
-    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "minLength": 1}], "additionalItems": {"type": "string"}, "description": "argv, never a shell."},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "pattern": "\\S"}], "additionalItems": {"type": "string"}, "description": "argv, never a shell."},
     "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?[^/?#@:\\s]", "description": "An http or https URL with a host."},
     "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
@@ -217,14 +217,14 @@ const body = `{
             "not": {"anyOf": [
               {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
               {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "run"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}, "open": {"minLength": 1}}},
-              {"required": ["header", "post"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "quit"], "properties": {"header": {"enum": [true, "true"]}, "quit": {"enum": [true]}}},
-              {"required": ["header", "agent"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "swift"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "window"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "menu"], "properties": {"header": {"enum": [true, "true"]}, "menu": {"minItems": 1}}}
+              {"required": ["header", "run"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "open"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "post"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "quit"], "properties": {"header": {"$ref": "#/definitions/always"}, "quit": {"enum": [true]}}},
+              {"required": ["header", "agent"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "swift"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "window"], "properties": {"header": {"$ref": "#/definitions/always"}}},
+              {"required": ["header", "menu"], "properties": {"header": {"$ref": "#/definitions/always"}, "menu": {"minItems": 1}}}
             ]},
             "additionalProperties": false,
             "properties": {
@@ -233,12 +233,12 @@ const body = `{
               "field": {"type": "string", "description": "A search field; this is its placeholder. Enter fires the item's run, open, post or swift with the typed text bound as query. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|\\{\\{[^}]*\\}\\})+$"}}}]},
               "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"enum": ["start", "end"], "description": "Which side of the label. Default end."}, "plain": {"type": "boolean", "description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. Takes no bg."}}}}]},
-              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
+              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
               "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "\\{\\{.*\\}\\}"}]},
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
               "enabled": {"type": ["string", "boolean"], "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
-              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item."},
+              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item or in its submenu."},
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
@@ -246,7 +246,7 @@ const body = `{
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
               "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
-              "open": {"type": "string", "description": "URL or path."},
+              "open": {"type": "string", "pattern": "\\S", "description": "URL or path."},
               "post": {
                 "type": "object",
                 "required": ["url"],
@@ -263,6 +263,7 @@ const body = `{
         ]
       }
     },
+    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^\\s*true\\s*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",

@@ -3,6 +3,7 @@ package menu
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/orochi235/perch/v2/internal/spec/look"
 	"github.com/orochi235/perch/v2/internal/spec/node"
@@ -27,11 +28,11 @@ type Look struct {
 }
 
 func parseLook(f itemFields, path string) (Look, error) {
-	size, err := node.Number(&f.Size, path+".size", 6, 32, "a font size in points")
+	size, err := node.Number(&f.Size, path+".size", 6, 32, true, "a font size in points")
 	if err != nil {
 		return Look{}, err
 	}
-	indent, err := node.Number(&f.Indent, path+".indent", 0, 15, "an indent level")
+	indent, err := node.Number(&f.Indent, path+".indent", 0, 15, false, "an indent level")
 	if err != nil {
 		return Look{}, err
 	}
@@ -50,12 +51,13 @@ func parseLook(f itemFields, path string) (Look, error) {
 }
 
 // checkLook refuses a look the item cannot wear: a shortcut on what has
-// nothing to do, or on every row of an each:, and a header that acts.
-func checkLook(f itemFields, l Look, act Action, sub []Item, path string) error {
+// nothing to do, or on an item an each: repeats, its own or one above it, and
+// a header that acts.
+func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path string) error {
 	if l.Key.IsSet() {
 		switch {
-		case f.Each != "":
-			return fmt.Errorf("%s.key: an each: item would give every row the same shortcut", path)
+		case repeated:
+			return fmt.Errorf("%s.key: an each: would give every row the same shortcut", path)
 		case len(sub) > 0:
 			return fmt.Errorf("%s.key: a submenu has nothing for a shortcut to do", path)
 		case act.Kind == ActionNone && f.Toggle == "":
@@ -66,7 +68,7 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, path string) error 
 	// may share an item with a submenu or an action, which are dropped on the
 	// rows where it holds, so one each: can give both headings and rows.
 	if l.Header != "" {
-		always := l.Header == "true"
+		always := strings.TrimSpace(l.Header) == "true"
 		switch {
 		case f.Toggle != "":
 			return fmt.Errorf("%s.header: a section header is a label; it takes no toggle:", path)
