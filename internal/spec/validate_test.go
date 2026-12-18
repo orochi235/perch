@@ -284,3 +284,20 @@ menu: [{text: Quit, quit: true}]
 		}
 	}
 }
+
+// Read as left out, a condition cleared during an edit would make its rule
+// apply at every poll.
+func TestAnEmptyConditionIsNotAMissingOne(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s"
+	for where, doc := range map[string]string{
+		"status[0].when":   app + "}\nstatus: [{when: \"\", dim: true}]\n",
+		"app.quit[0].when": app + ", quit: [{when: \"\", confirm: sure}]}\n",
+		"menu[0].when":     app + "}\nmenu: [{text: a, when: \"\"}]\n",
+		"state.up":         app + "}\nstate: [{up: \"\"}]\n",
+	} {
+		if got := parseErr(t, doc); !strings.Contains(got, where+": empty") {
+			t.Errorf("error = %q, want it to name %s", got, where)
+		}
+	}
+	parse(t, app+", quit: [{confirm: sure}]}\nstate: [{up: }]\nstatus: [{dim: true}]\nmenu: [{text: a}]\n")
+}

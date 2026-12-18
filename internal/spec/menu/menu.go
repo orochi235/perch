@@ -165,7 +165,7 @@ type itemFields struct {
 	Header    string    `yaml:"header"`
 	Gutter    *bool     `yaml:"gutter"`
 	Separator string    `yaml:"separator"`
-	When      string    `yaml:"when"`
+	When      yaml.Node `yaml:"when"`
 	Each      string    `yaml:"each"`
 	Menu      yaml.Node `yaml:"menu"`
 	Run       []string  `yaml:"run"`
@@ -221,6 +221,10 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 		return Item{}, err
 	}
 
+	when, err := node.Condition(&f.When, path+".when")
+	if err != nil {
+		return Item{}, err
+	}
 	sub, err := Parse(&f.Menu, path+".menu")
 	if err != nil {
 		return Item{}, err
@@ -262,7 +266,7 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: f.When, Each: f.Each, Menu: sub, Action: act, path: path}, nil
+	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a

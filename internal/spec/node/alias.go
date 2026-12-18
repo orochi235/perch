@@ -52,6 +52,8 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 	}
 	out := *n
 	out.Anchor = ""
+	// Re-encoded in flow style, a blank value comes back as "" rather than null.
+	out.Style &^= yaml.FlowStyle
 	out.Content = make([]*yaml.Node, len(n.Content))
 	lines := map[string]int{}
 	for i, c := range n.Content {

@@ -40,7 +40,7 @@ const body = `{
             "required": ["confirm"],
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "description": "CEL condition; omit on the last rule."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit on the last rule."},
               "confirm": {"type": "string", "description": "The question."},
               "detail": {"type": "string", "description": "The smaller text under it."},
               "buttons": {
@@ -97,7 +97,7 @@ const body = `{
         "type": "object",
         "minProperties": 1,
         "maxProperties": 1,
-        "additionalProperties": {"type": ["string", "null"], "description": "CEL condition reaching this state; omit on the last one."},
+        "additionalProperties": {"type": ["string", "null"], "minLength": 1, "description": "CEL condition reaching this state; omit on the last one."},
         "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["_", "it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
       }
     },
@@ -121,7 +121,7 @@ const body = `{
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "description": "CEL condition; omit to always match."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
               "tint": {"$ref": "#/definitions/tint", "description": "Replaces app.tint while this rule holds."},
               "dim": {"type": "boolean"},
@@ -242,7 +242,7 @@ const body = `{
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
-              "when": {"type": "string", "description": "CEL condition deciding whether the item appears."},
+              "when": {"type": "string", "minLength": 1, "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
               "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},

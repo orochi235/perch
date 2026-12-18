@@ -30,7 +30,7 @@ type QuitButton struct {
 }
 
 type rawQuitRule struct {
-	When    string      `yaml:"when"`
+	When    yaml.Node   `yaml:"when"`
 	Confirm string      `yaml:"confirm"`
 	Detail  string      `yaml:"detail"`
 	Buttons []yaml.Node `yaml:"buttons"`
@@ -50,7 +50,11 @@ func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 		if err := node.Strict(c, &raw, path); err != nil {
 			return nil, err
 		}
-		rule := QuitRule{When: raw.When, Confirm: raw.Confirm, Detail: raw.Detail}
+		when, err := node.Condition(&raw.When, path+".when")
+		if err != nil {
+			return nil, err
+		}
+		rule := QuitRule{When: when, Confirm: raw.Confirm, Detail: raw.Detail}
 		for j := range raw.Buttons {
 			b, err := parseQuitButton(&raw.Buttons[j], fmt.Sprintf("%s.buttons[%d]", path, j))
 			if err != nil {
@@ -68,7 +72,7 @@ func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
 	if err := node.Strict(n, &f, path); err != nil {
 		return QuitButton{}, err
 	}
-	if f.When != "" || f.Each != "" || f.Menu.Kind != 0 || f.Field != "" {
+	if f.When.Kind != 0 || f.Each != "" || f.Menu.Kind != 0 || f.Field != "" {
 		return QuitButton{}, fmt.Errorf("%s: a button takes a label and at most one action; when, each, menu and field have no meaning on one", path)
 	}
 	act, err := actionFrom(f, path)

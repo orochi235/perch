@@ -36,6 +36,8 @@ func ParseStates(n *yaml.Node) ([]State, error) {
 		st := State{Name: c.Content[0].Value}
 		switch cond := c.Content[1]; {
 		case cond.Kind == yaml.ScalarNode && cond.Tag == "!!null":
+		case cond.Kind == yaml.ScalarNode && cond.Value == "":
+			return nil, fmt.Errorf("state.%s: empty; write a condition, or nothing at all to make it the fallback", st.Name)
 		case cond.Kind == yaml.ScalarNode:
 			st.Cond = cond.Value
 		default:
