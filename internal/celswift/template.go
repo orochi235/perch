@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // LowerTemplate lowers text containing {{ }} holes to a Swift String
@@ -95,7 +97,7 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 		if !found {
 			break
 		}
-		end := holeEnd(after)
+		end := node.HoleEnd(after)
 		if end < 0 {
 			return "", fmt.Errorf("%q: unclosed {{", src)
 		}
@@ -130,48 +132,4 @@ func newSwiftEscapes() *strings.Replacer {
 		}
 	}
 	return strings.NewReplacer(pairs...)
-}
-
-// holeEnd is the offset of the }} that closes a hole, skipping any inside a CEL
-// string literal: "a}}b" is one string, not the end of the hole. A quote in a
-// // comment opens no string, but a }} there still closes, so that
-// {{w.ok // note}} is a whole hole. -1 if none.
-func holeEnd(s string) int {
-	for i := 0; i < len(s); i++ {
-		switch c := s[i]; {
-		case c == '"' || c == '\'':
-			raw := i > 0 && (s[i-1] == 'r' || s[i-1] == 'R')
-			end := stringEnd(s, i, raw)
-			if end < 0 {
-				return -1
-			}
-			i = end - 1
-		case c == '/' && i+1 < len(s) && s[i+1] == '/':
-			for i+1 < len(s) && s[i+1] != '\n' && !strings.HasPrefix(s[i+1:], "}}") {
-				i++
-			}
-		case c == '}' && i+1 < len(s) && s[i+1] == '}':
-			return i
-		}
-	}
-	return -1
-}
-
-// stringEnd is the offset just past the CEL string literal opening at s[i],
-// single or triple quoted, or -1 if it never closes. A raw string has no escapes.
-func stringEnd(s string, i int, raw bool) int {
-	q := s[i : i+1]
-	if strings.HasPrefix(s[i:], q+q+q) {
-		q = q + q + q
-	}
-	for j := i + len(q); j < len(s); j++ {
-		if !raw && s[j] == '\\' {
-			j++
-			continue
-		}
-		if strings.HasPrefix(s[j:], q) {
-			return j + len(q)
-		}
-	}
-	return -1
 }

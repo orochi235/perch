@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"cel.dev/cel-go/cel"
 	celast "cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // value is a lowered subexpression: Swift source, the type it has there, and
@@ -30,16 +30,6 @@ func (v value) shown() string {
 }
 
 func typ(k spec.TypeKind) *spec.Type { return &spec.Type{Kind: k} }
-
-var parser = newParser()
-
-func newParser() *cel.Env {
-	e, err := cel.NewEnv()
-	if err != nil {
-		panic("celswift: cel.NewEnv: " + err.Error())
-	}
-	return e
-}
 
 // LowerExpr lowers src to a Swift expression, keeping perch's own idea of its
 // type. It is the entry point the boundary lowerings share.
@@ -103,11 +93,11 @@ func (e *Env) LowerList(src string) (string, *spec.Type, error) {
 }
 
 func (e *Env) lowerString(src string) (value, error) {
-	parsed, iss := parser.Parse(src)
-	if iss != nil && iss.Err() != nil {
-		return value{}, fmt.Errorf("%q: %w", src, iss.Err())
+	x, err := node.ParseCEL(src)
+	if err != nil {
+		return value{}, fmt.Errorf("%q: %w", src, err)
 	}
-	return e.lower(parsed.NativeRep().Expr(), src)
+	return e.lower(x, src)
 }
 
 func (e *Env) lower(x celast.Expr, src string) (value, error) {

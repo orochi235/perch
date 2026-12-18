@@ -105,6 +105,11 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 		if err := node.Strict(n, &raw, path); err != nil {
 			return Tint{}, err
 		}
+		for _, key := range []string{"style", "size", "corner", "wrap"} {
+			if node.IsBlank(node.ValueAt(n, key)) {
+				return Tint{}, fmt.Errorf("%s.%s: blank; leave it out to take the default", path, key)
+			}
+		}
 	default:
 		return Tint{}, fmt.Errorf("%s: want a color, or {color: <color>, style: <style>}", path)
 	}
@@ -151,11 +156,11 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 		if len(raw.Color) == 9 {
 			return Tint{}, fmt.Errorf("%s: opacity: and a #rrggbbaa color both set the opacity; give one", path)
 		}
-		if raw.Opacity.Kind != yaml.ScalarNode || raw.Opacity.Value == "" {
+		if raw.Opacity.Kind != yaml.ScalarNode || node.IsBlank(&raw.Opacity) {
 			return Tint{}, fmt.Errorf("%s.opacity: want a number from 0 to 1, or a CEL expression giving one", path)
 		}
 		t.Opacity = raw.Opacity.Value
-		if f, err := strconv.ParseFloat(t.Opacity, 64); err == nil {
+		if f, ok := node.LiteralNumber(t.Opacity); ok {
 			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}

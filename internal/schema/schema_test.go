@@ -107,7 +107,7 @@ menu: [{text: Q, quit: true}]
 
 	appIcon := nameRule(t, "properties", "app", "properties", "icon")
 	statusIcon := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", "icon")
-	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", ""} {
+	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", "", " "} {
 		agree(t, icon, appIcon, `
 app: {name: a, id: dev.a, icon: `+strconv.Quote(icon)+`, interval: 1s}
 menu: [{text: Q, quit: true}]
@@ -117,6 +117,17 @@ app: {name: a, id: dev.a, icon: circle, interval: 1s}
 status: [{icon: `+strconv.Quote(icon)+`}]
 menu: [{text: Q, quit: true}]
 `)
+	}
+
+	for _, key := range []string{"when", "badge"} {
+		rule := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", key)
+		for _, expr := range []string{"w.ok", `""`, "", " "} {
+			agree(t, expr, rule, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{`+key+`: `+strconv.Quote(expr)+`}]
+menu: [{text: Q, quit: true}]
+`)
+		}
 	}
 
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
@@ -160,6 +171,16 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	for _, item := range []string{
 		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
 		`{text: a, icon: {symbol: folder, fg: plaid}}`,
+		`{text: a, icon: ""}`,
+		`{text: a, icon: }`,
+		`{text: a, icon: {symbol: " "}}`,
+		`{text: a, icon: {symbol: folder, asset: ""}}`,
+		`{text: a, icon: {asset: folder, symbol: ""}}`,
+		`{text: a, icon: {asset: folder, fg: ""}}`,
+		`{text: a, icon: {symbol: folder, fg: "{{\n  worker.ok ? 'green' : 'red' }}"}}`,
+		`{text: a, icon: {asset: "o-{{ worker.ok ? '}}' : 'b' }}"}}`,
+		`{text: a, weight: "{{worker.ok\n  ? 'bold' : 'regular'}}"}`,
+		`{text: a, badges: [{text: b, bg: "{{worker.ok\n  ? 'green' : 'red'}}"}]}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
@@ -168,8 +189,12 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: ""}]}`,
 		`{text: a, badges: [{text: "", symbol: bolt}]}`,
 		`{text: a, badges: [{symbol: ""}]}`,
+		`{text: a, badges: [{text: b, at: ""}]}`,
 		`{text: a, badges: ""}`,
 		`{text: a, badges: "{{it.badges}}"}`,
+		`{text: a, badges: "it.ok ? 'a' : {{it.badges}}"}`,
+		`{text: a, badges: "source.data['{{']"}`,
+		`{text: a, badges: "source.data['it\\'s {{']"}`,
 		`{text: a, header: true}`,
 		`{text: a, header: true, run: [x]}`,
 		`{text: a, header: "true", open: "http://x"}`,

@@ -57,7 +57,9 @@ func ParseBadges(n *yaml.Node, path string) (Badges, error) {
 		if expr == "" {
 			return Badges{}, fmt.Errorf("%s: want a list of badges, or an expression naming one", path)
 		}
-		if strings.Contains(expr, "{{") {
+		// A {{ inside a CEL string is the author's own text, so only one that
+		// CEL cannot read is a hole.
+		if _, err := node.ParseCEL(expr); err != nil && strings.Contains(expr, "{{") {
 			return Badges{}, fmt.Errorf("%s: a string here is an expression naming a list, so it takes no {{ }}; write it bare, as it.badges", path)
 		}
 		return Badges{Expr: expr}, nil
@@ -86,6 +88,11 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if raw.Text == "" && raw.Symbol == "" {
 		return Badge{}, fmt.Errorf("%s: needs text:, symbol:, or both", path)
 	}
+	if sym := node.ValueAt(n, "symbol"); sym != nil {
+		if _, err := node.String(sym, path+".symbol"); err != nil {
+			return Badge{}, err
+		}
+	}
 	for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
 		if err := checkColor(c); err != nil {
 			return Badge{}, fmt.Errorf("%s.%s: %w", path, key, err)
@@ -93,6 +100,9 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	}
 	if raw.Plain && raw.BG != "" {
 		return Badge{}, fmt.Errorf("%s.bg: a plain: badge is a run of text with no pill to fill", path)
+	}
+	if node.IsBlank(node.ValueAt(n, "at")) {
+		return Badge{}, fmt.Errorf("%s.at: blank; leave it out to take the default, end", path)
 	}
 	at := BadgeAt(raw.At)
 	switch at {

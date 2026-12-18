@@ -141,11 +141,11 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 // checkPostURL checks what is written of a post: target. A {{ }} hole ahead of
 // the scheme can supply it, so such a target is known only once the app polls.
 func checkPostURL(path, target string) error {
-	if hole := look.Hole.FindStringIndex(target); hole != nil && !strings.ContainsAny(target[:hole[0]], ":/?#") {
+	if before, _, _ := strings.Cut(target, "{{"); node.HasHole(target) && !strings.ContainsAny(before, ":/?#") {
 		return nil
 	}
 	// A digit can stand for a hole in a host, a port or a path.
-	if node.CheckHTTPURL(path, look.Hole.ReplaceAllString(target, "1")) != nil {
+	if node.CheckHTTPURL(path, node.FillHoles(target, "1")) != nil {
 		return node.CheckHTTPURL(path, target)
 	}
 	return nil

@@ -170,3 +170,42 @@ func TestAStatusIconIsReportedWhereItWasWritten(t *testing.T) {
 		t.Errorf("status[0].icon = %q, want gone; Icons() = %v", got, s.Icons())
 	}
 }
+
+// Build checks read a hole as lowering does: across lines, and past a }} inside
+// a CEL string.
+func TestNameChecksReadWholeHoles(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, icon: {symbol: folder, fg: "{{\n  it.live ? 'green' : 'red' }}"}}`,
+		`{text: a, icon: {asset: "o-{{ it.tag == '}}' ? 'a' : 'b' }}"}}`,
+		`{text: a, badges: [{text: b, bg: "{{\n  it.live ? 'green' : 'red' }}"}]}`,
+		`{text: a, weight: "{{\n  it.live ? 'bold' : 'regular' }}"}`,
+	} {
+		parse(t, badgeHead+"menu: ["+item+"]\n")
+	}
+}
+
+// A blank icon is not the key left out, which would keep app.icon or draw none.
+func TestABlankIconIsRefused(t *testing.T) {
+	for _, icon := range []string{`""`, `" "`, "", "~", `{symbol: ""}`, `{asset: ""}`} {
+		for _, at := range []string{"status", "menu"} {
+			_, err := Parse([]byte(badgeHead + at + ": [{icon: " + icon + "}]\n"))
+			if err == nil || !strings.Contains(err.Error(), at+"[0].icon: want an SF Symbol name") {
+				t.Errorf("%s icon %s: err = %v, want a name asked for", at, icon, err)
+			}
+		}
+	}
+}
+
+func TestASymbolNameIsAString(t *testing.T) {
+	for doc, at := range map[string]string{
+		"app: {name: a, id: b, icon: false, interval: 1s}\n":         "app.icon",
+		badgeHead + "status: [{icon: true}]\n":                       "status[0].icon",
+		badgeHead + "menu: [{text: a, icon: 42}]\n":                  "menu[0].icon",
+		badgeHead + "menu: [{text: a, icon: {symbol: false}}]\n":     "menu[0].icon.symbol",
+		badgeHead + "menu: [{text: a, badges: [{symbol: false}]}]\n": "menu[0].badges[0].symbol",
+	} {
+		if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), at+": want a string, got") {
+			t.Errorf("%s: err = %v, want it refused at %s", doc, err, at)
+		}
+	}
+}

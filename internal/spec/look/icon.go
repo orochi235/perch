@@ -4,7 +4,6 @@ package look
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -44,8 +43,6 @@ const (
 	HolesAllowed iconHoles = true
 )
 
-var Hole = regexp.MustCompile(`\{\{.*?\}\}`)
-
 type rawIcon struct {
 	Asset  string `yaml:"asset"`
 	Symbol string `yaml:"symbol"`
@@ -74,6 +71,9 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 	case n == nil || n.Kind == 0:
 		return Icon{}, nil
 	case n.Kind == yaml.ScalarNode:
+		if node.IsBlank(n) {
+			return Icon{}, wantIcon(path)
+		}
 		s, err := node.String(n, path)
 		return Icon{Symbol: s}, err
 	case n.Kind == yaml.MappingNode:
@@ -81,9 +81,17 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		if err := node.Strict(n, &raw, path); err != nil {
 			return Icon{}, err
 		}
-		if raw.Symbol != "" {
-			if raw.Asset != "" {
-				return Icon{}, fmt.Errorf("%s: takes symbol: or asset:, not both", path)
+		given := func(key string) bool { return node.ValueAt(n, key) != nil }
+		switch {
+		case given("symbol") && given("asset"):
+			return Icon{}, fmt.Errorf("%s: takes symbol: or asset:, not both", path)
+		case !given("symbol") && (given("fg") || given("bg")):
+			return Icon{}, fmt.Errorf("%s: fg: and bg: color a symbol; an asset carries its own colors", path)
+		case node.IsBlank(node.ValueAt(n, "symbol")), node.IsBlank(node.ValueAt(n, "asset")), raw.Symbol == "" && raw.Asset == "":
+			return Icon{}, wantIcon(path)
+		case raw.Symbol != "":
+			if _, err := node.String(node.ValueAt(n, "symbol"), path+".symbol"); err != nil {
+				return Icon{}, err
 			}
 			for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
 				if err := checkColor(c); err != nil {
@@ -92,27 +100,25 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 			}
 			return Icon{Symbol: raw.Symbol, FG: raw.FG, BG: raw.BG}, nil
 		}
-		if raw.FG != "" || raw.BG != "" {
-			return Icon{}, fmt.Errorf("%s: fg: and bg: color a symbol; an asset carries its own colors", path)
-		}
-		if raw.Asset == "" {
-			return Icon{}, fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>}, or {asset: <file in menubar/Icons, without its extension>}", path)
-		}
 		// Only the literal text is checkable here; the runtime refuses a
 		// resolved name that is not a bare file name.
-		if err := checkAssetName(Hole.ReplaceAllString(raw.Asset, "x")); err != nil {
+		if err := checkAssetName(node.FillHoles(raw.Asset, "x")); err != nil {
 			return Icon{}, fmt.Errorf("%s.asset: %w", path, err)
 		}
 		return Icon{Asset: raw.Asset}, nil
 	}
-	return Icon{}, fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg:, bg:}, or {asset: <name>}", path)
+	return Icon{}, wantIcon(path)
+}
+
+func wantIcon(path string) error {
+	return fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>}, or {asset: <file in menubar/Icons, without its extension>}", path)
 }
 
 // checkColor takes a tint's colors except #rrggbbaa: a patch behind a symbol has
 // no bar to let through. A color with {{ }} holes is known only once the app
 // polls, and one that resolves to nothing is drawn as no color.
 func checkColor(c string) error {
-	if c == "" || Hole.MatchString(c) {
+	if c == "" || node.HasHole(c) {
 		return nil
 	}
 	if (hexColor.MatchString(c) && len(c) == 7) || slices.Contains(SystemColors, c) {

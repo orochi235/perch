@@ -1,6 +1,9 @@
 package spec
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseStatusRules(t *testing.T) {
 	s, err := Parse([]byte(`
@@ -42,5 +45,30 @@ menu: [{text: Quit, quit: true}]
 `))
 	if err == nil {
 		t.Fatal("want error for an unknown status rule key, got nil")
+	}
+}
+
+func TestParseRefusesAStatusEntryThatIsNoRule(t *testing.T) {
+	for _, entry := range []string{"", "~", "null", "dim", "[dim]"} {
+		_, err := Parse([]byte(badgeHead + "status:\n  - " + entry + "\n"))
+		if err == nil || !strings.Contains(err.Error(), "status[0]: want a rule mapping") {
+			t.Errorf("- %s: err = %v, want a rule mapping asked for", entry, err)
+		}
+	}
+}
+
+// A blank value is not the key left out: without when: a rule always matches.
+func TestParseRefusesABlankStatusExpression(t *testing.T) {
+	for key, want := range map[string]string{"when": "empty", "badge": "blank"} {
+		for _, blank := range []string{`""`, `" "`, "", "~"} {
+			_, err := Parse([]byte(badgeHead + "status:\n  - dim: true\n    " + key + ": " + blank + "\n"))
+			if err == nil || !strings.Contains(err.Error(), "status[0]."+key+": "+want) {
+				t.Errorf("%s: %s: err = %v, want it refused as %s", key, blank, err, want)
+			}
+		}
+	}
+	s := parse(t, badgeHead+"status: [{badge: '\"\"'}]\n")
+	if got := s.Status[0].Badge; got != `""` {
+		t.Errorf("badge = %q, want the empty CEL string", got)
 	}
 }
