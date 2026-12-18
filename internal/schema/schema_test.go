@@ -113,6 +113,17 @@ menu: [{text: Q, quit: true}]
 `)
 	}
 
+	for _, key := range []string{"when", "badge"} {
+		rule := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", key)
+		for _, expr := range []string{"w.ok", `""`, "", " "} {
+			agree(t, expr, rule, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{`+key+`: `+strconv.Quote(expr)+`}]
+menu: [{text: Q, quit: true}]
+`)
+		}
+	}
+
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
 	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `

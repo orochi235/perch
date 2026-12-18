@@ -56,3 +56,19 @@ func TestParseRefusesAStatusEntryThatIsNoRule(t *testing.T) {
 		}
 	}
 }
+
+// A blank value is not the key left out: without when: a rule always matches.
+func TestParseRefusesABlankStatusExpression(t *testing.T) {
+	for _, key := range []string{"when", "badge"} {
+		for _, blank := range []string{`""`, `" "`, "", "~"} {
+			_, err := Parse([]byte(badgeHead + "status:\n  - dim: true\n    " + key + ": " + blank + "\n"))
+			if err == nil || !strings.Contains(err.Error(), "status[0]."+key+": blank") {
+				t.Errorf("%s: %s: err = %v, want it refused as blank", key, blank, err)
+			}
+		}
+	}
+	s := parse(t, badgeHead+"status: [{badge: '\"\"'}]\n")
+	if got := s.Status[0].Badge; got != `""` {
+		t.Errorf("badge = %q, want the empty CEL string", got)
+	}
+}

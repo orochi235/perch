@@ -121,11 +121,11 @@ const body = `{
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "description": "CEL condition; omit to always match."},
+              "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
               "tint": {"$ref": "#/definitions/tint", "description": "Replaces app.tint while this rule holds."},
               "dim": {"type": "boolean"},
-              "badge": {"type": "string", "description": "CEL expression shown beside the icon."}
+              "badge": {"type": "string", "pattern": "\\S", "description": "CEL expression shown beside the icon."}
             }
           },
           {"$ref": "#/definitions/outletMark"},

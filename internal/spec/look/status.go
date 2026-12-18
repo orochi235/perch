@@ -62,6 +62,12 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err := node.Strict(c, &raw, at); err != nil {
 			return nil, err
 		}
+		if node.IsBlank(node.ValueAt(c, "when")) {
+			return nil, fmt.Errorf("%s.when: blank; want a CEL condition, or leave when: out to match always", at)
+		}
+		if node.IsBlank(node.ValueAt(c, "badge")) {
+			return nil, fmt.Errorf("%s.badge: blank; want a CEL expression, or leave badge: out to show none", at)
+		}
 		icon, err := ParseIcon(&raw.Icon, at+".icon", HolesRefused)
 		if err != nil {
 			return nil, err
