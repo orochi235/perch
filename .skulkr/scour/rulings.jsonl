@@ -1,0 +1,1 @@
+{"area":"celswift","commit":"8100e1b92216aa05e0b38beeb66f486f5ec7fa8c","id":"D2","ruling":"fixed","why":"An untyped index that is not a whole number now selects nothing from a declared list.","in":"7106a97","date":"2026-12-18T22:29:23.818Z"}
