@@ -124,6 +124,27 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	}
 }
 
+// Building replaces out whole, so one naming a checkout would delete it.
+func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
+	out := t.TempDir()
+	if err := checkReplaceable(out); err != nil {
+		t.Errorf("an empty directory: %v", err)
+	}
+	if err := checkReplaceable(filepath.Join(out, "absent")); err != nil {
+		t.Errorf("an absent directory: %v", err)
+	}
+	source := filepath.Join(out, "go.mod")
+	if err := os.WriteFile(source, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Build(root, out); err == nil {
+		t.Error("built over a directory holding source")
+	}
+	if _, err := os.Stat(source); err != nil {
+		t.Errorf("the source is gone: %v", err)
+	}
+}
+
 func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")
@@ -131,6 +152,10 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	out := t.TempDir()
 	if err := Build(root, out); err != nil {
 		t.Fatal(err)
+	}
+
+	if err := checkReplaceable(out); err != nil {
+		t.Errorf("a second build is refused: %v", err)
 	}
 
 	s, err := Load(root)

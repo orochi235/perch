@@ -2,9 +2,11 @@ package site
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"html"
 	"html/template"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,8 +23,12 @@ import (
 //go:embed assets
 var assets embed.FS
 
-// Build renders the site from the repo at root into out.
+// Build renders the site from the repo at root into out, replacing the site
+// built there before.
 func Build(root, out string) error {
+	if err := checkReplaceable(out); err != nil {
+		return err
+	}
 	s, err := Load(root)
 	if err != nil {
 		return err
@@ -35,6 +41,24 @@ func Build(root, out string) error {
 		return err
 	}
 	return checkLinks(out)
+}
+
+// checkReplaceable refuses an out that holds anything but an earlier build,
+// since write deletes it whole: -o naming the checkout would take the source.
+func checkReplaceable(out string) error {
+	entries, err := os.ReadDir(out)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"index.html", "site.css"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			return fmt.Errorf("%s is not empty and holds no site built before (no %s); building would delete it, so name another directory or remove it first", out, name)
+		}
+	}
+	return nil
 }
 
 type previewJob struct {
@@ -213,6 +237,13 @@ func (s *Site) write(root, out string) error {
 	if err := os.RemoveAll(out); err != nil {
 		return err
 	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	// Before the pages, so a build cut short still reads as one to replace.
+	if err := s.writeAssets(root, out); err != nil {
+		return err
+	}
 	for i, p := range s.pages {
 		data := pageData{
 			Title:    p.Title,
@@ -240,7 +271,7 @@ func (s *Site) write(root, out string) error {
 			return err
 		}
 	}
-	return s.writeAssets(root, out)
+	return nil
 }
 
 // titleHTML renders a nav title, where a backquoted span names API surface and
