@@ -65,3 +65,10 @@ func TestStateButtonsSayWhichIsShown(t *testing.T) {
 		}
 	}
 }
+
+func TestADotIsDrawnOnArtwork(t *testing.T) {
+	got := barHTML("", preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
+	if !strings.Contains(got, `<span class="dotted"><img `) {
+		t.Errorf("the image has no element around it to carry the dot: %s", got)
+	}
+}

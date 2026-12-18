@@ -62,7 +62,12 @@ func barHTML(root string, f preview.Frame) string {
 	if wrapped {
 		b.WriteString(`<span class="chip">`)
 	}
-	b.WriteString(iconHTML(root, f.Face.Icon))
+	icon := iconHTML(root, f.Face.Icon)
+	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" {
+		// An <img> has no ::after to draw the dot with.
+		icon = `<span class="dotted">` + icon + `</span>`
+	}
+	b.WriteString(icon)
 	if f.Face.Badge != "" {
 		b.WriteString(`<span class="badge">` + html.EscapeString(f.Face.Badge) + `</span>`)
 	}
