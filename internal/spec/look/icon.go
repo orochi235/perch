@@ -71,14 +71,13 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 	case n == nil || n.Kind == 0:
 		return Icon{}, nil
 	case n.Kind == yaml.ScalarNode:
-		var s string
-		if err := n.Decode(&s); err != nil {
-			return Icon{}, fmt.Errorf("%s: %w", path, err)
-		}
 		if node.IsBlank(n) {
 			return Icon{}, wantIcon(path)
 		}
-		return Icon{Symbol: s}, nil
+		if err := checkSymbol(n, path); err != nil {
+			return Icon{}, err
+		}
+		return Icon{Symbol: n.Value}, nil
 	case n.Kind == yaml.MappingNode:
 		var raw rawIcon
 		if err := node.Strict(n, &raw, path); err != nil {
@@ -93,6 +92,9 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		case node.IsBlank(node.ValueAt(n, "symbol")), node.IsBlank(node.ValueAt(n, "asset")), raw.Symbol == "" && raw.Asset == "":
 			return Icon{}, wantIcon(path)
 		case raw.Symbol != "":
+			if err := checkSymbol(node.ValueAt(n, "symbol"), path+".symbol"); err != nil {
+				return Icon{}, err
+			}
 			for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
 				if err := checkColor(c); err != nil {
 					return Icon{}, fmt.Errorf("%s.%s: %w", path, key, err)
@@ -112,6 +114,15 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 
 func wantIcon(path string) error {
 	return fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>}, or {asset: <file in menubar/Icons, without its extension>}", path)
+}
+
+// checkSymbol refuses a boolean or number, which decodes into a string but names
+// no symbol macOS has.
+func checkSymbol(n *yaml.Node, path string) error {
+	if !node.IsBlank(n) && n.ShortTag() != "!!str" {
+		return fmt.Errorf("%s: want an SF Symbol name, got %s", path, n.Value)
+	}
+	return nil
 }
 
 // checkColor takes a tint's colors except #rrggbbaa: a patch behind a symbol has

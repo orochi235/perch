@@ -184,3 +184,17 @@ func TestABlankIconIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestASymbolNameIsAString(t *testing.T) {
+	for doc, at := range map[string]string{
+		"app: {name: a, id: b, icon: false, interval: 1s}\n":         "app.icon",
+		badgeHead + "status: [{icon: true}]\n":                       "status[0].icon",
+		badgeHead + "menu: [{text: a, icon: 42}]\n":                  "menu[0].icon",
+		badgeHead + "menu: [{text: a, icon: {symbol: false}}]\n":     "menu[0].icon.symbol",
+		badgeHead + "menu: [{text: a, badges: [{symbol: false}]}]\n": "menu[0].badges[0].symbol",
+	} {
+		if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), at+": want an SF Symbol name, got") {
+			t.Errorf("%s: err = %v, want it refused at %s", doc, err, at)
+		}
+	}
+}

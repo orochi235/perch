@@ -88,6 +88,11 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if raw.Text == "" && raw.Symbol == "" {
 		return Badge{}, fmt.Errorf("%s: needs text:, symbol:, or both", path)
 	}
+	if sym := node.ValueAt(n, "symbol"); sym != nil {
+		if err := checkSymbol(sym, path+".symbol"); err != nil {
+			return Badge{}, err
+		}
+	}
 	for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
 		if err := checkColor(c); err != nil {
 			return Badge{}, fmt.Errorf("%s.%s: %w", path, key, err)
