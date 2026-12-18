@@ -156,6 +156,7 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 		"properties.watch.additionalProperties.properties.json": {"${decode}": true, "yes": false},
 		"definitions.tint":      {"${color}": true, "teal": true, "plaid": false},
 		"definitions.iconColor": {"${color}": true, "teal": true, "#ff0000": true, "{{it.fg}}": true, "plaid": false},
+		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.weight": {"${emphasis}": true, "bold": true, "{{it.w}}": true, "chunky": false},
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.window": {"${verb}": true, "open": true, "shut": false},
 	} {
 		for v, want := range values {

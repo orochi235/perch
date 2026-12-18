@@ -389,7 +389,8 @@ func refusesHole(s map[string]any) bool {
 	if _, ok := s["pattern"]; ok {
 		return true
 	}
-	if branches, ok := s["oneOf"].([]any); ok {
+	for _, key := range []string{"oneOf", "anyOf"} {
+		branches, _ := s[key].([]any)
 		for _, b := range branches {
 			if m, ok := b.(map[string]any); ok && refusesHole(m) {
 				return true
