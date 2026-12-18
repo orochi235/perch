@@ -110,7 +110,9 @@ func parseDocument(doc []byte) (*spec.Type, error) {
 	}
 	// Not dec.Token(): it reports trailing bytes that are not valid JSON as an
 	// error, which reads as "no more tokens" and lets them through.
-	if rest := bytes.TrimSpace(doc[dec.InputOffset():]); len(rest) > 0 {
+	// Not bytes.TrimSpace either: it drops a form feed, which the app's own
+	// decoder refuses.
+	if rest := bytes.Trim(doc[dec.InputOffset():], " \t\r\n"); len(rest) > 0 {
 		return nil, fmt.Errorf("trailing content after the JSON document: %q", clip(string(rest), 40))
 	}
 	return t, nil
