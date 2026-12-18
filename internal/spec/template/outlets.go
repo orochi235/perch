@@ -1,4 +1,4 @@
-package spec
+package template
 
 import (
 	"cmp"
@@ -7,6 +7,10 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // fragment is what one template puts at one outlet. "" is the default outlet.
@@ -15,85 +19,36 @@ type fragment[T any] struct {
 	entries []T
 }
 
-// outletKey maps the name default to the default outlet.
-func outletKey(name string) string {
-	if name == "default" {
-		return ""
-	}
-	return name
-}
-
-func outletLabel(name string) string {
-	if name == "" {
-		return "the default outlet"
-	}
-	return fmt.Sprintf("the outlet %q", name)
-}
-
-// outletMark reads `- outlet`, the default outlet, or `- outlet: <name>`.
-func outletMark(n *yaml.Node, path string) (string, bool, error) {
-	if n.Kind == yaml.ScalarNode && n.Value == "outlet" {
-		return "", true, nil
-	}
-	if n.Kind != yaml.MappingNode {
-		return "", false, nil
-	}
-	at := -1
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == "outlet" {
-			at = i
-			break
-		}
-	}
-	if at < 0 {
-		return "", false, nil
-	}
-	if len(n.Content) != 2 {
-		return "", false, fmt.Errorf("%s: an outlet takes nothing but its name", path)
-	}
-	v := n.Content[1]
-	if isNull(v) {
-		return "", true, nil
-	}
-	if v.Kind != yaml.ScalarNode {
-		return "", false, fmt.Errorf("%s: an outlet's name is a string", path)
-	}
-	if err := checkOutletName(path, v.Value); err != nil {
-		return "", false, err
-	}
-	return outletKey(v.Value), true, nil
-}
-
-func parseMenuFragments(n *yaml.Node, where string) ([]fragment[Item], error) {
+func parseMenuFragments(n *yaml.Node, where string) ([]fragment[menu.Item], error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
 	if n.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("%s: menu: a template's menu maps outlet names to lists of items, e.g. default: [...]", where)
 	}
-	var out []fragment[Item]
+	var out []fragment[menu.Item]
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		key := n.Content[i].Value
 		path := where + ": menu." + key
-		if err := checkOutletName(path, key); err != nil {
+		if err := node.CheckOutletName(path, key); err != nil {
 			return nil, err
 		}
-		items, err := parseMenu(n.Content[i+1], path)
+		items, err := menu.Parse(n.Content[i+1], path)
 		if err != nil {
 			return nil, err
 		}
 		if err := refuseMenuMarks(items); err != nil {
 			return nil, err
 		}
-		out = append(out, fragment[Item]{outlet: outletKey(key), entries: items})
+		out = append(out, fragment[menu.Item]{outlet: node.OutletKey(key), entries: items})
 	}
 	return out, nil
 }
 
-func refuseMenuMarks(items []Item) error {
+func refuseMenuMarks(items []menu.Item) error {
 	for _, it := range items {
-		if it.isOutlet {
-			return fmt.Errorf("%s: a template fills outlets; it cannot declare one", it.path)
+		if _, ok := it.Outlet(); ok {
+			return fmt.Errorf("%s: a template fills outlets; it cannot declare one", it.Path())
 		}
 		if err := refuseMenuMarks(it.Menu); err != nil {
 			return err
@@ -102,33 +57,34 @@ func refuseMenuMarks(items []Item) error {
 	return nil
 }
 
-func parseStatusFragments(n *yaml.Node, where string) ([]fragment[StatusRule], error) {
+func parseStatusFragments(n *yaml.Node, where string) ([]fragment[look.StatusRule], error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
 	if n.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("%s: status: a template's status maps outlet names to lists of rules, e.g. default: [...]", where)
 	}
-	var out []fragment[StatusRule]
+	var out []fragment[look.StatusRule]
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		key := n.Content[i].Value
 		path := where + ": status." + key
-		if err := checkOutletName(path, key); err != nil {
+		if err := node.CheckOutletName(path, key); err != nil {
 			return nil, err
 		}
-		rules, err := parseStatus(n.Content[i+1], path)
+		rules, err := look.ParseStatus(n.Content[i+1], path)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rules {
+			_, isOutlet := r.Outlet()
 			switch {
-			case r.isOutlet:
-				return nil, fmt.Errorf("%s: a template fills outlets; it cannot declare one", r.path)
+			case isOutlet:
+				return nil, fmt.Errorf("%s: a template fills outlets; it cannot declare one", r.Path())
 			case r.When == "":
-				return nil, fmt.Errorf("%s: a rule with no when: would land ahead of the file's own rules and shadow every one of them", r.path)
+				return nil, fmt.Errorf("%s: a rule with no when: would land ahead of the file's own rules and shadow every one of them", r.Path())
 			}
 		}
-		out = append(out, fragment[StatusRule]{outlet: outletKey(key), entries: rules})
+		out = append(out, fragment[look.StatusRule]{outlet: node.OutletKey(key), entries: rules})
 	}
 	return out, nil
 }
@@ -138,7 +94,7 @@ type mark struct{ name, path string }
 
 func declare(marks []mark, m mark) ([]mark, error) {
 	if slices.ContainsFunc(marks, func(p mark) bool { return p.name == m.name }) {
-		return nil, fmt.Errorf("%s: %s is declared twice", m.path, outletLabel(m.name))
+		return nil, fmt.Errorf("%s: %s is declared twice", m.path, node.OutletLabel(m.name))
 	}
 	return append(marks, m), nil
 }
@@ -177,20 +133,20 @@ func group[T any](marks []mark, uses []Use, fragments func(Use) []fragment[T], s
 			case len(offered) > 0:
 				fills = "the uses fill " + strings.Join(offered, ", ")
 			}
-			return nil, fmt.Errorf("%s: no use fills %s; %s", m.path, outletLabel(m.name), fills)
+			return nil, fmt.Errorf("%s: no use fills %s; %s", m.path, node.OutletLabel(m.name), fills)
 		}
 	}
 	return groups, nil
 }
 
-// placeMenu puts every use's menu fragments at the outlets the file declares.
+// PlaceMenu puts every use's menu fragments at the outlets the file declares.
 // With no default declared, the default is the end of the menu.
-func placeMenu(items []Item, uses []Use) ([]Item, error) {
+func PlaceMenu(items []menu.Item, uses []Use) ([]menu.Item, error) {
 	marks, err := menuMarks(items, nil, false)
 	if err != nil {
 		return nil, err
 	}
-	groups, err := group(marks, uses, func(u Use) []fragment[Item] { return u.menu }, scopeItems)
+	groups, err := group(marks, uses, func(u Use) []fragment[menu.Item] { return u.menu }, scopeItems)
 	if err != nil {
 		return nil, err
 	}
@@ -201,14 +157,15 @@ func placeMenu(items []Item, uses []Use) ([]Item, error) {
 	return placed, nil
 }
 
-func menuMarks(items []Item, marks []mark, underEach bool) ([]mark, error) {
+func menuMarks(items []menu.Item, marks []mark, underEach bool) ([]mark, error) {
 	var err error
 	for _, it := range items {
+		outlet, isOutlet := it.Outlet()
 		switch {
-		case it.isOutlet && underEach:
-			return nil, fmt.Errorf("%s: an outlet cannot sit under each:, which would repeat every use's items once per element", it.path)
-		case it.isOutlet:
-			marks, err = declare(marks, mark{it.outlet, it.path})
+		case isOutlet && underEach:
+			return nil, fmt.Errorf("%s: an outlet cannot sit under each:, which would repeat every use's items once per element", it.Path())
+		case isOutlet:
+			marks, err = declare(marks, mark{outlet, it.Path()})
 		default:
 			marks, err = menuMarks(it.Menu, marks, underEach || it.Each != "")
 		}
@@ -219,14 +176,14 @@ func menuMarks(items []Item, marks []mark, underEach bool) ([]mark, error) {
 	return marks, nil
 }
 
-func expandMenuOutlets(items []Item, groups map[string][]Item) []Item {
+func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item) []menu.Item {
 	if items == nil {
 		return nil
 	}
-	out := make([]Item, 0, len(items))
+	out := make([]menu.Item, 0, len(items))
 	for _, it := range items {
-		if it.isOutlet {
-			out = append(out, groups[it.outlet]...)
+		if outlet, ok := it.Outlet(); ok {
+			out = append(out, groups[outlet]...)
 			continue
 		}
 		if len(it.Menu) > 0 {
@@ -241,11 +198,11 @@ func expandMenuOutlets(items []Item, groups map[string][]Item) []Item {
 	return out
 }
 
-func scopeItems(items []Item, scope string) []Item {
+func scopeItems(items []menu.Item, scope string) []menu.Item {
 	if items == nil {
 		return nil
 	}
-	out := make([]Item, len(items))
+	out := make([]menu.Item, len(items))
 	for i, it := range items {
 		it.Scope = scope
 		it.Menu = scopeItems(it.Menu, scope)
@@ -254,7 +211,7 @@ func scopeItems(items []Item, scope string) []Item {
 	return out
 }
 
-func scopeRules(rules []StatusRule, scope string) []StatusRule {
+func scopeRules(rules []look.StatusRule, scope string) []look.StatusRule {
 	out := slices.Clone(rules)
 	for i := range out {
 		out[i].Scope = scope
@@ -262,18 +219,19 @@ func scopeRules(rules []StatusRule, scope string) []StatusRule {
 	return out
 }
 
-// placeStatus is placeMenu for status rules. With no default declared, the
+// PlaceStatus is PlaceMenu for status rules. With no default declared, the
 // default is the start of the list, where a use's rules can still match.
-func placeStatus(rules []StatusRule, uses []Use) ([]StatusRule, error) {
+func PlaceStatus(rules []look.StatusRule, uses []Use) ([]look.StatusRule, error) {
 	var marks []mark
 	catchAll := false
 	for _, r := range rules {
 		var err error
+		outlet, isOutlet := r.Outlet()
 		switch {
-		case r.isOutlet && catchAll:
-			return nil, fmt.Errorf("%s: an outlet after a rule with no when: could never apply", r.path)
-		case r.isOutlet:
-			marks, err = declare(marks, mark{r.outlet, r.path})
+		case isOutlet && catchAll:
+			return nil, fmt.Errorf("%s: an outlet after a rule with no when: could never apply", r.Path())
+		case isOutlet:
+			marks, err = declare(marks, mark{outlet, r.Path()})
 		case r.When == "":
 			catchAll = true
 		}
@@ -281,17 +239,17 @@ func placeStatus(rules []StatusRule, uses []Use) ([]StatusRule, error) {
 			return nil, err
 		}
 	}
-	groups, err := group(marks, uses, func(u Use) []fragment[StatusRule] { return u.status }, scopeRules)
+	groups, err := group(marks, uses, func(u Use) []fragment[look.StatusRule] { return u.status }, scopeRules)
 	if err != nil {
 		return nil, err
 	}
-	var placed []StatusRule
+	var placed []look.StatusRule
 	if !declaresDefault(marks) {
 		placed = append(placed, groups[""]...)
 	}
 	for _, r := range rules {
-		if r.isOutlet {
-			placed = append(placed, groups[r.outlet]...)
+		if outlet, ok := r.Outlet(); ok {
+			placed = append(placed, groups[outlet]...)
 			continue
 		}
 		placed = append(placed, r)

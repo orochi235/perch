@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
 )
 
 const ctlTemplate = `
@@ -28,10 +30,10 @@ menu:
   - outlet
   - {text: Stop, agent: daemon.agent.stop}
 `, ctl)
-	if got := s.Menu[0].Action; got.Agent != "self.agent" || got.Verb != AgentStart {
+	if got := s.Menu[0].Action; got.Agent != "self.agent" || got.Verb != menu.AgentStart {
 		t.Errorf("template item = %+v, want self.agent start", got)
 	}
-	if got := s.Menu[1].Action; got.Agent != "daemon.agent" || got.Verb != AgentStop {
+	if got := s.Menu[1].Action; got.Agent != "daemon.agent" || got.Verb != menu.AgentStop {
 		t.Errorf("file item = %+v, want daemon.agent stop", got)
 	}
 	w, err := s.AgentWatch("daemon", "self.agent")

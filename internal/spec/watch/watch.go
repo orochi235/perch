@@ -1,10 +1,13 @@
-package spec
+// Package watch is what a spec polls, and the shape of the JSON it expects.
+package watch
 
 import (
 	"fmt"
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // WatchKind is which of the three sources a watch polls.
@@ -62,7 +65,7 @@ type rawWatch struct {
 	Shape       yaml.Node `yaml:"shape"`
 }
 
-func parseWatches(n *yaml.Node) ([]Watch, error) {
+func Parse(n *yaml.Node) ([]Watch, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -73,7 +76,7 @@ func parseWatches(n *yaml.Node) ([]Watch, error) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		name := n.Content[i].Value
 		var raw rawWatch
-		if err := decodeStrict(n.Content[i+1], &raw, "watch."+name); err != nil {
+		if err := node.Strict(n.Content[i+1], &raw, "watch."+name); err != nil {
 			return nil, err
 		}
 		w, err := watchFromRaw(name, raw)
@@ -142,4 +145,13 @@ func watchFromRaw(name string, raw rawWatch) (Watch, error) {
 	default:
 		return w, fmt.Errorf("watch.%s: has %v; a watch takes exactly one of run, http, exists or launchagent", name, kinds)
 	}
+}
+
+// Key names a watch across the file and its uses: its name, or use.name. It is
+// what a preview state writes a use's watch under.
+func (w Watch) Key() string {
+	if w.Scope == "" {
+		return w.Name
+	}
+	return w.Scope + "." + w.Name
 }

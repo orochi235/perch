@@ -1,13 +1,11 @@
-package spec
+package menu
 
 import (
 	"fmt"
-	"math"
 	"slices"
-	"strconv"
-	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // FontWeights are the names weight: takes.
@@ -29,18 +27,18 @@ type Look struct {
 }
 
 func parseLook(f itemFields, path string) (Look, error) {
-	size, err := parseNumber(&f.Size, path+".size", 6, 32, "a font size in points")
+	size, err := node.Number(&f.Size, path+".size", 6, 32, "a font size in points")
 	if err != nil {
 		return Look{}, err
 	}
-	indent, err := parseNumber(&f.Indent, path+".indent", 0, 15, "an indent level")
+	indent, err := node.Number(&f.Indent, path+".indent", 0, 15, "an indent level")
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Weight != "" && !hole.MatchString(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
+	if f.Weight != "" && !look.Hole.MatchString(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
 		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, f.Weight, FontWeights)
 	}
-	key, err := parseHotkey(f.Key, path+".key")
+	key, err := ParseHotkey(f.Key, path+".key")
 	if err != nil {
 		return Look{}, err
 	}
@@ -79,35 +77,6 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, path string) error 
 		case always && len(sub) > 0:
 			return fmt.Errorf("%s.header: a section header is a label; it takes no submenu. A header: condition may, and drops it where it holds", path)
 		}
-	}
-	return nil
-}
-
-// parseNumber keeps a number as written: a literal is checked here, and an
-// expression is lowered as a number where the menu is built.
-func parseNumber(n *yaml.Node, path string, lo, hi float64, what string) (string, error) {
-	if n.Kind == 0 {
-		return "", nil
-	}
-	if n.Kind != yaml.ScalarNode || strings.TrimSpace(n.Value) == "" {
-		return "", fmt.Errorf("%s: want %s, or a CEL expression giving one", path, what)
-	}
-	if v, err := strconv.ParseFloat(n.Value, 64); err == nil {
-		if err := finite(path, v); err != nil {
-			return "", err
-		}
-		if v < lo || v > hi {
-			return "", fmt.Errorf("%s: %v is outside %v to %v", path, v, lo, hi)
-		}
-	}
-	return n.Value, nil
-}
-
-// finite refuses NaN and the infinities ahead of a range check, which NaN
-// passes: every comparison with it is false.
-func finite(path string, v float64) error {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return fmt.Errorf("%s: want a finite number, got %v", path, v)
 	}
 	return nil
 }

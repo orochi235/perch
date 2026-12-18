@@ -5,6 +5,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strconv"
@@ -51,46 +53,52 @@ func TestSchemaDeclaresExactlyTheKeysTheParserAccepts(t *testing.T) {
 	}
 }
 
-// yamlTags reads the yaml key of every field of every struct in internal/spec,
+// yamlTags reads the yaml key of every field of every struct under internal/spec,
 // which is the set decodeStrict accepts.
 func yamlTags(t *testing.T) map[string][]string {
 	t.Helper()
-	pkgs, err := parser.ParseDir(token.NewFileSet(), "../spec", nil, 0)
+	var files []*ast.File
+	err := filepath.WalkDir("../spec", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || filepath.Ext(path) != ".go" {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		files = append(files, file)
+		return err
+	})
 	if err != nil {
 		t.Fatalf("reading internal/spec: %v", err)
 	}
 	out := map[string][]string{}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			ast.Inspect(file, func(n ast.Node) bool {
-				ts, ok := n.(*ast.TypeSpec)
-				if !ok {
-					return true
-				}
-				st, ok := ts.Type.(*ast.StructType)
-				if !ok {
-					return true
-				}
-				var keys []string
-				for _, f := range st.Fields.List {
-					if f.Tag == nil {
-						continue
-					}
-					tag, err := strconv.Unquote(f.Tag.Value)
-					if err != nil {
-						continue
-					}
-					if key := reflect.StructTag(tag).Get("yaml"); key != "" {
-						keys = append(keys, strings.Split(key, ",")[0])
-					}
-				}
-				if len(keys) > 0 {
-					sort.Strings(keys)
-					out[ts.Name.Name] = keys
-				}
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok {
 				return true
-			})
-		}
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				return true
+			}
+			var keys []string
+			for _, f := range st.Fields.List {
+				if f.Tag == nil {
+					continue
+				}
+				tag, err := strconv.Unquote(f.Tag.Value)
+				if err != nil {
+					continue
+				}
+				if key := reflect.StructTag(tag).Get("yaml"); key != "" {
+					keys = append(keys, strings.Split(key, ",")[0])
+				}
+			}
+			if len(keys) > 0 {
+				sort.Strings(keys)
+				out[ts.Name.Name] = keys
+			}
+			return true
+		})
 	}
 	return out
 }

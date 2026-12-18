@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
 )
 
 func TestAToggleReadsItsTargetAndGetsALabelAndAGuard(t *testing.T) {
@@ -24,7 +26,7 @@ menu:
 		{"Boot with the Mac", false, "worker.running"},
 	} {
 		got := s.Menu[i]
-		if got.Text != want.text || got.Toggle != (Toggle{"worker", "enabled", want.negated}) ||
+		if got.Text != want.text || got.Toggle != (menu.Toggle{Target: "worker", Field: "enabled", Negated: want.negated}) ||
 			got.Guard != "worker.installed" || got.When != want.when {
 			t.Errorf("menu[%d] = %q %+v guard %q when %q", i, got.Text, got.Toggle, got.Guard, got.When)
 		}

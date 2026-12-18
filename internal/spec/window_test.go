@@ -1,6 +1,10 @@
 package spec
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+)
 
 const windowDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
@@ -32,7 +36,7 @@ func TestWindowParses(t *testing.T) {
 	if w.Zoom == nil || w.Zoom.Min != 0.5 || w.Zoom.Max != 2.0 || w.Zoom.Step != 0.1 {
 		t.Errorf("zoom = %+v", w.Zoom)
 	}
-	if s.Menu[0].Action.Kind != ActionWindow || s.Menu[0].Action.Window != WindowOpen {
+	if s.Menu[0].Action.Kind != ActionWindow || s.Menu[0].Action.Window != menu.WindowOpen {
 		t.Errorf("action = %v/%v", s.Menu[0].Action.Kind, s.Menu[0].Action.Window)
 	}
 }

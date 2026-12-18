@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
 )
 
 const badgeHead = "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s}\n"
@@ -13,7 +15,7 @@ func TestBadgesTakeAListOrAnExpression(t *testing.T) {
 		"  - {text: a, badges: [{text: '{{x}}', bg: teal}, {text: beta, fg: '#000000', bg: '{{y}}', at: start}]}\n"+
 		"  - {text: b, badges: it.badges}\n"+
 		"  - {text: Quit, quit: true}\n")
-	want := []Badge{{Text: "{{x}}", BG: "teal", At: BadgeEnd}, {Text: "beta", FG: "#000000", BG: "{{y}}", At: BadgeStart}}
+	want := []look.Badge{{Text: "{{x}}", BG: "teal", At: look.BadgeEnd}, {Text: "beta", FG: "#000000", BG: "{{y}}", At: look.BadgeStart}}
 	if got := s.Menu[0].Badges.List; !reflect.DeepEqual(got, want) {
 		t.Errorf("list = %+v", got)
 	}
@@ -56,7 +58,7 @@ func TestABadgeCanBeOnlyASymbol(t *testing.T) {
 
 func TestAPlainBadgeTakesNoBackground(t *testing.T) {
 	s := parse(t, badgeHead+"menu:\n  - {text: a, badges: [{text: '74915', plain: true}]}\n  - {text: Quit, quit: true}\n")
-	if b := s.Menu[0].Badges.List[0]; !b.Plain || b.At != BadgeEnd {
+	if b := s.Menu[0].Badges.List[0]; !b.Plain || b.At != look.BadgeEnd {
 		t.Errorf("badge = %+v", b)
 	}
 	_, err := Parse([]byte(badgeHead + "menu: [{text: a, badges: [{text: x, plain: true, bg: teal}]}, {text: Quit, quit: true}]\n"))

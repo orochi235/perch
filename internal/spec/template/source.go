@@ -1,4 +1,4 @@
-package spec
+package template
 
 import (
 	"errors"
@@ -9,11 +9,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/orochi235/perch/v2/internal/templates"
+	"github.com/orochi235/perch/v2/internal/spec/node"
+	"github.com/orochi235/perch/v2/internal/spec/template/shipped"
 )
 
-// TemplateSource finds a template's YAML by the name use: gives it.
-type TemplateSource interface {
+// Source finds a template's YAML by the name use: gives it.
+type Source interface {
 	// Template returns the file's contents and the name to report it by. ok is
 	// false, with no error, when there is no template by that name.
 	Template(name string) (src []byte, file string, ok bool, err error)
@@ -22,18 +23,18 @@ type TemplateSource interface {
 	Names() []string
 }
 
-// TemplatesIn is what a repo can use: its own templates in dir, and the ones
+// In is what a repo can use: its own templates in dir, and the ones
 // perch ships. dir is "" for the shipped ones alone. Nothing outside the repo
 // is read, so a build answers the same on a laptop and on CI.
-func TemplatesIn(dir string) TemplateSource { return repoTemplates{dir: dir} }
+func In(dir string) Source { return repoTemplates{dir: dir} }
 
 type repoTemplates struct{ dir string }
 
 func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
-	if err := checkTemplateName("use", name); err != nil {
+	if err := node.CheckTemplateName("use", name); err != nil {
 		return nil, "", false, err
 	}
-	shipped, isShipped := templates.Source(name)
+	body, isShipped := shipped.Source(name)
 	if r.dir != "" {
 		entries, err := os.ReadDir(r.dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -60,14 +61,14 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 		}
 	}
 	if isShipped {
-		return shipped, "perch's " + name + ".yaml", true, nil
+		return body, "perch's " + name + ".yaml", true, nil
 	}
 	return nil, "", false, nil
 }
 
 // shippedName is the shipped template that name matches ignoring case, or "".
 func shippedName(name string) string {
-	for _, s := range templates.Names() {
+	for _, s := range shipped.Names() {
 		if strings.EqualFold(s, name) {
 			return s
 		}
@@ -80,14 +81,14 @@ func shippedName(name string) string {
 // shadowing a shipped name is skipped rather than offered as something use:
 // could ask for.
 func (r repoTemplates) Names() []string {
-	names := templates.Names()
+	names := shipped.Names()
 	if entries, err := os.ReadDir(r.dir); err == nil {
 		for _, e := range entries {
 			if e.IsDir() {
 				continue
 			}
 			name, ok := strings.CutSuffix(e.Name(), ".yaml")
-			if !ok || checkTemplateName("", name) != nil || shippedName(name) != "" {
+			if !ok || node.CheckTemplateName("", name) != nil || shippedName(name) != "" {
 				continue
 			}
 			names = append(names, name)

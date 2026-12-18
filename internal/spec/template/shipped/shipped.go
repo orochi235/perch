@@ -1,6 +1,6 @@
-// Package templates holds the templates perch ships. A menubar.yaml reaches one
-// by name under use:, through spec.TemplatesIn.
-package templates
+// Package shipped holds the templates perch ships. A menubar.yaml reaches one
+// by name under use:, through template.In.
+package shipped
 
 import (
 	"embed"

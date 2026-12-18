@@ -3,6 +3,8 @@ package spec
 import (
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 const watchDoc = `
@@ -93,7 +95,7 @@ func TestRunWatchTimeout(t *testing.T) {
 		return "app: {name: a, id: dev.a, icon: circle, interval: 5s}\nwatch:\n  w: " + watch + "\nmenu:\n  - {text: Quit, quit: true}\n"
 	}
 	for watch, want := range map[string]time.Duration{
-		"{run: [true]}":               DefaultRunTimeout,
+		"{run: [true]}":               watch.DefaultRunTimeout,
 		"{run: [true], timeout: 90s}": 90 * time.Second,
 	} {
 		s, err := Parse([]byte(doc(watch)))

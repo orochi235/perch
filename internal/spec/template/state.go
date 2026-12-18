@@ -1,9 +1,12 @@
-package spec
+package template
 
 import (
 	"fmt"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 // State is one of the conditions a widget can be in. The first whose Cond
@@ -14,7 +17,7 @@ type State struct {
 	Cond string
 }
 
-func parseStates(n *yaml.Node) ([]State, error) {
+func ParseStates(n *yaml.Node) ([]State, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -43,14 +46,9 @@ func parseStates(n *yaml.Node) ([]State, error) {
 	return out, nil
 }
 
-// validateStates checks what can be checked without reading an expression. A
-// condition naming a state declared after it needs no check of its own: the
-// backend declares states in order, so the name is simply not bound yet.
-func (s *Spec) validateStates() error { return checkStates(s.States, s.Watches, s.Uses, "") }
-
-// checkStates holds one ordered list to its rules. where prefixes every error,
+// CheckStates holds one ordered list to its rules. where prefixes every error,
 // and is empty for the file's own list.
-func checkStates(states []State, watches []Watch, uses []Use, where string) error {
+func CheckStates(states []State, watches []watch.Watch, uses []Use, where string) error {
 	if len(states) == 0 {
 		return nil
 	}
@@ -64,10 +62,10 @@ func checkStates(states []State, watches []Watch, uses []Use, where string) erro
 	seen := map[string]bool{}
 	for i, st := range states {
 		path := fmt.Sprintf("%sstate[%d]", where, i)
-		if err := checkName("state", path, st.Name); err != nil {
+		if err := node.CheckName("state", path, st.Name); err != nil {
 			return err
 		}
-		if err := checkBound(path, st.Name, "state"); err != nil {
+		if err := node.CheckBound(path, st.Name, "state"); err != nil {
 			return err
 		}
 		if seen[st.Name] {

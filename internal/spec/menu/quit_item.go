@@ -1,8 +1,8 @@
-package spec
+package menu
 
-// addQuit appends a Quit item when nothing in the menu quits. A status item
+// AddQuit appends a Quit item when nothing in the menu quits. A status item
 // has no Dock icon and no ⌘Q, so without one it cannot be closed from the UI.
-func addQuit(menu []Item) []Item {
+func AddQuit(menu []Item) []Item {
 	if quits(menu) {
 		return menu
 	}

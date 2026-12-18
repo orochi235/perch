@@ -1,4 +1,4 @@
-package spec
+package watch
 
 import (
 	"fmt"

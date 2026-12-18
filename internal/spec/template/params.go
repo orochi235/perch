@@ -1,4 +1,4 @@
-package spec
+package template
 
 import (
 	"fmt"
@@ -8,6 +8,8 @@ import (
 	"unicode"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // bindParams pairs what a template declares with what a use passes. A param
@@ -21,11 +23,11 @@ func bindParams(declared, args *yaml.Node, where string) (map[string]string, err
 		}
 		for i := 0; i+1 < len(declared.Content); i += 2 {
 			name, def := declared.Content[i].Value, declared.Content[i+1]
-			if err := checkParamName(where+": params", name); err != nil {
+			if err := node.CheckParamName(where+": params", name); err != nil {
 				return nil, err
 			}
 			switch {
-			case isNull(def):
+			case node.IsNull(def):
 				required[name] = true
 			case def.Kind == yaml.ScalarNode:
 				values[name] = def.Value
@@ -43,7 +45,7 @@ func bindParams(declared, args *yaml.Node, where string) (map[string]string, err
 	}
 	sort.Strings(takes)
 
-	if isNull(args) {
+	if node.IsNull(args) {
 		args = &yaml.Node{Kind: yaml.MappingNode}
 	}
 	if args.Kind != yaml.MappingNode {
@@ -54,9 +56,9 @@ func bindParams(declared, args *yaml.Node, where string) (map[string]string, err
 		switch {
 		case !slices.Contains(takes, name):
 			return nil, fmt.Errorf("%s: %q is not a parameter of this template; it takes %s", where, name, takesList(takes))
-		case isNull(v) && required[name]:
+		case node.IsNull(v) && required[name]:
 			return nil, fmt.Errorf("%s: %s: pass a value; the template requires it", where, name)
-		case isNull(v):
+		case node.IsNull(v):
 			return nil, fmt.Errorf("%s: %s: pass a value, or leave it out to take the default", where, name)
 		case v.Kind != yaml.ScalarNode:
 			return nil, fmt.Errorf("%s: %s: want a string", where, name)
@@ -74,8 +76,6 @@ func bindParams(declared, args *yaml.Node, where string) (map[string]string, err
 	}
 	return values, nil
 }
-
-func isNull(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Tag == "!!null" }
 
 // plainNull are the plain scalars YAML resolves as null.
 var plainNull = map[string]bool{"": true, "~": true, "null": true, "Null": true, "NULL": true}
@@ -138,7 +138,7 @@ func expand(s string, values map[string]string, where string) (string, error) {
 			switch {
 			case name == "":
 				return "", fmt.Errorf("%s: ${} names no parameter", where)
-			case !identifier.MatchString(name):
+			case !node.Identifier.MatchString(name):
 				return "", fmt.Errorf("%s: ${%s} is not a parameter name; write $${ for a literal ${", where, name)
 			}
 			v, ok := values[name]

@@ -1,4 +1,4 @@
-package spec
+package menu
 
 import (
 	"fmt"
@@ -75,7 +75,7 @@ var keyHints = map[string]string{
 	"spacebar": "space", "pgup": "pageup", "pgdn": "pagedown",
 }
 
-func parseHotkey(src, path string) (Hotkey, error) {
+func ParseHotkey(src, path string) (Hotkey, error) {
 	var h Hotkey
 	if src == "" {
 		return h, nil

@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
 )
 
 const agentHead = `
@@ -55,7 +57,7 @@ menu:
   - {text: Stop, agent: worker.stop}
   - {text: Restart, agent: worker.restart}
 `)
-	for i, want := range []AgentVerb{AgentStart, AgentStop, AgentRestart} {
+	for i, want := range []menu.AgentVerb{menu.AgentStart, menu.AgentStop, menu.AgentRestart} {
 		got := s.Menu[i].Action
 		if got.Kind != ActionAgent || got.Agent != "worker" || got.Verb != want {
 			t.Errorf("menu[%d] = %+v, want agent worker.%s", i, got, want)

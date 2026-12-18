@@ -1,4 +1,6 @@
-package spec
+// Package template expands use: blocks, filling in a template's parameters and
+// placing its items and rules at the outlets a file declares.
+package template
 
 import (
 	"fmt"
@@ -6,6 +8,11 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+	"github.com/orochi235/perch/v2/internal/spec/node"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 // Use is one use of a template: its own watches and its own ordered states,
@@ -14,15 +21,15 @@ type Use struct {
 	Name     string
 	Template string
 	File     string // where the template came from, for errors
-	Watches  []Watch
+	Watches  []watch.Watch
 	States   []State
 
-	status []fragment[StatusRule]
-	menu   []fragment[Item]
+	status []fragment[look.StatusRule]
+	menu   []fragment[menu.Item]
 }
 
-// where names the use and its template file, to prefix an error.
-func (u Use) where() string { return fmt.Sprintf("use.%s (%s)", u.Name, u.File) }
+// Where names the use and its template file, to prefix an error.
+func (u Use) Where() string { return fmt.Sprintf("use.%s (%s)", u.Name, u.File) }
 
 type rawTemplate struct {
 	Params yaml.Node `yaml:"params"`
@@ -35,7 +42,7 @@ type rawTemplate struct {
 // fileOnlyKeys are the top-level keys a menubar.yaml takes and a template does not.
 var fileOnlyKeys = []string{"app", "window", "use"}
 
-func parseUses(n *yaml.Node, src TemplateSource) ([]Use, error) {
+func ParseUses(n *yaml.Node, src Source) ([]Use, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -46,10 +53,10 @@ func parseUses(n *yaml.Node, src TemplateSource) ([]Use, error) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		name, body := n.Content[i].Value, n.Content[i+1]
 		path := "use." + name
-		if err := checkName("use", path, name); err != nil {
+		if err := node.CheckName("use", path, name); err != nil {
 			return nil, err
 		}
-		if err := checkBound(path, name, "use"); err != nil {
+		if err := node.CheckBound(path, name, "use"); err != nil {
 			return nil, err
 		}
 		if body.Kind != yaml.MappingNode || len(body.Content) != 2 {
@@ -64,9 +71,9 @@ func parseUses(n *yaml.Node, src TemplateSource) ([]Use, error) {
 	return out, nil
 }
 
-func expandUse(name, tmpl string, args *yaml.Node, src TemplateSource) (Use, error) {
+func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 	path := "use." + name
-	if err := checkTemplateName(path, tmpl); err != nil {
+	if err := node.CheckTemplateName(path, tmpl); err != nil {
 		return Use{}, err
 	}
 	body, file, ok, err := src.Template(tmpl)
@@ -77,7 +84,7 @@ func expandUse(name, tmpl string, args *yaml.Node, src TemplateSource) (Use, err
 		return Use{}, fmt.Errorf("%s: no template named %q; the templates are %s", path, tmpl, strings.Join(src.Names(), ", "))
 	}
 	u := Use{Name: name, Template: tmpl, File: file}
-	where := u.where()
+	where := u.Where()
 
 	var doc yaml.Node
 	if err := yaml.Unmarshal(body, &doc); err != nil {
@@ -86,7 +93,7 @@ func expandUse(name, tmpl string, args *yaml.Node, src TemplateSource) (Use, err
 	if len(doc.Content) == 0 {
 		return Use{}, fmt.Errorf("%s: the template is empty", where)
 	}
-	root, err := resolveAliases(doc.Content[0])
+	root, err := node.ResolveAliases(doc.Content[0])
 	if err != nil {
 		return Use{}, fmt.Errorf("%s: %w", where, err)
 	}
@@ -94,7 +101,7 @@ func expandUse(name, tmpl string, args *yaml.Node, src TemplateSource) (Use, err
 		return Use{}, err
 	}
 	var raw rawTemplate
-	if err := decodeStrict(root, &raw, where); err != nil {
+	if err := node.Strict(root, &raw, where); err != nil {
 		return Use{}, err
 	}
 	values, err := bindParams(&raw.Params, args, where)
@@ -107,13 +114,13 @@ func expandUse(name, tmpl string, args *yaml.Node, src TemplateSource) (Use, err
 		}
 	}
 
-	if u.Watches, err = parseWatches(&raw.Watch); err != nil {
+	if u.Watches, err = watch.Parse(&raw.Watch); err != nil {
 		return Use{}, fmt.Errorf("%s: %w", where, err)
 	}
 	for i := range u.Watches {
 		u.Watches[i].Scope = name
 	}
-	if u.States, err = parseStates(&raw.State); err != nil {
+	if u.States, err = ParseStates(&raw.State); err != nil {
 		return Use{}, fmt.Errorf("%s: %w", where, err)
 	}
 	if u.status, err = parseStatusFragments(&raw.Status, where); err != nil {
@@ -135,22 +142,4 @@ func refuseNesting(root *yaml.Node, where string) error {
 		}
 	}
 	return nil
-}
-
-// AllWatches is every watch polled: the file's, then each use's, in use: order.
-func (s *Spec) AllWatches() []Watch {
-	out := append([]Watch(nil), s.Watches...)
-	for _, u := range s.Uses {
-		out = append(out, u.Watches...)
-	}
-	return out
-}
-
-// Key names a watch across the file and its uses: its name, or use.name. It is
-// what a preview state writes a use's watch under.
-func (w Watch) Key() string {
-	if w.Scope == "" {
-		return w.Name
-	}
-	return w.Scope + "." + w.Name
 }

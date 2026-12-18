@@ -1,15 +1,17 @@
-package spec
+// Package menu is the dropdown: its items, what each one does, and the
+// shortcuts and quit prompts around them.
+package menu
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // ActionKind is what activating a menu item does.
@@ -120,8 +122,8 @@ type Item struct {
 	Field string
 	// Toggle is what a checkmark item reads and flips; set, the item is a toggle.
 	Toggle Toggle
-	Icon   Icon
-	Badges Badges
+	Icon   look.Icon
+	Badges look.Badges
 	Look   Look
 	// SeparatorBefore is a condition: while it holds, a separator is drawn right
 	// before the item, so an each: can split its rows into groups.
@@ -143,6 +145,10 @@ type Item struct {
 // Path is where the author wrote the item: menu[2], or a template's
 // use.<name> (<file>): menu.<outlet>[0].
 func (it Item) Path() string { return it.path }
+
+// Outlet is the name of the outlet this entry marks, "" for the default, and
+// whether it is one. None is left once template.PlaceMenu has run.
+func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
 type itemFields struct {
 	Text      string    `yaml:"text"`
@@ -176,7 +182,7 @@ type rawPost struct {
 	Body yaml.Node `yaml:"body"`
 }
 
-func parseMenu(n *yaml.Node, path string) ([]Item, error) {
+func Parse(n *yaml.Node, path string) ([]Item, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -195,7 +201,7 @@ func parseMenu(n *yaml.Node, path string) ([]Item, error) {
 }
 
 func parseItem(n *yaml.Node, path string) (Item, error) {
-	if name, ok, err := outletMark(n, path); err != nil {
+	if name, ok, err := node.OutletMark(n, path); err != nil {
 		return Item{}, err
 	} else if ok {
 		return Item{outlet: name, isOutlet: true, path: path}, nil
@@ -211,11 +217,11 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 	}
 
 	var f itemFields
-	if err := decodeStrict(n, &f, path); err != nil {
+	if err := node.Strict(n, &f, path); err != nil {
 		return Item{}, err
 	}
 
-	sub, err := parseMenu(&f.Menu, path+".menu")
+	sub, err := Parse(&f.Menu, path+".menu")
 	if err != nil {
 		return Item{}, err
 	}
@@ -223,24 +229,24 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	icon, err := parseIcon(&f.Icon, path+".icon", holesAllowed)
+	icon, err := look.ParseIcon(&f.Icon, path+".icon", look.HolesAllowed)
 	if err != nil {
 		return Item{}, err
 	}
-	badges, err := parseBadges(&f.Badges, path+".badges")
+	badges, err := look.ParseBadges(&f.Badges, path+".badges")
 	if err != nil {
 		return Item{}, err
 	}
-	look, err := parseLook(f, path)
+	lk, err := parseLook(f, path)
 	if err != nil {
 		return Item{}, err
 	}
-	if err := checkLook(f, look, act, sub, path); err != nil {
+	if err := checkLook(f, lk, act, sub, path); err != nil {
 		return Item{}, err
 	}
 	// Refused here, not in validation: an outlet nothing fills empties the submenu.
 	if len(sub) > 0 && act.Kind != ActionNone {
-		return Item{}, fmt.Errorf("%s: has a submenu and %s action; opening a submenu supersedes the action, so it would never run", path, withArticle(act.Kind.String()))
+		return Item{}, fmt.Errorf("%s: has a submenu and %s action; opening a submenu supersedes the action, so it would never run", path, node.WithArticle(act.Kind.String()))
 	}
 	if f.Field != "" {
 		if err := checkField(f, act, sub, icon, badges, path); err != nil {
@@ -256,7 +262,7 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: look, SeparatorBefore: f.Separator, When: f.When, Each: f.Each, Menu: sub, Action: act, path: path}, nil
+	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: f.When, Each: f.Each, Menu: sub, Action: act, path: path}, nil
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a
@@ -295,7 +301,7 @@ func checkToggle(f itemFields, act Action, sub []Item, path string) error {
 
 // checkField refuses what a field: item cannot use: everything but an action
 // that can take the typed text.
-func checkField(f itemFields, act Action, sub []Item, icon Icon, badges Badges, path string) error {
+func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges look.Badges, path string) error {
 	switch {
 	case len(sub) > 0:
 		return fmt.Errorf("%s: a field: item takes no submenu; Enter cannot open one", path)
@@ -314,7 +320,7 @@ func checkField(f itemFields, act Action, sub []Item, icon Icon, badges Badges, 
 	case ActionNone:
 		return fmt.Errorf("%s: a field: item needs an action to hand the text to: run, open, post or swift", path)
 	}
-	return fmt.Errorf("%s: a field: item cannot take %s action; it does nothing with typed text. Use run, open, post or swift", path, withArticle(act.Kind.String()))
+	return fmt.Errorf("%s: a field: item cannot take %s action; it does nothing with typed text. Use run, open, post or swift", path, node.WithArticle(act.Kind.String()))
 }
 
 func actionFrom(f itemFields, path string) (Action, error) {
@@ -330,7 +336,7 @@ func actionFrom(f itemFields, path string) (Action, error) {
 	}
 	if f.Post != nil {
 		verbs = append(verbs, "post")
-		body, err := jsonFromNode(&f.Post.Body)
+		body, err := node.JSON(&f.Post.Body)
 		if err != nil {
 			return a, fmt.Errorf("%s.post.body: %w", path, err)
 		}
@@ -412,107 +418,10 @@ func parseWindowAction(src, path string) (WindowVerb, error) {
 	return "", fmt.Errorf("%s.window: %q is not something perch can do to a window; it does %s", path, src, strings.Join(names, ", "))
 }
 
-func withArticle(word string) string {
-	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
-		return "an " + word
-	}
-	return "a " + word
-}
-
 func verbList() []string {
 	out := make([]string, 0, len(AgentVerbs))
 	for _, v := range AgentVerbs {
 		out = append(out, string(v))
 	}
 	return out
-}
-
-func jsonFromNode(n *yaml.Node) (string, error) {
-	if n == nil || n.Kind == 0 {
-		return "", nil
-	}
-	var v any
-	if err := n.Decode(&v); err != nil {
-		return "", err
-	}
-	// No HTML escaping: the docs site shows the body, and \u003c is not what
-	// anyone wrote.
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		return "", err
-	}
-	return strings.TrimSuffix(b.String(), "\n"), nil
-}
-
-// decodeStrict rejects keys the target struct does not declare, so a typo is a
-// build error rather than a silently missing menu item. yaml.Node.Decode has no
-// strict mode, hence the round trip through a Decoder.
-func decodeStrict(n *yaml.Node, into any, path string) error {
-	var buf bytes.Buffer
-	if err := yaml.NewEncoder(&buf).Encode(n); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
-	}
-	dec := yaml.NewDecoder(&buf)
-	dec.KnownFields(true)
-	if err := dec.Decode(into); err != nil {
-		if path == "" {
-			return fmt.Errorf("%s", readable(err))
-		}
-		return fmt.Errorf("%s: %s", path, readable(err))
-	}
-	return nil
-}
-
-// yaml.v3 reports both of these by naming the Go type and counting lines in the
-// re-encoded copy. Neither is something the author of a menubar.yaml can act on,
-// so readable says the same thing in the document's own vocabulary.
-var (
-	unknownField = regexp.MustCompile("field (\\S+) not found in type \\S+")
-	wrongType    = regexp.MustCompile("cannot unmarshal !!(\\w+)(?: `[^`]*`)? into (\\S+)")
-)
-
-var goTypes = map[string]string{
-	"[]string": "a list of strings",
-	"string":   "a string",
-	"bool":     "true or false",
-	"int":      "a number",
-}
-
-var yamlTags = map[string]string{
-	"seq": "a list", "map": "a mapping", "str": "a string",
-	"int": "a number", "float": "a number", "bool": "true or false", "null": "nothing",
-}
-
-func readable(err error) string {
-	msg := err.Error()
-
-	var keys []string
-	for _, m := range unknownField.FindAllStringSubmatch(msg, -1) {
-		keys = append(keys, strconv.Quote(m[1]))
-	}
-	if len(keys) == 1 {
-		return "unknown key " + keys[0]
-	}
-	if len(keys) > 1 {
-		return "unknown keys " + strings.Join(keys, ", ")
-	}
-	if m := wrongType.FindStringSubmatch(msg); m != nil {
-		got := yamlTags[m[1]]
-		if got == "" {
-			got = m[1]
-		}
-		return fmt.Sprintf("want %s, got %s", want(m[2]), got)
-	}
-	return msg
-}
-
-// want names what one of the parser's own structs takes. Everything not in
-// goTypes is a struct, so it takes a mapping of keys.
-func want(goType string) string {
-	if s, ok := goTypes[goType]; ok {
-		return s
-	}
-	return "a mapping"
 }

@@ -1,4 +1,6 @@
-package spec
+// Package look is what perch draws: icons, tints, badges, and the status rules
+// that choose among them.
+package look
 
 import (
 	"fmt"
@@ -7,6 +9,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Icon is what the status item shows. An SF Symbol is a name macOS resolves and
@@ -36,11 +40,11 @@ func (i Icon) Templated() bool { return strings.Contains(i.Symbol+i.Asset, "{{")
 type iconHoles bool
 
 const (
-	holesRefused iconHoles = false
-	holesAllowed iconHoles = true
+	HolesRefused iconHoles = false
+	HolesAllowed iconHoles = true
 )
 
-var hole = regexp.MustCompile(`\{\{.*?\}\}`)
+var Hole = regexp.MustCompile(`\{\{.*?\}\}`)
 
 type rawIcon struct {
 	Asset  string `yaml:"asset"`
@@ -49,9 +53,9 @@ type rawIcon struct {
 	BG     string `yaml:"bg"`
 }
 
-func parseIcon(n *yaml.Node, path string, holes iconHoles) (Icon, error) {
+func ParseIcon(n *yaml.Node, path string, holes iconHoles) (Icon, error) {
 	icon, err := parseIconName(n, path)
-	if err != nil || holes == holesAllowed {
+	if err != nil || holes == HolesAllowed {
 		return icon, err
 	}
 	if icon.Colored() {
@@ -77,7 +81,7 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		return Icon{Symbol: s}, nil
 	case n.Kind == yaml.MappingNode:
 		var raw rawIcon
-		if err := decodeStrict(n, &raw, path); err != nil {
+		if err := node.Strict(n, &raw, path); err != nil {
 			return Icon{}, err
 		}
 		if raw.Symbol != "" {
@@ -99,7 +103,7 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		}
 		// Only the literal text is checkable here; the runtime refuses a
 		// resolved name that is not a bare file name.
-		if err := checkAssetName(hole.ReplaceAllString(raw.Asset, "x")); err != nil {
+		if err := checkAssetName(Hole.ReplaceAllString(raw.Asset, "x")); err != nil {
 			return Icon{}, fmt.Errorf("%s.asset: %w", path, err)
 		}
 		return Icon{Asset: raw.Asset}, nil
@@ -111,7 +115,7 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 // no bar to let through. A color with {{ }} holes is known only once the app
 // polls, and one that resolves to nothing is drawn as no color.
 func checkColor(c string) error {
-	if c == "" || hole.MatchString(c) {
+	if c == "" || Hole.MatchString(c) {
 		return nil
 	}
 	if (hexColor.MatchString(c) && len(c) == 7) || slices.Contains(SystemColors, c) {

@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
 )
 
 func TestSizeTakesANumberOrAnExpression(t *testing.T) {
@@ -61,7 +63,7 @@ func TestLookTakesEveryPart(t *testing.T) {
 	s := parse(t, "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s, gutter: false}\nmenu:\n"+
 		"  - {text: a, size: 15, weight: '{{w}}', indent: 'it.depth', enabled: 'x.ok', subtitle: '{{s}}', key: cmd+shift+r, open: 'https://x'}\n"+
 		"  - {text: s, gutter: false, menu: [{text: b}]}\n  - {text: Quit, quit: true}\n")
-	want := Look{Size: "15", Weight: "{{w}}", Indent: "it.depth", Enabled: "x.ok", Subtitle: "{{s}}", Key: Hotkey{Cmd: true, Shift: true, Key: "r"}}
+	want := menu.Look{Size: "15", Weight: "{{w}}", Indent: "it.depth", Enabled: "x.ok", Subtitle: "{{s}}", Key: Hotkey{Cmd: true, Shift: true, Key: "r"}}
 	if got := s.Menu[0].Look; got != want {
 		t.Errorf("look = %+v", got)
 	}

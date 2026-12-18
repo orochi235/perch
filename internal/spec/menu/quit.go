@@ -1,9 +1,11 @@
-package spec
+package menu
 
 import (
 	"fmt"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // QuitRule decides what quitting asks first. The first rule whose When holds
@@ -34,7 +36,7 @@ type rawQuitRule struct {
 	Buttons []yaml.Node `yaml:"buttons"`
 }
 
-func parseQuit(n *yaml.Node) ([]QuitRule, error) {
+func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -45,7 +47,7 @@ func parseQuit(n *yaml.Node) ([]QuitRule, error) {
 	for i, c := range n.Content {
 		path := fmt.Sprintf("app.quit[%d]", i)
 		var raw rawQuitRule
-		if err := decodeStrict(c, &raw, path); err != nil {
+		if err := node.Strict(c, &raw, path); err != nil {
 			return nil, err
 		}
 		rule := QuitRule{When: raw.When, Confirm: raw.Confirm, Detail: raw.Detail}
@@ -63,7 +65,7 @@ func parseQuit(n *yaml.Node) ([]QuitRule, error) {
 
 func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
 	var f itemFields
-	if err := decodeStrict(n, &f, path); err != nil {
+	if err := node.Strict(n, &f, path); err != nil {
 		return QuitButton{}, err
 	}
 	if f.When != "" || f.Each != "" || f.Menu.Kind != 0 || f.Field != "" {
@@ -80,27 +82,4 @@ func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
 		return QuitButton{}, fmt.Errorf("%s: the app is already terminating, so there is no window to %s", path, act.Window)
 	}
 	return QuitButton{Text: f.Text, Action: act}, nil
-}
-
-// validateQuit checks the ordering and the parts an expression cannot supply.
-func (s *Spec) validateQuit() error {
-	for i, r := range s.App.Quit {
-		path := fmt.Sprintf("app.quit[%d]", i)
-		if r.Confirm == "" {
-			return fmt.Errorf("%s.confirm: required; a rule with nothing to ask is a rule that quits, which is what leaving the rule out already does", path)
-		}
-		if r.When == "" && i != len(s.App.Quit)-1 {
-			return fmt.Errorf("%s: a rule with no when: always matches, so it must be last; %d rule(s) after it can never apply", path, len(s.App.Quit)-1-i)
-		}
-		for j, b := range r.Buttons {
-			bp := fmt.Sprintf("%s.buttons[%d]", path, j)
-			if b.Text == "" {
-				return fmt.Errorf("%s.text: required; a button with no label cannot be told from Cancel", bp)
-			}
-			if err := s.validateAction(b.Action, bp, ""); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

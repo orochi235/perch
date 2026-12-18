@@ -1,4 +1,4 @@
-package spec
+package menu
 
 // verbLabel is what an agent: item says when it has no text:.
 var verbLabel = map[AgentVerb]string{
@@ -25,12 +25,12 @@ func verbGuard(target string, v AgentVerb) string {
 	return target + ".installed"
 }
 
-// applyVerbDefaults labels every agent: and toggle: item that has no text: and
+// ApplyVerbDefaults labels every agent: and toggle: item that has no text: and
 // guards it, so a menu never offers a verb that fails.
-func applyVerbDefaults(items []Item) {
+func ApplyVerbDefaults(items []Item) {
 	for i := range items {
 		it := &items[i]
-		applyVerbDefaults(it.Menu)
+		ApplyVerbDefaults(it.Menu)
 		switch {
 		case it.Action.Kind == ActionAgent:
 			if it.Text == "" {

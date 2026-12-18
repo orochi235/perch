@@ -1,10 +1,12 @@
-package spec
+package look
 
 import (
 	"fmt"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Badges are the pills drawn beside a menu item's label. They are written out
@@ -46,7 +48,7 @@ type rawBadge struct {
 	Plain  bool   `yaml:"plain"`
 }
 
-func parseBadges(n *yaml.Node, path string) (Badges, error) {
+func ParseBadges(n *yaml.Node, path string) (Badges, error) {
 	switch n.Kind {
 	case 0:
 		return Badges{}, nil
@@ -78,7 +80,7 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 		return Badge{}, fmt.Errorf("%s: want {text: <text>, symbol: <SF Symbol>, fg: <color>, bg: <color>, at: start|end}", path)
 	}
 	var raw rawBadge
-	if err := decodeStrict(n, &raw, path); err != nil {
+	if err := node.Strict(n, &raw, path); err != nil {
 		return Badge{}, err
 	}
 	if raw.Text == "" && raw.Symbol == "" {

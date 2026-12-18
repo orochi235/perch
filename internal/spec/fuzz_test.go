@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // A menubar.yaml is a file a person edits, so every malformed state on the way
@@ -43,7 +45,7 @@ func FuzzParse(f *testing.F) {
 		}
 		seen := map[string]bool{}
 		for _, w := range s.Watches {
-			if !identifier.MatchString(w.Name) || celReserved[w.Name] || w.Name == "it" {
+			if !node.Identifier.MatchString(w.Name) || node.CELReserved[w.Name] || w.Name == "it" {
 				t.Fatalf("%q accepted an unusable watch name %q", doc, w.Name)
 			}
 			if seen[w.Name] {
@@ -56,7 +58,7 @@ func FuzzParse(f *testing.F) {
 		}
 		checkItems(t, doc, s.Menu)
 		for _, r := range s.Status {
-			if r.isOutlet {
+			if _, ok := r.Outlet(); ok {
 				t.Fatalf("%q left an outlet mark in status", doc)
 			}
 		}
@@ -73,7 +75,7 @@ func checkShape(t *testing.T, doc string, ty *Type) {
 		checkShape(t, doc, ty.Elem)
 	case TypeObject:
 		for _, f := range ty.Fields {
-			if !identifier.MatchString(f.Name) {
+			if !node.Identifier.MatchString(f.Name) {
 				t.Fatalf("%q accepted an unusable field name %q", doc, f.Name)
 			}
 			if f.Type == nil {
@@ -87,7 +89,7 @@ func checkShape(t *testing.T, doc string, ty *Type) {
 func checkItems(t *testing.T, doc string, items []Item) {
 	t.Helper()
 	for _, it := range items {
-		if it.isOutlet {
+		if _, ok := it.Outlet(); ok {
 			t.Fatalf("%q left an outlet mark in the menu", doc)
 		}
 		if len(it.Menu) > 0 && it.Action.Kind != ActionNone {

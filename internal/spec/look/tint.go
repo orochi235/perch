@@ -1,4 +1,4 @@
-package spec
+package look
 
 import (
 	"fmt"
@@ -7,6 +7,8 @@ import (
 	"strconv"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Tint colors the status item so that one app can be told from another in a
@@ -71,9 +73,9 @@ var SystemColors = []string{
 	"blue", "indigo", "purple", "pink", "brown", "gray",
 }
 
-// chipAlpha is how strongly a chip shows a color given without its own alpha:
+// ChipAlpha is how strongly a chip shows a color given without its own alpha:
 // at full strength the patch would bury the glyph on it.
-const chipAlpha = 0.35
+const ChipAlpha = 0.35
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
 
@@ -88,9 +90,9 @@ type rawTint struct {
 	Opacity yaml.Node `yaml:"opacity"`
 }
 
-// parseTint takes a color alone, which draws a dot, or a mapping that picks
+// ParseTint takes a color alone, which draws a dot, or a mapping that picks
 // the style.
-func parseTint(n *yaml.Node, path string) (Tint, error) {
+func ParseTint(n *yaml.Node, path string) (Tint, error) {
 	var raw rawTint
 	switch {
 	case n == nil || n.Kind == 0:
@@ -100,7 +102,7 @@ func parseTint(n *yaml.Node, path string) (Tint, error) {
 			return Tint{}, fmt.Errorf("%s: %w", path, err)
 		}
 	case n.Kind == yaml.MappingNode:
-		if err := decodeStrict(n, &raw, path); err != nil {
+		if err := node.Strict(n, &raw, path); err != nil {
 			return Tint{}, err
 		}
 	default:
@@ -115,7 +117,7 @@ func parseTint(n *yaml.Node, path string) (Tint, error) {
 		return Tint{}, fmt.Errorf("%s.style: %q is not one of %v", path, raw.Style, tintStyles)
 	}
 	if t.Style == TintChip {
-		t.Alpha = chipAlpha
+		t.Alpha = ChipAlpha
 	}
 	switch {
 	case raw.Color == "":
@@ -154,7 +156,7 @@ func parseTint(n *yaml.Node, path string) (Tint, error) {
 		}
 		t.Opacity = raw.Opacity.Value
 		if f, err := strconv.ParseFloat(t.Opacity, 64); err == nil {
-			if err := finite(path+".opacity", f); err != nil {
+			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}
 			if f < 0 || f > 1 {
@@ -175,24 +177,10 @@ func parseTint(n *yaml.Node, path string) (Tint, error) {
 	return t, nil
 }
 
-// checkTint refuses a style that has nothing to recolor: artwork has no layers.
-func checkTint(icon Icon, t Tint, path string) error {
+// CheckTint refuses a style that has nothing to recolor: artwork has no layers.
+func CheckTint(icon Icon, t Tint, path string) error {
 	if icon.Asset != "" && t.Style.SymbolOnly() {
 		return fmt.Errorf("%s: tint style %s recolors an SF Symbol's layers, and {asset: %s} is artwork; use dot or chip", path, t.Style, icon.Asset)
 	}
 	return nil
-}
-
-// TintsMenu reports whether any tint, the app's or a status rule's, asks for
-// the dropdown to be tinted.
-func (s *Spec) TintsMenu() bool {
-	if s.App.Tint.Menu {
-		return true
-	}
-	for _, r := range s.Status {
-		if r.Tint.Menu {
-			return true
-		}
-	}
-	return false
 }

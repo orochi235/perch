@@ -4,6 +4,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+	"github.com/orochi235/perch/v2/internal/spec/node"
+	"github.com/orochi235/perch/v2/internal/spec/template"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 // validateIdentity checks the two values install paths are built from.
@@ -11,13 +17,13 @@ func (s *Spec) validateIdentity() error {
 	if s.App.Name == "" {
 		return fmt.Errorf("app.name: required")
 	}
-	if err := checkAppName(s.App.Name); err != nil {
+	if err := node.CheckAppName(s.App.Name); err != nil {
 		return err
 	}
 	if s.App.ID == "" {
 		return fmt.Errorf("app.id: required (the bundle identifier, e.g. dev.example.menubar)")
 	}
-	return checkAppID(s.App.ID)
+	return node.CheckAppID(s.App.ID)
 }
 
 func (s *Spec) validate() error {
@@ -27,7 +33,7 @@ func (s *Spec) validate() error {
 	if s.App.Icon.IsZero() {
 		return fmt.Errorf("app.icon: required (an SF Symbol name, or {asset: <name>} for a file in menubar/Icons)")
 	}
-	if err := checkTint(s.App.Icon, s.App.Tint, "app.tint"); err != nil {
+	if err := look.CheckTint(s.App.Icon, s.App.Tint, "app.tint"); err != nil {
 		return err
 	}
 	if s.App.Interval <= 0 {
@@ -41,7 +47,7 @@ func (s *Spec) validate() error {
 	seen := map[string]bool{}
 	for _, w := range s.Watches {
 		seen[w.Name] = true
-		if err := w.validate(); err != nil {
+		if err := w.Validate(); err != nil {
 			return err
 		}
 	}
@@ -49,13 +55,13 @@ func (s *Spec) validate() error {
 		if seen[u.Name] {
 			return fmt.Errorf("use.%s: %q is already a watch; an expression names watches and uses the same way, so it could not tell them apart", u.Name, u.Name)
 		}
-		where := u.where() + ": "
+		where := u.Where() + ": "
 		for _, w := range u.Watches {
-			if err := w.validate(); err != nil {
+			if err := w.Validate(); err != nil {
 				return fmt.Errorf("%s%w", where, err)
 			}
 		}
-		if err := checkStates(u.States, u.Watches, nil, where); err != nil {
+		if err := template.CheckStates(u.States, u.Watches, nil, where); err != nil {
 			return err
 		}
 	}
@@ -72,11 +78,11 @@ func (s *Spec) validate() error {
 		if !r.Tint.IsZero() {
 			tint = r.Tint
 		}
-		if err := checkTint(icon, tint, r.path); err != nil {
+		if err := look.CheckTint(icon, tint, r.Path()); err != nil {
 			return err
 		}
 		if r.When == "" && i != len(s.Status)-1 {
-			return fmt.Errorf("%s: a rule with no when: always matches, so it must be last; %d rule(s) after it can never apply", r.path, len(s.Status)-1-i)
+			return fmt.Errorf("%s: a rule with no when: always matches, so it must be last; %d rule(s) after it can never apply", r.Path(), len(s.Status)-1-i)
 		}
 	}
 	if err := s.validateQuit(); err != nil {
@@ -85,31 +91,31 @@ func (s *Spec) validate() error {
 	return s.validateItems(s.Menu, !s.App.NoGutter, "app.gutter")
 }
 
-// validateItems reports each item at it.path, where the author wrote it, so a
+// validateItems reports each item at it.Path(), where the author wrote it, so a
 // template's items already name their use and file.
 // A toggle in a menu without a gutter is refused: its checkmark would have
 // nowhere to draw. gutterAt names the key that took the gutter away.
-func (s *Spec) validateItems(items []Item, gutter bool, gutterAt string) error {
+func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) error {
 	for _, it := range items {
 		if !gutter && !it.Toggle.IsZero() {
-			return fmt.Errorf("%s: a toggle: draws its checkmark in the menu's gutter, which %s: false takes away", it.path, gutterAt)
+			return fmt.Errorf("%s: a toggle: draws its checkmark in the menu's gutter, which %s: false takes away", it.Path(), gutterAt)
 		}
-		if err := s.validateAction(it.Action, it.path, it.Scope); err != nil {
+		if err := s.validateAction(it.Action, it.Path(), it.Scope); err != nil {
 			return err
 		}
 		if !it.Toggle.IsZero() {
 			if _, err := s.AgentWatch(it.Scope, it.Toggle.Target); err != nil {
-				return fmt.Errorf("%s.toggle: %w", it.path, err)
+				return fmt.Errorf("%s.toggle: %w", it.Path(), err)
 			}
 		}
-		if err := s.validateItems(it.Menu, !it.Look.NoGutter, it.path+".gutter"); err != nil {
+		if err := s.validateItems(it.Menu, !it.Look.NoGutter, it.Path()+".gutter"); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Spec) validateAction(a Action, path, scope string) error {
+func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	switch a.Kind {
 	case ActionRun:
 		if len(a.Run) == 0 {
@@ -134,145 +140,88 @@ func (s *Spec) validateAction(a Action, path, scope string) error {
 // AgentWatch finds the launchagent watch an agent: target names, as seen from
 // an item in scope: "" for the file's own, or the use a template's item came
 // from. A target is <watch>, <use>.<watch>, or self.<watch> inside a template.
-func (s *Spec) AgentWatch(scope, target string) (Watch, error) {
+func (s *Spec) AgentWatch(scope, target string) (watch.Watch, error) {
 	parts := strings.Split(target, ".")
 	if len(parts) > 2 || slices.Contains(parts, "") {
-		return Watch{}, fmt.Errorf("%q is not <watch>, <use>.<watch> or self.<watch>", target)
+		return watch.Watch{}, fmt.Errorf("%q is not <watch>, <use>.<watch> or self.<watch>", target)
 	}
 	if parts[0] == "self" && scope == "" {
-		return Watch{}, fmt.Errorf("%q: self is bound only inside a template, where it is that use", target)
+		return watch.Watch{}, fmt.Errorf("%q: self is bound only inside a template, where it is that use", target)
 	}
 	if len(parts) == 1 {
 		switch {
 		case target == "self":
 			u, _ := s.use(scope)
-			agents := launchAgentNames("self.", u.Watches)
+			agents := watch.AgentNames("self.", u.Watches)
 			list := ""
 			if len(agents) > 0 {
 				list = "; the launchagent watches are " + strings.Join(agents, ", ")
 			}
-			return Watch{}, fmt.Errorf("%q is the use itself; name one of its watches, e.g. self.<watch>.<verb>%s", target, list)
+			return watch.Watch{}, fmt.Errorf("%q is the use itself; name one of its watches, e.g. self.<watch>.<verb>%s", target, list)
 		case scope != "":
-			return Watch{}, fmt.Errorf("%q: a template sees only self, so name its watch as self.%s", target, target)
+			return watch.Watch{}, fmt.Errorf("%q: a template sees only self, so name its watch as self.%s", target, target)
 		}
-		return launchAgentIn("", target, s.Watches, "this file")
+		return watch.AgentIn("", target, s.Watches, "this file")
 	}
 	useName := parts[0]
 	switch {
 	case useName == "self":
 		useName = scope
 	case scope != "":
-		return Watch{}, fmt.Errorf("%q: a template sees only self, so write self.%s", target, parts[1])
+		return watch.Watch{}, fmt.Errorf("%q: a template sees only self, so write self.%s", target, parts[1])
 	}
 	if u, ok := s.use(useName); ok {
-		return launchAgentIn(parts[0]+".", parts[1], u.Watches, "use."+u.Name)
+		return watch.AgentIn(parts[0]+".", parts[1], u.Watches, "use."+u.Name)
 	}
-	if i := slices.IndexFunc(s.Watches, func(w Watch) bool { return w.Name == useName }); i >= 0 {
-		if s.Watches[i].Kind != WatchLaunchAgent {
-			return Watch{}, fmt.Errorf("%q: %q is %s watch, not a use, and agent: acts only on a launchagent watch", target, useName, withArticle(s.Watches[i].Kind.String()))
+	if i := slices.IndexFunc(s.Watches, func(w watch.Watch) bool { return w.Name == useName }); i >= 0 {
+		if s.Watches[i].Kind != watch.WatchLaunchAgent {
+			return watch.Watch{}, fmt.Errorf("%q: %q is %s watch, not a use, and agent: acts only on a launchagent watch", target, useName, node.WithArticle(s.Watches[i].Kind.String()))
 		}
-		return Watch{}, fmt.Errorf("%q: %q is a watch, not a use; write %s.<verb>", target, useName, useName)
+		return watch.Watch{}, fmt.Errorf("%q: %q is a watch, not a use; write %s.<verb>", target, useName, useName)
 	}
 	if len(s.Uses) == 0 {
-		return Watch{}, fmt.Errorf("%q: no use named %q, and this file declares no use: block", target, useName)
+		return watch.Watch{}, fmt.Errorf("%q: no use named %q, and this file declares no use: block", target, useName)
 	}
 	names := make([]string, len(s.Uses))
 	for i, u := range s.Uses {
 		names[i] = u.Name
 	}
-	return Watch{}, fmt.Errorf("%q: no use named %q; the uses are %s", target, useName, strings.Join(names, ", "))
+	return watch.Watch{}, fmt.Errorf("%q: no use named %q; the uses are %s", target, useName, strings.Join(names, ", "))
 }
 
-func (s *Spec) use(name string) (Use, bool) {
+func (s *Spec) use(name string) (template.Use, bool) {
 	for _, u := range s.Uses {
 		if u.Name == name {
 			return u, true
 		}
 	}
-	return Use{}, false
+	return template.Use{}, false
 }
 
-func launchAgentNames(prefix string, watches []Watch) []string {
-	var out []string
-	for _, w := range watches {
-		if w.Kind == WatchLaunchAgent {
-			out = append(out, prefix+w.Name)
+// validateQuit checks the ordering and the parts an expression cannot supply.
+func (s *Spec) validateQuit() error {
+	for i, r := range s.App.Quit {
+		path := fmt.Sprintf("app.quit[%d]", i)
+		if r.Confirm == "" {
+			return fmt.Errorf("%s.confirm: required; a rule with nothing to ask is a rule that quits, which is what leaving the rule out already does", path)
 		}
-	}
-	return out
-}
-
-// launchAgentIn refuses anything but a launchagent watch: the label and the
-// plist path both come from it, so there is nothing to act on without one.
-// prefix is what the author wrote before the watch's name: "", "<use>." or "self.".
-func launchAgentIn(prefix, name string, watches []Watch, where string) (Watch, error) {
-	for _, w := range watches {
-		if w.Name != name {
-			continue
+		if r.When == "" && i != len(s.App.Quit)-1 {
+			return fmt.Errorf("%s: a rule with no when: always matches, so it must be last; %d rule(s) after it can never apply", path, len(s.App.Quit)-1-i)
 		}
-		if w.Kind != WatchLaunchAgent {
-			return Watch{}, fmt.Errorf("%q is %s watch; agent: acts on a launchagent watch, which is where the label and the plist come from", prefix+name, withArticle(w.Kind.String()))
-		}
-		return w, nil
-	}
-	agents := launchAgentNames(prefix, watches)
-	if len(agents) == 0 {
-		return Watch{}, fmt.Errorf("no watch named %q, and %s declares no launchagent watch", prefix+name, where)
-	}
-	return Watch{}, fmt.Errorf("no watch named %q; the launchagent watches are %s", prefix+name, strings.Join(agents, ", "))
-}
-
-func (w Watch) validate() error {
-	path := "watch." + w.Name
-	if err := checkName("watch", path, w.Name); err != nil {
-		return err
-	}
-	if err := checkBound(path, w.Name, "watch"); err != nil {
-		return err
-	}
-	if w.Kind == WatchRun && len(w.Run) == 0 {
-		return fmt.Errorf("%s.run: empty; run takes the argv of a command", path)
-	}
-	if w.Kind == WatchExists && w.JSON {
-		return fmt.Errorf("%s: json has no meaning on an exists watch, which only binds .ok", path)
-	}
-	if w.Kind == WatchLaunchAgent {
-		if w.JSON {
-			return fmt.Errorf("%s: json has no meaning on a launchagent watch; it binds the fields launchd reports, not decoded output", path)
-		}
-		if err := checkLabel(path, w.Label); err != nil {
-			return err
-		}
-	}
-	if w.Shape != nil && !w.JSON {
-		return fmt.Errorf("%s: shape describes decoded JSON, so it needs json: true", path)
-	}
-	if w.Shape != nil {
-		if err := validateType(w.Shape, path+".shape"); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateType checks that every field a shape declares can be both selected in
-// an expression and declared in the emitted source.
-func validateType(t *Type, path string) error {
-	switch t.Kind {
-	case TypeList:
-		return validateType(t.Elem, path+"[]")
-	case TypeObject:
-		for _, f := range t.Fields {
-			if err := checkName("field", path, f.Name); err != nil {
-				return err
+		for j, b := range r.Buttons {
+			bp := fmt.Sprintf("%s.buttons[%d]", path, j)
+			if b.Text == "" {
+				return fmt.Errorf("%s.text: required; a button with no label cannot be told from Cancel", bp)
 			}
-			if f.Name == "self" {
-				return fmt.Errorf("%s: a field named self cannot be reached; Swift reads .self as the value itself", path)
-			}
-			if err := validateType(f.Type, path+"."+f.Name); err != nil {
+			if err := s.validateAction(b.Action, bp, ""); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
 }
+
+// validateStates checks what can be checked without reading an expression. A
+// condition naming a state declared after it needs no check of its own: the
+// backend declares states in order, so the name is simply not bound yet.
+func (s *Spec) validateStates() error { return template.CheckStates(s.States, s.Watches, s.Uses, "") }

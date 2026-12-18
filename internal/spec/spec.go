@@ -6,34 +6,40 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+	"github.com/orochi235/perch/v2/internal/spec/node"
+	"github.com/orochi235/perch/v2/internal/spec/template"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 // Spec is the validated contents of a menubar.yaml. It is perch's intermediate
 // representation: backends emit from this and nothing else.
 type Spec struct {
 	App     App
-	Watches []Watch
-	States  []State
-	Status  []StatusRule
-	Menu    []Item
+	Watches []watch.Watch
+	States  []template.State
+	Status  []look.StatusRule
+	Menu    []menu.Item
 	Window  *Window
-	Uses    []Use
+	Uses    []template.Use
 }
 
 // App is the identity and cadence of the generated status-bar app.
 type App struct {
 	Name     string
 	ID       string
-	Icon     Icon
-	Tint     Tint
+	Icon     look.Icon
+	Tint     look.Tint
 	Interval time.Duration
 	// Sign is a keychain code signing identity. Empty signs the bundle ad-hoc,
 	// which seals it but gives it a new identity on every build.
 	Sign string
 	// Quit is what quitting asks first. Empty quits without asking.
-	Quit []QuitRule
+	Quit []menu.QuitRule
 	// Hotkey opens the menu from any app.
-	Hotkey Hotkey
+	Hotkey menu.Hotkey
 	// NoGutter drops the top-level menu's checkmark column, so its rows sit left.
 	NoGutter bool
 }
@@ -62,7 +68,7 @@ type rawApp struct {
 
 // Parse reads a menubar.yaml document into a Spec, with perch's shipped
 // templates and no repo's.
-func Parse(src []byte) (*Spec, error) { return ParseWith(src, TemplatesIn("")) }
+func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("")) }
 
 // ParseIdentity reads only app.name and app.id, which say where an install
 // went. Removing an app must not depend on artwork, templates or anything else
@@ -86,7 +92,7 @@ func ParseIdentity(src []byte) (*Spec, error) {
 
 // ParseWith reads a menubar.yaml document into a Spec, finding the templates its
 // use: block names in ts.
-func ParseWith(src []byte, ts TemplateSource) (*Spec, error) {
+func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return nil, err
@@ -94,24 +100,24 @@ func ParseWith(src []byte, ts TemplateSource) (*Spec, error) {
 	if len(doc.Content) == 0 {
 		return nil, fmt.Errorf("empty document")
 	}
-	root, err := resolveAliases(doc.Content[0])
+	root, err := node.ResolveAliases(doc.Content[0])
 	if err != nil {
 		return nil, err
 	}
 	var raw rawSpec
 	// No path: project.Load has already named the file.
-	if err := decodeStrict(root, &raw, ""); err != nil {
+	if err := node.Strict(root, &raw, ""); err != nil {
 		return nil, err
 	}
-	uses, err := parseUses(&raw.Use, ts)
+	uses, err := template.ParseUses(&raw.Use, ts)
 	if err != nil {
 		return nil, err
 	}
-	appIcon, err := parseIcon(&raw.App.Icon, "app.icon", holesRefused)
+	appIcon, err := look.ParseIcon(&raw.App.Icon, "app.icon", look.HolesRefused)
 	if err != nil {
 		return nil, err
 	}
-	appTint, err := parseTint(&raw.App.Tint, "app.tint")
+	appTint, err := look.ParseTint(&raw.App.Tint, "app.tint")
 	if err != nil {
 		return nil, err
 	}
@@ -129,13 +135,13 @@ func ParseWith(src []byte, ts TemplateSource) (*Spec, error) {
 		}
 		s.App.Interval = d
 	}
-	quit, err := parseQuit(&raw.App.Quit)
+	quit, err := menu.ParseQuit(&raw.App.Quit)
 	if err != nil {
 		return nil, err
 	}
 	s.App.Quit = quit
 	s.App.NoGutter = raw.App.Gutter != nil && !*raw.App.Gutter
-	if s.App.Hotkey, err = parseHotkey(raw.App.Hotkey, "app.hotkey"); err != nil {
+	if s.App.Hotkey, err = menu.ParseHotkey(raw.App.Hotkey, "app.hotkey"); err != nil {
 		return nil, err
 	}
 	win, err := parseWindow(&raw.Window, s.App.Name)
@@ -143,120 +149,35 @@ func ParseWith(src []byte, ts TemplateSource) (*Spec, error) {
 		return nil, err
 	}
 	s.Window = win
-	ws, err := parseWatches(&raw.Watch)
+	ws, err := watch.Parse(&raw.Watch)
 	if err != nil {
 		return nil, err
 	}
 	s.Watches = ws
-	states, err := parseStates(&raw.State)
+	states, err := template.ParseStates(&raw.State)
 	if err != nil {
 		return nil, err
 	}
 	s.States = states
-	st, err := parseStatus(&raw.Status, "status")
+	st, err := look.ParseStatus(&raw.Status, "status")
 	if err != nil {
 		return nil, err
 	}
-	if s.Status, err = placeStatus(st, uses); err != nil {
+	if s.Status, err = template.PlaceStatus(st, uses); err != nil {
 		return nil, err
 	}
-	menu, err := parseMenu(&raw.Menu, "menu")
+	items, err := menu.Parse(&raw.Menu, "menu")
 	if err != nil {
 		return nil, err
 	}
-	if s.Menu, err = placeMenu(menu, uses); err != nil {
+	if s.Menu, err = template.PlaceMenu(items, uses); err != nil {
 		return nil, err
 	}
 	s.Uses = uses
-	applyVerbDefaults(s.Menu)
-	s.Menu = addQuit(s.Menu)
+	menu.ApplyVerbDefaults(s.Menu)
+	s.Menu = menu.AddQuit(s.Menu)
 	if err := s.validate(); err != nil {
 		return nil, err
 	}
 	return s, nil
-}
-
-// aliasBudget bounds the tree an expansion may produce. Nested anchors that
-// each refer to the one above double at every level, so a short document can
-// name a tree too large to hold.
-const aliasBudget = 100000
-
-// resolveAliases returns a copy of the document with every alias replaced by
-// what it points at. The parser re-encodes subtrees on their own to reject
-// unknown keys, and an anchor defined in a sibling subtree is not in the copy
-// it encodes — which is what an author sharing one shape between two watches
-// writes.
-//
-// It also refuses a key written twice in one mapping, which yaml.v3 keeps in a
-// node rather than refusing.
-func resolveAliases(n *yaml.Node) (*yaml.Node, error) {
-	r := &aliasResolver{path: map[*yaml.Node]bool{}, left: aliasBudget}
-	return r.resolve(n, "")
-}
-
-type aliasResolver struct {
-	path map[*yaml.Node]bool // anchors being expanded, so a cycle is not followed twice
-	left int
-}
-
-func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
-	if n == nil {
-		return nil, nil
-	}
-	if r.left--; r.left < 0 {
-		return nil, fmt.Errorf("this document's aliases expand to more than %d nodes", aliasBudget)
-	}
-	if n.Kind == yaml.AliasNode {
-		if n.Alias == nil {
-			return nil, fmt.Errorf("the alias *%s refers to nothing", n.Value)
-		}
-		if r.path[n.Alias] {
-			return nil, fmt.Errorf("the alias *%s refers to itself", n.Value)
-		}
-		r.path[n.Alias] = true
-		defer delete(r.path, n.Alias)
-		return r.resolve(n.Alias, at)
-	}
-	if len(n.Content) == 0 {
-		return n, nil
-	}
-	out := *n
-	out.Anchor = ""
-	out.Content = make([]*yaml.Node, len(n.Content))
-	lines := map[string]int{}
-	for i, c := range n.Content {
-		sub, err := r.resolve(c, childPath(n, i, at, out.Content))
-		if err != nil {
-			return nil, err
-		}
-		if n.Kind == yaml.MappingNode && i%2 == 0 && sub.Kind == yaml.ScalarNode {
-			if first, ok := lines[sub.Value]; ok {
-				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, sub.Line)
-			}
-			lines[sub.Value] = sub.Line
-		}
-		out.Content[i] = sub
-	}
-	return &out, nil
-}
-
-// childPath is where the i'th node of n sits, in the document's own paths:
-// a mapping value under its key, a sequence element by index.
-func childPath(n *yaml.Node, i int, at string, resolved []*yaml.Node) string {
-	switch {
-	case n.Kind == yaml.SequenceNode:
-		return fmt.Sprintf("%s[%d]", at, i)
-	case n.Kind != yaml.MappingNode || i%2 == 0:
-		return at
-	case at == "":
-		return resolved[i-1].Value
-	}
-	return at + "." + resolved[i-1].Value
-}
-
-func prefix(at string) string {
-	if at == "" {
-		return ""
-	}
-	return at + ": "
 }

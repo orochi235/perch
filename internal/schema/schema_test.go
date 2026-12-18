@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/orochi235/perch/v2/internal/spec"
-	"github.com/orochi235/perch/v2/internal/templates"
+	"github.com/orochi235/perch/v2/internal/spec/template/shipped"
 	"gopkg.in/yaml.v3"
 )
 
@@ -194,7 +194,7 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 }
 
 func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
-	src, ok := templates.Source("service")
+	src, ok := shipped.Source("service")
 	if !ok {
 		t.Fatal("perch ships no service template")
 	}

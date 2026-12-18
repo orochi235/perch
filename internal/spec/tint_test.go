@@ -3,6 +3,8 @@ package spec
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec/look"
 )
 
 func tinted(tint string) string {
@@ -11,7 +13,7 @@ func tinted(tint string) string {
 
 func TestTintAloneIsADot(t *testing.T) {
 	got := parse(t, tinted("teal")).App.Tint
-	want := Tint{Color: "teal", Alpha: 1, Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon"}
+	want := Tint{Color: "teal", Alpha: 1, Style: look.TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon"}
 	if got != want {
 		t.Errorf("tint = %+v, want %+v", got, want)
 	}
@@ -19,15 +21,15 @@ func TestTintAloneIsADot(t *testing.T) {
 
 func TestTintTakesAStyleAndPlacesADot(t *testing.T) {
 	for doc, want := range map[string]Tint{
-		`{color: "#eeb48d", style: glyph}`:               {Color: "#eeb48d", Alpha: 1, Style: TintGlyph, Size: "small", Corner: "bottom-right", Wrap: "icon"},
-		`{color: pink, style: accent}`:                   {Color: "pink", Alpha: 1, Style: TintAccent, Size: "small", Corner: "bottom-right", Wrap: "icon"},
-		`{color: orange, size: large, corner: top-left}`: {Color: "orange", Alpha: 1, Style: TintDot, Size: "large", Corner: "top-left", Wrap: "icon"},
-		`{color: blue, style: chip}`:                     {Color: "blue", Alpha: chipAlpha, Style: TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
-		`{color: "#eeb48d80", style: chip}`:              {Color: "#eeb48d", Alpha: 128.0 / 255, Style: TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
-		`{color: purple, style: chip, wrap: all}`:        {Color: "purple", Alpha: chipAlpha, Style: TintChip, Size: "small", Corner: "bottom-right", Wrap: "all"},
-		`{color: purple, style: chip, menu: true}`:       {Color: "purple", Alpha: chipAlpha, Style: TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: true},
-		`{color: purple, style: chip, opacity: 0.6}`:     {Color: "purple", Alpha: 0.6, Style: TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
-		`{color: teal, opacity: "up.ok ? 1.0 : 0.3"}`:    {Color: "teal", Alpha: 1, Opacity: "up.ok ? 1.0 : 0.3", Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: "#eeb48d", style: glyph}`:               {Color: "#eeb48d", Alpha: 1, Style: look.TintGlyph, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: pink, style: accent}`:                   {Color: "pink", Alpha: 1, Style: look.TintAccent, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: orange, size: large, corner: top-left}`: {Color: "orange", Alpha: 1, Style: look.TintDot, Size: "large", Corner: "top-left", Wrap: "icon"},
+		`{color: blue, style: chip}`:                     {Color: "blue", Alpha: look.ChipAlpha, Style: look.TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: "#eeb48d80", style: chip}`:              {Color: "#eeb48d", Alpha: 128.0 / 255, Style: look.TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: purple, style: chip, wrap: all}`:        {Color: "purple", Alpha: look.ChipAlpha, Style: look.TintChip, Size: "small", Corner: "bottom-right", Wrap: "all"},
+		`{color: purple, style: chip, menu: true}`:       {Color: "purple", Alpha: look.ChipAlpha, Style: look.TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: true},
+		`{color: purple, style: chip, opacity: 0.6}`:     {Color: "purple", Alpha: 0.6, Style: look.TintChip, Size: "small", Corner: "bottom-right", Wrap: "icon"},
+		`{color: teal, opacity: "up.ok ? 1.0 : 0.3"}`:    {Color: "teal", Alpha: 1, Opacity: "up.ok ? 1.0 : 0.3", Style: look.TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon"},
 	} {
 		if got := parse(t, tinted(doc)).App.Tint; got != want {
 			t.Errorf("%s: tint = %+v, want %+v", doc, got, want)

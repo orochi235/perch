@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/spec/menu"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 // yaml.v3 reports a type mismatch by naming a Go type and counting lines in a
@@ -109,17 +112,17 @@ func TestKindsPrintTheirDocumentSpelling(t *testing.T) {
 			t.Errorf("TypeKind(%d) = %q, want %q", k, got, want)
 		}
 	}
-	watches := map[WatchKind]string{
-		WatchRun: "run", WatchHTTP: "http", WatchExists: "exists", WatchKind(99): "unknown",
+	watches := map[watch.WatchKind]string{
+		WatchRun: "run", WatchHTTP: "http", WatchExists: "exists", watch.WatchKind(99): "unknown",
 	}
 	for k, want := range watches {
 		if got := k.String(); got != want {
 			t.Errorf("WatchKind(%d) = %q, want %q", k, got, want)
 		}
 	}
-	actions := map[ActionKind]string{
+	actions := map[menu.ActionKind]string{
 		ActionNone: "none", ActionRun: "run", ActionOpen: "open",
-		ActionPost: "post", ActionQuit: "quit", ActionKind(99): "unknown",
+		ActionPost: "post", ActionQuit: "quit", menu.ActionKind(99): "unknown",
 	}
 	for k, want := range actions {
 		if got := k.String(); got != want {

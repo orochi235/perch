@@ -1,9 +1,11 @@
-package spec
+package look
 
 import (
 	"fmt"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // StatusRule decides the status item's appearance. The first rule whose when:
@@ -26,6 +28,9 @@ type StatusRule struct {
 // Path is where the author wrote the rule, as Item.Path is for an item.
 func (r StatusRule) Path() string { return r.path }
 
+// Outlet is menu.Item.Outlet for a status rule.
+func (r StatusRule) Outlet() (name string, ok bool) { return r.outlet, r.isOutlet }
+
 type rawStatusRule struct {
 	When  string    `yaml:"when"`
 	Icon  yaml.Node `yaml:"icon"`
@@ -34,7 +39,7 @@ type rawStatusRule struct {
 	Badge string    `yaml:"badge"`
 }
 
-func parseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
+func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -44,21 +49,21 @@ func parseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 	out := make([]StatusRule, 0, len(n.Content))
 	for i, c := range n.Content {
 		at := fmt.Sprintf("%s[%d]", path, i)
-		if name, ok, err := outletMark(c, at); err != nil {
+		if name, ok, err := node.OutletMark(c, at); err != nil {
 			return nil, err
 		} else if ok {
 			out = append(out, StatusRule{outlet: name, isOutlet: true, path: at})
 			continue
 		}
 		var raw rawStatusRule
-		if err := decodeStrict(c, &raw, at); err != nil {
+		if err := node.Strict(c, &raw, at); err != nil {
 			return nil, err
 		}
-		icon, err := parseIcon(&raw.Icon, at+".icon", holesRefused)
+		icon, err := ParseIcon(&raw.Icon, at+".icon", HolesRefused)
 		if err != nil {
 			return nil, err
 		}
-		tint, err := parseTint(&raw.Tint, at+".tint")
+		tint, err := ParseTint(&raw.Tint, at+".tint")
 		if err != nil {
 			return nil, err
 		}

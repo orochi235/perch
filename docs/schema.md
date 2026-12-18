@@ -341,7 +341,7 @@ run it. It takes `label`, required, and `noun`, which defaults to `Service`.
 | `- outlet` in `menu:` | One line: `<noun>: running · pid 4821`, `<noun>: not loaded`, and so on. |
 | `- outlet: controls` | `Start <noun>`, `Restart <noun>` and `Stop <noun>`, each shown only when it can work, and a `Start <noun> at Login` checkmark. |
 
-To change its labels, copy [`service.yaml`](../internal/templates/service.yaml)
+To change its labels, copy [`service.yaml`](../internal/spec/template/shipped/service.yaml)
 into `menubar/templates/` under another name; a repo template may not take the
 name of one perch ships. `perch schema -template -o menubar/templates/schema.json`
 writes the schema an editor checks it against.

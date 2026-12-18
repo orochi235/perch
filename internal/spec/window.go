@@ -5,6 +5,8 @@ import (
 	"net/url"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Window is the one WebKit window an app may declare. One per app, matching
@@ -52,7 +54,7 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 		return nil, nil
 	}
 	var raw rawWindow
-	if err := decodeStrict(n, &raw, "window"); err != nil {
+	if err := node.Strict(n, &raw, "window"); err != nil {
 		return nil, err
 	}
 	w := &Window{
@@ -93,7 +95,7 @@ func (w *Window) validate() error {
 			key string
 			v   float64
 		}{{"min", z.Min}, {"max", z.Max}, {"step", z.Step}} {
-			if err := finite("window.zoom."+f.key, f.v); err != nil {
+			if err := node.Finite("window.zoom."+f.key, f.v); err != nil {
 				return err
 			}
 		}
