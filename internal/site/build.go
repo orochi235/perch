@@ -2,6 +2,7 @@ package site
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"html"
 	"html/template"
@@ -21,8 +22,12 @@ import (
 //go:embed assets
 var assets embed.FS
 
-// Build renders the site from the repo at root into out.
+// Build renders the site from the repo at root into out, replacing the site
+// already there. It refuses an out holding anything else.
 func Build(root, out string) error {
+	if err := checkOut(out); err != nil {
+		return err
+	}
 	s, err := Load(root)
 	if err != nil {
 		return err
@@ -34,6 +39,26 @@ func Build(root, out string) error {
 		return err
 	}
 	return checkLinks(out)
+}
+
+// checkOut refuses a directory write would empty of something other than a built
+// site: the docs it reads, the repo, or whatever else a mistyped -o names. A
+// build is known by its front page and stylesheet, which no source directory
+// holds together.
+func checkOut(out string) error {
+	entries, err := os.ReadDir(out)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && len(entries) == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"index.html", "site.css"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			return fmt.Errorf("%s is not empty and not a built site, and building would delete what it holds; remove it or pick another directory", out)
+		}
+	}
+	return nil
 }
 
 type previewJob struct {
@@ -203,6 +228,14 @@ func (s *Site) write(root, out string) error {
 	if err := os.RemoveAll(out); err != nil {
 		return err
 	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	// The stylesheet and then the front page go first: checkOut knows a build by
+	// them, so one that fails partway can still be built over.
+	if err := s.writeAssets(root, out); err != nil {
+		return err
+	}
 	for i, p := range s.pages {
 		data := pageData{
 			Title:    p.Title,
@@ -230,7 +263,7 @@ func (s *Site) write(root, out string) error {
 			return err
 		}
 	}
-	return s.writeAssets(root, out)
+	return nil
 }
 
 // titleHTML renders a nav title, where a backquoted span names API surface and

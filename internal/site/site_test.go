@@ -12,6 +12,45 @@ import (
 // anything a test could invent.
 const root = "../.."
 
+// Building replaces the output directory whole, so -o docs would delete the
+// markdown the site is made from.
+func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
+	repo := t.TempDir()
+	page := filepath.Join(repo, "docs", "guide", "overview.md")
+	if err := os.MkdirAll(filepath.Dir(page), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, []byte("# Overview\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{repo, filepath.Join(repo, "docs"), filepath.Join(repo, "docs", "guide")} {
+		if err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+			t.Errorf("Build into %s: err = %v, want it refused", out, err)
+		}
+	}
+	if _, err := os.Stat(page); err != nil {
+		t.Errorf("the source is gone: %v", err)
+	}
+}
+
+func TestCheckOutTakesAPreviousBuild(t *testing.T) {
+	out := t.TempDir()
+	if err := checkOut(out); err != nil {
+		t.Errorf("an empty directory: %v", err)
+	}
+	if err := checkOut(filepath.Join(out, "absent")); err != nil {
+		t.Errorf("a directory not there yet: %v", err)
+	}
+	for _, name := range []string{"index.html", "site.css"} {
+		if err := os.WriteFile(filepath.Join(out, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := checkOut(out); err != nil {
+		t.Errorf("a built site: %v", err)
+	}
+}
+
 func TestExtractFencesGroupsAFileWithTheStatesBelowIt(t *testing.T) {
 	md := "text\n\n```yaml\napp: {}\n```\n\n```state healthy\nw: true\n```\n\n```state broken\nw: false\n```\n\nmore\n"
 	out, blocks := extractFences(md)
