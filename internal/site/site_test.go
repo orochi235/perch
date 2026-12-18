@@ -43,6 +43,13 @@ func TestExtractFencesShowsATemplateAsCode(t *testing.T) {
 	}
 }
 
+func TestExtractFencesTakesOnlyAStateFenceAsAState(t *testing.T) {
+	_, blocks := extractFences("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n")
+	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].code != "select 1" {
+		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
+	}
+}
+
 func TestTitleSetsABackquotedSpanAsCode(t *testing.T) {
 	if got := string(titleHTML("`menu` & <more>")); got != "<code>menu</code> &amp; &lt;more&gt;" {
 		t.Errorf("titleHTML is %q", got)

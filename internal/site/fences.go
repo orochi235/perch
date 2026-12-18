@@ -47,16 +47,17 @@ func extractFences(src string) (string, []*block) {
 		}
 		body, end := fenceBody(lines, i)
 		b := &block{id: len(blocks), line: i + 2}
+		kind, rest := splitInfo(info)
 		switch {
-		case info == "yaml":
+		case kind == "yaml" && rest == "":
 			b.yaml = body
 			end = collectStates(lines, end, b)
-		case strings.HasPrefix(info, "state"), info == "yaml template":
+		case kind == "state", kind == "yaml" && rest == "template":
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
 			b.lang, b.code = "yaml", body
-		case strings.HasPrefix(info, "help "):
-			b.help = strings.TrimSpace(strings.TrimPrefix(info, "help"))
+		case kind == "help" && rest != "":
+			b.help = rest
 		default:
 			b.lang, b.code = info, body
 		}
@@ -76,17 +77,22 @@ func collectStates(lines []string, from int, b *block) int {
 			continue
 		}
 		info, ok := fenceInfo(lines[i])
-		if !ok || !strings.HasPrefix(info, "state") {
+		kind, name := splitInfo(info)
+		if !ok || kind != "state" {
 			return end
 		}
 		body, stop := fenceBody(lines, i)
-		b.states = append(b.states, stateFence{
-			name: strings.TrimSpace(strings.TrimPrefix(info, "state")),
-			body: body,
-		})
+		b.states = append(b.states, stateFence{name: name, body: body})
 		i, end = stop, stop
 	}
 	return end
+}
+
+// splitInfo separates a fence's first word, which says what it holds, from what
+// follows it.
+func splitInfo(info string) (kind, rest string) {
+	kind, rest, _ = strings.Cut(strings.ReplaceAll(info, "\t", " "), " ")
+	return kind, strings.TrimSpace(rest)
 }
 
 func fenceInfo(line string) (string, bool) {
