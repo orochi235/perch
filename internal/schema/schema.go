@@ -235,7 +235,7 @@ const body = `{
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
               "enabled": {"type": ["string", "boolean"], "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
-              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item."},
+              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item or in its submenu."},
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},

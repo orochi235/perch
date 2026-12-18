@@ -50,12 +50,13 @@ func parseLook(f itemFields, path string) (Look, error) {
 }
 
 // checkLook refuses a look the item cannot wear: a shortcut on what has
-// nothing to do, or on every row of an each:, and a header that acts.
-func checkLook(f itemFields, l Look, act Action, sub []Item, path string) error {
+// nothing to do, or on an item an each: repeats, its own or one above it, and
+// a header that acts.
+func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path string) error {
 	if l.Key.IsSet() {
 		switch {
-		case f.Each != "":
-			return fmt.Errorf("%s.key: an each: item would give every row the same shortcut", path)
+		case repeated:
+			return fmt.Errorf("%s.key: an each: would give every row the same shortcut", path)
 		case len(sub) > 0:
 			return fmt.Errorf("%s.key: a submenu has nothing for a shortcut to do", path)
 		case act.Kind == ActionNone && f.Toggle == "":

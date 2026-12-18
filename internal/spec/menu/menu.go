@@ -183,6 +183,12 @@ type rawPost struct {
 }
 
 func Parse(n *yaml.Node, path string) ([]Item, error) {
+	return parseItems(n, path, false)
+}
+
+// parseItems reads a list of items; repeated says an each: above draws the
+// whole list more than once.
+func parseItems(n *yaml.Node, path string, repeated bool) ([]Item, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
 	}
@@ -191,7 +197,7 @@ func Parse(n *yaml.Node, path string) ([]Item, error) {
 	}
 	out := make([]Item, 0, len(n.Content))
 	for i, c := range n.Content {
-		it, err := parseItem(c, fmt.Sprintf("%s[%d]", path, i))
+		it, err := parseItem(c, fmt.Sprintf("%s[%d]", path, i), repeated)
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +206,7 @@ func Parse(n *yaml.Node, path string) ([]Item, error) {
 	return out, nil
 }
 
-func parseItem(n *yaml.Node, path string) (Item, error) {
+func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if name, ok, err := node.OutletMark(n, path); err != nil {
 		return Item{}, err
 	} else if ok {
@@ -221,7 +227,8 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 		return Item{}, err
 	}
 
-	sub, err := Parse(&f.Menu, path+".menu")
+	repeated = repeated || f.Each != ""
+	sub, err := parseItems(&f.Menu, path+".menu", repeated)
 	if err != nil {
 		return Item{}, err
 	}
@@ -241,7 +248,7 @@ func parseItem(n *yaml.Node, path string) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	if err := checkLook(f, lk, act, sub, path); err != nil {
+	if err := checkLook(f, lk, act, sub, repeated, path); err != nil {
 		return Item{}, err
 	}
 	// Refused here, not in validation: an outlet nothing fills empties the submenu.

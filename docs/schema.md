@@ -984,8 +984,8 @@ regular.
 a smaller second line under the label, with `{{ }}` holes, on macOS 14 and
 later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
-or a `toggle:` takes one, and not an `each:` item, whose rows would all share
-it.
+or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
+where every row would share it.
 
 ### Headers, separators and enabled
 
