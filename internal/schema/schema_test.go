@@ -91,7 +91,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 	}
 
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
-	for _, name := range []string{"fleet", "my_fleet", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
+	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {`+strconv.Quote(name)+`: {run: [x]}}
@@ -100,7 +100,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	useName := nameRule(t, "properties", "use", "propertyNames")
-	for _, name := range []string{"daemon", "my-daemon", "it", "self", "package", "init", "Type", "Protocol"} {
+	for _, name := range []string{"daemon", "my-daemon", "_", "it", "self", "package", "init", "Type", "Protocol"} {
 		agree(t, name, useName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 use: {`+strconv.Quote(name)+`: {service: {label: dev.a.x}}}
@@ -109,7 +109,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	stateName := nameRule(t, "properties", "state", "items", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_"} {
 		agree(t, name, stateName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 state: [{`+strconv.Quote(name)+`: null}]
@@ -118,7 +118,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	fieldName := nameRule(t, "definitions", "shape", "oneOf", "2", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count", "_"} {
 		agree(t, name, fieldName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {w: {run: [x], json: true, shape: {`+strconv.Quote(name)+`: string}}}
