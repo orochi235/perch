@@ -9,8 +9,9 @@ import (
 	"github.com/orochi235/perch/v2/internal/project"
 )
 
-// bundleApp compiles the project's Swift into an .app at dest.
-func bundleApp(p *project.Project, dest string, e *env) (install.App, error) {
+// bundleApp compiles the project's Swift into an .app at dest. A signal caught
+// while it compiles stops it before dest is replaced.
+func bundleApp(p *project.Project, dest string, e *env, s *stops) (install.App, error) {
 	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
 	sources, err := p.SwiftSources()
 	if err != nil {
@@ -23,12 +24,22 @@ func bundleApp(p *project.Project, dest string, e *env) (install.App, error) {
 	if icon != "" {
 		app.IconFile = "AppIcon"
 	}
+	compile := e.compile
+	if compile == nil {
+		compile = install.SwiftC
+	}
 	fmt.Fprintln(e.out, "compiling…")
 	return app, install.BuildBundle(install.BundleOpts{
 		App:     app,
 		Sources: sources,
 		Dest:    dest,
-		Compile: e.compile,
+		Compile: func(sources []string, out string) error {
+			err := compile(sources, out)
+			if stop := s.caught(); stop != nil {
+				return stop
+			}
+			return err
+		},
 		Icons:   p.IconsDir(),
 		AppIcon: icon,
 	})

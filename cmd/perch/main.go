@@ -57,13 +57,13 @@ func (e *env) waiter() install.Wait {
 	return install.DefaultWait()
 }
 
-func (e *env) run(bin string) error {
+func (e *env) run(bin string, s *stops) error {
 	if e.start != nil {
 		return e.start(bin)
 	}
 	c := exec.Command(bin)
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
-	return c.Run()
+	return s.runChild(c)
 }
 
 func main() {
@@ -111,6 +111,10 @@ func run(args []string, e *env) int {
 		}
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
+		}
+		var stop stopped
+		if errors.As(err, &stop) {
+			return 128 + int(stop.sig) // what a shell reports for the signal
 		}
 		fmt.Fprintf(e.err, "perch: %v\n", err)
 		return 1
@@ -199,6 +203,8 @@ func runRun(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	s := catchStops()
+	defer s.release()
 	tmp, err := os.MkdirTemp("", "perch-run-")
 	if err != nil {
 		return err
@@ -206,13 +212,16 @@ func runRun(args []string, e *env) error {
 	defer os.RemoveAll(tmp)
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
-	app, err := bundleApp(p, dest, e)
+	app, err := bundleApp(p, dest, e, s)
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 	if err != nil {
 		return err
 	}
 	bin := filepath.Join(dest, "Contents", "MacOS", app.Executable)
 	fmt.Fprintf(e.out, "running %s (ctrl-c to stop)\n", bin)
-	return e.run(bin)
+	return e.run(bin, s)
 }
 
 func runInstall(args []string, e *env) error {
@@ -233,7 +242,12 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 
-	app, err := bundleApp(p, bundle, e)
+	s := catchStops()
+	app, err := bundleApp(p, bundle, e, s)
+	s.release()
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 	if err != nil {
 		return err
 	}

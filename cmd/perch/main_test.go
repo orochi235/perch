@@ -570,10 +570,10 @@ func TestUnsetSeamsFallBackToTheRealThing(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.run(bin); err != nil {
+	if err := e.run(bin, &stops{}); err != nil {
 		t.Errorf("run(%s): %v", bin, err)
 	}
-	if err := e.run(filepath.Join(dir, "not-there")); err == nil {
+	if err := e.run(filepath.Join(dir, "not-there"), &stops{}); err == nil {
 		t.Error("running a binary that is not there reported success")
 	}
 }
