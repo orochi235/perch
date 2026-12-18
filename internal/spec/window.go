@@ -35,10 +35,10 @@ const (
 )
 
 type rawWindow struct {
-	URL   string   `yaml:"url"`
-	Title string   `yaml:"title"`
-	Size  []int    `yaml:"size"`
-	Zoom  *rawZoom `yaml:"zoom"`
+	URL   string    `yaml:"url"`
+	Title string    `yaml:"title"`
+	Size  yaml.Node `yaml:"size"`
+	Zoom  *rawZoom  `yaml:"zoom"`
 }
 
 type rawZoom struct {
@@ -57,26 +57,40 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err := node.Strict(n, &raw, "window"); err != nil {
 		return nil, err
 	}
-	w := &Window{
-		URL:    raw.URL,
-		Title:  raw.Title,
-		Width:  defaultWindowWidth,
-		Height: defaultWindowHeight,
+	width, height, err := parseWindowSize(&raw.Size)
+	if err != nil {
+		return nil, err
 	}
+	w := &Window{URL: raw.URL, Title: raw.Title, Width: width, Height: height}
 	if w.Title == "" {
 		w.Title = appName
-	}
-	switch len(raw.Size) {
-	case 0:
-	case 2:
-		w.Width, w.Height = raw.Size[0], raw.Size[1]
-	default:
-		return nil, fmt.Errorf("window.size: want [width, height], got %d value(s)", len(raw.Size))
 	}
 	if raw.Zoom != nil {
 		w.Zoom = &Zoom{Min: raw.Zoom.Min, Max: raw.Zoom.Max, Step: raw.Zoom.Step}
 	}
 	return w, nil
+}
+
+// parseWindowSize reads [width, height], or the default when size: is left out.
+func parseWindowSize(n *yaml.Node) (width, height int, err error) {
+	if n.Kind == 0 {
+		return defaultWindowWidth, defaultWindowHeight, nil
+	}
+	if n.Kind != yaml.SequenceNode {
+		return 0, 0, fmt.Errorf("window.size: want [width, height]")
+	}
+	if len(n.Content) != 2 {
+		return 0, 0, fmt.Errorf("window.size: want [width, height], got %d value(s)", len(n.Content))
+	}
+	var size [2]int
+	for i, c := range n.Content {
+		// yaml.v3 drops a float's fraction on the way into an int.
+		var exact float64
+		if c.Decode(&size[i]) != nil || c.Decode(&exact) != nil || float64(size[i]) != exact {
+			return 0, 0, fmt.Errorf("window.size[%d]: want a whole number of points, got %q", i, c.Value)
+		}
+	}
+	return size[0], size[1], nil
 }
 
 func (w *Window) validate() error {
