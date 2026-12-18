@@ -172,3 +172,15 @@ func TestNameChecksReadWholeHoles(t *testing.T) {
 		parse(t, badgeHead+"menu: ["+item+"]\n")
 	}
 }
+
+// A blank icon is not the key left out, which would keep app.icon or draw none.
+func TestABlankIconIsRefused(t *testing.T) {
+	for _, icon := range []string{`""`, `" "`, "", "~", `{symbol: ""}`, `{asset: ""}`} {
+		for _, at := range []string{"status", "menu"} {
+			_, err := Parse([]byte(badgeHead + at + ": [{icon: " + icon + "}]\n"))
+			if err == nil || !strings.Contains(err.Error(), at+"[0].icon: want an SF Symbol name") {
+				t.Errorf("%s icon %s: err = %v, want a name asked for", at, icon, err)
+			}
+		}
+	}
+}

@@ -75,6 +75,9 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		if err := n.Decode(&s); err != nil {
 			return Icon{}, fmt.Errorf("%s: %w", path, err)
 		}
+		if node.IsBlank(n) {
+			return Icon{}, wantIcon(path)
+		}
 		return Icon{Symbol: s}, nil
 	case n.Kind == yaml.MappingNode:
 		var raw rawIcon
@@ -87,6 +90,8 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 			return Icon{}, fmt.Errorf("%s: takes symbol: or asset:, not both", path)
 		case !given("symbol") && (given("fg") || given("bg")):
 			return Icon{}, fmt.Errorf("%s: fg: and bg: color a symbol; an asset carries its own colors", path)
+		case node.IsBlank(node.ValueAt(n, "symbol")), node.IsBlank(node.ValueAt(n, "asset")), raw.Symbol == "" && raw.Asset == "":
+			return Icon{}, wantIcon(path)
 		case raw.Symbol != "":
 			for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
 				if err := checkColor(c); err != nil {
@@ -94,8 +99,6 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 				}
 			}
 			return Icon{Symbol: raw.Symbol, FG: raw.FG, BG: raw.BG}, nil
-		case raw.Asset == "":
-			return Icon{}, fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>}, or {asset: <file in menubar/Icons, without its extension>}", path)
 		}
 		// Only the literal text is checkable here; the runtime refuses a
 		// resolved name that is not a bare file name.
@@ -104,7 +107,11 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		}
 		return Icon{Asset: raw.Asset}, nil
 	}
-	return Icon{}, fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg:, bg:}, or {asset: <name>}", path)
+	return Icon{}, wantIcon(path)
+}
+
+func wantIcon(path string) error {
+	return fmt.Errorf("%s: want an SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>}, or {asset: <file in menubar/Icons, without its extension>}", path)
 }
 
 // checkColor takes a tint's colors except #rrggbbaa: a patch behind a symbol has

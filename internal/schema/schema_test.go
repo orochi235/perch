@@ -101,7 +101,7 @@ menu: [{text: Q, quit: true}]
 
 	appIcon := nameRule(t, "properties", "app", "properties", "icon")
 	statusIcon := nameRule(t, "properties", "status", "items", "oneOf", "0", "properties", "icon")
-	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", ""} {
+	for _, icon := range []string{"circle", "{{it.ok ? 'circle' : 'xmark'}}", "circle.{{it.fill}}", "", " "} {
 		agree(t, icon, appIcon, `
 app: {name: a, id: dev.a, icon: `+strconv.Quote(icon)+`, interval: 1s}
 menu: [{text: Q, quit: true}]
@@ -165,6 +165,9 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	for _, item := range []string{
 		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
 		`{text: a, icon: {symbol: folder, fg: plaid}}`,
+		`{text: a, icon: ""}`,
+		`{text: a, icon: }`,
+		`{text: a, icon: {symbol: " "}}`,
 		`{text: a, icon: {symbol: folder, asset: ""}}`,
 		`{text: a, icon: {asset: folder, symbol: ""}}`,
 		`{text: a, icon: {asset: folder, fg: ""}}`,
