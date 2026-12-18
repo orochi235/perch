@@ -159,3 +159,14 @@ func TestIconColorsAreRefusedWhereTheyCannotDraw(t *testing.T) {
 		}
 	}
 }
+
+// A use's rules land ahead of the file's own, so a rule's place in Status is
+// not where its author wrote it.
+func TestAStatusIconIsReportedWhereItWasWritten(t *testing.T) {
+	s := parse(t, "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"+
+		"use: {svc: {service: {label: dev.a.x}}}\n"+
+		"status: [{icon: {asset: gone}}]\n"+tail)
+	if got := s.Icons()["status[0].icon"].Asset; got != "gone" {
+		t.Errorf("status[0].icon = %q, want gone; Icons() = %v", got, s.Icons())
+	}
+}

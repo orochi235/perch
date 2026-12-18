@@ -1,8 +1,6 @@
 package spec
 
 import (
-	"fmt"
-
 	"github.com/orochi235/perch/v2/internal/spec/look"
 	"github.com/orochi235/perch/v2/internal/spec/menu"
 	"github.com/orochi235/perch/v2/internal/spec/watch"
@@ -14,9 +12,9 @@ import (
 // its name is not known until the app polls.
 func (s *Spec) Icons() map[string]look.Icon {
 	out := map[string]look.Icon{"app.icon": s.App.Icon}
-	for i, r := range s.Status {
+	for _, r := range s.Status {
 		if !r.Icon.IsZero() {
-			out[fmt.Sprintf("status[%d].icon", i)] = r.Icon
+			out[r.Path()+".icon"] = r.Icon
 		}
 	}
 	menuIcons(s.Menu, out)
