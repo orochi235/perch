@@ -155,6 +155,15 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
 		`{text: a, icon: {symbol: folder, fg: plaid}}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
+		`{text: a, badges: [{text: b, plain: true, fg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: false, bg: teal}]}`,
+		`{text: a, badges: [{text: ""}]}`,
+		`{text: a, badges: [{text: "", symbol: bolt}]}`,
+		`{text: a, badges: [{symbol: ""}]}`,
+		`{text: a, badges: ""}`,
+		`{text: a, badges: "{{it.badges}}"}`,
 		`{toggle: "!worker.enabled"}`,
 		`{toggle: "! worker.enabled"}`,
 		`{toggle: " worker.enabled "}`,
@@ -240,6 +249,25 @@ func TestSchemasAreSoundDraft07(t *testing.T) {
 			}
 		}
 		check(doc, "")
+	}
+}
+
+// A field one value would refuse is not refused for a ${param}, which may be
+// filled with another.
+func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
+	doc := templateDecoded(t)
+	for src, want := range map[string]bool{
+		`[{text: a, badges: [{text: b, plain: true, bg: "${bg}"}]}]`:    true,
+		`[{text: a, badges: [{text: b, plain: "${plain}", bg: teal}]}]`: true,
+		`[{text: a, badges: [{text: b, plain: true, bg: teal}]}]`:       false,
+	} {
+		var items any
+		if err := yaml.Unmarshal([]byte(src), &items); err != nil {
+			t.Fatal(err)
+		}
+		if got := takes(t, doc, walk(t, doc, "definitions.templateMenu"), items); got != want {
+			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
+		}
 	}
 }
 
