@@ -57,11 +57,6 @@ func emitQuit(b *swift.Buf, s *spec.Spec, e *celswift.Env, g *menuGen) error {
 			b.Line("}")
 		}
 	}
-	// A bare last rule always returns, so this is reachable only when every
-	// rule is guarded and none of them held.
-	if s.App.Quit[len(s.App.Quit)-1].When != "" {
-		b.Line("return nil")
-	}
 	b.Out()
 	b.Line("}")
 	return nil

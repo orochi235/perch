@@ -58,6 +58,7 @@ func TestQuitRefusals(t *testing.T) {
 	tail := "watch:\n  svc:\n    launchagent: dev.example.svc\nmenu:\n  - {text: Quit, quit: true}\n"
 	cases := map[string]string{
 		"bare rule not last":   "    - {confirm: A}\n    - {when: x, confirm: B}\n",
+		"no bare rule":         "    - {when: svc.loaded, confirm: A}\n",
 		"no confirm":           "    - {detail: nothing to ask}\n",
 		"button with no text":  "    - {confirm: A, buttons: [{agent: svc.stop}]}\n",
 		"button quits":         "    - {confirm: A, buttons: [{text: X, quit: true}]}\n",

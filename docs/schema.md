@@ -81,7 +81,7 @@ menu:
 
 | Key | Takes |
 |---|---|
-| `when` | A string: the condition. Omit it to match always, which means it must be last. |
+| `when` | A string: the condition. Omit it to match always. The last rule must omit it, and no other may. |
 | `confirm` | A string: the question. Required. |
 | `detail` | A string: the smaller text under it. |
 | `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. |
