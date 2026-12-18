@@ -28,7 +28,7 @@ const body = `{
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
         "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons.", "oneOf": [{"type": "string"}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
         "tint": {"$ref": "#/definitions/tint"},
-        "interval": {"type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$", "description": "Poll interval, e.g. 5s or 1m30s."},
+        "interval": {"$ref": "#/definitions/duration", "description": "Poll interval, e.g. 5s or 1m30s."},
         "sign": {"type": "string", "description": "Keychain code signing identity for the .app. Omit to sign ad-hoc."},
         "gutter": {"type": "boolean", "description": "false drops the menu's checkmark column, so its rows sit left. A toggle: item then has nowhere to draw and is refused."},
         "hotkey": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20."},
@@ -84,7 +84,7 @@ const body = `{
           "exists": {"type": "string", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
-          "timeout": {"type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
+          "timeout": {"$ref": "#/definitions/duration", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
           "json": {"type": "boolean", "description": "Decode the output into .data."},
           "shape": {"$ref": "#/definitions/shape"}
         }
@@ -158,6 +158,7 @@ const body = `{
     "menu": {"$ref": "#/definitions/menu"}
   },
   "definitions": {
+    "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
       "description": "#rrggbb or a macOS system color; {{ }} holes are CEL, and one that resolves to nothing is left out.",
