@@ -3,7 +3,6 @@ package schema
 import (
 	"encoding/json"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,34 +50,12 @@ func TestSchemaRefusesUnknownTopLevelKeys(t *testing.T) {
 	}
 }
 
-// nameRule reads one of the schema's name constraints back out: a pattern, and
-// the enum of words a "not" excludes.
+// nameRule is the part of the schema at path, as a check on a string.
 func nameRule(t *testing.T, path ...string) func(string) bool {
 	t.Helper()
-	dotted := strings.Join(path, ".")
-	sub, ok := walk(t, decoded(t), dotted).(map[string]any)
-	if !ok {
-		t.Fatalf("%v: not a schema object", path)
-	}
-	src, ok := sub["pattern"].(string)
-	if !ok {
-		t.Fatalf("%v: no pattern", path)
-	}
-	re, err := regexp.Compile(src)
-	if err != nil {
-		t.Fatalf("%v: %v", path, err)
-	}
-	denied := map[string]bool{}
-	if not, ok := sub["not"].(map[string]any); ok {
-		list, ok := not["enum"].([]any)
-		if !ok {
-			t.Fatalf("%v: a not without an enum", path)
-		}
-		for _, v := range list {
-			denied[v.(string)] = true
-		}
-	}
-	return func(v string) bool { return re.MatchString(v) && !denied[v] }
+	doc := decoded(t)
+	sub := walk(t, doc, strings.Join(path, "."))
+	return func(v string) bool { return takes(t, doc, sub, v) }
 }
 
 // The schema exists so an editor refuses what perch would. Names are where the
@@ -181,15 +158,40 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.window": {"${verb}": true, "open": true, "shut": false},
 	} {
 		for v, want := range values {
-			if got := matchesString(t, doc, walk(t, doc, path), v); got != want {
+			if got := takes(t, doc, walk(t, doc, path), v); got != want {
 				t.Errorf("%s: %q: matches = %v, want %v", path, v, got, want)
 			}
 		}
 	}
 
 	main := decoded(t)
-	if matchesString(t, main, walk(t, main, "properties.watch.additionalProperties.properties.launchagent"), "${label}") {
+	if takes(t, main, walk(t, main, "properties.watch.additionalProperties.properties.launchagent"), "${label}") {
 		t.Error("JSON()'s launchagent takes a ${param}, which no launchd label holds")
+	}
+}
+
+// An editor drops a schema that is not valid draft-07, so a null
+// description costs every check in the file.
+func TestSchemasAreSoundDraft07(t *testing.T) {
+	for name, doc := range map[string]map[string]any{"JSON": decoded(t), "TemplateJSON": templateDecoded(t)} {
+		var check func(v any, path string)
+		check = func(v any, path string) {
+			switch v := v.(type) {
+			case map[string]any:
+				for key, sub := range v {
+					at := path + "." + key
+					if sub == nil {
+						t.Errorf("%s%s is null", name, at)
+					}
+					check(sub, at)
+				}
+			case []any:
+				for i, sub := range v {
+					check(sub, path+"."+strconv.Itoa(i))
+				}
+			}
+		}
+		check(doc, "")
 	}
 }
 
@@ -213,55 +215,9 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 		t.Fatal("service.yaml: watch.agent.launchagent is empty")
 	}
 	tmpl := templateDecoded(t)
-	if !matchesString(t, tmpl, walk(t, tmpl, "properties.watch.additionalProperties.properties.launchagent"), label) {
+	if !takes(t, tmpl, walk(t, tmpl, "properties.watch.additionalProperties.properties.launchagent"), label) {
 		t.Errorf("the template schema refuses service.yaml's launchagent %q", label)
 	}
-}
-
-// matchesString reports whether schema s takes the string v, for the keywords
-// a string can meet in perch's schemas.
-func matchesString(t *testing.T, doc map[string]any, s any, v string) bool {
-	t.Helper()
-	m, ok := s.(map[string]any)
-	if !ok {
-		t.Fatalf("schema %v is not an object", s)
-	}
-	if ref, ok := m["$ref"].(string); ok {
-		return matchesString(t, doc, walk(t, doc, strings.ReplaceAll(strings.TrimPrefix(ref, "#/"), "/", ".")), v)
-	}
-	if branches, ok := m["anyOf"].([]any); ok {
-		return slices.ContainsFunc(branches, func(b any) bool { return matchesString(t, doc, b, v) })
-	}
-	if branches, ok := m["oneOf"].([]any); ok {
-		n := 0
-		for _, b := range branches {
-			if matchesString(t, doc, b, v) {
-				n++
-			}
-		}
-		return n == 1
-	}
-	switch ty := m["type"].(type) {
-	case string:
-		if ty != "string" {
-			return false
-		}
-	case []any:
-		if !slices.Contains(ty, any("string")) {
-			return false
-		}
-	case nil:
-		if m["enum"] == nil && m["pattern"] == nil {
-			return false
-		}
-	}
-	if enum, ok := m["enum"].([]any); ok && !slices.Contains(enum, any(v)) {
-		return false
-	}
-	if p, ok := m["pattern"].(string); ok && !regexp.MustCompile(p).MatchString(v) {
-		return false
-	}
-	return true
 }
 
 func agree(t *testing.T, value string, allowed func(string) bool, doc string) {

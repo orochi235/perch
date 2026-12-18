@@ -348,7 +348,11 @@ func acceptParams(s any) any {
 	if !refusesHole(m) {
 		return m
 	}
-	return map[string]any{"description": m["description"], "anyOf": []any{m, map[string]any{"$ref": "#/definitions/param"}}}
+	widened := map[string]any{"anyOf": []any{m, map[string]any{"$ref": "#/definitions/param"}}}
+	if d, ok := m["description"]; ok {
+		widened["description"] = d
+	}
+	return widened
 }
 
 // acceptParamsWithin widens what s holds but not s itself. A oneOf's branches
