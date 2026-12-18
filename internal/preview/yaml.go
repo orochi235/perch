@@ -1,10 +1,13 @@
 package preview
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
+	"io"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // A state fence is YAML, but every value in it is read the way the watch that
@@ -17,28 +20,32 @@ type entry struct {
 	value value
 }
 
-type node struct {
-	entries []entry
-}
-
 type value struct {
 	n *yaml.Node
 }
 
-func unmarshal(src []byte, into *node) error {
+func unmarshal(src []byte, into *[]entry) error {
 	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(src))
+	if err := dec.Decode(&doc); err == io.EOF {
+		return nil
+	} else if err != nil {
 		return err
 	}
-	if len(doc.Content) == 0 {
-		return nil
+	if err := dec.Decode(new(yaml.Node)); err == nil {
+		return fmt.Errorf("want one YAML document, got another after ---")
+	} else if err != io.EOF {
+		return err
 	}
-	root := doc.Content[0]
+	root, err := node.ResolveAliases(doc.Content[0])
+	if err != nil {
+		return err
+	}
 	if root.Kind != yaml.MappingNode {
 		return fmt.Errorf("want a mapping of watch names to what one poll returned")
 	}
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		into.entries = append(into.entries, entry{
+		*into = append(*into, entry{
 			key:   root.Content[i].Value,
 			value: value{n: root.Content[i+1]},
 		})
@@ -57,25 +64,21 @@ func (v value) fields() ([]entry, error) {
 	return out, nil
 }
 
+// bool and number take what YAML itself reads as one, however it is spelled.
 func (v value) bool() (bool, error) {
-	if v.n.Kind != yaml.ScalarNode {
+	var b bool
+	if v.n.ShortTag() != "!!bool" || v.n.Decode(&b) != nil {
 		return false, fmt.Errorf("want true or false")
 	}
-	switch v.n.Value {
-	case "true":
-		return true, nil
-	case "false":
-		return false, nil
-	}
-	return false, fmt.Errorf("want true or false")
+	return b, nil
 }
 
 func (v value) number() (int, error) {
 	if v.n.Kind != yaml.ScalarNode {
 		return 0, fmt.Errorf("want a number")
 	}
-	n, err := numberFrom(v.n.Value)
-	if err != nil {
+	var n int
+	if v.n.ShortTag() != "!!int" || v.n.Decode(&n) != nil {
 		return 0, fmt.Errorf("want a number, got %q", v.n.Value)
 	}
 	return n, nil
@@ -87,13 +90,5 @@ func (v value) text() (string, error) {
 	if v.n.Kind == yaml.ScalarNode {
 		return v.n.Value, nil
 	}
-	var any any
-	if err := v.n.Decode(&any); err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(any)
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	return node.JSON(v.n)
 }

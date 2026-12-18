@@ -122,13 +122,21 @@ func TestParseStateRefusesAMappingForAnExistsWatch(t *testing.T) {
 // out: is what the command printed, and a JSON-printing command is far easier
 // to state as the document itself than as a quoted string.
 func TestParseStateWritesStructuredOutAsJSON(t *testing.T) {
-	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out:\n    jobs: [{id: j1}]\n")
+	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out:\n    jobs: [{id: a&b}]\n")
 	got := st.Watches["fleet"].Out
 	if got == nil {
 		t.Fatal("no out recorded")
 	}
-	if *got != `{"jobs":[{"id":"j1"}]}` {
+	if *got != `{"jobs":[{"id":"a&b"}]}` {
 		t.Errorf("out = %s", *got)
+	}
+}
+
+func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
+	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
+	got := st.Watches["fleet"].Err
+	if got == nil || *got != "staging" {
+		t.Errorf("err = %v, want staging", got)
 	}
 }
 
@@ -233,10 +241,21 @@ func TestParseStateReadsAUsesWatches(t *testing.T) {
 	}
 }
 
+func TestParseStateReadsEveryYAMLBooleanSpelling(t *testing.T) {
+	st := state(t, parse(t, watchAndUseDoc), "x", "health: False\ndaemon: {agent: {running: TRUE}}\n")
+	if got := st.Watches["health"].Exists; got == nil || *got {
+		t.Errorf("health = %v, want false", got)
+	}
+	if got := st.Watches["daemon.agent"].Running; got == nil || !*got {
+		t.Errorf("running = %v, want true", got)
+	}
+}
+
 func TestParseStateRefusesWhatAUseDoesNotHave(t *testing.T) {
 	s := parse(t, useDoc)
 	for src, want := range map[string]string{
 		"daemon: {nope: {running: true}}": `use daemon: no watch named "nope"; it has agent`,
+		"daemon: {agent: {out: running}}": `does not bind "out"; it binds installed`,
 		"daemon: true":                    "use daemon: want a mapping of its watches (agent)",
 	} {
 		_, err := ParseState("x", []byte(src), s)
@@ -371,13 +390,21 @@ func TestParseStateFallsThroughForOtherDottedKeys(t *testing.T) {
 func TestParseStateRefusesAKeyStatedTwice(t *testing.T) {
 	s := parse(t, watchAndUseDoc)
 	for src, want := range map[string]string{
-		"health: true\nhealth: false\n":                               "health is stated twice",
-		"daemon: {agent: {running: true}}\ndaemon: {agent: {pid: 1}}": "daemon.agent is stated twice",
+		"health: true\nhealth: false\n":                               `"health" is written twice`,
+		"daemon: {agent: {running: true}}\ndaemon: {agent: {pid: 1}}": `"daemon" is written twice`,
+		"daemon: {agent: {running: true, running: false}}":            `daemon.agent: "running" is written twice`,
 	} {
 		_, err := ParseState("x", []byte(src), s)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err = %v, want it to mention %q", src, err, want)
 		}
+	}
+}
+
+func TestParseStateRefusesASecondDocument(t *testing.T) {
+	_, err := ParseState("x", []byte("health: true\n---\ndaemon: {agent: {pid: 1}}\n"), parse(t, watchAndUseDoc))
+	if err == nil || !strings.Contains(err.Error(), "want one YAML document") {
+		t.Errorf("err = %v, want the second document refused", err)
 	}
 }
 
