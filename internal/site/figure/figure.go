@@ -21,8 +21,8 @@ func HTML(root string, yaml string, frames []preview.Frame) string {
 	if len(frames) > 1 {
 		b.WriteString(`<div class="states">`)
 		for i, f := range frames {
-			b.WriteString(fmt.Sprintf(`<button type="button" class="state%s" data-frame="%d">%s</button>`,
-				on(i == 0), i, html.EscapeString(f.State)))
+			b.WriteString(fmt.Sprintf(`<button type="button" class="state" aria-pressed="%t" data-frame="%d">%s</button>`,
+				i == 0, i, html.EscapeString(f.State)))
 		}
 		b.WriteString(`</div>`)
 	}
@@ -32,6 +32,9 @@ func HTML(root string, yaml string, frames []preview.Frame) string {
 		if f.Face.Tint != nil && f.Face.Tint.Menu {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
+			if f.Face.Tint.Alpha >= coversBar {
+				menuTint += " menu-opaque"
+			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
 		b.WriteString(barHTML(root, f))
@@ -62,7 +65,12 @@ func barHTML(root string, f preview.Frame) string {
 	if wrapped {
 		b.WriteString(`<span class="chip">`)
 	}
-	b.WriteString(iconHTML(root, f.Face.Icon))
+	icon := iconHTML(root, f.Face.Icon)
+	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" {
+		// An <img> has no ::after to draw the dot with.
+		icon = `<span class="dotted">` + icon + `</span>`
+	}
+	b.WriteString(icon)
 	if f.Face.Badge != "" {
 		b.WriteString(`<span class="badge">` + html.EscapeString(f.Face.Badge) + `</span>`)
 	}
@@ -172,38 +180,48 @@ func nodeHTML(root string, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	if n.Subtitle != "" {
-		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
-	}
+	// The key floats right from where it is written, so it precedes the
+	// subtitle's line.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
 	}
+	if n.Subtitle != "" {
+		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
+	}
 	look := lookAttrs(n)
+	if len(n.Items) > 0 && !live(n) {
+		// The app's menu never opens this one, so its items have nowhere to show.
+		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `<span class="chev">›</span></div>`
+	}
 	if len(n.Items) > 0 {
 		var sub strings.Builder
 		for _, item := range n.Items {
 			sub.WriteString(nodeHTML(root, item))
 		}
-		return `<div class="row sub` + rowClass(n, true) + `" tabindex="0"` + look + `>` + title +
+		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
 			`<span class="chev">›</span><div class="menu submenu">` + sub.String() + `</div></div>`
 	}
 	if n.Action == nil {
-		return `<div class="row` + rowClass(n, false) + `"` + look + `>` + title + `</div>`
+		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
 	}
-	return `<div class="row` + rowClass(n, true) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
+	return `<div class="row` + rowClass(n) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
 }
 
-// rowClass is how a row reads: a section header, live, or grayed out, which
-// enabled: decides where it is set and whether the item acts where it is not.
-func rowClass(n preview.Node, acts bool) string {
-	if n.Header {
-		return " header"
-	}
+// live is whether a row can be used, which enabled: decides where it is set and
+// whether the item acts or opens a submenu where it is not.
+func live(n preview.Node) bool {
 	if n.Enabled != nil {
-		acts = *n.Enabled
+		return *n.Enabled
 	}
+	return n.Action != nil || len(n.Items) > 0
+}
+
+// rowClass is how a row reads: a section header, live, or grayed out.
+func rowClass(n preview.Node) string {
 	switch {
-	case !acts:
+	case n.Header:
+		return " header"
+	case !live(n):
 		return " label"
 	case len(n.Items) > 0:
 		return ""

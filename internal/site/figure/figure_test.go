@@ -48,3 +48,45 @@ func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestADisabledSubmenuDoesNotOpen(t *testing.T) {
+	off := false
+	got := nodeHTML("", preview.Node{Title: "Jobs", Enabled: &off, Items: []preview.Node{{Title: "Logs"}}})
+	if !strings.Contains(got, `class="row label"`) || strings.Contains(got, "tabindex") || strings.Contains(got, "Logs") {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestStateButtonsSayWhichIsShown(t *testing.T) {
+	got := HTML("", "", []preview.Frame{{State: "up"}, {State: "down"}})
+	for _, want := range []string{`aria-pressed="true" data-frame="0">up<`, `aria-pressed="false" data-frame="1">down<`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in:\n%s", want, got)
+		}
+	}
+}
+
+func TestADotIsDrawnOnArtwork(t *testing.T) {
+	got := barHTML("", preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
+	if !strings.Contains(got, `<span class="dotted"><img `) {
+		t.Errorf("the image has no element around it to carry the dot: %s", got)
+	}
+}
+
+func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
+	for _, c := range []struct {
+		color string
+		alpha float64
+		ink   string
+	}{{"#000000", 1, "#fff"}, {"yellow", 0.6, "#000"}, {"#000000", 0.59, ""}} {
+		face := preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Wrap: "all", Menu: true}}
+		got := HTML("", "", []preview.Frame{{Face: face}})
+		want := 0
+		if c.ink != "" {
+			want = 2 // the status item and the menu
+		}
+		if n := strings.Count(got, "--tint-ink: "+c.ink); n != want || strings.Contains(got, "menu-opaque") != (want > 0) {
+			t.Errorf("%s at %v: want ink %q on the status item and menu:\n%s", c.color, c.alpha, c.ink, got)
+		}
+	}
+}

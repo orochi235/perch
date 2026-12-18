@@ -43,14 +43,24 @@
 <footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
 
 <script>
-// The state tabs on a preview. Everything else on the page is static.
+// Below this width site.css shows the sidebar under the article, so it moves
+// there in the document too, or Tab would reach it first.
+const narrow = matchMedia("(max-width: 940px)");
+const placeSidebar = () => {
+  const main = document.querySelector("main"), sidebar = document.querySelector(".sidebar");
+  if (narrow.matches) main.after(sidebar);
+  else main.before(sidebar);
+};
+narrow.addEventListener("change", placeSidebar);
+placeSidebar();
+
+// The state tabs on a preview.
 for (const preview of document.querySelectorAll(".preview")) {
   preview.addEventListener("click", (event) => {
     const button = event.target.closest(".state");
     if (!button) return;
-    for (const el of preview.querySelectorAll(".state, .frame")) el.classList.remove("is-on");
-    button.classList.add("is-on");
-    preview.querySelector(`.frame[data-frame="${button.dataset.frame}"]`).classList.add("is-on");
+    for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+    for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
   });
 }
 </script>

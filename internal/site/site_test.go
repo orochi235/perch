@@ -358,3 +358,13 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 		}
 	}
 }
+
+func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
+	s := pageOf("| a | b |\n|---|---|\n| 1 | 2 |\n")
+	if err := s.render(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.pages[0].html; !strings.Contains(got, `<div class="table"><table>`) || !strings.Contains(got, "</table></div>") {
+		t.Errorf("page is %s", got)
+	}
+}

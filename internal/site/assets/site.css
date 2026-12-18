@@ -9,14 +9,14 @@
   --line: #e3dad0;
   --ink: #241f1b;
   --ink-soft: #5c5147;
-  --ink-faint: #8a7d70;
+  --ink-faint: #74685c;
   --accent: #c0653a;
   --accent-soft: #eaa47c;
   --code-bg: #fffdfa;
   --key: #b2542f;
   --string: #4a7a43;
   --number: #8a6d2f;
-  --comment: #a3968a;
+  --comment: #786c60;
   --menu-bg: #fbf9f7;
   --menu-line: #e0d8ce;
   --shadow: 0 10px 30px rgba(60, 40, 25, .12);
@@ -30,14 +30,14 @@
     --line: #2f2621;
     --ink: #ece3da;
     --ink-soft: #b6a89c;
-    --ink-faint: #8a7b6e;
+    --ink-faint: #988a7d;
     --accent: #e79a6c;
     --accent-soft: #b46f47;
     --code-bg: #1a1512;
     --key: #e79a6c;
     --string: #9cbf83;
     --number: #d8b36a;
-    --comment: #7d7067;
+    --comment: #92857a;
     --menu-bg: #241d19;
     --menu-line: #362b25;
     --shadow: 0 10px 30px rgba(0, 0, 0, .45);
@@ -45,6 +45,9 @@
 }
 
 * { box-sizing: border-box; }
+
+/* Clears the sticky header, so a heading a link names lands below it. */
+html { scroll-padding-top: 72px; }
 
 body {
   margin: 0;
@@ -89,7 +92,7 @@ a:hover { text-decoration: underline; }
   background: var(--accent);
 }
 
-.top-nav { display: flex; gap: 20px; font-size: 14px; }
+.top-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
 .top-nav a { color: var(--ink-soft); }
 .top-nav a:hover { color: var(--accent); }
 .top-meta { margin-left: auto; color: var(--ink-faint); font-size: 13px; }
@@ -133,7 +136,7 @@ a:hover { text-decoration: underline; }
 
 .sidebar a.current { color: var(--accent); border-left-color: var(--accent); background: var(--bg-sunk); }
 
-main { min-width: 0; max-width: 760px; }
+main { min-width: 0; max-width: 760px; overflow-wrap: break-word; }
 
 .crumb {
   margin: 0 0 10px;
@@ -194,10 +197,11 @@ p code, li code, td code, h1 code, h2 code, h3 code {
 
 /* Tables */
 
+.table { margin: 0 0 22px; overflow-x: auto; }
+
 table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0 0 22px;
   font-size: 14.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -238,7 +242,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .state:hover { color: var(--ink); }
-.state.is-on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.state[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 
 .frame { display: none; }
 .frame.is-on { display: block; }
@@ -285,7 +289,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .run .glyph { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 2px; }
 .run .glyph > svg { display: block; width: 100%; height: 100%; }
 .pill.outline { box-shadow: inset 0 0 0 1px currentColor; opacity: 0.7; }
-.statusitem .icon { position: relative; }
+.dotted { display: inline-flex; flex: none; position: relative; }
 /* A tint on the accent pill fights it, so a tinted item sits on gray. */
 .statusitem.is-tinted {
   --tinted-bg: color-mix(in srgb, var(--ink) 9%, var(--menu-bg));
@@ -296,20 +300,21 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .tint-chip .icon { box-sizing: content-box; padding: 1px 3px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip .icon { padding: 0; background: none; }
-.tint-dot .icon::after {
+.tint-chip .icon, .tint-chip .chip { color: var(--tint-ink, inherit); }
+.tint-dot .dotted::after {
   content: "";
   position: absolute;
   border-radius: 50%;
   background: var(--tint);
   box-shadow: 0 0 0 1.5px var(--tinted-bg);
 }
-.dot-small .icon::after { width: 4px; height: 4px; }
-.dot-medium .icon::after { width: 5px; height: 5px; }
-.dot-large .icon::after { width: 6px; height: 6px; }
-.at-bottom-right .icon::after { right: -1px; bottom: -1px; }
-.at-bottom-left .icon::after { left: -1px; bottom: -1px; }
-.at-top-right .icon::after { right: -1px; top: -1px; }
-.at-top-left .icon::after { left: -1px; top: -1px; }
+.dot-small .dotted::after { width: 4px; height: 4px; }
+.dot-medium .dotted::after { width: 5px; height: 5px; }
+.dot-large .dotted::after { width: 6px; height: 6px; }
+.at-bottom-right .dotted::after { right: -1px; bottom: -1px; }
+.at-bottom-left .dotted::after { left: -1px; bottom: -1px; }
+.at-top-right .dotted::after { right: -1px; top: -1px; }
+.at-top-left .dotted::after { left: -1px; top: -1px; }
 
 .badge { font-variant-numeric: tabular-nums; line-height: 1; }
 
@@ -323,8 +328,13 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .menu-tinted .menu { background: linear-gradient(var(--tint), var(--tint)), var(--menu-bg); }
+.menu-opaque .menu {
+  --ink: var(--tint-ink);
+  --ink-faint: color-mix(in srgb, var(--tint-ink) 70%, transparent);
+  --menu-line: color-mix(in srgb, var(--tint-ink) 25%, transparent);
+}
 
-.row { position: relative; padding: 4px 12px; color: var(--ink); }
+.row { display: flow-root; position: relative; padding: 4px 12px; color: var(--ink); }
 .row.label { color: var(--ink-faint); }
 .row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
 .row > .subtitle { display: block; font-size: 0.85em; color: var(--ink-faint); }
@@ -336,17 +346,18 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .row > .icon { margin-right: 6px; vertical-align: -2px; }
 .row > .check { display: inline-block; width: 1.1em; margin-left: -4px; }
 
+/* The preview sits at the page's right edge, so a submenu opens to the left, as
+   macOS opens one with no room on its right. */
 .submenu {
   display: none;
   position: absolute;
-  left: 92%;
+  right: calc(100% - 8px);
   top: -6px;
   min-width: 150px;
   z-index: 5;
 }
 
 .row.sub:hover > .submenu, .row.sub:focus > .submenu, .row.sub:focus-within > .submenu { display: block; }
-.submenu .row { color: var(--ink); }
 
 figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-align: center; }
 
@@ -379,4 +390,9 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
   .top { gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
   .top-meta { display: none; }
   .submenu { position: static; display: block; margin: 4px 0 0 14px; }
+}
+
+/* The header's links wrap below its name. */
+@media (max-width: 480px) {
+  html { scroll-padding-top: 124px; }
 }
