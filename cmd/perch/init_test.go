@@ -60,6 +60,24 @@ func TestInitRefusesANameTheSpecRefuses(t *testing.T) {
 	}
 }
 
+// A name is literal text, but a menu item's text: is a template.
+func TestInitKeepsBracesInANameLiteral(t *testing.T) {
+	h := newHarness(t, "")
+	if got := h.run("init", "-name", "Widget {{draft}}"); got != 0 {
+		t.Fatalf("status = %d\n%s", got, h.stderr())
+	}
+	if got := h.run("build"); got != 0 {
+		t.Fatalf("the starter does not build: %d\n%s", got, h.stderr())
+	}
+	p, err := project.Load(h.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Spec.App.Name != "Widget {{draft}}" {
+		t.Errorf("app.name = %q", p.Spec.App.Name)
+	}
+}
+
 func TestDefaultIDIsABundleID(t *testing.T) {
 	for name, want := range map[string]string{
 		"brick-icons": "dev.brick-icons.menubar",

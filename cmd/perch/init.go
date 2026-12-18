@@ -68,7 +68,7 @@ func runInit(args []string, e *env) error {
 		return err
 	}
 
-	body := fmt.Sprintf(starter, schemaFile, *name, yamlScalar(*name), yamlScalar(*id), yamlScalar(*name))
+	body := fmt.Sprintf(starter, schemaFile, *name, yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
@@ -80,6 +80,12 @@ func runInit(args []string, e *env) error {
 	}
 	fmt.Fprintf(e.out, "  %s\n  %s\nperch run to see it\n", project.SpecFile, schemaFile)
 	return nil
+}
+
+// literalText writes s as a text: template that renders it unchanged: a {{ in it
+// would otherwise open an expression.
+func literalText(s string) string {
+	return strings.ReplaceAll(s, "{{", `{{"{{"}}`)
 }
 
 // yamlScalar quotes a value only when it would not read back as the same string.
