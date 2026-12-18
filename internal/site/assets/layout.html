@@ -48,9 +48,8 @@ for (const preview of document.querySelectorAll(".preview")) {
   preview.addEventListener("click", (event) => {
     const button = event.target.closest(".state");
     if (!button) return;
-    for (const el of preview.querySelectorAll(".state, .frame")) el.classList.remove("is-on");
-    button.classList.add("is-on");
-    preview.querySelector(`.frame[data-frame="${button.dataset.frame}"]`).classList.add("is-on");
+    for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+    for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
   });
 }
 </script>

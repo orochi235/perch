@@ -21,8 +21,8 @@ func HTML(root string, yaml string, frames []preview.Frame) string {
 	if len(frames) > 1 {
 		b.WriteString(`<div class="states">`)
 		for i, f := range frames {
-			b.WriteString(fmt.Sprintf(`<button type="button" class="state%s" data-frame="%d">%s</button>`,
-				on(i == 0), i, html.EscapeString(f.State)))
+			b.WriteString(fmt.Sprintf(`<button type="button" class="state" aria-pressed="%t" data-frame="%d">%s</button>`,
+				i == 0, i, html.EscapeString(f.State)))
 		}
 		b.WriteString(`</div>`)
 	}

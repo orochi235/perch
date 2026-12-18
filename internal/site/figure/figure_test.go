@@ -56,3 +56,12 @@ func TestADisabledSubmenuDoesNotOpen(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestStateButtonsSayWhichIsShown(t *testing.T) {
+	got := HTML("", "", []preview.Frame{{State: "up"}, {State: "down"}})
+	for _, want := range []string{`aria-pressed="true" data-frame="0">up<`, `aria-pressed="false" data-frame="1">down<`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in:\n%s", want, got)
+		}
+	}
+}

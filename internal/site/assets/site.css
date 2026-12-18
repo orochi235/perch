@@ -238,7 +238,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .state:hover { color: var(--ink); }
-.state.is-on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.state[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 
 .frame { display: none; }
 .frame.is-on { display: block; }
