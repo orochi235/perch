@@ -179,31 +179,39 @@ func nodeHTML(root string, n preview.Node) string {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
 	}
 	look := lookAttrs(n)
+	if len(n.Items) > 0 && !live(n) {
+		// The app's menu never opens this one, so its items have nowhere to show.
+		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `<span class="chev">›</span></div>`
+	}
 	if len(n.Items) > 0 {
 		var sub strings.Builder
 		for _, item := range n.Items {
 			sub.WriteString(nodeHTML(root, item))
 		}
-		return `<div class="row sub` + rowClass(n, true) + `" tabindex="0"` + look + `>` + title +
+		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
 			`<span class="chev">›</span><div class="menu submenu">` + sub.String() + `</div></div>`
 	}
 	if n.Action == nil {
-		return `<div class="row` + rowClass(n, false) + `"` + look + `>` + title + `</div>`
+		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
 	}
-	return `<div class="row` + rowClass(n, true) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
+	return `<div class="row` + rowClass(n) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
 }
 
-// rowClass is how a row reads: a section header, live, or grayed out, which
-// enabled: decides where it is set and whether the item acts where it is not.
-func rowClass(n preview.Node, acts bool) string {
-	if n.Header {
-		return " header"
-	}
+// live is whether a row can be used, which enabled: decides where it is set and
+// whether the item acts or opens a submenu where it is not.
+func live(n preview.Node) bool {
 	if n.Enabled != nil {
-		acts = *n.Enabled
+		return *n.Enabled
 	}
+	return n.Action != nil || len(n.Items) > 0
+}
+
+// rowClass is how a row reads: a section header, live, or grayed out.
+func rowClass(n preview.Node) string {
 	switch {
-	case !acts:
+	case n.Header:
+		return " header"
+	case !live(n):
 		return " label"
 	case len(n.Items) > 0:
 		return ""

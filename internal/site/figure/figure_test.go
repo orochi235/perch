@@ -48,3 +48,11 @@ func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestADisabledSubmenuDoesNotOpen(t *testing.T) {
+	off := false
+	got := nodeHTML("", preview.Node{Title: "Jobs", Enabled: &off, Items: []preview.Node{{Title: "Logs"}}})
+	if !strings.Contains(got, `class="row label"`) || strings.Contains(got, "tabindex") || strings.Contains(got, "Logs") {
+		t.Errorf("got %s", got)
+	}
+}
