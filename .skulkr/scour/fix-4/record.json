@@ -1,0 +1,190 @@
+{
+ "run": 4,
+ "areas": [
+  {
+   "area": "site.assets",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e7b66792201c08c3a03d56aec086a12d4780b768",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/tint.go",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] Sticky header covers headings reached through links (scour): fixed 9e878a1. At 1024px the linked heading landed at y=0 behind a 55px header; it now lands at 72. On phones it lands at 124, below an 89px header, or 115px if the links wrap.",
+       "sha": "9e878a1"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] Header navigation overflows narrow phones (scour): fixed 42d0161. With this Mac's fonts the links need 279px and fit at 320px; the overflow reproduced at 280px. They now wrap wherever they don't fit.",
+       "sha": "42d0161"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] YAML comments too faint (scour): fixed 3d3843a. The same rule covered YAML punctuation and all the site's faint text (3.9:1 in light mode), so I changed that shared color too. Both are now at least 4.5:1 on every page background, light and dark (computed).",
+       "sha": "3d3843a"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] Wide tables push the page beyond phones (scour): fixed af3b1be. The watch page was 552px wide at a 320px viewport and is now 320. A long inline path on the builtins page broke the same rule (345px) and now wraps. At 320px no page scrolls sideways.",
+       "sha": "af3b1be"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] Submenus extend past the right edge (scour): fixed 9d55067. They now open to the left at every desktop width. On the Jobs recipe at 1024px the submenu spans 580 to 730, clear of the row's text.",
+       "sha": "9d55067"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] Submenu styles override disabled rows and headers (scour): fixed c815d04. The override is gone. The focused nested submenu part did not hold: the focus rule already outranked it.",
+       "sha": "c815d04"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] State buttons hide their selection from assistive technology (scour): fixed 38b9815. `aria-pressed` is now the buttons' only selected state; the styling and the script both use it.",
+       "sha": "38b9815"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] Opaque chip and menu previews omit the contrasting foreground (scour): fixed 4e8e53d. It uses the app's 60% threshold and its white-or-black choice, for the chip and the menu. With `wrap: icon` the badge keeps the bar's color, as the app draws it.",
+       "sha": "4e8e53d"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] Status tint dots disappear on artwork (scour): fixed be6f614. The dot now hangs on an element around the icon. I saw the dot render, but my fixture's artwork file name was wrong, so I haven't seen it over a loaded image.",
+       "sha": "be6f614"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] A shortcut can spill out of its row (scour): fixed 5274e51. Checked in the browser, with no permanent test, for a subtitle, a plain row and a title that wraps.",
+       "sha": "5274e51"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] Disabled submenu previews still open and highlight (scour): fixed 70ae463. They draw as a gray row with the arrow, and don't take focus or open.",
+       "sha": "70ae463"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] Mobile keyboard focus reaches the sidebar before the article (scour): fixed d009a14. A short script moves the sidebar after the article at 940px and below, and back above that. Checked on fresh loads and on resizing both ways. Without JavaScript the old order remains.",
+       "sha": "d009a14"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour4-site.assets-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5820077999999997,
+     "minutes": 19.290933333333335
+    }
+   ]
+  }
+ ],
+ "commit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+ "on": "main",
+ "started": "2026-12-18T21:20:42.974Z"
+}
