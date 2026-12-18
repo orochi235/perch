@@ -65,25 +65,21 @@ func (v value) fields() ([]entry, error) {
 	return out, nil
 }
 
+// bool and number take what YAML itself reads as one, however it is spelled.
 func (v value) bool() (bool, error) {
-	if v.n.Kind != yaml.ScalarNode {
+	var b bool
+	if v.n.ShortTag() != "!!bool" || v.n.Decode(&b) != nil {
 		return false, fmt.Errorf("want true or false")
 	}
-	switch v.n.Value {
-	case "true":
-		return true, nil
-	case "false":
-		return false, nil
-	}
-	return false, fmt.Errorf("want true or false")
+	return b, nil
 }
 
 func (v value) number() (int, error) {
 	if v.n.Kind != yaml.ScalarNode {
 		return 0, fmt.Errorf("want a number")
 	}
-	n, err := numberFrom(v.n.Value)
-	if err != nil {
+	var n int
+	if v.n.ShortTag() != "!!int" || v.n.Decode(&n) != nil {
 		return 0, fmt.Errorf("want a number, got %q", v.n.Value)
 	}
 	return n, nil

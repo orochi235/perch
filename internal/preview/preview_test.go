@@ -241,6 +241,16 @@ func TestParseStateReadsAUsesWatches(t *testing.T) {
 	}
 }
 
+func TestParseStateReadsEveryYAMLBooleanSpelling(t *testing.T) {
+	st := state(t, parse(t, watchAndUseDoc), "x", "health: False\ndaemon: {agent: {running: TRUE}}\n")
+	if got := st.Watches["health"].Exists; got == nil || *got {
+		t.Errorf("health = %v, want false", got)
+	}
+	if got := st.Watches["daemon.agent"].Running; got == nil || !*got {
+		t.Errorf("running = %v, want true", got)
+	}
+}
+
 func TestParseStateRefusesWhatAUseDoesNotHave(t *testing.T) {
 	s := parse(t, useDoc)
 	for src, want := range map[string]string{

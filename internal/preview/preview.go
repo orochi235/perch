@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend"
@@ -421,5 +420,3 @@ func sourceHash(files []backend.File) string {
 	}
 	return hex.EncodeToString(h.Sum(nil))[:32]
 }
-
-func numberFrom(text string) (int, error) { return strconv.Atoi(text) }
