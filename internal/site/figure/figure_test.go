@@ -63,7 +63,7 @@ func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 }
 
 func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
-	got := nodeHTML("", preview.Node{Field: "Search", Action: &preview.Action{Open: "x"}})
+	got := nodeHTML(Art{}, preview.Node{Field: "Search", Action: &preview.Action{Open: "x"}})
 	if !strings.Contains(got, `class="row field" title="opens x"`) || !strings.Contains(got, ">Search<") {
 		t.Errorf("got %s", got)
 	}
@@ -71,14 +71,14 @@ func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 
 func TestADisabledSubmenuDoesNotOpen(t *testing.T) {
 	off := false
-	got := nodeHTML("", preview.Node{Title: "Jobs", Enabled: &off, Items: []preview.Node{{Title: "Logs"}}})
+	got := nodeHTML(Art{}, preview.Node{Title: "Jobs", Enabled: &off, Items: []preview.Node{{Title: "Logs"}}})
 	if !strings.Contains(got, `class="row label"`) || strings.Contains(got, "tabindex") || strings.Contains(got, "Logs") {
 		t.Errorf("got %s", got)
 	}
 }
 
 func TestStateButtonsSayWhichIsShown(t *testing.T) {
-	got := HTML("", "", []preview.Frame{{State: "up"}, {State: "down"}})
+	got := HTML(Art{}, "", []preview.Frame{{State: "up"}, {State: "down"}})
 	for _, want := range []string{`aria-pressed="true" data-frame="0">up<`, `aria-pressed="false" data-frame="1">down<`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in:\n%s", want, got)
@@ -87,7 +87,7 @@ func TestStateButtonsSayWhichIsShown(t *testing.T) {
 }
 
 func TestADotIsDrawnOnArtwork(t *testing.T) {
-	got := barHTML("", preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
+	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {
 		t.Errorf("the image has no element around it to carry the dot: %s", got)
 	}
@@ -100,7 +100,7 @@ func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
 		ink   string
 	}{{"#000000", 1, "#fff"}, {"yellow", 0.6, "#000"}, {"#000000", 0.59, ""}} {
 		face := preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Wrap: "all", Menu: true}}
-		got := HTML("", "", []preview.Frame{{Face: face}})
+		got := HTML(Art{}, "", []preview.Frame{{Face: face}})
 		want := 0
 		if c.ink != "" {
 			want = 2 // the status item and the menu
@@ -129,5 +129,14 @@ func TestAPlainBadgeHasNoPatch(t *testing.T) {
 func TestAWindowItemSaysWhatItDoes(t *testing.T) {
 	if got := actionText(preview.Action{Window: "open"}); got != "opens the window" {
 		t.Errorf("window: open says %q", got)
+	}
+}
+
+func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
+	got := iconHTML(Art{Root: "../", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
+	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
 	}
 }

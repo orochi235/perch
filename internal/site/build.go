@@ -69,10 +69,15 @@ type previewJob struct {
 	page  *Page
 	block *block
 	spec  *spec.Spec
+	dark  map[string]bool // the assets with a dark variant
 }
 
 func (s *Site) render(root string) error {
 	var jobs []previewJob
+	dark, err := darkArt(iconsDir(root))
+	if err != nil {
+		return err
+	}
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch {
@@ -87,7 +92,7 @@ func (s *Site) render(root string) error {
 					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
 						return fmt.Errorf("%s: %w", b.where(p), err)
 					}
-					jobs = append(jobs, previewJob{page: p, block: b, spec: sp})
+					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, dark: dark})
 					continue
 				}
 				b.html = codeHTML("yaml", b.yaml)
@@ -181,7 +186,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg",
 			where, strings.Join(missing, ", "))
 	}
-	j.block.html = figure.HTML(j.page.root(), j.block.yaml, frames)
+	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.yaml, frames)
 	return nil
 }
 
@@ -342,6 +347,20 @@ func (s *Site) navFor(current *Page) []navSection {
 
 // iconsDir holds the artwork previews draw.
 func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
+
+// darkArt is every asset in dir that ships a <name>~dark.png beside it, which
+// the app draws in dark mode.
+func darkArt(dir string) (map[string]bool, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*~dark.png"))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, f := range files {
+		out[strings.TrimSuffix(filepath.Base(f), "~dark.png")] = true
+	}
+	return out, nil
+}
 
 func (s *Site) writeAssets(root, out string) error {
 	css, err := assets.ReadFile("assets/site.css")

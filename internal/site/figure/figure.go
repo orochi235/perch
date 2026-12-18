@@ -10,9 +10,15 @@ import (
 	"github.com/orochi235/perch/v2/internal/preview"
 )
 
+// Art is the artwork a page's previews draw from.
+type Art struct {
+	Root string          // the page's way back to the site's root, which holds icons/
+	Dark map[string]bool // the assets that ship a <name>~dark.png
+}
+
 // HTML draws what the emitted app decided: the status item in a menu
 // bar, and the menu it opens, one tab per state the page declared.
-func HTML(root string, yaml string, frames []preview.Frame) string {
+func HTML(art Art, yaml string, frames []preview.Frame) string {
 	var b strings.Builder
 	b.WriteString(`<figure class="preview">`)
 	b.WriteString(`<div class="file">` + `<pre><code class="yaml">` + HighlightYAML(yaml) + `</code></pre></div>`)
@@ -37,8 +43,8 @@ func HTML(root string, yaml string, frames []preview.Frame) string {
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
-		b.WriteString(barHTML(root, f))
-		b.WriteString(menuHTML(root, f.Menu))
+		b.WriteString(barHTML(art, f))
+		b.WriteString(menuHTML(art, f.Menu))
 		b.WriteString(`</div>`)
 	}
 
@@ -57,7 +63,7 @@ func on(first bool) string {
 	return ""
 }
 
-func barHTML(root string, f preview.Frame) string {
+func barHTML(art Art, f preview.Frame) string {
 	var b strings.Builder
 	tint, style := tintAttrs(f.Face.Tint)
 	b.WriteString(`<div class="bar"><span class="statusitem` + dimmed(f.Face.Dim) + tint + `"` + style + `>`)
@@ -65,7 +71,7 @@ func barHTML(root string, f preview.Frame) string {
 	if wrapped {
 		b.WriteString(`<span class="chip">`)
 	}
-	icon := iconHTML(root, f.Face.Icon)
+	icon := iconHTML(art, f.Face.Icon)
 	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" {
 		// An <img> has no ::after to draw the dot with.
 		icon = `<span class="dotted">` + icon + `</span>`
@@ -88,12 +94,16 @@ func dimmed(dim bool) string {
 	return ""
 }
 
-// iconHTML draws artwork as itself, and an SF Symbol as its look-alike with
+// iconHTML draws artwork as itself, in the variant the app would pick for the
+// reader's light or dark, and an SF Symbol as its look-alike with
 // the real name on hover.
-func iconHTML(root string, icon preview.Icon) string {
+func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
-		return fmt.Sprintf(`<img class="icon art" src="%sicons/%s.png" alt="">`,
-			root, html.EscapeString(icon.Asset))
+		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
+		if art.Dark[icon.Asset] {
+			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""></picture>`, src, src)
+		}
+		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
 	}
 	svg, _ := symbolSVG(icon.Symbol)
 	style := ""
@@ -145,11 +155,11 @@ func withBadges(title string, badges []preview.Badge) string {
 	return before.String() + title + after.String()
 }
 
-func menuHTML(root string, nodes []preview.Node) string {
+func menuHTML(art Art, nodes []preview.Node) string {
 	var b strings.Builder
 	b.WriteString(`<div class="menu">`)
 	for _, n := range nodes {
-		b.WriteString(nodeHTML(root, n))
+		b.WriteString(nodeHTML(art, n))
 	}
 	if len(nodes) == 0 {
 		b.WriteString(`<div class="row label">no items</div>`)
@@ -158,7 +168,7 @@ func menuHTML(root string, nodes []preview.Node) string {
 	return b.String()
 }
 
-func nodeHTML(root string, n preview.Node) string {
+func nodeHTML(art Art, n preview.Node) string {
 	if n.Separator {
 		return `<div class="sep"></div>`
 	}
@@ -171,7 +181,7 @@ func nodeHTML(root string, n preview.Node) string {
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
 	if n.Icon != nil && (n.Icon.Symbol != "" || n.Icon.Asset != "") {
-		title = iconHTML(root, *n.Icon) + title
+		title = iconHTML(art, *n.Icon) + title
 	}
 	if n.On != nil {
 		mark := ""
@@ -196,7 +206,7 @@ func nodeHTML(root string, n preview.Node) string {
 	if len(n.Items) > 0 {
 		var sub strings.Builder
 		for _, item := range n.Items {
-			sub.WriteString(nodeHTML(root, item))
+			sub.WriteString(nodeHTML(art, item))
 		}
 		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
 			`<span class="chev">›</span><div class="menu submenu">` + sub.String() + `</div></div>`

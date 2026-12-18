@@ -368,3 +368,16 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 		t.Errorf("page is %s", got)
 	}
 }
+
+func TestDarkArtNamesTheAssetsWithADarkVariant(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := darkArt(dir)
+	if err != nil || len(got) != 1 || !got["wall"] {
+		t.Errorf("darkArt = %v, %v, want wall alone", got, err)
+	}
+}
