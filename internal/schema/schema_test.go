@@ -150,6 +150,16 @@ menu: [{text: Q, quit: true}]
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
+		`{text: a, icon: {symbol: folder, fg: plaid}}`,
+		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -251,6 +261,23 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 	if !takes(t, tmpl, walk(t, tmpl, "properties.watch.additionalProperties.properties.launchagent"), label) {
 		t.Errorf("the template schema refuses service.yaml's launchagent %q", label)
 	}
+}
+
+// agreeOnItem checks one menu item, written as YAML, in an otherwise good file.
+func agreeOnItem(t *testing.T, item string) {
+	t.Helper()
+	src := `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {worker: {launchagent: dev.a.worker}}
+window: {url: "http://localhost:4747"}
+menu: [` + item + `]
+`
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
+		t.Fatalf("%s: %v", item, err)
+	}
+	schema := decoded(t)
+	agree(t, item, func(string) bool { return takes(t, schema, schema, doc) }, src)
 }
 
 func agree(t *testing.T, value string, allowed func(string) bool, doc string) {

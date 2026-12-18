@@ -162,9 +162,9 @@ const body = `{
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
-      "description": "#rrggbb or a macOS system color; {{ }} holes are CEL, and one that resolves to nothing is left out.",
+      "description": "#rrggbb or a macOS system color; {{ }} holes are CEL. An empty color, or one that resolves to nothing, is left out.",
       "oneOf": [
-        {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        {"type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$"},
         {"$ref": "#/definitions/systemColor"},
         {"type": "string", "pattern": "\\{\\{.*\\}\\}"}
       ]
