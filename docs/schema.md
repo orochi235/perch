@@ -594,7 +594,7 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of at least one string: argv, never a shell. |
+| `run` | A list of at least one string: argv, never a shell. The first is the command, so it cannot be empty. |
 | `open` | A string: a URL, or a path with `~` expanded. |
 | `post` | A mapping of `url` (a string) and `body` (any YAML, sent as JSON). |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
