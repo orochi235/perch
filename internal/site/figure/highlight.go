@@ -6,121 +6,201 @@ import (
 )
 
 // HighlightYAML colors a menubar.yaml the way the docs read it: keys, strings,
-// the values YAML gives meaning to, and comments. It is a few dozen lines
-// because the alternative is a syntax-highlighting library, and this file's
-// grammar is the subset perch accepts.
+// the values YAML gives meaning to, and comments. It is hand-written because
+// the alternative is a syntax-highlighting library, and this file's grammar is
+// the subset perch accepts.
 func HighlightYAML(src string) string {
-	var b strings.Builder
+	h := highlighter{parent: -1}
 	for i, line := range strings.Split(src, "\n") {
 		if i > 0 {
-			b.WriteByte('\n')
+			h.out.WriteByte('\n')
 		}
-		b.WriteString(highlightLine(line))
+		h.line(line)
 	}
-	return b.String()
+	return h.out.String()
 }
 
-func highlightLine(line string) string {
-	indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
-	rest := line[len(indent):]
-	var b strings.Builder
-	b.WriteString(indent)
-
-	if strings.HasPrefix(rest, "#") {
-		b.WriteString(span("c", rest))
-		return b.String()
-	}
-	for strings.HasPrefix(rest, "- ") || rest == "-" {
-		b.WriteString(span("p", "-"))
-		if rest == "-" {
-			return b.String()
-		}
-		b.WriteString(" ")
-		rest = rest[2:]
-	}
-	if key, value, ok := splitKey(rest); ok {
-		b.WriteString(span("k", key))
-		b.WriteString(span("p", ":"))
-		b.WriteString(highlightValue(value))
-		return b.String()
-	}
-	b.WriteString(highlightValue(rest))
-	return b.String()
+// highlighter carries what a line leaves open for the next: a scalar's text
+// runs on until its own rule ends it, and nothing in it is structure.
+type highlighter struct {
+	out    strings.Builder
+	parent int  // the column of the key or dash the current value belongs to
+	flow   int  // how many { and [ are open
+	quote  byte // the quote an unfinished string opened with, or 0
+	plain  bool // whether a plain scalar may go on
+	block  bool // whether a | or > scalar is open
+	indent int  // the open block scalar's indentation, or 0 until its first line
 }
 
-// splitKey finds the `key:` a line binds, which is a plain scalar followed by a
-// colon and then a space or nothing.
-func splitKey(s string) (string, string, bool) {
-	for i, r := range s {
-		if r == ':' && (i+1 == len(s) || s[i+1] == ' ') {
-			key := s[:i]
-			if key == "" || strings.ContainsAny(key, `"'{}[]#`) {
-				return "", "", false
+func (h *highlighter) line(s string) {
+	start := len(s) - len(strings.TrimLeft(s, " "))
+	blank := strings.TrimSpace(s) == ""
+	if h.block {
+		if !blank && h.indent == 0 {
+			h.indent = max(start, h.parent+1)
+		}
+		if blank || start >= h.indent {
+			h.text(s)
+			return
+		}
+		h.block = false
+	}
+	if h.quote != 0 {
+		h.value(s, h.quoted(s, 0, 0))
+		return
+	}
+	if blank {
+		h.text(s)
+		return
+	}
+	h.text(s[:start])
+	if h.plain {
+		h.plain = false
+		end, key := plainEnd(s, start, h.flow > 0)
+		if !key && s[start] != '#' && (h.flow > 0 || start > h.parent) {
+			h.text(s[start:end])
+			h.plain = end == len(s)
+			h.value(s, end)
+			return
+		}
+	}
+	if h.flow == 0 {
+		if start == 0 && (s == "---" || s == "...") {
+			h.span("p", s)
+			h.parent = -1
+			return
+		}
+		for start < len(s) && s[start] == '-' && endsToken(s, start+1) {
+			h.span("p", "-")
+			h.parent = start
+			next := start + 1
+			for next < len(s) && isSpace(s[next]) {
+				next++
 			}
-			return key, s[i+1:], true
-		}
-		if r == '#' || r == '{' || r == '[' || r == '"' || r == '\'' {
-			return "", "", false
+			h.text(s[start+1 : next])
+			start = next
 		}
 	}
-	return "", "", false
+	h.value(s, start)
+}
+
+// value colors a line from i, where a token may start.
+func (h *highlighter) value(s string, i int) {
+	token := i // where the last scalar began, which a colon makes a key
+	for i < len(s) {
+		c := s[i]
+		switch {
+		case isSpace(c):
+			h.text(s[i : i+1])
+			i++
+		case c == '#' && (i == 0 || isSpace(s[i-1])):
+			h.span("c", s[i:])
+			return
+		case c == '"' || c == '\'':
+			token = i
+			h.quote = c
+			i = h.quoted(s, i, i+1)
+		case c == '{' || c == '[':
+			h.flow++
+			h.span("p", s[i:i+1])
+			i++
+		case h.flow > 0 && (c == '}' || c == ']' || c == ','):
+			if c != ',' {
+				h.flow--
+			}
+			h.span("p", s[i:i+1])
+			i++
+		case c == ':' && (endsKey(s, i, h.flow > 0) || h.flow > 0 && i > 0 && strings.IndexByte(`"'}]`, s[i-1]) >= 0):
+			if h.flow == 0 {
+				h.parent = token
+			}
+			h.span("p", ":")
+			i++
+		case h.flow == 0 && (c == '|' || c == '>'):
+			end := i
+			h.block, h.indent = true, 0
+			for ; end < len(s) && !isSpace(s[end]); end++ {
+				if s[end] >= '1' && s[end] <= '9' {
+					h.indent = max(h.parent, 0) + int(s[end]-'0')
+				}
+			}
+			h.text(s[i:end])
+			i = end
+		case c == '&' || c == '!' || c == '*':
+			// An anchor or tag comes before the value it marks.
+			end := i
+			for end < len(s) && !isSpace(s[end]) && !(h.flow > 0 && isFlow(s[end])) {
+				end++
+			}
+			h.text(s[i:end])
+			i = end
+		default:
+			token = i
+			end, key := plainEnd(s, i, h.flow > 0)
+			word := s[i:end]
+			switch {
+			case key:
+				h.span("k", word)
+			case literals[word] || isNumber(word):
+				h.span("n", word)
+			default:
+				h.text(word)
+			}
+			h.plain = !key && end == len(s)
+			i = end
+		}
+	}
+}
+
+// quoted colors the open string from start, looking for its close from i, and
+// returns where the line goes on.
+func (h *highlighter) quoted(s string, start, i int) int {
+	for ; i < len(s); i++ {
+		switch {
+		case h.quote == '"' && s[i] == '\\':
+			i++
+		case s[i] != h.quote:
+		case h.quote == '\'' && i+1 < len(s) && s[i+1] == '\'':
+			i++ // '' is an apostrophe
+		default:
+			h.quote = 0
+			h.span("s", s[start:i+1])
+			return i + 1
+		}
+	}
+	h.span("s", s[start:])
+	return len(s)
 }
 
 var literals = map[string]bool{"true": true, "false": true, "null": true, "separator": true}
 
-// highlightValue scans what follows a key: strings, the flow mappings the docs
-// use for short items, and an inline comment.
-func highlightValue(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		switch c := s[i]; {
-		case c == '"' || c == '\'':
-			end := closingQuote(s, i)
-			b.WriteString(span("s", s[i:end]))
-			i = end
-		case c == '#' && (i == 0 || s[i-1] == ' '):
-			b.WriteString(span("c", s[i:]))
-			return b.String()
-		case c == '{' || c == '}' || c == '[' || c == ']' || c == ',' || c == ':':
-			b.WriteString(span("p", string(c)))
-			i++
-		default:
-			word, next := readWord(s, i)
-			switch {
-			case word == "":
-				b.WriteString(html.EscapeString(string(c)))
-				i++
-				continue
-			case next < len(s) && s[next] == ':':
-				b.WriteString(span("k", word))
-			case literals[word] || isNumber(word):
-				b.WriteString(span("n", word))
-			default:
-				b.WriteString(html.EscapeString(word))
-			}
-			i = next
-		}
-	}
-	return b.String()
-}
-
-func closingQuote(s string, start int) int {
-	q := s[start]
-	for i := start + 1; i < len(s); i++ {
-		if s[i] == q {
-			return i + 1
-		}
-	}
-	return len(s)
-}
-
-func readWord(s string, start int) (string, int) {
+// plainEnd is where the unquoted scalar at start ends on its line, less the
+// space after it, and whether a colon there makes it a key.
+func plainEnd(s string, start int, flow bool) (end int, key bool) {
 	i := start
-	for i < len(s) && !strings.ContainsRune(" ,{}[]:#\"'", rune(s[i])) {
-		i++
+	for ; i < len(s); i++ {
+		if s[i] == ':' && endsKey(s, i, flow) {
+			key = true
+			break
+		}
+		if s[i] == '#' && i > start && isSpace(s[i-1]) || flow && isFlow(s[i]) {
+			break
+		}
 	}
-	return s[start:i], i
+	return start + len(strings.TrimRight(s[start:i], " \t")), key
 }
+
+// endsKey is whether the colon at i is the one after a key, not one inside a
+// URL or a host:port.
+func endsKey(s string, i int, flow bool) bool {
+	return endsToken(s, i+1) || flow && isFlow(s[i+1])
+}
+
+func endsToken(s string, i int) bool { return i == len(s) || isSpace(s[i]) }
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' }
+
+func isFlow(c byte) bool { return strings.IndexByte("{}[],", c) >= 0 }
 
 func isNumber(word string) bool {
 	if word == "" {
@@ -134,6 +214,8 @@ func isNumber(word string) bool {
 	return true
 }
 
-func span(class, text string) string {
-	return `<span class="` + class + `">` + html.EscapeString(text) + `</span>`
+func (h *highlighter) text(s string) { h.out.WriteString(html.EscapeString(s)) }
+
+func (h *highlighter) span(class, text string) {
+	h.out.WriteString(`<span class="` + class + `">` + html.EscapeString(text) + `</span>`)
 }

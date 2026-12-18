@@ -26,6 +26,26 @@ func TestHighlightEscapesWhatItDoesNotColor(t *testing.T) {
 	}
 }
 
+// Text inside a scalar is the reader's, whatever YAML it resembles.
+func TestHighlightColorsNothingInsideAScalar(t *testing.T) {
+	key := func(k string) string { return `<span class="k">` + k + `</span><span class="p">:</span>` }
+	comment := ` <span class="c"># note</span>`
+	for _, c := range []struct{ name, src, want string }{
+		{"an escaped quote", `text: "Say \"hi\" #1" # note`, key("text") + ` <span class="s">&#34;Say \&#34;hi\&#34; #1&#34;</span>` + comment},
+		{"a doubled apostrophe", `text: 'it''s #1' # note`, key("text") + ` <span class="s">&#39;it&#39;&#39;s #1&#39;</span>` + comment},
+		{"an apostrophe", `text: What's new # note`, key("text") + ` What&#39;s new` + comment},
+		{"a URL", `http: https://example.com`, key("http") + ` https://example.com`},
+		{"a URL in a flow mapping", `{open: http://localhost:8080}`, `<span class="p">{</span>` + key("open") + ` http://localhost:8080<span class="p">}</span>`},
+		{"a block scalar", "- text: |- # note\n    Status: ready\n\n    # one\n  open: x", `<span class="p">-</span> ` + key("text") + ` |-` + comment + "\n    Status: ready\n\n    # one\n  " + key("open") + ` x`},
+		{"a string over two lines", "text: \"a\n  b: c\"\nopen: x", key("text") + ` <span class="s">&#34;a</span>` + "\n" + `<span class="s">  b: c&#34;</span>` + "\n" + key("open") + ` x`},
+		{"a plain scalar over two lines", "text: a\n  'b' c\nopen: x", key("text") + " a\n  &#39;b&#39; c\n" + key("open") + ` x`},
+	} {
+		if got := HighlightYAML(c.src); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+	}
+}
+
 // A symbol with no look-alike would draw as a blank, so it fails the build.
 func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 	frames := []preview.Frame{{
