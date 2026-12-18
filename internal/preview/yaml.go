@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // A state fence is YAML, but every value in it is read the way the watch that
@@ -17,15 +19,11 @@ type entry struct {
 	value value
 }
 
-type node struct {
-	entries []entry
-}
-
 type value struct {
 	n *yaml.Node
 }
 
-func unmarshal(src []byte, into *node) error {
+func unmarshal(src []byte, into *[]entry) error {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return err
@@ -33,12 +31,15 @@ func unmarshal(src []byte, into *node) error {
 	if len(doc.Content) == 0 {
 		return nil
 	}
-	root := doc.Content[0]
+	root, err := node.ResolveAliases(doc.Content[0])
+	if err != nil {
+		return err
+	}
 	if root.Kind != yaml.MappingNode {
 		return fmt.Errorf("want a mapping of watch names to what one poll returned")
 	}
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		into.entries = append(into.entries, entry{
+		*into = append(*into, entry{
 			key:   root.Content[i].Value,
 			value: value{n: root.Content[i+1]},
 		})

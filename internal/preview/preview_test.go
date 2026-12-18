@@ -132,6 +132,14 @@ func TestParseStateWritesStructuredOutAsJSON(t *testing.T) {
 	}
 }
 
+func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
+	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
+	got := st.Watches["fleet"].Err
+	if got == nil || *got != "staging" {
+		t.Errorf("err = %v, want staging", got)
+	}
+}
+
 func TestRenderShowsWhatTheStatusItemAndMenuSay(t *testing.T) {
 	s := parse(t, jobs)
 	out := `{"nodes": [{"name": "studio", "up": true}], "jobs": [{"id": "j1", "node": "studio", "cmd": "render"}, {"id": "j2", "node": "studio", "cmd": "encode"}]}`
@@ -371,8 +379,9 @@ func TestParseStateFallsThroughForOtherDottedKeys(t *testing.T) {
 func TestParseStateRefusesAKeyStatedTwice(t *testing.T) {
 	s := parse(t, watchAndUseDoc)
 	for src, want := range map[string]string{
-		"health: true\nhealth: false\n":                               "health is stated twice",
-		"daemon: {agent: {running: true}}\ndaemon: {agent: {pid: 1}}": "daemon.agent is stated twice",
+		"health: true\nhealth: false\n":                               `"health" is written twice`,
+		"daemon: {agent: {running: true}}\ndaemon: {agent: {pid: 1}}": `"daemon" is written twice`,
+		"daemon: {agent: {running: true, running: false}}":            `daemon.agent: "running" is written twice`,
 	} {
 		_, err := ParseState("x", []byte(src), s)
 		if err == nil || !strings.Contains(err.Error(), want) {

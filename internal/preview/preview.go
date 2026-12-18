@@ -131,16 +131,11 @@ type State struct {
 // ParseState reads the YAML of one state fence against the spec it belongs to.
 func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 	st := State{Name: name, Watches: map[string]Sample{}}
-	var doc node
+	var doc []entry
 	if err := unmarshal(src, &doc); err != nil {
 		return st, fmt.Errorf("state %q: %w", name, err)
 	}
-	seen := map[string]bool{}
 	record := func(key string, w spec.Watch, v value) error {
-		if seen[w.Key()] {
-			return fmt.Errorf("state %q: %s is stated twice", name, w.Key())
-		}
-		seen[w.Key()] = true
 		sample, err := parseSample(w, v)
 		if err != nil {
 			return fmt.Errorf("state %q: %s: %w", name, key, err)
@@ -148,7 +143,7 @@ func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 		st.Watches[w.Key()] = sample
 		return nil
 	}
-	for _, entry := range doc.entries {
+	for _, entry := range doc {
 		if u, ok := useNamed(s, entry.key); ok {
 			fields, err := entry.value.fields()
 			if err != nil {
