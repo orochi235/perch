@@ -255,6 +255,7 @@ func TestParseStateRefusesWhatAUseDoesNotHave(t *testing.T) {
 	s := parse(t, useDoc)
 	for src, want := range map[string]string{
 		"daemon: {nope: {running: true}}": `use daemon: no watch named "nope"; it has agent`,
+		"daemon: {agent: {out: running}}": `does not bind "out"; it binds installed`,
 		"daemon: true":                    "use daemon: want a mapping of its watches (agent)",
 	} {
 		_, err := ParseState("x", []byte(src), s)

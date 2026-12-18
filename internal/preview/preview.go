@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend"
@@ -247,69 +248,71 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 		s.Exists = &b
 		return s, nil
 	}
+	keys := sampleKeys(w)
 	fields, err := v.fields()
 	if err != nil {
-		return s, fmt.Errorf("want a mapping of %s", strings.Join(sampleKeys(w), ", "))
+		return s, fmt.Errorf("want a mapping of %s", strings.Join(keys, ", "))
 	}
 	for _, f := range fields {
-		switch {
-		case f.key == "out":
+		if !slices.Contains(keys, f.key) {
+			return s, fmt.Errorf("a %s watch does not bind %q; it binds %s",
+				w.Kind, f.key, strings.Join(keys, ", "))
+		}
+		switch f.key {
+		case "out":
 			out, err := f.value.text()
 			if err != nil {
 				return s, fmt.Errorf("out: %w", err)
 			}
 			s.Out = &out
-		case f.key == "err" && w.Kind == spec.WatchRun:
+		case "err":
 			text, err := f.value.text()
 			if err != nil {
 				return s, fmt.Errorf("err: %w", err)
 			}
 			s.Err = &text
-		case f.key == "code" && w.Kind == spec.WatchRun:
+		case "code":
 			n, err := f.value.number()
 			if err != nil {
 				return s, fmt.Errorf("code: %w", err)
 			}
 			s.Code = &n
-		case f.key == "status" && w.Kind == spec.WatchHTTP:
+		case "status":
 			n, err := f.value.number()
 			if err != nil {
 				return s, fmt.Errorf("status: %w", err)
 			}
 			s.Status = &n
-		case f.key == "installed" && w.Kind == spec.WatchLaunchAgent:
+		case "installed":
 			b, err := f.value.bool()
 			if err != nil {
 				return s, fmt.Errorf("installed: %w", err)
 			}
 			s.Installed = &b
-		case f.key == "loaded" && w.Kind == spec.WatchLaunchAgent:
+		case "loaded":
 			b, err := f.value.bool()
 			if err != nil {
 				return s, fmt.Errorf("loaded: %w", err)
 			}
 			s.Loaded = &b
-		case f.key == "running" && w.Kind == spec.WatchLaunchAgent:
+		case "running":
 			b, err := f.value.bool()
 			if err != nil {
 				return s, fmt.Errorf("running: %w", err)
 			}
 			s.Running = &b
-		case f.key == "enabled" && w.Kind == spec.WatchLaunchAgent:
+		case "enabled":
 			b, err := f.value.bool()
 			if err != nil {
 				return s, fmt.Errorf("enabled: %w", err)
 			}
 			s.Enabled = &b
-		case f.key == "pid" && w.Kind == spec.WatchLaunchAgent:
+		case "pid":
 			n, err := f.value.number()
 			if err != nil {
 				return s, fmt.Errorf("pid: %w", err)
 			}
 			s.Pid = &n
-		default:
-			return s, fmt.Errorf("a %s watch does not bind %q; it binds %s",
-				w.Kind, f.key, strings.Join(sampleKeys(w), ", "))
 		}
 	}
 	return s, nil
