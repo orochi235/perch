@@ -124,10 +124,10 @@ func colorStyle(fg, bg string) string {
 func withBadges(title string, badges []preview.Badge) string {
 	var before, after strings.Builder
 	for _, b := range badges {
-		class := "pill"
+		class, bg := "pill", b.BG
 		switch {
 		case b.Plain:
-			class = "run"
+			class, bg = "run", "" // the app draws a plain run on no patch
 		case cssColor(b.BG) == "":
 			class += " outline"
 		}
@@ -135,7 +135,7 @@ func withBadges(title string, badges []preview.Badge) string {
 		if svg, ok := symbolSVG(b.Symbol); ok {
 			glyph = `<span class="glyph" title="SF Symbol: ` + html.EscapeString(b.Symbol) + `">` + svg + `</span>`
 		}
-		pill := `<span class="` + class + `"` + colorStyle(b.FG, b.BG) + `>` + glyph + html.EscapeString(b.Text) + `</span>`
+		pill := `<span class="` + class + `"` + colorStyle(b.FG, bg) + `>` + glyph + html.EscapeString(b.Text) + `</span>`
 		if b.At == "start" {
 			before.WriteString(pill)
 		} else {

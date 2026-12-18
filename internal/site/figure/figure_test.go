@@ -118,3 +118,10 @@ func TestABadgeColorThatNamesNothingIsLeftOut(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+func TestAPlainBadgeHasNoPatch(t *testing.T) {
+	want := `<span class="run">3</span>`
+	if got := withBadges("", []preview.Badge{{Text: "3", BG: "red", Plain: true}}); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
