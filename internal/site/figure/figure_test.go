@@ -110,3 +110,11 @@ func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
 		}
 	}
 }
+
+// An expression can give any text, and the app draws an outline for what is no color.
+func TestABadgeColorThatNamesNothingIsLeftOut(t *testing.T) {
+	want := `<span class="pill outline">3</span>`
+	if got := withBadges("", []preview.Badge{{Text: "3", BG: "#zzzzzz"}}); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
