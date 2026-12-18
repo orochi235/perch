@@ -1,15 +1,15 @@
-package site
+package figure
 
 import (
 	"html"
 	"strings"
 )
 
-// highlightYAML colors a menubar.yaml the way the docs read it: keys, strings,
+// HighlightYAML colors a menubar.yaml the way the docs read it: keys, strings,
 // the values YAML gives meaning to, and comments. It is a few dozen lines
 // because the alternative is a syntax-highlighting library, and this file's
 // grammar is the subset perch accepts.
-func highlightYAML(src string) string {
+func HighlightYAML(src string) string {
 	var b strings.Builder
 	for i, line := range strings.Split(src, "\n") {
 		if i > 0 {

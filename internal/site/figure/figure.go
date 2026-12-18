@@ -1,4 +1,6 @@
-package site
+// Package figure draws a menubar.yaml example for the docs site: the file, and
+// the status item and menu the emitted app builds from it in each state.
+package figure
 
 import (
 	"fmt"
@@ -8,12 +10,12 @@ import (
 	"github.com/orochi235/perch/v2/internal/preview"
 )
 
-// previewHTML draws what the emitted app decided: the status item in a menu
+// HTML draws what the emitted app decided: the status item in a menu
 // bar, and the menu it opens, one tab per state the page declared.
-func previewHTML(root string, yaml string, frames []preview.Frame) string {
+func HTML(root string, yaml string, frames []preview.Frame) string {
 	var b strings.Builder
 	b.WriteString(`<figure class="preview">`)
-	b.WriteString(`<div class="file">` + `<pre><code class="yaml">` + highlightYAML(yaml) + `</code></pre></div>`)
+	b.WriteString(`<div class="file">` + `<pre><code class="yaml">` + HighlightYAML(yaml) + `</code></pre></div>`)
 	b.WriteString(`<div class="built">`)
 
 	if len(frames) > 1 {

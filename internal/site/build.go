@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -123,11 +124,11 @@ func (j previewJob) run(r preview.Renderer) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
-	if missing := missingSymbols(frames); len(missing) > 0 {
-		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/symbols/<name>.svg",
+	if missing := figure.MissingSymbols(frames); len(missing) > 0 {
+		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg",
 			where, strings.Join(missing, ", "))
 	}
-	j.block.html = previewHTML(j.page.root(), j.block.yaml, frames)
+	j.block.html = figure.HTML(j.page.root(), j.block.yaml, frames)
 	return nil
 }
 

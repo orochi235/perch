@@ -13,6 +13,8 @@ import (
 	gohtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+
+	"github.com/orochi235/perch/v2/internal/site/figure"
 )
 
 const repo = "https://github.com/orochi235/perch"
@@ -101,7 +103,7 @@ func (s *Site) pageFor(source string) *Page {
 
 func codeHTML(lang, code string) string {
 	if lang == "yaml" {
-		return `<pre><code class="yaml">` + highlightYAML(code) + `</code></pre>`
+		return `<pre><code class="yaml">` + figure.HighlightYAML(code) + `</code></pre>`
 	}
 	class := ""
 	if lang != "" {

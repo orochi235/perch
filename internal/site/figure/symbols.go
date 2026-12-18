@@ -1,4 +1,4 @@
-package site
+package figure
 
 import (
 	"embed"
@@ -26,10 +26,10 @@ func symbolSVG(name string) (string, bool) {
 	return strings.TrimSpace(svgComment.ReplaceAllString(string(b), "")), true
 }
 
-// missingSymbols is every symbol the frames draw that has no look-alike. It
+// MissingSymbols is every symbol the frames draw that has no look-alike. It
 // fails the build rather than drawing a blank, which is what an unknown name
 // would draw in the app too.
-func missingSymbols(frames []preview.Frame) []string {
+func MissingSymbols(frames []preview.Frame) []string {
 	var out []string
 	noteName := func(name string) {
 		if name == "" {

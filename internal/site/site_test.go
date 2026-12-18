@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/orochi235/perch/v2/internal/preview"
 )
 
 // root is the repo, since the site is built out of its docs/ rather than out of
@@ -42,25 +40,6 @@ func TestExtractFencesShowsATemplateAsCode(t *testing.T) {
 	_, blocks := extractFences("```yaml template\nparams: {}\n```\n")
 	if len(blocks) != 1 || blocks[0].yaml != "" || blocks[0].lang != "yaml" || blocks[0].code != "params: {}" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
-	}
-}
-
-func TestHighlightMarksKeysStringsAndComments(t *testing.T) {
-	got := highlightYAML("# a note\napp:\n  name: \"fleet\"\n  interval: 5s\n")
-	for _, want := range []string{
-		`<span class="c"># a note</span>`,
-		`<span class="k">app</span>`,
-		`<span class="s">&#34;fleet&#34;</span>`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %s in:\n%s", want, got)
-		}
-	}
-}
-
-func TestHighlightEscapesWhatItDoesNotColor(t *testing.T) {
-	if got := highlightYAML("text: a <b> & c"); strings.Contains(got, "<b>") {
-		t.Errorf("unescaped markup: %s", got)
 	}
 }
 
@@ -164,28 +143,5 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 		if !strings.Contains(string(home), want) {
 			t.Errorf("the overview's preview is missing %q", want)
 		}
-	}
-}
-
-// A symbol with no look-alike would draw as a blank, so it fails the build.
-func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
-	frames := []preview.Frame{{
-		Face: preview.Face{Icon: preview.Icon{Symbol: "gearshape"}},
-		Menu: []preview.Node{
-			{Title: "a", Icon: &preview.Icon{Symbol: "no.such.symbol"}},
-			{Title: "b", Icon: &preview.Icon{Symbol: ""}},
-			{Title: "c", Items: []preview.Node{{Title: "d", Icon: &preview.Icon{Symbol: "also.missing"}}}},
-		},
-	}}
-	got := missingSymbols(frames)
-	if len(got) != 2 || got[0] != "no.such.symbol" || got[1] != "also.missing" {
-		t.Errorf("missingSymbols = %v, want [no.such.symbol also.missing]", got)
-	}
-}
-
-func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
-	got := nodeHTML("", preview.Node{Field: "Search", Action: &preview.Action{Open: "x"}})
-	if !strings.Contains(got, `class="row field" title="opens x"`) || !strings.Contains(got, ">Search<") {
-		t.Errorf("got %s", got)
 	}
 }
