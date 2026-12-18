@@ -308,6 +308,31 @@ menu: [{text: Quit, quit: true}]
 	}
 }
 
+// app.name names the bundle and two specs can share one, so neither installing
+// nor uninstalling the second may touch the app the first agent runs.
+func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("first install: %d\n%s", got, h.stderr())
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "dev.onto.menubar", "dev.other.menubar", 1))
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "belongs to dev.onto.menubar") {
+		t.Errorf("second install: status = %d, stderr = %q, want it to name the app already there", got, h.stderr())
+	}
+	if len(h.loaded) != 1 {
+		t.Errorf("bootstrapped %v, want only the first app", h.loaded)
+	}
+	if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "belongs to dev.onto.menubar") {
+		t.Errorf("uninstall: status = %d, stdout = %q, want it to say why the app stays", got, h.stdout())
+	}
+	if err := install.CheckOwner(filepath.Join(h.home, "Applications", "onto.app"), "dev.onto.menubar"); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")); err != nil {
+		t.Errorf("the first app is gone: %v", err)
+	}
+}
+
 // A failed compile must not leave a plist pointing at a bundle that is not
 // there, and must not load anything.
 func TestInstallStopsAtAFailedCompile(t *testing.T) {

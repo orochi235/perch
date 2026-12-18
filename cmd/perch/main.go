@@ -297,7 +297,12 @@ func runUninstall(args []string, e *env) error {
 	if err := e.launchctl().Bootout(p.Spec.App.ID); err != nil {
 		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
 	}
-	for _, path := range []string{plistPath, bundle} {
+	installed := []string{plistPath, bundle}
+	if err := install.CheckOwner(bundle, p.Spec.App.ID); err != nil {
+		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
+		installed = []string{plistPath}
+	}
+	for _, path := range installed {
 		if err := os.RemoveAll(path); err != nil {
 			return err
 		}
