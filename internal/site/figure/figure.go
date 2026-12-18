@@ -32,6 +32,9 @@ func HTML(root string, yaml string, frames []preview.Frame) string {
 		if f.Face.Tint != nil && f.Face.Tint.Menu {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
+			if f.Face.Tint.Alpha >= coversBar {
+				menuTint += " menu-opaque"
+			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
 		b.WriteString(barHTML(root, f))

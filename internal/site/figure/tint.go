@@ -17,8 +17,13 @@ var systemCSS = map[string]string{
 	"gray": "#8e8e93",
 }
 
-// tintAttrs are the classes and the color a tinted status item carries. The
-// color is data, so it rides in a custom property rather than a class per hue.
+// coversBar is the opacity at which a tint hides what is behind it, so what is
+// drawn on it takes its own ink: Tint.coversBar in the app.
+const coversBar = 0.6
+
+// tintAttrs are the classes and the colors a tinted status item carries. The
+// colors are data, so they ride in custom properties rather than a class per
+// hue: --tint, and --tint-ink where the tint is opaque enough to need one.
 func tintAttrs(t *preview.Tint) (classes, style string) {
 	if t == nil {
 		return "", ""
@@ -33,7 +38,11 @@ func tintAttrs(t *preview.Tint) (classes, style string) {
 	if t.Style == "dot" {
 		classes += " dot-" + t.Size + " at-" + t.Corner
 	}
-	return classes, ` style="--tint: ` + html.EscapeString(rgba) + `"`
+	decls := "--tint: " + rgba
+	if t.Alpha >= coversBar {
+		decls += "; --tint-ink: " + inkOn(hex)
+	}
+	return classes, ` style="` + html.EscapeString(decls) + `"`
 }
 
 // cssColor is a menu icon's or badge's fg or bg as CSS, or "" where it names nothing.
@@ -52,12 +61,17 @@ func cssColor(c string) string {
 func inkColors(fg, bg string) (ink, patch string) {
 	ink, patch = cssColor(fg), cssColor(bg)
 	if ink == "" && patch != "" {
-		v, _ := strconv.ParseUint(patch[1:], 16, 32)
-		r, g, b := float64(v>>16)/255, float64(v>>8&0xff)/255, float64(v&0xff)/255
-		ink = "#000"
-		if 0.299*r+0.587*g+0.114*b < 0.6 {
-			ink = "#fff"
-		}
+		ink = inkOn(patch)
 	}
 	return ink, patch
+}
+
+// inkOn is white or black, whichever reads on a #rrggbb color.
+func inkOn(hex string) string {
+	v, _ := strconv.ParseUint(hex[1:], 16, 32)
+	r, g, b := float64(v>>16)/255, float64(v>>8&0xff)/255, float64(v&0xff)/255
+	if 0.299*r+0.587*g+0.114*b < 0.6 {
+		return "#fff"
+	}
+	return "#000"
 }

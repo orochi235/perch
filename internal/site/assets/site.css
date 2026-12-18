@@ -296,6 +296,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .tint-chip .icon { box-sizing: content-box; padding: 1px 3px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip .icon { padding: 0; background: none; }
+.tint-chip .icon, .tint-chip .chip { color: var(--tint-ink, inherit); }
 .tint-dot .dotted::after {
   content: "";
   position: absolute;
@@ -323,6 +324,11 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .menu-tinted .menu { background: linear-gradient(var(--tint), var(--tint)), var(--menu-bg); }
+.menu-opaque .menu {
+  --ink: var(--tint-ink);
+  --ink-faint: color-mix(in srgb, var(--tint-ink) 70%, transparent);
+  --menu-line: color-mix(in srgb, var(--tint-ink) 25%, transparent);
+}
 
 .row { display: flow-root; position: relative; padding: 4px 12px; color: var(--ink); }
 .row.label { color: var(--ink-faint); }

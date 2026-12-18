@@ -72,3 +72,21 @@ func TestADotIsDrawnOnArtwork(t *testing.T) {
 		t.Errorf("the image has no element around it to carry the dot: %s", got)
 	}
 }
+
+func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
+	for _, c := range []struct {
+		color string
+		alpha float64
+		ink   string
+	}{{"#000000", 1, "#fff"}, {"yellow", 0.6, "#000"}, {"#000000", 0.59, ""}} {
+		face := preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Wrap: "all", Menu: true}}
+		got := HTML("", "", []preview.Frame{{Face: face}})
+		want := 0
+		if c.ink != "" {
+			want = 2 // the status item and the menu
+		}
+		if n := strings.Count(got, "--tint-ink: "+c.ink); n != want || strings.Contains(got, "menu-opaque") != (want > 0) {
+			t.Errorf("%s at %v: want ink %q on the status item and menu:\n%s", c.color, c.alpha, c.ink, got)
+		}
+	}
+}
