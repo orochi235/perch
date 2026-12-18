@@ -122,12 +122,12 @@ func TestParseStateRefusesAMappingForAnExistsWatch(t *testing.T) {
 // out: is what the command printed, and a JSON-printing command is far easier
 // to state as the document itself than as a quoted string.
 func TestParseStateWritesStructuredOutAsJSON(t *testing.T) {
-	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out:\n    jobs: [{id: j1}]\n")
+	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out:\n    jobs: [{id: a&b}]\n")
 	got := st.Watches["fleet"].Out
 	if got == nil {
 		t.Fatal("no out recorded")
 	}
-	if *got != `{"jobs":[{"id":"j1"}]}` {
+	if *got != `{"jobs":[{"id":"a&b"}]}` {
 		t.Errorf("out = %s", *got)
 	}
 }

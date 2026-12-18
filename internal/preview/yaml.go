@@ -2,7 +2,6 @@ package preview
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 
@@ -91,13 +90,5 @@ func (v value) text() (string, error) {
 	if v.n.Kind == yaml.ScalarNode {
 		return v.n.Value, nil
 	}
-	var any any
-	if err := v.n.Decode(&any); err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(any)
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	return node.JSON(v.n)
 }
