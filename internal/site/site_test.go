@@ -170,6 +170,21 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 	}
 }
 
+func TestRenderFindsTheRepoTemplates(t *testing.T) {
+	checkout := t.TempDir()
+	dir := filepath.Join(checkout, "menubar", "templates")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "hello.yaml"), []byte("menu:\n  default:\n    - text: Hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	md := "```yaml\n" + exampleApp + "use:\n  hi: {hello: {}}\nmenu: [outlet]\n```\n"
+	if err := pageOf(md).render(checkout); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")

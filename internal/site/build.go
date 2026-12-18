@@ -17,6 +17,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -74,7 +75,7 @@ func (s *Site) render(root string) error {
 		for _, b := range p.blocks {
 			switch {
 			case b.yaml != "":
-				sp, err := buildable(b.yaml)
+				sp, err := buildable(root, b.yaml)
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
@@ -107,8 +108,10 @@ func (s *Site) render(root string) error {
 
 // buildable is the spec a yaml fence holds, once perch has accepted it: every
 // such fence is a whole menubar.yaml a reader may copy, with states or without.
-func buildable(src string) (*spec.Spec, error) {
-	s, err := spec.Parse([]byte(src))
+// It finds templates where a menubar.yaml at root would.
+func buildable(root, src string) (*spec.Spec, error) {
+	p := project.Project{Root: root}
+	s, err := spec.ParseWith([]byte(src), spec.TemplatesIn(p.TemplatesDir()))
 	if err != nil {
 		return nil, err
 	}
