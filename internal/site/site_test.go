@@ -50,6 +50,28 @@ func TestExtractFencesTakesOnlyAStateFenceAsAState(t *testing.T) {
 	}
 }
 
+// A guide showing how to write a fence wraps it in a longer one, or in the
+// other mark.
+func TestExtractFencesKeepsAShorterFenceInsideALongerOne(t *testing.T) {
+	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
+	for _, mark := range []string{"````", "~~~"} {
+		out, blocks := extractFences(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
+		if len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].code != inner {
+			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
+		}
+		if !strings.HasSuffix(out, "\n\nafter\n") {
+			t.Errorf("%s: the prose below is gone:\n%s", mark, out)
+		}
+	}
+}
+
+func TestExtractFencesKeepsAFenceInItsListItem(t *testing.T) {
+	out, blocks := extractFences("- item\n\n  ```sh\n  if x; then\n    y\n  ```\n")
+	if len(blocks) != 1 || blocks[0].code != "if x; then\n  y" || !strings.Contains(out, "\n  "+blocks[0].placeholder()) {
+		t.Errorf("markdown is:\n%s\nblocks are %+v", out, blocks)
+	}
+}
+
 func TestTitleSetsABackquotedSpanAsCode(t *testing.T) {
 	if got := string(titleHTML("`menu` & <more>")); got != "<code>menu</code> &amp; &lt;more&gt;" {
 		t.Errorf("titleHTML is %q", got)

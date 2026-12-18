@@ -109,8 +109,9 @@ func schemaSection(src, slug string) (string, bool) {
 // now the page's title and nothing may skip a level under it.
 func promote(lines []string) string {
 	out := make([]string, len(lines))
+	fenced := inFence(lines)
 	for i, line := range lines {
-		if strings.HasPrefix(line, "##") && !inFence(lines, i) {
+		if strings.HasPrefix(line, "##") && !fenced[i] {
 			out[i] = strings.TrimPrefix(line, "#")
 			continue
 		}
@@ -119,14 +120,21 @@ func promote(lines []string) string {
 	return strings.Join(out, "\n")
 }
 
-func inFence(lines []string, upto int) bool {
-	open := false
-	for i := 0; i < upto; i++ {
-		if strings.HasPrefix(lines[i], "```") {
-			open = !open
+// inFence marks the lines that are a fenced block, its fences included.
+func inFence(lines []string) []bool {
+	out := make([]bool, len(lines))
+	for i := 0; i < len(lines); i++ {
+		f, ok := fenceAt(lines[i])
+		if !ok {
+			continue
 		}
+		end := f.end(lines, i)
+		for ; i < len(lines) && i <= end; i++ {
+			out[i] = true
+		}
+		i--
 	}
-	return open
+	return out
 }
 
 // checkSchemaIsPublished fails the build when schema.md grows a section the nav
@@ -142,8 +150,9 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 		}
 	}
 	lines := strings.Split(src, "\n")
+	fenced := inFence(lines)
 	for i, line := range lines {
-		if !strings.HasPrefix(line, "## ") || inFence(lines, i) {
+		if !strings.HasPrefix(line, "## ") || fenced[i] {
 			continue
 		}
 		if slug := anchor(strings.TrimPrefix(line, "## ")); !published[slug] {
@@ -158,8 +167,9 @@ var headingLine = regexp.MustCompile(`(?m)^#{1,4} +(.+)$`)
 func headings(md string) []string {
 	var out []string
 	lines := strings.Split(md, "\n")
+	fenced := inFence(lines)
 	for i, line := range lines {
-		if inFence(lines, i) {
+		if fenced[i] {
 			continue
 		}
 		if m := headingLine.FindStringSubmatch(line); m != nil {
