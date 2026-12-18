@@ -704,6 +704,8 @@ What the typing settles:
 - An `int` compared against a `double` is refused rather than quietly widened.
 - `< <= > >=` order numbers and strings, never bools. Two untyped values order
   only when both are numbers or both are strings; any other pair compares false.
+- An untyped number is compared with an `int` by value, never rounded: 2.6 is
+  less than 3.
 - Both arms of a `? :` must have the same type. Two objects match only when they
   are the same declaration: `w.data.a` and `w.data.b` differ even with the same
   fields.

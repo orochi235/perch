@@ -16,6 +16,13 @@ func (e *Env) lowerComparison(op string, l, r celast.Expr, src string) (value, e
 	if err != nil {
 		return value{}, err
 	}
+	// order compares by value. asInt would round 2.6 up to meet a threshold of 3.
+	switch {
+	case lv.typ.Kind == spec.TypeAny && rv.typ.Kind == spec.TypeInt:
+		return value{swift: "(" + lv.swift + ".order(" + rv.swift + ") " + op + " 0)", typ: typ(spec.TypeBool)}, nil
+	case lv.typ.Kind == spec.TypeInt && rv.typ.Kind == spec.TypeAny:
+		return value{swift: "(0 " + op + " " + rv.swift + ".order(" + lv.swift + "))", typ: typ(spec.TypeBool)}, nil
+	}
 	ls, rs, err := coercePair(lv, rv, src)
 	if err != nil {
 		return value{}, err
@@ -73,8 +80,8 @@ func bare(t *spec.Type) string {
 }
 
 // coercePair brings two operands to one Swift type. A dynamic operand meeting a
-// concrete one takes the concrete one's type; two dynamic operands compare as
-// JSONValue.
+// concrete one takes the concrete one's type, except an int, which
+// lowerComparison has already handled; two dynamic operands compare as JSONValue.
 func coercePair(l, r value, src string) (string, string, error) {
 	switch {
 	case l.typ.Kind == r.typ.Kind && l.typ.Kind != spec.TypeObject && l.typ.Kind != spec.TypeList:
@@ -95,8 +102,6 @@ func coerceTo(v value, k spec.TypeKind, src string) (string, error) {
 	switch k {
 	case spec.TypeBool:
 		return v.swift + ".asBool", nil
-	case spec.TypeInt:
-		return v.swift + ".asInt", nil
 	case spec.TypeDouble:
 		return v.swift + ".asDouble", nil
 	case spec.TypeString:

@@ -132,6 +132,26 @@ extension JSONValue {
         return false
     }
 
+    /// How this value orders against a whole number. A fraction is compared as
+    /// it is, not rounded; anything else is read as asInt reads it.
+    func order(_ other: Int) -> Int {
+        if case .double = self { return order(.int(other)) ?? 0 }
+        let i = asInt
+        return i < other ? -1 : i == other ? 0 : 1
+    }
+
+    /// Numbers are equal by value, so a declared 2.0 is found in an untyped [2].
+    static func == (a: JSONValue, b: JSONValue) -> Bool {
+        switch (a, b) {
+        case (.null, .null): return true
+        case (.bool(let x), .bool(let y)): return x == y
+        case (.string(let x), .string(let y)): return x == y
+        case (.array(let x), .array(let y)): return x == y
+        case (.object(let x), .object(let y)): return x == y
+        default: return a.order(b) == 0
+        }
+    }
+
     var asBool: Bool {
         switch self {
         case .bool(let b): return b

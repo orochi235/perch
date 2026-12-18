@@ -30,17 +30,18 @@ menu: [{text: Quit, quit: true}]
 func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 	e := mixed(t)
 	cases := []struct{ cel, want string }{
-		{`raw.data.n == 3`, `(raw.data["n"].asInt == 3)`},
+		{`raw.data.n == 3`, `(raw.data["n"].order(3) == 0)`},
 		{`raw.data.a > raw.data.b`, `(raw.data["a"].order(raw.data["b"]).map { $0 > 0 } ?? false)`},
 		{`raw.data.xs[raw.data.i]`, `raw.data["xs"][raw.data["i"]]`},
 		{`fleet.data.tags[raw.data.i]`, `fleet.data.tags.at(raw.data["i"].asInt)`},
 		{`fleet.data.jobs[0] in fleet.data.jobs`, `fleet.data.jobs.contains(fleet.data.jobs.at(0))`},
 		{`(fleet.ok ? fleet.data.jobs[0] : fleet.data.jobs[1]).id`, `(fleet.ok ? fleet.data.jobs.at(0) : fleet.data.jobs.at(1)).id`},
-		{`3 == raw.data.n`, `(3 == raw.data["n"].asInt)`},
+		{`3 == raw.data.n`, `(0 == raw.data["n"].order(3))`},
+		{`3 <= raw.data.n`, `(0 <= raw.data["n"].order(3))`},
 		{`raw.data.f > 1.5`, `(raw.data["f"].asDouble > 1.5)`},
 		{`raw.data.s == "x"`, `(raw.data["s"].asString == "x")`},
 		{`raw.data.b == true`, `(raw.data["b"].asBool == true)`},
-		{`raw.data.n == fleet.data.count`, `(raw.data["n"].asInt == fleet.data.count)`},
+		{`raw.data.n == fleet.data.count`, `(raw.data["n"].order(fleet.data.count) == 0)`},
 		// Two dynamic operands stay JSONValue on both sides.
 		{`raw.data.a == raw.data.b`, `(raw.data["a"] == raw.data["b"])`},
 	}
