@@ -79,3 +79,10 @@ func TestAKeyWrittenTwiceInOneMappingIsRefused(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRefusesASecondDocument(t *testing.T) {
+	got := parseErr(t, "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n---\nmenu: [{text: Quit, quit: true}]\n")
+	if !strings.Contains(got, "one YAML document") {
+		t.Errorf("error = %q, want it to say the file holds one document", got)
+	}
+}

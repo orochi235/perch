@@ -93,16 +93,12 @@ func ParseIdentity(src []byte) (*Spec, error) {
 // ParseWith reads a menubar.yaml document into a Spec, finding the templates its
 // use: block names in ts.
 func ParseWith(src []byte, ts template.Source) (*Spec, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
-		return nil, err
-	}
-	if len(doc.Content) == 0 {
-		return nil, fmt.Errorf("empty document")
-	}
-	root, err := node.ResolveAliases(doc.Content[0])
+	root, err := node.Document(src)
 	if err != nil {
 		return nil, err
+	}
+	if root == nil {
+		return nil, fmt.Errorf("empty document")
 	}
 	var raw rawSpec
 	// No path: project.Load has already named the file.

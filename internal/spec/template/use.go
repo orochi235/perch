@@ -86,16 +86,12 @@ func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 	u := Use{Name: name, Template: tmpl, File: file}
 	where := u.Where()
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal(body, &doc); err != nil {
-		return Use{}, fmt.Errorf("%s: %w", where, err)
-	}
-	if len(doc.Content) == 0 {
-		return Use{}, fmt.Errorf("%s: the template is empty", where)
-	}
-	root, err := node.ResolveAliases(doc.Content[0])
+	root, err := node.Document(body)
 	if err != nil {
 		return Use{}, fmt.Errorf("%s: %w", where, err)
+	}
+	if root == nil {
+		return Use{}, fmt.Errorf("%s: the template is empty", where)
 	}
 	if err := refuseNesting(root, where); err != nil {
 		return Use{}, err
