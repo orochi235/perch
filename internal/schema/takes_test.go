@@ -77,9 +77,19 @@ func takes(t *testing.T, doc map[string]any, s, v any) bool {
 		case "maxItems":
 			ok = !isList || float64(len(list)) <= rule.(float64)
 		case "items":
-			for _, e := range list {
-				ok = ok && takes(t, doc, rule, e)
+			// A list of schemas is by position, and additionalItems takes the rest.
+			each, isTuple := rule.([]any)
+			for i, e := range list {
+				switch {
+				case !isTuple:
+					ok = ok && takes(t, doc, rule, e)
+				case i < len(each):
+					ok = ok && takes(t, doc, each[i], e)
+				default:
+					ok = ok && takes(t, doc, m["additionalItems"], e)
+				}
 			}
+		case "additionalItems":
 		case "minProperties":
 			ok = !isObj || float64(len(obj)) >= rule.(float64)
 		case "maxProperties":

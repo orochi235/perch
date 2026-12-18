@@ -52,7 +52,7 @@ const body = `{
                   "additionalProperties": false,
                   "properties": {
                     "text": {"type": "string"},
-                    "run": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                    "run": {"$ref": "#/definitions/argv"},
                     "open": {"type": "string"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
@@ -79,7 +79,7 @@ const body = `{
           {"required": ["launchagent"]}
         ],
         "properties": {
-          "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
+          "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
           "exists": {"type": "string", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
@@ -159,6 +159,7 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "minLength": 1}], "additionalItems": {"type": "string"}, "description": "argv, never a shell."},
     "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?[^/?#@:\\s]", "description": "An http or https URL with a host."},
     "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
@@ -244,7 +245,7 @@ const body = `{
               "when": {"type": "string", "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
-              "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
+              "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
               "open": {"type": "string", "description": "URL or path."},
               "post": {
                 "type": "object",

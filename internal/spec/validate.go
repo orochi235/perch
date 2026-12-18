@@ -118,9 +118,7 @@ func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) er
 func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	switch a.Kind {
 	case ActionRun:
-		if len(a.Run) == 0 {
-			return fmt.Errorf("%s.run: empty; run takes the argv of a command", path)
-		}
+		return node.CheckArgv(path+".run", a.Run)
 	case ActionPost:
 		if a.PostURL == "" {
 			return fmt.Errorf("%s.post: needs a url", path)

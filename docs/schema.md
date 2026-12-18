@@ -151,7 +151,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of at least one string: argv. Never a shell, so no pipes, no globbing, no `~`. |
+| `run` | A list of strings: argv, the command first. Never a shell, so no pipes, no globbing, no `~`. |
 | `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
@@ -593,7 +593,7 @@ Then at most one action, which is what activating the item does:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of at least one string: argv, never a shell. |
+| `run` | A list of strings: argv, the command first, never a shell. |
 | `open` | A string: a URL, or a path with `~` expanded. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and `body` (any YAML, sent as JSON). |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
