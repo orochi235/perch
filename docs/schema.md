@@ -709,6 +709,8 @@ What the typing settles:
   fields.
 - `in` against a declared list requires the element type to match. Against an
   untyped list, it looks for a single value, not an object or a list.
+- `startsWith()` and `contains()` take strings. Any other declared type is
+  refused; convert it with `string()` first.
 - Indexing a declared list past its end gives the element's zero value, the
   same as a field the output left out. Every declared list is empty until the
   first poll lands. An untyped value takes an int or a string index.

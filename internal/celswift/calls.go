@@ -115,11 +115,11 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 	if name == "startsWith" {
 		swiftName = "hasPrefix"
 	}
-	rs, err := asString(recv, src)
+	rs, err := textOperand(recv, name, src)
 	if err != nil {
 		return value{}, err
 	}
-	as, err := asString(arg, src)
+	as, err := textOperand(arg, name, src)
 	if err != nil {
 		return value{}, err
 	}
@@ -127,6 +127,18 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 		swift: fmt.Sprintf("%s.%s(%s)", rs, swiftName, as),
 		typ:   typ(spec.TypeBool),
 	}, nil
+}
+
+// textOperand takes a string or an untyped value. It is not asString, which
+// gives any scalar the text a label shows for it.
+func textOperand(v value, name, src string) (string, error) {
+	switch v.typ.Kind {
+	case spec.TypeString, spec.TypeAny:
+		return asString(v, src)
+	case spec.TypeObject, spec.TypeList:
+		return "", fmt.Errorf("%q: %s() works on strings, not %s", src, name, describe(v.typ))
+	}
+	return "", fmt.Errorf("%q: %s() works on strings, not %s; string() converts one", src, name, describe(v.typ))
 }
 
 // soleOperand accepts both spellings CEL allows: f(x) and x.f().
