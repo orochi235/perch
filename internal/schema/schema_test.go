@@ -154,6 +154,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	for _, item := range []string{
 		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
 		`{text: a, icon: {symbol: folder, fg: plaid}}`,
+		`{text: a, icon: {symbol: folder, fg: "{{\n  worker.ok ? 'green' : 'red' }}"}}`,
+		`{text: a, icon: {asset: "o-{{ worker.ok ? '}}' : 'b' }}"}}`,
+		`{text: a, weight: "{{worker.ok\n  ? 'bold' : 'regular'}}"}`,
+		`{text: a, badges: [{text: b, bg: "{{worker.ok\n  ? 'green' : 'red'}}"}]}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,

@@ -4,7 +4,6 @@ package look
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -43,8 +42,6 @@ const (
 	HolesRefused iconHoles = false
 	HolesAllowed iconHoles = true
 )
-
-var Hole = regexp.MustCompile(`\{\{.*?\}\}`)
 
 type rawIcon struct {
 	Asset  string `yaml:"asset"`
@@ -103,7 +100,7 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		}
 		// Only the literal text is checkable here; the runtime refuses a
 		// resolved name that is not a bare file name.
-		if err := checkAssetName(Hole.ReplaceAllString(raw.Asset, "x")); err != nil {
+		if err := checkAssetName(node.FillHoles(raw.Asset, "x")); err != nil {
 			return Icon{}, fmt.Errorf("%s.asset: %w", path, err)
 		}
 		return Icon{Asset: raw.Asset}, nil
@@ -115,7 +112,7 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 // no bar to let through. A color with {{ }} holes is known only once the app
 // polls, and one that resolves to nothing is drawn as no color.
 func checkColor(c string) error {
-	if c == "" || Hole.MatchString(c) {
+	if c == "" || node.HasHole(c) {
 		return nil
 	}
 	if (hexColor.MatchString(c) && len(c) == 7) || slices.Contains(SystemColors, c) {

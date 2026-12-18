@@ -159,3 +159,16 @@ func TestIconColorsAreRefusedWhereTheyCannotDraw(t *testing.T) {
 		}
 	}
 }
+
+// Build checks read a hole as lowering does: across lines, and past a }} inside
+// a CEL string.
+func TestNameChecksReadWholeHoles(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, icon: {symbol: folder, fg: "{{\n  it.live ? 'green' : 'red' }}"}}`,
+		`{text: a, icon: {asset: "o-{{ it.tag == '}}' ? 'a' : 'b' }}"}}`,
+		`{text: a, badges: [{text: b, bg: "{{\n  it.live ? 'green' : 'red' }}"}]}`,
+		`{text: a, weight: "{{\n  it.live ? 'bold' : 'regular' }}"}`,
+	} {
+		parse(t, badgeHead+"menu: ["+item+"]\n")
+	}
+}

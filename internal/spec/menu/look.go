@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/orochi235/perch/v2/internal/spec/look"
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
@@ -35,7 +34,7 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Weight != "" && !look.Hole.MatchString(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
+	if f.Weight != "" && !node.HasHole(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
 		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, f.Weight, FontWeights)
 	}
 	key, err := ParseHotkey(f.Key, path+".key")
