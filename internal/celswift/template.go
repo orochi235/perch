@@ -127,7 +127,9 @@ func escapeInterpolated(s string) string {
 }
 
 // holeEnd is the offset of the }} that closes a hole, skipping any inside a CEL
-// string literal: "a}}b" is one string, not the end of the hole. -1 if none.
+// string literal: "a}}b" is one string, not the end of the hole. A quote in a
+// // comment opens no string, but a }} there still closes, so that
+// {{w.ok // note}} is a whole hole. -1 if none.
 func holeEnd(s string) int {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
@@ -138,6 +140,10 @@ func holeEnd(s string) int {
 				return -1
 			}
 			i = end - 1
+		case c == '/' && i+1 < len(s) && s[i+1] == '/':
+			for i+1 < len(s) && s[i+1] != '\n' && !strings.HasPrefix(s[i+1:], "}}") {
+				i++
+			}
 		case c == '}' && i+1 < len(s) && s[i+1] == '}':
 			return i
 		}

@@ -105,14 +105,18 @@ func TestLowerJSONEscapesEveryHole(t *testing.T) {
 	}
 }
 
-// A }} inside a CEL string literal is text in the string, not the hole's end.
+// A }} inside a CEL string literal is text in the string, not the hole's end,
+// and a quote inside a comment opens no string.
 func TestLowerTemplateSkipsClosersInsideStrings(t *testing.T) {
 	for src, want := range map[string]string{
-		`{{"a}}b"}}`:      `"\("a}}b")"`,
-		`{{'}}'}} x`:      `"\("}}") x"`,
-		`{{"q\"}}"}}`:     `"\("q\"}}")"`,
-		`{{r"\}}"}}`:      `"\("\\}}")"`,
-		`{{"""a"}}b"""}}`: `"\("a\"}}b")"`,
+		`{{"a}}b"}}`:                               `"\("a}}b")"`,
+		`{{'}}'}} x`:                               `"\("}}") x"`,
+		`{{"q\"}}"}}`:                              `"\("q\"}}")"`,
+		`{{r"\}}"}}`:                               `"\("\\}}")"`,
+		`{{"""a"}}b"""}}`:                          `"\("a\"}}b")"`,
+		"{{fleet.ok // watch's health\n}} x":       `"\(String(fleet.ok)) x"`,
+		"{{fleet.ok // watch's health}} x":         `"\(String(fleet.ok)) x"`,
+		"{{// \"why\n'a//b}}c' // }}":              `"\("a//b}}c")"`,
 		`{{fleet.out.contains("}}") ? "y" : "n"}}`: `"\((fleet.out.contains("}}") ? "y" : "n"))"`,
 	} {
 		got, err := runWatch(t).LowerTemplate(src)
