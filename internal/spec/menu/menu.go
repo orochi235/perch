@@ -232,7 +232,7 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	act, err := actionFrom(f, path)
+	act, err := actionFrom(n, f, path)
 	if err != nil {
 		return Item{}, err
 	}
@@ -330,8 +330,27 @@ func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges loo
 	return fmt.Errorf("%s: a field: item cannot take %s action; it does nothing with typed text. Use run, open, post or swift", path, node.WithArticle(act.Kind.String()))
 }
 
-func actionFrom(f itemFields, path string) (Action, error) {
+// clickKeys are the keys that say what a click does.
+var clickKeys = []string{"run", "open", "post", "quit", "agent", "swift", "window", "toggle"}
+
+// checkClickTargets refuses a click key written with nothing after it, which
+// decodes to the same zero value as leaving the key out.
+func checkClickTargets(n *yaml.Node, path string) error {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i].Value, n.Content[i+1]
+		if slices.Contains(clickKeys, k) && v.Kind == yaml.ScalarNode && (node.IsNull(v) || strings.TrimSpace(v.Value) == "") {
+			return fmt.Errorf("%s.%s: empty, so a click would do nothing; give it a value or leave the key out", path, k)
+		}
+	}
+	return nil
+}
+
+// actionFrom reads the action of the item n, which f was decoded from.
+func actionFrom(n *yaml.Node, f itemFields, path string) (Action, error) {
 	var a Action
+	if err := checkClickTargets(n, path); err != nil {
+		return a, err
+	}
 	var verbs []string
 	if f.Run != nil {
 		verbs = append(verbs, "run")

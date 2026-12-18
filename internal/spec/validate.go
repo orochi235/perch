@@ -122,7 +122,7 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 			return fmt.Errorf("%s.run: empty; run takes the argv of a command", path)
 		}
 	case ActionPost:
-		if a.PostURL == "" {
+		if strings.TrimSpace(a.PostURL) == "" {
 			return fmt.Errorf("%s.post: needs a url", path)
 		}
 	case ActionAgent:

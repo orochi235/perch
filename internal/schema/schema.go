@@ -53,8 +53,8 @@ const body = `{
                   "properties": {
                     "text": {"type": "string"},
                     "run": {"type": "array", "minItems": 1, "items": {"type": "string"}},
-                    "open": {"type": "string"},
-                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"type": "string"}, "body": {}}},
+                    "open": {"type": "string", "pattern": "\\S"},
+                    "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"type": "string", "pattern": "\\S"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
                     "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
                   }
@@ -215,7 +215,7 @@ const body = `{
               {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
               {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
               {"required": ["header", "run"], "properties": {"header": {"enum": [true, "true"]}}},
-              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}, "open": {"minLength": 1}}},
+              {"required": ["header", "open"], "properties": {"header": {"enum": [true, "true"]}}},
               {"required": ["header", "post"], "properties": {"header": {"enum": [true, "true"]}}},
               {"required": ["header", "quit"], "properties": {"header": {"enum": [true, "true"]}, "quit": {"enum": [true]}}},
               {"required": ["header", "agent"], "properties": {"header": {"enum": [true, "true"]}}},
@@ -243,12 +243,12 @@ const body = `{
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
               "run": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "argv, never a shell."},
-              "open": {"type": "string", "description": "URL or path."},
+              "open": {"type": "string", "pattern": "\\S", "description": "URL or path."},
               "post": {
                 "type": "object",
                 "required": ["url"],
                 "additionalProperties": false,
-                "properties": {"url": {"type": "string"}, "body": {}}
+                "properties": {"url": {"type": "string", "pattern": "\\S"}, "body": {}}
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},
