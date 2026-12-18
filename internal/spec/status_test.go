@@ -1,6 +1,9 @@
 package spec
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseStatusRules(t *testing.T) {
 	s, err := Parse([]byte(`
@@ -42,5 +45,14 @@ menu: [{text: Quit, quit: true}]
 `))
 	if err == nil {
 		t.Fatal("want error for an unknown status rule key, got nil")
+	}
+}
+
+func TestParseRefusesAStatusEntryThatIsNoRule(t *testing.T) {
+	for _, entry := range []string{"", "~", "null", "dim", "[dim]"} {
+		_, err := Parse([]byte(badgeHead + "status:\n  - " + entry + "\n"))
+		if err == nil || !strings.Contains(err.Error(), "status[0]: want a rule mapping") {
+			t.Errorf("- %s: err = %v, want a rule mapping asked for", entry, err)
+		}
 	}
 }

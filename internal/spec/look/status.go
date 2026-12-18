@@ -55,6 +55,9 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 			out = append(out, StatusRule{outlet: name, isOutlet: true, path: at})
 			continue
 		}
+		if c.Kind != yaml.MappingNode {
+			return nil, fmt.Errorf("%s: want a rule mapping, {when: <condition>, icon:, tint:, dim:, badge:}", at)
+		}
 		var raw rawStatusRule
 		if err := node.Strict(c, &raw, at); err != nil {
 			return nil, err
