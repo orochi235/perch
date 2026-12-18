@@ -155,6 +155,11 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, icon: {symbol: folder, fg: "", bg: teal}}`,
 		`{text: a, icon: {symbol: folder, fg: plaid}}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+		`{toggle: "!worker.enabled"}`,
+		`{toggle: "! worker.enabled"}`,
+		`{toggle: " worker.enabled "}`,
+		`{toggle: "worker .enabled"}`,
+		`{toggle: "!!worker.enabled"}`,
 	} {
 		agreeOnItem(t, item)
 	}
