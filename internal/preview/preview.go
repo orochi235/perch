@@ -67,11 +67,12 @@ type Post struct {
 // Action is what activating an item does, with every expression already
 // resolved against the state the frame was rendered for.
 type Action struct {
-	Run   []string `json:"run,omitempty"`
-	Open  string   `json:"open,omitempty"`
-	Post  *Post    `json:"post,omitempty"`
-	Agent *Agent   `json:"agent,omitempty"`
-	Quit  bool     `json:"quit,omitempty"`
+	Run    []string `json:"run,omitempty"`
+	Open   string   `json:"open,omitempty"`
+	Post   *Post    `json:"post,omitempty"`
+	Agent  *Agent   `json:"agent,omitempty"`
+	Window string   `json:"window,omitempty"` // the verb: open, close or reload
+	Quit   bool     `json:"quit,omitempty"`
 }
 
 // Agent is an agent: action: what it does, and to which LaunchAgent.

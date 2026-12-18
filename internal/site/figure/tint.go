@@ -50,10 +50,13 @@ func cssColor(c string) string {
 	if css, ok := systemCSS[c]; ok {
 		return css
 	}
-	if len(c) == 7 && c[0] == '#' {
-		return c
+	if len(c) != 7 || c[0] != '#' {
+		return ""
 	}
-	return ""
+	if _, err := strconv.ParseUint(c[1:], 16, 32); err != nil {
+		return ""
+	}
+	return c
 }
 
 // inkColors are the CSS colors a symbol or badge is drawn in: fg as given, or
