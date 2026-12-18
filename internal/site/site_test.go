@@ -145,6 +145,31 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 	}
 }
 
+// pageOf is a site of one page, for what a build makes of its markdown.
+func pageOf(markdown string) *Site {
+	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
+	p.markdown, p.blocks = extractFences(markdown)
+	return &Site{pages: []*Page{p}, anchors: map[string]*Page{}}
+}
+
+const exampleApp = "app: {name: a, id: dev.a, icon: circle, interval: 5s}\n"
+
+// A reader copies an example whether or not the page draws it.
+func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
+	for name, tail := range map[string]string{
+		"a misspelled key":       "menu: [{txet: Hello}]\n",
+		"an unknown watch named": "menu: [{text: \"{{nope.out}}\"}]\n",
+	} {
+		err := pageOf("```yaml\n" + exampleApp + tail + "```\n").render(t.TempDir())
+		if err == nil || !strings.Contains(err.Error(), "docs/guide/page.md:2") {
+			t.Errorf("%s: render = %v, want the example refused where it is", name, err)
+		}
+	}
+	if err := pageOf("```yaml\n" + exampleApp + "menu: [{text: Hello}]\n```\n").render(t.TempDir()); err != nil {
+		t.Errorf("a good example: %v", err)
+	}
+}
+
 func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")

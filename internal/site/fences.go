@@ -28,6 +28,9 @@ type stateFence struct {
 
 func (b *block) placeholder() string { return fmt.Sprintf("<!--perch-block-%d-->", b.id) }
 
+// where is the block's place in its source, for an error to name.
+func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.line) }
+
 // extractFences rewrites src with every fenced block replaced by a placeholder.
 // A yaml fence directly followed by state fences is one block: the file, and
 // what it builds.

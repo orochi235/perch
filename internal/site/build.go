@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/preview"
 	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -64,6 +65,7 @@ func checkReplaceable(out string) error {
 type previewJob struct {
 	page  *Page
 	block *block
+	spec  *spec.Spec
 }
 
 func (s *Site) render(root string) error {
@@ -71,9 +73,15 @@ func (s *Site) render(root string) error {
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch {
-			case b.yaml != "" && len(b.states) > 0:
-				jobs = append(jobs, previewJob{page: p, block: b})
 			case b.yaml != "":
+				sp, err := buildable(b.yaml)
+				if err != nil {
+					return fmt.Errorf("%s: %w", b.where(p), err)
+				}
+				if len(b.states) > 0 {
+					jobs = append(jobs, previewJob{page: p, block: b, spec: sp})
+					continue
+				}
 				b.html = codeHTML("yaml", b.yaml)
 			case b.help != "":
 				text, err := s.help(root, b.help)
@@ -95,6 +103,20 @@ func (s *Site) render(root string) error {
 		}
 	}
 	return nil
+}
+
+// buildable is the spec a yaml fence holds, once perch has accepted it: every
+// such fence is a whole menubar.yaml a reader may copy, with states or without.
+func buildable(src string) (*spec.Spec, error) {
+	s, err := spec.Parse([]byte(src))
+	if err != nil {
+		return nil, err
+	}
+	// Expressions are checked as they are lowered, so a parse is not enough.
+	if _, err := swiftappkit.New().Emit(s); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // runPreviews compiles and runs each page's previews. Every one is a swiftc
@@ -132,20 +154,16 @@ func runPreviews(jobs []previewJob) error {
 }
 
 func (j previewJob) run(r preview.Renderer) error {
-	where := fmt.Sprintf("%s:%d", j.page.Source, j.block.line)
-	s, err := spec.Parse([]byte(j.block.yaml))
-	if err != nil {
-		return fmt.Errorf("%s: %w", where, err)
-	}
+	where := j.block.where(j.page)
 	states := make([]preview.State, 0, len(j.block.states))
 	for _, fence := range j.block.states {
-		state, err := preview.ParseState(fence.name, []byte(fence.body), s)
+		state, err := preview.ParseState(fence.name, []byte(fence.body), j.spec)
 		if err != nil {
 			return fmt.Errorf("%s: %w", where, err)
 		}
 		states = append(states, state)
 	}
-	frames, err := r.Render(s, states)
+	frames, err := r.Render(j.spec, states)
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
