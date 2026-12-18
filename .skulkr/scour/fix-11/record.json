@@ -1,0 +1,178 @@
+{
+ "run": 11,
+ "areas": [
+  {
+   "area": "spec",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/spec/icons.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] fractional window dimensions truncated (scour): fixed d72dc8d. `1280.0` is still accepted.",
+       "sha": "d72dc8d"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] explicit empty window size selects the default (scour): fixed d72dc8d. A blank `size:` is refused too.",
+       "sha": "d72dc8d"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] unsupported window URL scheme (scour): fixed 83d659f. Only `http` and `https` with a host are accepted, in the parser and the editor schema. This also refuses `file://localhost/…`, which used to pass the build.",
+       "sha": "83d659f"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] second YAML document silently ignored (scour): fixed 74583f1. Template files had the same fault. `menubar.yaml`, templates and preview states now share one reader, which refuses a second document. An empty one after a trailing `---` is refused too. Uninstall's `ParseIdentity` still reads only the first document, so a stray one cannot block removing an app.",
+       "sha": "74583f1"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] app string fields accept unquoted numbers and booleans (scour): fixed 65bb94f. This covers `app.name`, `id`, `sign`, `icon`, quit `confirm` and `detail`, and `window.url` and `title`. Status and menu icon names given as a bare string are covered too. `ParseIdentity` agrees with build. `interval` and `hotkey` needed no change, because no bare number or boolean is valid there.",
+       "sha": "65bb94f"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] explicit empty status condition becomes a catch-all (scour): fixed 1a4c569. A blank `when:` is refused too.",
+       "sha": "1a4c569"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] explicit empty quit condition becomes an unconditional prompt (scour): fixed 1a4c569. A blank `when:` is refused too.",
+       "sha": "1a4c569"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] run action accepts an empty executable name (scour): fixed 7736fe1. Empty arguments after the command are still accepted.",
+       "sha": "7736fe1"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] POST target that cannot make an HTTP request (scour): fixed 83d659f. A target is checked around its `{{ }}` holes, and skipped only when a hole could supply the scheme.",
+       "sha": "83d659f"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] missing status artwork reported at the expanded rule index (scour): fixed b4f52b1. `Icons()` now uses the path stored on the rule.",
+       "sha": "b4f52b1"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour11-spec-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7289139999999998,
+     "minutes": 7.0686
+    }
+   ]
+  }
+ ],
+ "commit": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+ "on": "main",
+ "started": "2026-12-18T22:01:07.869Z",
+ "landing": "left out: scour11-spec-b1 is not in main; red: batch/2026-12-18-scour11 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-18-scour11; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-11",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 29
+   },
+   "costUsd": 0.2012258,
+   "at": "2026-12-18T22:12:25.903Z"
+  }
+ ]
+}
