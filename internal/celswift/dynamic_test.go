@@ -33,7 +33,7 @@ func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 		{`raw.data.n == 3`, `(raw.data["n"].order(3) == 0)`},
 		{`raw.data.a > raw.data.b`, `(raw.data["a"].order(raw.data["b"]).map { $0 > 0 } ?? false)`},
 		{`raw.data.xs[raw.data.i]`, `raw.data["xs"][raw.data["i"]]`},
-		{`fleet.data.tags[raw.data.i]`, `fleet.data.tags.at(raw.data["i"].asInt)`},
+		{`fleet.data.tags[raw.data.i]`, `fleet.data.tags.at(raw.data["i"])`},
 		{`fleet.data.jobs[0] in fleet.data.jobs`, `fleet.data.jobs.contains(fleet.data.jobs.at(0))`},
 		{`(fleet.ok ? fleet.data.jobs[0] : fleet.data.jobs[1]).id`, `(fleet.ok ? fleet.data.jobs.at(0) : fleet.data.jobs.at(1)).id`},
 		{`3 == raw.data.n`, `(0 == raw.data["n"].order(3))`},

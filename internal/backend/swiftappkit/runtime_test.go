@@ -98,6 +98,8 @@ print("begins=\(crlf.begins("a\r"))|\(accented.begins("Cafe"))|\(accented.begins
 let load = JSONValue.parse("2.6")
 print("against int=\(load.order(3))|\(load.order(2))|\(JSONValue.parse("1e30").order(3))|\(JSONValue.parse("3").order(3))|\(JSONValue.null.order(0))")
 print("equal=\(JSONValue.parse("[2]").contains(JSONValue(2.0)))|\(load == JSONValue(3))|\(JSONValue("2") == JSONValue(2))")
+let tags = ["a", "b"]
+print("untyped index=\(tags.at(JSONValue(1)))|\(tags.at(JSONValue(0.6)))|\(tags.at(JSONValue.null))")
 let held = JSONValue.parse("[{\"id\":\"a\"},[1],\"a\"]")
 print("contains whole=\(held.contains(held[0]))|\(held.contains(held[1]))|\(held.contains(held[2]))")
 
@@ -188,6 +190,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"begins=true|true|true|false",
 		"against int=-1|1|1|0|0",
 		"equal=true|false|false",
+		"untyped index=b||",
 		"contains whole=false|false|true",
 		"item title=Go fired=1",
 		"run repolled=true",

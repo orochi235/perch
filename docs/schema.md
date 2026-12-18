@@ -717,7 +717,8 @@ What the typing settles:
   refused; convert it with `string()` first.
 - Indexing a declared list past its end gives the element's zero value, the
   same as a field the output left out. Every declared list is empty until the
-  first poll lands. An untyped value takes an int or a string index.
+  first poll lands. An untyped index that is not a whole number gives the zero
+  value too. An untyped value takes an int or a string index.
 - `has()` on a field a shape declares is a build-time constant, because the
   shape has already said the field is there. On untyped data it asks whether the
   key is present, so a key holding `null` counts.

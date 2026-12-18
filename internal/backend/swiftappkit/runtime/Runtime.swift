@@ -73,6 +73,7 @@ extension Array: Blank {}
 
 extension Array where Element: Blank {
     func at(_ index: Int) -> Element { indices.contains(index) ? self[index] : Element() }
+    func at(_ index: JSONValue) -> Element { index.wholeNumber.map { at($0) } ?? Element() }
 }
 
 /// CEL's string predicates match code points. Swift's contains and hasPrefix
@@ -102,13 +103,16 @@ extension JSONValue {
     /// An index that is itself untyped: a string selects a key, a whole number
     /// an element, and anything else selects nothing.
     subscript(dynamic: JSONValue) -> JSONValue {
-        switch dynamic {
-        case .string(let key): return self[key]
-        case .int(let i): return self[i]
-        case .double(let d):
-            guard let i = Int(exactly: d) else { return .null }
-            return self[i]
-        default: return .null
+        if case .string(let key) = dynamic { return self[key] }
+        return dynamic.wholeNumber.map { self[$0] } ?? .null
+    }
+
+    /// This value as a list index, or nil when it is not a whole number.
+    var wholeNumber: Int? {
+        switch self {
+        case .int(let i): return i
+        case .double(let d): return Int(exactly: d)
+        default: return nil
         }
     }
 

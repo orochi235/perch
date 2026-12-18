@@ -22,18 +22,14 @@ func (e *Env) lowerIndex(args []celast.Expr, src string) (value, error) {
 	shown := recv.shown() + "[" + idx.shown() + "]"
 	switch recv.typ.Kind {
 	case spec.TypeList:
-		var i string
 		switch idx.typ.Kind {
-		case spec.TypeInt:
-			i = idx.swift
-		case spec.TypeAny:
-			i = idx.swift + ".asInt"
+		case spec.TypeInt, spec.TypeAny:
 		default:
 			return value{}, fmt.Errorf("%q: a list index must be an int, got %v", src, idx.typ.Kind)
 		}
 		// at() reads past the end as the element's zero value. A list is empty
 		// until the first poll lands, so a subscript would trap at launch.
-		return value{swift: recv.swift + ".at(" + i + ")", typ: recv.typ.Elem, display: shown}, nil
+		return value{swift: recv.swift + ".at(" + idx.swift + ")", typ: recv.typ.Elem, display: shown}, nil
 	case spec.TypeAny:
 		switch idx.typ.Kind {
 		case spec.TypeInt, spec.TypeString, spec.TypeAny:
