@@ -170,6 +170,31 @@ func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
 	}
 }
 
+func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
+	checkout, out := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(checkout, "docs", "art"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(checkout, "docs", "art", "bar.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := pageOf("![the bar](../art/bar.png)\n")
+	s.pages[0].URL = "guide/page/"
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	// The layout links to pages this one-page site lacks, so only the image.
+	if want := `src="../../docs/art/bar.png"`; !strings.Contains(s.pages[0].html, want) {
+		t.Errorf("page is %s, want %s", s.pages[0].html, want)
+	}
+	if body, err := os.ReadFile(filepath.Join(out, "docs", "art", "bar.png")); err != nil || string(body) != "png" {
+		t.Errorf("published image is %q, %v", body, err)
+	}
+}
+
 func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
