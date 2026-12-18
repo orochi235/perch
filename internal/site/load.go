@@ -16,6 +16,7 @@ type Site struct {
 	pages    []*Page
 	anchors  map[string]*Page // "docs/schema.md#icon-assets" -> the page holding it
 	perchBin string           // built once, for the usage text the commands page quotes
+	perchDir string           // holds perchBin, until clean
 }
 
 // Load reads every page named in the nav, splitting docs/schema.md into the

@@ -109,12 +109,18 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 }
 
 func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
 	s := &Site{}
 	if text, err := s.help(root, "build"); err != nil || !strings.Contains(text, "project directory") {
 		t.Errorf("help build = %q, %v", text, err)
 	}
 	if text, err := s.help(root, "buidl"); err == nil {
 		t.Errorf("help buidl was published as %q", text)
+	}
+	s.clean()
+	if left, _ := filepath.Glob(filepath.Join(temp, "perch-site-*")); len(left) > 0 {
+		t.Errorf("the perch built for its usage text is left at %v", left)
 	}
 }
 

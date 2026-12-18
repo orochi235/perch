@@ -27,6 +27,7 @@ func Build(root, out string) error {
 	if err != nil {
 		return err
 	}
+	defer s.clean()
 	if err := s.render(root); err != nil {
 		return err
 	}
@@ -162,6 +163,7 @@ func (s *Site) perch(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	s.perchDir = dir
 	bin := filepath.Join(dir, "perch")
 	cmd := exec.Command("go", "build", "-o", bin, "./cmd/perch")
 	cmd.Dir = root
@@ -170,6 +172,14 @@ func (s *Site) perch(root string) (string, error) {
 	}
 	s.perchBin = bin
 	return bin, nil
+}
+
+// clean removes the perch built for its usage text.
+func (s *Site) clean() {
+	if s.perchDir != "" {
+		_ = os.RemoveAll(s.perchDir)
+	}
+	s.perchDir, s.perchBin = "", ""
 }
 
 type pageData struct {
