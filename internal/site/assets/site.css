@@ -336,10 +336,12 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .row > .icon { margin-right: 6px; vertical-align: -2px; }
 .row > .check { display: inline-block; width: 1.1em; margin-left: -4px; }
 
+/* The preview sits at the page's right edge, so a submenu opens to the left, as
+   macOS opens one with no room on its right. */
 .submenu {
   display: none;
   position: absolute;
-  left: 92%;
+  right: calc(100% - 8px);
   top: -6px;
   min-width: 150px;
   z-index: 5;
