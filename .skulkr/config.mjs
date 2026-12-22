@@ -70,8 +70,6 @@ export default {
 
   claude: {
     configDir: '~/.claude-msb',
-    models: { review: 'opus', fix: 'opus', match: 'haiku' },
-    effort: { review: 'medium', fix: 'medium' },
   },
 
   // List-price dollars: each job's ceiling, and one run's cap.
