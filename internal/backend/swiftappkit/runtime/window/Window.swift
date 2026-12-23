@@ -52,7 +52,10 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     func show() {
         if let window {
             // Held open across a server restart the page is dead HTML. Only
-            // reload in that case, so the usual reopen keeps its state.
+            // reload in that case, so the usual reopen keeps its state. A page
+            // whose WebContent process died needs nothing here: WebKit reloads
+            // it when it is next visible, unless the delegate implements
+            // webViewWebContentProcessDidTerminate.
             if pageFailed, webView?.isLoading == false { load() }
             present(window)
             return

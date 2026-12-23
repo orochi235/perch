@@ -190,7 +190,8 @@ func TestDockTileFollowsTheWindow(t *testing.T) {
 }
 
 // reloadProbe opens, closes and reopens, then reports. What it costs the server
-// is the assertion, and it is counted on the Go side.
+// is the assertion, and it is counted on the Go side. Told to crash, it ends its
+// own page's content process while the window is closed.
 const reloadProbe = `
 import AppKit
 import WebKit
@@ -214,6 +215,15 @@ window.show()
 settle(3)
 window.hide()
 settle(0.5)
+if CommandLine.arguments.contains("crash") {
+    let page = NSApp.windows.first { $0.title == "probe" }!.contentView as! WKWebView
+    // WebKit waits for the page to be visible, which it never is on a machine
+    // whose screen is locked.
+    page.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+    let pid = page.value(forKey: "_webProcessIdentifier") as! pid_t
+    guard pid > 0, kill(pid, SIGKILL) == 0 else { fatalError("no process to end") }
+    settle(1)
+}
 window.show()
 settle(3)
 print("done")
@@ -243,6 +253,7 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 		name string
 		// page answers the nth request for the window's own page, from 1.
 		page func(c net.Conn, n int64)
+		args []string
 		want int64
 	}{
 		{
@@ -290,6 +301,12 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 			page: func(c net.Conn, _ int64) { download(c) },
 			want: 2,
 		},
+		{
+			name: "a page whose process died while closed is fetched again",
+			page: func(c net.Conn, _ int64) { html(c, "200 OK", "ok") },
+			args: []string{"crash"},
+			want: 2,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var hits, links int64
@@ -310,7 +327,7 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 					html(c, "404 Not Found", "no")
 				}
 			})
-			run(t, bin, "http://"+ln.Addr().String()+"/")
+			run(t, bin, append([]string{"http://" + ln.Addr().String() + "/"}, tc.args...)...)
 			if got := atomic.LoadInt64(&hits); got != tc.want {
 				t.Errorf("the server was asked for the page %d times, want %d", got, tc.want)
 			}
