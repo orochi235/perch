@@ -212,7 +212,8 @@ func TestDockTileFollowsTheWindow(t *testing.T) {
 
 // reloadProbe opens, closes and reopens, then reports. What it costs the server
 // is the assertion, and it is counted on the Go side. Told to crash, it ends its
-// own page's content process while the window is closed.
+// own page's content process while the window is closed. Told to reload, it does
+// so once the window is open again.
 const reloadProbe = `
 import AppKit
 import WebKit
@@ -247,6 +248,10 @@ if CommandLine.arguments.contains("crash") {
 }
 window.show()
 settle(3)
+if CommandLine.arguments.contains("reload") {
+    window.reload()
+    settle(2)
+}
 print("done")
 `
 
@@ -276,6 +281,9 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 		page func(c net.Conn, n int64)
 		args []string
 		want int64
+		// wantLinks is how often the page's link is asked for, where that is
+		// what the case is about.
+		wantLinks int64
 	}{
 		{
 			name: "a page that loaded is not fetched again",
@@ -336,6 +344,29 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 			args: []string{"crash"},
 			want: 2,
 		},
+		{
+			name: "a page whose link failed goes back to the page itself, past the cache",
+			page: func(c net.Conn, _ int64) {
+				body := "<script>onload = () => setTimeout(() => { location.href = '/broken' }, 500)</script>"
+				fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: max-age=300\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
+			},
+			want: 2,
+		},
+		{
+			name: "a reload fetches the link the page followed",
+			page: func(c net.Conn, _ int64) {
+				html(c, "200 OK", "<script>onload = () => setTimeout(() => { location.href = '/linked' }, 500)</script>")
+			},
+			args:      []string{"reload"},
+			want:      1,
+			wantLinks: 2,
+		},
+		{
+			name: "a reload with nothing shown fetches the page",
+			page: func(c net.Conn, _ int64) { download(c) },
+			args: []string{"reload"},
+			want: 3,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var hits, links int64
@@ -352,6 +383,12 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 				case "/download":
 					atomic.AddInt64(&links, 1)
 					download(c)
+				case "/linked":
+					atomic.AddInt64(&links, 1)
+					html(c, "200 OK", "linked")
+				case "/broken":
+					atomic.AddInt64(&links, 1)
+					html(c, "503 Service Unavailable", "broken")
 				default:
 					html(c, "404 Not Found", "no")
 				}
@@ -362,6 +399,9 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 			}
 			if strings.Contains(tc.name, "link") && atomic.LoadInt64(&links) == 0 {
 				t.Error("the page never followed its link")
+			}
+			if got := atomic.LoadInt64(&links); tc.wantLinks > 0 && got != tc.wantLinks {
+				t.Errorf("the server was asked for the link %d times, want %d", got, tc.wantLinks)
 			}
 		})
 	}

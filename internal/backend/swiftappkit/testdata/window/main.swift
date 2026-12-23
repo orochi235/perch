@@ -52,7 +52,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, WindowA
         switch verb {
         case .open: window.show()
         case .close: window.hide()
-        case .reload: window.load()
+        case .reload: window.reload()
         }
     }
 
@@ -66,7 +66,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, WindowA
     }
 
     func closeWindow() { window.hide() }
-    func reloadWindow() { window.load() }
+    func reloadWindow() { window.reload() }
     func zoomIn() { window.zoomIn() }
     func zoomOut() { window.zoomOut() }
     func actualSize() { window.actualSize() }

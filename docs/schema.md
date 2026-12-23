@@ -563,7 +563,8 @@ What the window does is fixed, because each one is a trap:
 |---|---|
 | Close hides, never destroys | Reopening keeps scroll position and whatever was expanded |
 | A reopen reloads only if the last load failed | Held open across a server restart the page is dead HTML; reloading every time throws away the state the row above buys. An HTTP status outside 200–299 is a failure; a navigation that was canceled, or became a download, is not, because the page before it is still there |
-| A load is always fresh, never `reload()` | `reload()` does nothing when the first navigation failed and left no history entry |
+| Reload fetches the page being shown; a reopen after a failure loads `url` | Reload keeps you on the link you followed, and closing and reopening gets you out of a dead one |
+| A load is always fresh, never `reload()` or the cache | `reload()` does nothing when the first navigation failed and left no history entry, and the cache can hold the error being retried |
 | Presenting deminiaturizes first | `orderOut` does not clear the miniaturized flag, so a window hidden while minimized has no tile to come back from |
 | The Dock icon follows the window | Raised before activating, or the activation lands on an app with no tile |
 

@@ -83,10 +83,18 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
         present(window)
     }
 
-    /// Always a fresh load rather than reload(), which does nothing when the
-    /// first navigation failed and left no back-forward entry to reload.
-    func load() {
-        webView?.load(URLRequest(url: url))
+    /// Loads the window's own page: the first load, and the retry on reopening,
+    /// which is the way back from a link that went nowhere.
+    private func load() { request(url) }
+
+    /// Fetches the page being shown again, or the window's own when none is.
+    func reload() { request(webView?.url ?? url) }
+
+    /// Always a fresh load rather than WebKit's reload(), which does nothing when
+    /// the first navigation failed and left no back-forward entry to reload. The
+    /// cache is passed over: it can hold the very error being retried.
+    private func request(_ url: URL) {
+        webView?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
     func hide() {
