@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -231,8 +232,10 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	keys := keysName(t)
 	b.Line("private enum %s: String, CodingKey {", keys)
 	b.In()
-	for _, f := range t.Fields {
-		b.Line("case %s", Decl(f.Name))
+	// The cases are perch's names, not the fields': the enum has members of its
+	// own, and a field named rawValue or hashValue would clash with one.
+	for i, f := range t.Fields {
+		b.Line("case key%d = %s", i, celswift.SwiftString(f.Name))
 	}
 	b.Out()
 	b.Line("}")
@@ -240,11 +243,11 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	b.Line("init(from decoder: Decoder) throws {")
 	b.In()
 	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
-	for _, f := range t.Fields {
+	for i, f := range t.Fields {
 		// Qualified with self. because a field named self binds to the instance
 		// otherwise, backticks and all, and the assignment stops compiling.
-		b.Line("self.%s = (try? c.decode(%s.self, forKey: .%s)) ?? %s",
-			Decl(f.Name), n.swiftType(f.Type), Decl(f.Name), n.swiftZero(f.Type))
+		b.Line("self.%s = (try? c.decode(%s.self, forKey: .key%d)) ?? %s",
+			Decl(f.Name), n.swiftType(f.Type), i, n.swiftZero(f.Type))
 	}
 	b.Out()
 	b.Line("}")

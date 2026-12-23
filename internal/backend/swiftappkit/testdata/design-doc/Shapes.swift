@@ -9,14 +9,14 @@ struct FleetData: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case nodes
-        case jobs
+        case key0 = "nodes"
+        case key1 = "jobs"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.nodes = (try? c.decode([FleetDataNodes].self, forKey: .nodes)) ?? []
-        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .jobs)) ?? []
+        self.nodes = (try? c.decode([FleetDataNodes].self, forKey: .key0)) ?? []
+        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .key1)) ?? []
     }
 }
 
@@ -27,14 +27,14 @@ struct FleetDataNodes: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case name
-        case up
+        case key0 = "name"
+        case key1 = "up"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.name = (try? c.decode(String.self, forKey: .name)) ?? ""
-        self.up = (try? c.decode(Bool.self, forKey: .up)) ?? false
+        self.name = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.up = (try? c.decode(Bool.self, forKey: .key1)) ?? false
     }
 }
 
@@ -46,16 +46,16 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case id
-        case node
-        case cmd
+        case key0 = "id"
+        case key1 = "node"
+        case key2 = "cmd"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = (try? c.decode(String.self, forKey: .id)) ?? ""
-        self.node = (try? c.decode(String.self, forKey: .node)) ?? ""
-        self.cmd = (try? c.decode(String.self, forKey: .cmd)) ?? ""
+        self.id = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.node = (try? c.decode(String.self, forKey: .key1)) ?? ""
+        self.cmd = (try? c.decode(String.self, forKey: .key2)) ?? ""
     }
 }
 

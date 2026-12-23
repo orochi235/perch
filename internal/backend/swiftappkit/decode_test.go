@@ -15,6 +15,7 @@ watch:
   loose: {run: [echo, "{}"], json: true}
   web: {http: "http://localhost/", json: true, shape: {n: int}}
   looseWeb: {http: "http://localhost/", json: true}
+  names: {run: [echo, "{}"], json: true, shape: {rawValue: string, stringValue: string, intValue: int, hashValue: int, description: string, default: string, key0: string}}
 menu: [{text: Quit, quit: true}]
 `
 
@@ -28,6 +29,10 @@ func ran(_ out: String, code: Int = 0) -> RunOutcome {
 for out in [#"{"workers":[false]}"#, #"{"workers":[[]]}"#, #"{"workers":[{},{"a":1}]}"#] {
     print("\(out) \(WResult(ran(out)).data.workers.count)")
 }
+
+// A field may have the name of a member Swift gives every enum of keys.
+let names = NamesResult(ran(#"{"rawValue":"ready","stringValue":"s","intValue":1,"hashValue":2,"description":"d","default":"e","key0":"k"}"#)).data
+print(names.rawValue, names.stringValue, names.intValue, names.hashValue, names.description, names.default, names.key0)
 
 // A failure may print the last good document too.
 for ok in [true, false] {
@@ -66,6 +71,7 @@ func TestEmittedResultsDecode(t *testing.T) {
 	want := `{"workers":[false]} 0
 {"workers":[[]]} 0
 {"workers":[{},{"a":1}]} 2
+ready s 1 2 d e k
 ok=true run=1 loose=7 out={"n":7} http=7 looseHTTP=7
 ok=false run=0 loose= out={"n":7} http=0 looseHTTP=
 `

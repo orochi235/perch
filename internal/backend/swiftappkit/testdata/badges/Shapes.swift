@@ -8,12 +8,12 @@ struct MData: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rows
+        case key0 = "rows"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.rows = (try? c.decode([MDataRows].self, forKey: .rows)) ?? []
+        self.rows = (try? c.decode([MDataRows].self, forKey: .key0)) ?? []
     }
 }
 
@@ -27,20 +27,20 @@ struct MDataRows: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case text
-        case state
-        case port
-        case position
-        case badges
+        case key0 = "text"
+        case key1 = "state"
+        case key2 = "port"
+        case key3 = "position"
+        case key4 = "badges"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.text = (try? c.decode(String.self, forKey: .text)) ?? ""
-        self.state = (try? c.decode(String.self, forKey: .state)) ?? ""
-        self.port = (try? c.decode(String.self, forKey: .port)) ?? ""
-        self.position = (try? c.decode(String.self, forKey: .position)) ?? ""
-        self.badges = (try? c.decode([MDataRowsBadges].self, forKey: .badges)) ?? []
+        self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.state = (try? c.decode(String.self, forKey: .key1)) ?? ""
+        self.port = (try? c.decode(String.self, forKey: .key2)) ?? ""
+        self.position = (try? c.decode(String.self, forKey: .key3)) ?? ""
+        self.badges = (try? c.decode([MDataRowsBadges].self, forKey: .key4)) ?? []
     }
 }
 
@@ -53,18 +53,18 @@ struct MDataRowsBadges: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case text
-        case symbol
-        case bg
-        case plain
+        case key0 = "text"
+        case key1 = "symbol"
+        case key2 = "bg"
+        case key3 = "plain"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.text = (try? c.decode(String.self, forKey: .text)) ?? ""
-        self.symbol = (try? c.decode(String.self, forKey: .symbol)) ?? ""
-        self.bg = (try? c.decode(String.self, forKey: .bg)) ?? ""
-        self.plain = (try? c.decode(Bool.self, forKey: .plain)) ?? false
+        self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.symbol = (try? c.decode(String.self, forKey: .key1)) ?? ""
+        self.bg = (try? c.decode(String.self, forKey: .key2)) ?? ""
+        self.plain = (try? c.decode(Bool.self, forKey: .key3)) ?? false
     }
 }
 
