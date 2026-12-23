@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -17,6 +18,10 @@ type Launchctl interface {
 	Loaded(label string) (bool, error)
 	Bootout(label string) error
 	Bootstrap(plist string) error
+	// Disabled reports whether the label is kept from loading at login.
+	Disabled(label string) (bool, error)
+	Enable(label string) error
+	Disable(label string) error
 }
 
 // Wait tunes the poll between bootout and bootstrap: how many times to sleep
@@ -41,7 +46,7 @@ func Reload(lc Launchctl, label, plist string, w Wait) error {
 	for slept := 0; ; slept++ {
 		loaded, err := lc.Loaded(label)
 		if err == nil && !loaded {
-			return lc.Bootstrap(plist)
+			return bootstrap(lc, label, plist)
 		}
 		if slept == w.Tries {
 			if err != nil {
@@ -51,6 +56,32 @@ func Reload(lc Launchctl, label, plist string, w Wait) error {
 		}
 		w.Sleep()
 	}
+}
+
+// bootstrap starts an agent, even one turned off at login. launchd refuses to
+// bootstrap a disabled label, so that one is enabled for the bootstrap and
+// disabled again after, which leaves it running.
+func bootstrap(lc Launchctl, label, plist string) error {
+	disabled, err := lc.Disabled(label)
+	if err != nil {
+		// The app is already stopped and most labels are enabled, so try; if
+		// launchd refuses, this may be why.
+		if failed := lc.Bootstrap(plist); failed != nil {
+			return errors.Join(failed, err)
+		}
+		return nil
+	}
+	if !disabled {
+		return lc.Bootstrap(plist)
+	}
+	if err := lc.Enable(label); err != nil {
+		return err
+	}
+	err = lc.Bootstrap(plist)
+	if off := lc.Disable(label); off != nil {
+		err = errors.Join(err, fmt.Errorf("%s was off at login and is now on: %w", label, off))
+	}
+	return err
 }
 
 // CLI runs the real launchctl against the caller's GUI domain.
@@ -81,9 +112,38 @@ func (c *CLI) Bootout(label string) error {
 }
 
 func (c *CLI) Bootstrap(plist string) error {
-	out, err := exec.Command("launchctl", "bootstrap", c.domain(), plist).CombinedOutput()
+	return c.run("bootstrap", c.domain(), plist)
+}
+
+// Disabled reads launchd's disabled database, where a label with no entry is
+// enabled. Older macOS writes `=> true` where 27 writes `=> disabled`.
+func (c *CLI) Disabled(label string) (bool, error) {
+	out, err := exec.Command("launchctl", "print-disabled", c.domain()).Output()
 	if err != nil {
-		return fmt.Errorf("launchctl bootstrap: %w: %s", err, out)
+		return false, fmt.Errorf("launchctl print-disabled: %w", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), `"`+label+`" => `); ok {
+			return value == "disabled" || value == "true", nil
+		}
+	}
+	return false, nil
+}
+
+func (c *CLI) Enable(label string) error {
+	return c.run("enable", c.domain()+"/"+label)
+}
+
+func (c *CLI) Disable(label string) error {
+	return c.run("disable", c.domain()+"/"+label)
+}
+
+// run reports a failure with launchctl's own output, the only place its reason
+// is written down.
+func (c *CLI) run(args ...string) error {
+	out, err := exec.Command("launchctl", args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("launchctl %s: %w: %s", args[0], err, out)
 	}
 	return nil
 }

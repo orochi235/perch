@@ -14,6 +14,8 @@ type fakeLaunchctl struct {
 	loaded       bool
 	releaseAfter int // probes still reporting the job after bootout
 	unanswered   int // probes that fail before one gets an answer
+	disabled     bool
+	refuse       error // what bootstrap fails with
 	calls        []string
 }
 
@@ -46,9 +48,19 @@ func (f *fakeLaunchctl) Bootstrap(plist string) error {
 	if f.releaseAfter > 0 {
 		return errors.New("Input/output error")
 	}
+	if f.disabled {
+		return errors.New("service is disabled")
+	}
+	if f.refuse != nil {
+		return f.refuse
+	}
 	f.loaded = true
 	return nil
 }
+
+func (f *fakeLaunchctl) Disabled(string) (bool, error) { return f.disabled, nil }
+func (f *fakeLaunchctl) Enable(string) error           { f.disabled = false; return nil }
+func (f *fakeLaunchctl) Disable(string) error          { f.disabled = true; return nil }
 
 func TestReloadWaitsForLaunchdToLetGoBeforeBootstrapping(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 3}
@@ -150,5 +162,47 @@ func TestLoadedTakesOnlyLaunchctlsOwnAnswerForGone(t *testing.T) {
 				t.Errorf("Loaded = %v, %v; want %v, error %v", loaded, err, tc.loaded, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestReloadStartsAnAgentOffAtLoginAndLeavesItOff(t *testing.T) {
+	f := &fakeLaunchctl{disabled: true}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if !f.loaded {
+		t.Error("the agent was left stopped")
+	}
+	if !f.disabled {
+		t.Error("the agent now loads at login")
+	}
+}
+
+func TestReloadLeavesAnAgentOffAtLoginWhenBootstrapFails(t *testing.T) {
+	refused := errors.New("bad plist")
+	f := &fakeLaunchctl{disabled: true, refuse: refused}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); !errors.Is(err, refused) {
+		t.Errorf("error = %v, want bootstrap's", err)
+	}
+	if !f.disabled {
+		t.Error("the agent now loads at login")
+	}
+}
+
+func TestDisabledReadsEitherSpellingOfTheDatabase(t *testing.T) {
+	stubLaunchctl(t, `cat <<'END'
+	disabled services = {
+		"dev.off" => disabled
+		"dev.old.off" => true
+		"dev.on" => enabled
+		"dev.old.on" => false
+	}
+END`)
+	for label, want := range map[string]bool{
+		"dev.off": true, "dev.old.off": true, "dev.on": false, "dev.old.on": false, "dev": false,
+	} {
+		if got, err := NewCLI().Disabled(label); err != nil || got != want {
+			t.Errorf("Disabled(%q) = %v, %v; want %v", label, got, err, want)
+		}
 	}
 }
