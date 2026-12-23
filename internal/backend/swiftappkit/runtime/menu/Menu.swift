@@ -93,7 +93,15 @@ enum Draw {
         menu.showsStateColumn = gutter
         // Enabling is decided per item below, so AppKit must not redo it.
         menu.autoenablesItems = false
-        for node in nodes { menu.addItem(item(node, shortcuts: shortcuts, repoll: repoll)) }
+        var focused = false
+        for node in nodes {
+            let item = item(node, shortcuts: shortcuts, repoll: repoll)
+            if !focused, let field = item as? FieldItem {
+                field.takesFocus = true
+                focused = true
+            }
+            menu.addItem(item)
+        }
     }
 
     private static func item(_ node: MenuNode, shortcuts: Bool, repoll: @escaping () -> Void) -> NSMenuItem {
@@ -134,7 +142,8 @@ enum Draw {
 
     /// Redraws a menu that may be open, when a poll lands. A field someone may be
     /// typing in stays, never leaving the menu, which would take the focus with
-    /// it; so does a submenu that holds one. Everything else is replaced.
+    /// it; so does a submenu that holds one. Everything else is replaced. A field
+    /// that is new here does not take the keyboard from whatever has it.
     static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
         var kept = menu.items.filter { $0 is FieldItem || !fields(in: $0.submenu).isEmpty }
         let titles = kept.isEmpty ? [] : Set(nodes.compactMap { node -> String? in
@@ -161,6 +170,10 @@ enum Draw {
         }
         let staying = Set(items.map { ObjectIdentifier($0) })
         for old in menu.items where !staying.contains(ObjectIdentifier(old)) { menu.removeItem(old) }
+        // Where the field that took the keyboard is gone, the first that stayed
+        // takes it the next time a closed submenu opens.
+        let fields = menu.items.compactMap { $0 as? FieldItem }
+        if !fields.contains(where: \.takesFocus) { fields.first?.takesFocus = true }
         for (i, item) in items.enumerated() where item.menu !== menu { menu.insertItem(item, at: i) }
         menu.showsStateColumn = gutter
         menu.autoenablesItems = false

@@ -103,7 +103,7 @@ Leave the block out and the app quits without asking.
 ### `hotkey`
 
 A shortcut that opens the menu from whatever app is in front, as clicking the
-status item would. With a [`field`](#field) in the menu, the field has the
+status item would. With a [`field`](#field) in the menu, the first one has the
 keyboard as soon as it opens, so the shortcut lands you in a search box.
 
 ```yaml
@@ -659,12 +659,12 @@ menu:
 
 ### `field`
 
-`field:` draws a search field, with its value as the placeholder. It takes the
-keyboard when the menu opens. Enter fires the item's action with what was typed
+`field:` draws a search field, with its value as the placeholder. The first
+field in a menu, or in a submenu, takes the keyboard when that menu opens. Enter fires the item's action with what was typed
 bound as `query`, then closes the menu and re-polls like any other action.
 Enter on an empty field does nothing, and the text is gone the next time the
 menu opens.
-An [`app.hotkey`](#hotkey) opens the menu straight into the field.
+An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
 
 ```yaml
 app: {name: finder, id: dev.example.finder.menubar, icon: magnifyingglass, interval: 1m}
