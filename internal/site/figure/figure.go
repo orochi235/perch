@@ -150,6 +150,9 @@ func withBadges(title string, badges []preview.Badge) string {
 		case cssColor(b.BG) == "":
 			class += " outline"
 		}
+		if b.At == "start" {
+			class += " leads" // CSS cannot see that text comes first
+		}
 		glyph := ""
 		if svg, ok := symbolSVG(b.Symbol); ok {
 			class := "glyph"

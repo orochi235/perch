@@ -285,7 +285,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .icon.art > img { display: block; height: 100%; border-radius: inherit; }
 .pill { flex: none; display: inline-block; margin: 0 .4em; padding: 0 .5em; border-radius: .4em;
   font-size: 0.77em; font-weight: 600; line-height: 1.4em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.row > .pill:first-child, .row > .check + .pill { margin-left: 0; }
+.row > .pill.leads:first-child, .row > .check + .pill.leads { margin-left: 0; }
 .pill .glyph { display: inline-block; width: .8em; height: .8em; vertical-align: 0; }
 .pill .glyph.spaced { margin-right: .3em; }
 .pill .glyph > svg { display: block; width: 100%; height: 100%; }

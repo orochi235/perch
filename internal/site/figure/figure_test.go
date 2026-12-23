@@ -301,3 +301,12 @@ func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
 		}
 	}
 }
+
+// A pill after a label keeps its gap from it; one that starts the row does not.
+func TestOnlyABadgeBeforeTheLabelLeads(t *testing.T) {
+	for at, want := range map[string]string{"start": `<span class="pill outline leads">3</span>Jobs`, "end": `Jobs<span class="pill outline">3</span>`} {
+		if got := withBadges("Jobs", []preview.Badge{{Text: "3", At: at}}); got != want {
+			t.Errorf("at %s: got %s, want %s", at, got, want)
+		}
+	}
+}
