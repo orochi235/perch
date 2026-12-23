@@ -248,6 +248,28 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
+	does := append([]string{`quit: true`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...)
+	for i, one := range does {
+		agreeOnItem(t, `{text: a, `+one+`}`)
+		if one != `quit: true` {
+			agreeOnItem(t, `{text: a, `+one+`, quit: false}`)
+		}
+		agreeOnItem(t, `{text: a, `+one+`, header: true}`)
+		agreeOnItem(t, `{text: a, `+one+`, header: worker.ok}`)
+		for _, other := range does[i+1:] {
+			agreeOnItem(t, `{text: a, `+one+`, `+other+`}`)
+		}
+	}
+	for _, item := range []string{
+		`{text: a, menu: [], run: [x]}`,
+		`{text: a, menu: [], toggle: worker.enabled}`,
+		`{text: a, menu: [], header: true}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -335,6 +357,8 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, badges: [{text: b, plain: true, bg: teal}]}]`:       false,
 		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
 		`[{text: a, header: true, run: [x]}]`:                           false,
+		`[{text: a, quit: "${quits}", run: [x]}]`:                       true,
+		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 	})
 }
 
@@ -469,7 +493,7 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 	})
 }
 
-// actions is each action a quit button takes, as YAML.
+// actions is each action a quit button takes, as YAML; a menu item takes two more.
 var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
 
 func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {

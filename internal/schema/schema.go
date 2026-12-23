@@ -238,16 +238,15 @@ const body = `{
           {
             "type": "object",
             "not": {"anyOf": [
-              {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "run"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "open"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "post"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "quit"], "properties": {"header": {"$ref": "#/definitions/always"}, "quit": {"enum": [true]}}},
-              {"required": ["header", "agent"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "swift"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "window"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "menu"], "properties": {"header": {"$ref": "#/definitions/always"}, "menu": {"minItems": 1}}}
+              {"required": ["header"], "properties": {"header": {"minLength": 1}}, "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
+              {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["post"], "anyOf": [{"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["quit"], "properties": {"quit": {"enum": [true]}}, "anyOf": [{"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["agent"], "anyOf": [{"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["swift"], "anyOf": [{"required": ["window"]}]},
+              {"allOf": [{"anyOf": [{"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"required": ["toggle"]}, {"required": ["header"], "properties": {"header": {"$ref": "#/definitions/always"}}}]}], "anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["menu"], "properties": {"menu": {"minItems": 1}}, "anyOf": [{"required": ["toggle"]}, {"required": ["header"], "properties": {"header": {"$ref": "#/definitions/always"}}}]}
             ]},
             "additionalProperties": false,
             "properties": {
@@ -432,9 +431,11 @@ func spareParams(s map[string]any) {
 	for name, sub := range props {
 		props[name] = map[string]any{"allOf": []any{sub, map[string]any{"not": map[string]any{"$ref": "#/definitions/param"}}}}
 	}
-	branches, _ := s["anyOf"].([]any)
-	for _, b := range branches {
-		spareParams(b.(map[string]any))
+	for _, key := range []string{"allOf", "anyOf"} {
+		branches, _ := s[key].([]any)
+		for _, b := range branches {
+			spareParams(b.(map[string]any))
+		}
 	}
 	// A not inside a not says what the item needs, which a hole may be.
 	if not, ok := s["not"].(map[string]any); ok {
