@@ -52,6 +52,12 @@ const body = `{
                   "type": "object",
                   "required": ["text"],
                   "additionalProperties": false,
+                  "not": {"anyOf": [
+                    {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["post"], "anyOf": [{"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["agent", "swift"]}
+                  ]},
                   "properties": {
                     "text": {"type": "string"},
                     "run": {"$ref": "#/definitions/argv"},

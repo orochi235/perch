@@ -469,6 +469,25 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 	})
 }
 
+// actions is each action a quit button takes, as YAML.
+var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
+
+func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
+	buttons := []string{`{text: b}`}
+	for i, one := range actions {
+		buttons = append(buttons, `{text: b, `+one+`}`)
+		for _, other := range actions[i+1:] {
+			buttons = append(buttons, `{text: b, `+one+`, `+other+`}`)
+		}
+	}
+	for _, button := range buttons {
+		agreeOnFile(t, button, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: [{confirm: Quit now, buttons: [`+button+`]}]}
+watch: {worker: {launchagent: dev.a.worker}}
+`)
+	}
+}
+
 // A qualifier of one kind of watch may be a ${param} filled with nothing, or
 // with the value the kind needs.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {
