@@ -3,7 +3,6 @@ package node
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -20,7 +19,7 @@ func Number(n *yaml.Node, path string, lo, hi float64, zeroIsUnset bool, what st
 	if n.Kind != yaml.ScalarNode || strings.TrimSpace(n.Value) == "" {
 		return "", fmt.Errorf("%s: want %s, or a CEL expression giving one", path, what)
 	}
-	if v, err := strconv.ParseFloat(strings.TrimSpace(n.Value), 64); err == nil {
+	if v, ok := LiteralNumber(n.Value); ok {
 		if err := Finite(path, v); err != nil {
 			return "", err
 		}

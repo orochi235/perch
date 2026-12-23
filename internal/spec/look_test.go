@@ -29,6 +29,25 @@ func TestSizeRefusesWhatCannotBeAFont(t *testing.T) {
 	}
 }
 
+// CEL reads each of these as the number it is, so the range holds for them too.
+func TestALookNumberIsCheckedHoweverItIsSpelled(t *testing.T) {
+	for item, want := range map[string]string{
+		"{text: a, indent: 0x10}":   "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, indent: '16u'}":  "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, indent: '(16)'}": "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, size: 0x21}":     "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, size: '33u'}":    "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, size: '(33)'}":   "menu[0].size: 33 is outside 6 to 32",
+	} {
+		if got := parseErr(t, badgeHead+"menu: ["+item+"]\n"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want %q", item, got, want)
+		}
+	}
+	for _, zero := range []string{"0x0", "'(0)'"} {
+		parse(t, badgeHead+"menu: [{text: a, size: "+zero+"}]\n")
+	}
+}
+
 func TestLookTakesBareBooleans(t *testing.T) {
 	s := parse(t, badgeHead+"menu:\n  - {text: h, header: true}\n  - {text: e, enabled: false, open: 'https://x'}\n  - {text: Quit, quit: true}\n")
 	if s.Menu[0].Look.Header != "true" || s.Menu[1].Look.Enabled != "false" {
