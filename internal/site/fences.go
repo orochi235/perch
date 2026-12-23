@@ -1,25 +1,36 @@
 package site
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/util"
 )
 
-// A fenced block leaves the markdown before goldmark sees it, replaced by a
-// comment the renderer swaps back for HTML. Code is highlighted here rather
-// than by a library, a preview is run, and `help <command>` is the CLI's own
-// usage. Rendering them as HTML in place is not an option: a markdown HTML
-// block ends at the first blank line, and code has blank lines in it.
+// A fenced block is drawn here rather than by goldmark: code is highlighted, a
+// preview is run, and `help <command>` is the CLI's own usage. It stands in the
+// page's tree as a blockNode, which renders as its HTML. The HTML cannot go
+// into the markdown instead: a markdown HTML block ends at the first blank
+// line, and code has blank lines in it.
 type block struct {
-	id     int
-	lang   string
-	code   string
-	help   string
-	yaml   string
+	kind   blockKind
+	text   string // the code, the menubar.yaml, or the command to quote help for
+	lang   string // of a codeBlock
 	line   int
-	states []stateFence
+	states []stateFence // of a specBlock
 	html   string
 }
+
+type blockKind int
+
+const (
+	codeBlock blockKind = iota
+	specBlock           // a whole menubar.yaml
+	helpBlock
+)
 
 type stateFence struct {
 	name string
@@ -27,69 +38,78 @@ type stateFence struct {
 	line int
 }
 
-func (b *block) placeholder() string { return fmt.Sprintf("<!--perch-block-%d-->", b.id) }
-
 // where is the block's place in its source, for an error to name.
 func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.line) }
 
 // where is the state's own place in its source.
 func (f stateFence) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, f.line) }
 
-// extractFences rewrites src with every fenced block replaced by a placeholder.
-// A yaml fence directly followed by state fences is one block: the file, and
-// what it builds. first is the line of the source file src starts on.
-func extractFences(src string, first int) (string, []*block) {
-	lines := strings.Split(src, "\n")
-	var out []string
-	var blocks []*block
-
-	for i := 0; i < len(lines); i++ {
-		f, ok := fenceAt(lines[i])
-		if !ok {
-			out = append(out, lines[i])
-			continue
+// takeFences replaces every fenced block in doc, parsed from src, with a
+// blockNode. A yaml fence directly followed by state fences is one block: the
+// file, and what it builds. first is the line of the source file src starts on.
+func takeFences(doc ast.Node, src []byte, first int) []*block {
+	var fences []*ast.FencedCodeBlock
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if f, ok := n.(*ast.FencedCodeBlock); ok && entering {
+			fences = append(fences, f)
 		}
-		body, end := f.body(lines, i)
-		b := &block{id: len(blocks), line: first + i + 1}
-		kind, rest := splitInfo(f.info)
+		return ast.WalkContinue, nil
+	})
+
+	// The line below each fence's opening one. Fences are visited in order, so
+	// the count carries on from the last.
+	at, line := 0, first+1
+	below := func(f *ast.FencedCodeBlock) int {
+		line += bytes.Count(src[at:f.Pos()], []byte("\n"))
+		at = f.Pos()
+		return line
+	}
+
+	var blocks []*block
+	for _, f := range fences {
+		if f.Parent() == nil {
+			continue // a state, taken with the file above it
+		}
+		info, body := fenceText(f, src)
+		b := &block{text: body, line: below(f)}
+		kind, rest := splitInfo(info)
 		switch {
 		case kind == "yaml" && rest == "":
-			b.yaml = body
-			end = collectStates(lines, end, first, b)
+			b.kind = specBlock
+			for {
+				state, ok := f.NextSibling().(*ast.FencedCodeBlock)
+				if !ok {
+					break
+				}
+				info, body := fenceText(state, src)
+				kind, name := splitInfo(info)
+				if kind != "state" {
+					break
+				}
+				b.states = append(b.states, stateFence{name: name, body: body, line: below(state)})
+				state.Parent().RemoveChild(state.Parent(), state)
+			}
 		case kind == "state", kind == "yaml" && rest == "template":
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
-			b.lang, b.code = "yaml", body
+			b.lang = "yaml"
 		case kind == "help" && rest != "":
-			b.help = rest
+			b.kind, b.text = helpBlock, rest
 		default:
-			b.lang, b.code = f.info, body
+			b.lang = info
 		}
 		blocks = append(blocks, b)
-		out = append(out, strings.Repeat(" ", f.indent)+b.placeholder())
-		i = end
+		f.Parent().ReplaceChild(f.Parent(), f, &blockNode{block: b})
 	}
-	return strings.Join(out, "\n"), blocks
+	return blocks
 }
 
-// collectStates takes the state fences following a yaml fence, across blank
-// lines but nothing else. first is the source line lines starts on.
-func collectStates(lines []string, from, first int, b *block) int {
-	end := from
-	for i := from + 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "" {
-			continue
-		}
-		f, ok := fenceAt(lines[i])
-		kind, name := splitInfo(f.info)
-		if !ok || kind != "state" {
-			return end
-		}
-		body, stop := f.body(lines, i)
-		b.states = append(b.states, stateFence{name: name, body: body, line: first + i + 1})
-		i, end = stop, stop
+// fenceText is a fence's info string, and what is inside it.
+func fenceText(f *ast.FencedCodeBlock, src []byte) (info, body string) {
+	if f.Info != nil {
+		info = string(f.Info.Segment.Value(src))
 	}
-	return end
+	return info, strings.TrimSuffix(string(f.Lines().Value(src)), "\n")
 }
 
 // splitInfo separates a fence's first word, which says what it holds, from what
@@ -99,65 +119,26 @@ func splitInfo(info string) (kind, rest string) {
 	return kind, strings.TrimSpace(rest)
 }
 
-// fence is the line that opens a fenced block.
-type fence struct {
-	indent int
-	mark   byte // '`' or '~'
-	length int
-	info   string
+// blockNode is a fenced block's place in a page's tree.
+type blockNode struct {
+	ast.BaseBlock
+	block *block
 }
 
-// fenceAt reads a line as a markdown parser outside any fence would: up to
-// three spaces, then three or more of one mark.
-func fenceAt(line string) (fence, bool) {
-	indent, mark, length := fenceRun(line)
-	if length < 3 {
-		return fence{}, false
-	}
-	info := strings.TrimSpace(line[indent+length:])
-	if mark == '`' && strings.Contains(info, "`") {
-		return fence{}, false // a code span, on a line of its own
-	}
-	return fence{indent: indent, mark: mark, length: length, info: info}, true
-}
+var kindBlockNode = ast.NewNodeKind("PerchBlock")
 
-// closes reports whether line ends the fence: its own mark, at least as long as
-// it opened, and nothing after. A shorter run is part of what the fence shows.
-func (f fence) closes(line string) bool {
-	indent, mark, length := fenceRun(line)
-	return mark == f.mark && length >= f.length && strings.TrimSpace(line[indent+length:]) == ""
-}
+func (n *blockNode) Kind() ast.NodeKind { return kindBlockNode }
 
-// fenceRun measures the run of one fence mark a line starts with; length is 0
-// when there is none, or when it is indented far enough to be code.
-func fenceRun(line string) (indent int, mark byte, length int) {
-	rest := strings.TrimLeft(line, " ")
-	indent = len(line) - len(rest)
-	if indent > 3 || rest == "" || rest[0] != '`' && rest[0] != '~' {
-		return 0, 0, 0
-	}
-	return indent, rest[0], len(rest) - len(strings.TrimLeft(rest, rest[:1]))
-}
+func (n *blockNode) Dump(source []byte, level int) { ast.DumpHelper(n, source, level, nil, nil) }
 
-// end is the line the fence opening at start closes on. One left open runs to
-// the end of the page, as it does in markdown.
-func (f fence) end(lines []string, start int) int {
-	for i := start + 1; i < len(lines); i++ {
-		if f.closes(lines[i]) {
-			return i
+// blockRenderer writes the HTML each block was given.
+type blockRenderer struct{}
+
+func (blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(kindBlockNode, func(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			_, _ = w.WriteString(n.(*blockNode).block.html + "\n")
 		}
-	}
-	return len(lines)
-}
-
-// body returns what is inside the fence opening at start, less the fence's own
-// indent, and the line it closes on.
-func (f fence) body(lines []string, start int) (string, int) {
-	end := f.end(lines, start)
-	inside := make([]string, 0, end-start)
-	for _, line := range lines[start+1 : end] {
-		own := len(line) - len(strings.TrimLeft(line, " "))
-		inside = append(inside, line[min(own, f.indent):])
-	}
-	return strings.Join(inside, "\n"), end
+		return ast.WalkContinue, nil
+	})
 }

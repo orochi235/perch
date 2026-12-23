@@ -4,7 +4,11 @@ go 1.26.3
 
 require gopkg.in/yaml.v3 v3.0.1
 
-require github.com/yuin/goldmark v1.8.6 // indirect
+require (
+	github.com/yuin/goldmark v1.8.6 // indirect
+	golang.org/x/net v0.26.0
+	golang.org/x/sys v0.25.0
+)
 
 require (
 	cel.dev/cel-go v0.32.0

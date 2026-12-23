@@ -61,74 +61,103 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 }
 
 func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
-	out := t.TempDir()
-	for _, name := range []string{"index.html", "site.css"} {
-		if err := os.WriteFile(filepath.Join(out, name), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	checkout, out := t.TempDir(), t.TempDir()
+	s := pageOf("text\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
 	}
 	if err := checkReplaceable(out); err != nil {
 		t.Errorf("a built site: %v", err)
 	}
 }
 
-func TestExtractFencesGroupsAFileWithTheStatesBelowIt(t *testing.T) {
-	md := "text\n\n```yaml\napp: {}\n```\n\n```state healthy\nw: true\n```\n\n```state broken\nw: false\n```\n\nmore\n"
-	out, blocks := extractFences(md, 1)
-	if len(blocks) != 1 {
-		t.Fatalf("got %d blocks, want the file and its states as one", len(blocks))
+// A site written by hand has the names any site has.
+func TestCheckReplaceableRefusesAHandWrittenSite(t *testing.T) {
+	out := t.TempDir()
+	for _, name := range []string{"index.html", "site.css"} {
+		if err := os.WriteFile(filepath.Join(out, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := blocks[0].yaml; got != "app: {}" {
-		t.Errorf("file is %q", got)
-	}
-	if len(blocks[0].states) != 2 || blocks[0].states[1].name != "broken" {
-		t.Errorf("states are %+v", blocks[0].states)
-	}
-	if !strings.Contains(out, blocks[0].placeholder()) || strings.Contains(out, "```") {
-		t.Errorf("the markdown still holds fences:\n%s", out)
+	if err := checkReplaceable(out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		t.Errorf("checkReplaceable = %v, want it refused", err)
 	}
 }
 
-func TestExtractFencesLeavesAFileWithNoStatesAsCode(t *testing.T) {
-	_, blocks := extractFences("```yaml\napp: {}\n```\n\ntext\n", 1)
-	if len(blocks) != 1 || len(blocks[0].states) != 0 {
+func TestAFileIsOneBlockWithTheStatesBelowIt(t *testing.T) {
+	p := pageOf("text\n\n```yaml\napp: {}\n```\n\n```state healthy\nw: true\n```\n\n```state broken\nw: false\n```\n\nmore\n").pages[0]
+	if len(p.blocks) != 1 {
+		t.Fatalf("got %d blocks, want the file and its states as one", len(p.blocks))
+	}
+	if got := p.blocks[0].text; got != "app: {}" {
+		t.Errorf("file is %q", got)
+	}
+	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false" {
+		t.Errorf("states are %+v", states)
+	}
+}
+
+func TestAFileWithNoStatesBelowItHasNone(t *testing.T) {
+	blocks := pageOf("```yaml\napp: {}\n```\n\ntext\n\n```state up\n```\n").pages[0].blocks
+	if len(blocks) != 2 || len(blocks[0].states) != 0 {
 		t.Fatalf("blocks are %+v", blocks)
 	}
 }
 
-func TestExtractFencesShowsATemplateAsCode(t *testing.T) {
-	_, blocks := extractFences("```yaml template\nparams: {}\n```\n", 1)
-	if len(blocks) != 1 || blocks[0].yaml != "" || blocks[0].lang != "yaml" || blocks[0].code != "params: {}" {
+func TestATemplateIsShownAsCode(t *testing.T) {
+	blocks := pageOf("```yaml template\nparams: {}\n```\n").pages[0].blocks
+	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
 	}
 }
 
-func TestExtractFencesTakesOnlyAStateFenceAsAState(t *testing.T) {
-	_, blocks := extractFences("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n", 1)
-	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].code != "select 1" {
+func TestOnlyAStateFenceIsAState(t *testing.T) {
+	blocks := pageOf("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n").pages[0].blocks
+	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1" {
 		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
 	}
 }
 
 // A guide showing how to write a fence wraps it in a longer one, or in the
 // other mark.
-func TestExtractFencesKeepsAShorterFenceInsideALongerOne(t *testing.T) {
+func TestAShorterFenceStaysInsideALongerOne(t *testing.T) {
 	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
 	for _, mark := range []string{"````", "~~~"} {
-		out, blocks := extractFences(mark+"markdown\n"+inner+"\n"+mark+"\n\nafter\n", 1)
-		if len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].code != inner {
+		s := pageOf(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner {
 			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
 		}
-		if !strings.HasSuffix(out, "\n\nafter\n") {
-			t.Errorf("%s: the prose below is gone:\n%s", mark, out)
+		if html := rendered(t, s); !strings.Contains(html, "<p>after</p>") {
+			t.Errorf("%s: the prose below is gone:\n%s", mark, html)
 		}
 	}
 }
 
-func TestExtractFencesKeepsAFenceInItsListItem(t *testing.T) {
-	out, blocks := extractFences("- item\n\n  ```sh\n  if x; then\n    y\n  ```\n", 1)
-	if len(blocks) != 1 || blocks[0].code != "if x; then\n  y" || !strings.Contains(out, "\n  "+blocks[0].placeholder()) {
-		t.Errorf("markdown is:\n%s\nblocks are %+v", out, blocks)
+func TestAFenceStaysInItsListItem(t *testing.T) {
+	for name, md := range map[string]string{
+		"a bullet": "- item\n\n  ```sh\n  if x; then\n    y\n  ```\n",
+		"a wide marker, whose content sits past three spaces": "10.  item\n\n     ```sh\n     if x; then\n       y\n     ```\n",
+	} {
+		s := pageOf(md)
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y" {
+			t.Errorf("%s: blocks are %+v", name, blocks)
+		}
+		if html := rendered(t, s); !strings.Contains(html, "</code></pre>\n</li>") {
+			t.Errorf("%s: page is:\n%s", name, html)
+		}
+	}
+}
+
+// A block's HTML goes where its fence is, whatever else on the page reads like
+// a mark for one.
+func TestEachBlockIsDrawnInItsOwnPlace(t *testing.T) {
+	html := rendered(t, pageOf("<!--perch-block-1-->\n\n```sh\n<table>\n```\n\nbetween\n\n```sh\nsecond\n```\n"))
+	first, between, second := strings.Index(html, "&lt;table&gt;"), strings.Index(html, "between"), strings.Index(html, "second")
+	if first < 0 || between < first || second < between || !strings.HasPrefix(html, "<!--perch-block-1-->") {
+		t.Errorf("page is:\n%s", html)
 	}
 }
 
@@ -153,41 +182,80 @@ func TestCheckSubsRefusesAHeadingThePageLacks(t *testing.T) {
 	}
 }
 
-func TestSchemaSectionMatchesACodeHeading(t *testing.T) {
-	if _, _, ok := schemaSection("# x\n\n## `watch`\n\nbody\n", "watch"); !ok {
-		t.Error("no watch section")
+// sectionPage is the page a schema.md holding src publishes for slug.
+func sectionPage(t *testing.T, src, slug string) *Site {
+	t.Helper()
+	p := &Page{Title: "Page", Source: "docs/schema.md", Schema: slug}
+	if err := p.parseFrom(readDocument([]byte(src))); err != nil {
+		t.Fatal(err)
 	}
+	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
 }
 
-func TestSchemaSectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
-	src := "# menubar.yaml\n\nintro\n\n## watch\n\nbody\n\n### shape\n\ndeeper\n\n## status\n\nother\n"
-	section, line, ok := schemaSection(src, "watch")
-	if !ok {
-		t.Fatal("no watch section")
-	}
-	if line != 5 {
+func TestASectionIsFoundByACodeHeading(t *testing.T) {
+	sectionPage(t, "# x\n\n## `watch`\n\nbody\n", "watch")
+}
+
+func TestASectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
+	src := "# menubar.yaml\n\nintro\n\n## watch\n\nbody\n\n### shape\n\ndeeper\n\nstatus\n------\n\nother\n"
+	if _, line, _ := readDocument([]byte(src)).section("watch"); line != 5 {
 		t.Errorf("the section starts on line %d, want 5, where schema.md has it", line)
 	}
-	if !strings.HasPrefix(section, "# watch") {
-		t.Errorf("the section does not start at its own heading:\n%s", section)
+	html := rendered(t, sectionPage(t, src, "watch"))
+	if !strings.HasPrefix(html, `<h1 id="watch">`) {
+		t.Errorf("the section does not start at its own heading:\n%s", html)
 	}
-	if !strings.Contains(section, "\n## shape") || strings.Contains(section, "status") {
-		t.Errorf("section is:\n%s", section)
+	if !strings.Contains(html, `<h2 id="shape">`) || strings.Contains(html, "status") {
+		t.Errorf("section is:\n%s", html)
 	}
-
-	intro, _, ok := schemaSection(src, introSection)
-	if !ok || strings.Contains(intro, "## watch") {
-		t.Errorf("intro is:\n%s", intro)
+	if html := rendered(t, sectionPage(t, src, "status")); !strings.HasPrefix(html, `<h1 id="status">`) {
+		t.Errorf("the underlined section is:\n%s", html)
+	}
+	if html := rendered(t, sectionPage(t, src, introSection)); !strings.HasPrefix(html, `<h1 id="menubaryaml">`) || strings.Contains(html, "watch") {
+		t.Errorf("intro is:\n%s", html)
 	}
 }
 
-func TestSchemaSectionRunsPastACommentInAnExample(t *testing.T) {
-	src := "intro\n\n```yaml\n## Not a section\n```\n\nstill intro\n\n## watch\n\n```yaml\n## Running locally\na: 1\n```\n\nafter\n\n## status\n"
-	if section, _, ok := schemaSection(src, "watch"); !ok || !strings.Contains(section, "## Running locally\na: 1\n```\n\nafter") || strings.Contains(section, "status") {
-		t.Errorf("section is:\n%s", section)
+// Neither starts a section or a fence, so neither hides what follows it.
+func TestAnExampleOrACommentHidesNoSection(t *testing.T) {
+	for name, filler := range map[string]string{
+		"an example": "```sh\n## Not a section\n```\n",
+		"a comment":  "<!--\n```sh\n## Not a section\n-->\n",
+	} {
+		src := "intro\n\n" + filler + "\nstill intro\n\n## watch\n\n" + filler + "\nafter\n\n## status\n"
+		var slugs []string
+		for _, section := range readDocument([]byte(src)).sections {
+			slugs = append(slugs, section.slug)
+		}
+		if got := strings.Join(slugs, " "); got != "watch status" {
+			t.Errorf("%s: sections are %q", name, got)
+			continue
+		}
+		if html := rendered(t, sectionPage(t, src, "watch")); !strings.Contains(html, "## Not a section") || !strings.Contains(html, "<p>after</p>") {
+			t.Errorf("%s: section is:\n%s", name, html)
+		}
 	}
-	if intro, _, _ := schemaSection(src, introSection); !strings.Contains(intro, "still intro") || strings.Contains(intro, "watch") {
-		t.Errorf("intro is:\n%s", intro)
+}
+
+// A page names its section by slug, so a second one would never be published.
+func TestEverySchemaSectionIsPublishedOnce(t *testing.T) {
+	s := &Site{pages: []*Page{{Schema: introSection}, {Schema: "icons"}}}
+	for src, want := range map[string]string{
+		"intro\n\n## Icons\n\n### Icons\n":         "",
+		"intro\n\n## Icons\n\n## Other\n":          `section "other" that no page publishes`,
+		"intro\n\n## Icons\n\nold\n\n## `icons`\n": `two sections "icons", on lines 3 and 7`,
+	} {
+		err := s.checkSchemaIsPublished(readDocument([]byte(src)))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: err = %v, want %q", src, err, want)
+		}
+	}
+}
+
+func TestASectionUsesALinkDefinedInAnother(t *testing.T) {
+	src := "## watch\n\nSee [the site][home].\n\n## status\n\n[home]: https://example.com\n"
+	if html := rendered(t, sectionPage(t, src, "watch")); !strings.Contains(html, `<a href="https://example.com">the site</a>`) {
+		t.Errorf("section is:\n%s", html)
 	}
 }
 
@@ -211,6 +279,32 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 		if got, err := s.rewrite(from, link); err != nil || got != want {
 			t.Errorf("%s resolves to %q, %v, want %q", link, got, err, want)
 		}
+	}
+}
+
+func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	install := &Page{URL: "guide/install/", Source: "docs/install.md"}
+	s := &Site{pages: []*Page{guide, install}, anchors: map[string][]*Page{
+		"docs/guide.md#usage":     {guide},
+		"docs/install.md#signing": {install},
+	}}
+	for link, want := range map[string]string{
+		"?from=a#usage":                   "?from=a#usage",
+		"guide.md?from=a#usage":           "?from=a#usage",
+		"install.md?from=a&b=%20#signing": "../guide/install/?from=a&b=%20#signing",
+		"install.md?from=a":               "../guide/install/?from=a",
+		"notes%20old.md?plain=1#L3":       repo + "/blob/main/docs/notes%20old.md?plain=1#L3",
+	} {
+		if got, err := s.rewrite(guide, link); err != nil || got != want {
+			t.Errorf("%s resolves to %q, %v, want %q", link, got, err, want)
+		}
+	}
+	if got, want := s.publishImage(guide, "art/a%20b.svg?v=2#menu"), "../docs/art/a%20b.svg?v=2#menu"; got != want {
+		t.Errorf("the image is at %q, want %q", got, want)
+	}
+	if len(s.images) != 1 || s.images[0] != "docs/art/a b.svg" {
+		t.Errorf("published images are %q", s.images)
 	}
 }
 
@@ -293,6 +387,78 @@ func TestCheckLinksFollowsALinkToItsHeading(t *testing.T) {
 	}
 }
 
+// A page's raw HTML reaches the reader as written, so the check reads it as a
+// browser does.
+func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
+	for name, c := range map[string]struct{ page, broken string }{
+		"single quotes":            {`<a href='gone.html'>`, "gone.html"},
+		"no quotes":                {`<a href=gone.html>`, "gone.html"},
+		"capitals":                 {`<A HREF="gone.html">`, "gone.html"},
+		"a dark variant":           {`<picture><source srcset="gone~dark.png"></picture>`, "gone~dark.png"},
+		"the last of several":      {`<img srcset="a.png 1x, gone.png 2x">`, "gone.png"},
+		"an id in single quotes":   {`<h1 id='here'><a href="#here">`, ""},
+		"an escaped id":            {`<h1 id="a&amp;b"><a href="#a%26b">`, ""},
+		"an id that is data":       {`<h1 data-id="here"><a href="#here">`, "#here"},
+		"a data attribute":         {`<img data-src="gone.png">`, ""},
+		"a comment":                {`<!-- <a href="gone.html"> -->`, ""},
+		"text":                     {`<p>href="gone.html"</p>`, ""},
+		"another attribute's text": {`<p title='see href="gone.html"'>`, ""},
+	} {
+		out := t.TempDir()
+		putFile(t, filepath.Join(out, "a.png"), "")
+		putFile(t, filepath.Join(out, "index.html"), c.page)
+		err := checkLinks(out)
+		if c.broken == "" && err != nil || c.broken != "" && (err == nil || !strings.Contains(err.Error(), "index.html → "+c.broken)) {
+			t.Errorf("%s: checkLinks = %v, want broken: %q", name, err, c.broken)
+		}
+	}
+}
+
+// Which file a link names is the server's to say, from what is published.
+func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
+	parent := t.TempDir()
+	out := filepath.Join(parent, "_site")
+	putFile(t, filepath.Join(parent, "README.md"), "")
+	putFile(t, filepath.Join(out, "docs", "art"), "")
+	putFile(t, filepath.Join(out, "docs", "v1.2", "index.html"), "")
+	putFile(t, filepath.Join(out, "guide", "install", "index.html"), "")
+	front, app := filepath.Join(out, "index.html"), filepath.Join(out, "menubar", "app", "index.html")
+	for _, c := range []struct{ page, link, why string }{
+		{front, "docs/art", ""},
+		{front, "docs/v1.2", ""},
+		{front, "docs/v1.2/", ""},
+		{front, "guide/install", ""},
+		{app, "../../guide/install/", ""},
+		{app, "../..", ""},
+		{front, "docs/art/", "no such file"},
+		{front, "docs/", "no such file"},
+		{front, "docs/Art", "no such file"},
+		{front, "../README.md", "outside the site"},
+		{front, "../_site/docs/art", "outside the site"},
+		{app, "../../../README.md", "outside the site"},
+		{front, "/guide/install/", "write it relative to the page"},
+		{app, "/guide/install/", "write it relative to the page"},
+	} {
+		putFile(t, front, "")
+		putFile(t, app, "")
+		putFile(t, c.page, `<a href="`+c.link+`">`)
+		err := checkLinks(out)
+		if c.why == "" && err != nil || c.why != "" && (err == nil || !strings.Contains(err.Error(), "→ "+c.link+" ("+c.why+")")) {
+			t.Errorf("%s: checkLinks = %v, want %q", c.link, err, c.why)
+		}
+	}
+}
+
+// Neither is a path from the page's own directory, on GitHub or on the site.
+func TestARootRelativeLinkIsLeftForTheLinkCheck(t *testing.T) {
+	html := rendered(t, pageOf("[install](/guide/install/) ![bar](/docs/art/bar.png)\n"))
+	for _, want := range []string{`href="/guide/install/"`, `src="/docs/art/bar.png"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}
+
 func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(checkout, "docs", "art"), 0o755); err != nil {
@@ -358,19 +524,30 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.parse(markdown, 1)
+	p.parse([]byte(markdown), 1, nil)
 	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
+}
+
+// rendered is the one page of s, drawn.
+func rendered(t *testing.T, s *Site) string {
+	t.Helper()
+	if err := s.render(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	return s.pages[0].html
 }
 
 const exampleApp = "app: {name: a, id: dev.a, icon: circle, interval: 5s}\n"
 
 // A reader copies an example whether or not the page draws it.
 func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
-	for name, tail := range map[string]string{
-		"a misspelled key":       "menu: [{txet: Hello}]\n",
-		"an unknown watch named": "menu: [{text: \"{{nope.out}}\"}]\n",
+	for name, md := range map[string]string{
+		"a misspelled key":       "```yaml\n" + exampleApp + "menu: [{txet: Hello}]\n```\n",
+		"an unknown watch named": "```yaml\n" + exampleApp + "menu: [{text: \"{{nope.out}}\"}]\n```\n",
+		"an empty file":          "```yaml\n```\n",
+		"an empty file, drawn":   "```yaml\n```\n\n```state up\n```\n",
 	} {
-		err := pageOf("```yaml\n" + exampleApp + tail + "```\n").render(t.TempDir())
+		err := pageOf(md).render(t.TempDir())
 		if err == nil || !strings.Contains(err.Error(), "docs/guide/page.md:2") {
 			t.Errorf("%s: render = %v, want the example refused where it is", name, err)
 		}
@@ -383,7 +560,7 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 	src := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
 	s := pageOf("")
-	s.pages[0].parse(src, 101) // as a section schema.md has further down
+	s.pages[0].parse([]byte(src), 101, nil) // as a section schema.md has further down
 	err := s.render(t.TempDir())
 	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
 		t.Errorf("render = %v, want the second state's line", err)
@@ -438,7 +615,7 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 			t.Errorf("%s: %v", p.Title, err)
 			continue
 		}
-		if strings.Contains(string(body), "perch-block") {
+		if len(p.blocks) > strings.Count(string(body), "<pre") {
 			t.Errorf("%s has a block that never rendered", p.Title)
 		}
 	}
@@ -466,15 +643,27 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	}
 }
 
-func TestDarkArtNamesTheAssetsWithADarkVariant(t *testing.T) {
-	dir := t.TempDir()
+// The brackets are a pattern to filepath.Glob, and the checkout's path is not.
+func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
+	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		putFile(t, filepath.Join(iconsDir(checkout), name), name)
 	}
-	got, err := darkArt(dir)
-	if err != nil || len(got) != 1 || !got["wall"] {
-		t.Errorf("darkArt = %v, %v, want wall alone", got, err)
+	s := pageOf("text\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
+		wantFile(t, filepath.Join(out, "icons", name), name)
+	}
+	art := artOf(s.icons)
+	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {
+		t.Errorf("assets are %v, want wall and plain", art.Files)
+	}
+	if len(art.Dark) != 1 || !art.Dark["wall"] {
+		t.Errorf("assets with a dark variant are %v, want wall alone", art.Dark)
 	}
 }

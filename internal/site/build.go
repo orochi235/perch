@@ -10,12 +10,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/preview"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
@@ -44,8 +44,9 @@ func Build(root, out string) error {
 }
 
 // publish writes the site beside out and moves it there only once its links
-// hold, so a build that fails leaves the last good site being served.
-func (s *Site) publish(root, out string) error {
+// hold, so a build that fails leaves the last good site being served. The
+// directory it works in goes with it, unless that holds something of the user's.
+func (s *Site) publish(root, out string) (err error) {
 	out = filepath.Clean(out)
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
@@ -54,41 +55,42 @@ func (s *Site) publish(root, out string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(work)
+	defer func() {
+		if kept := (*strandedError)(nil); !errors.As(err, &kept) {
+			_ = os.RemoveAll(work)
+		}
+	}()
 
-	built, old := filepath.Join(work, "new"), filepath.Join(work, "old")
+	built := filepath.Join(work, "new")
 	if err := s.write(root, built); err != nil {
 		return err
 	}
 	if err := checkLinks(built); err != nil {
 		return err
 	}
-	if err := os.Rename(out, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := os.Rename(built, out); err != nil {
-		_ = os.Rename(old, out)
-		return err
-	}
-	return nil
+	return install(built, out)
 }
 
+// marker is the file a build leaves at the root of its output, and nothing else
+// writes, so a later build knows the directory for one it may delete.
+const marker = ".perch-site"
+
 // checkReplaceable refuses an out that holds anything but an earlier build,
-// since publish deletes it whole: a mistyped -o could take the docs it reads or
-// the checkout. A build is known by its front page and stylesheet, which no
-// source directory holds together.
-func checkReplaceable(out string) error {
-	entries, err := os.ReadDir(out)
+// since publish deletes it whole: a mistyped -o could take the docs it reads,
+// the checkout, or a site someone wrote by hand.
+func checkReplaceable(out string) error { return checkHolds(out, out) }
+
+// checkHolds is checkReplaceable for what was at out and is now at dir.
+func checkHolds(dir, out string) error {
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"index.html", "site.css"} {
-		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
-			return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, name)
-		}
+	if _, err := os.Lstat(filepath.Join(dir, marker)); err != nil {
+		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, marker)
 	}
 	return nil
 }
@@ -97,20 +99,21 @@ type previewJob struct {
 	page  *Page
 	block *block
 	spec  *spec.Spec
-	dark  map[string]bool // the assets with a dark variant
+	art   figure.Art // less its Root, which is the page's
 }
 
 func (s *Site) render(root string) error {
 	var jobs []previewJob
-	dark, err := darkArt(iconsDir(root))
-	if err != nil {
+	var err error
+	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
 		return err
 	}
+	art := artOf(s.icons)
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
-			switch {
-			case b.yaml != "":
-				sp, err := buildable(root, b.yaml)
+			switch b.kind {
+			case specBlock:
+				sp, err := buildable(root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
@@ -120,18 +123,18 @@ func (s *Site) render(root string) error {
 					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
 						return fmt.Errorf("%s: %w", b.where(p), err)
 					}
-					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, dark: dark})
+					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
 					continue
 				}
-				b.html = codeHTML("yaml", b.yaml)
-			case b.help != "":
-				text, err := s.help(root, b.help)
+				b.html = codeHTML("yaml", b.text)
+			case helpBlock:
+				text, err := s.help(root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", p.Source, err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
-			default:
-				b.html = codeHTML(b.lang, b.code)
+			case codeBlock:
+				b.html = codeHTML(b.lang, b.text)
 			}
 		}
 	}
@@ -214,7 +217,9 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg, its secondary layer marked as symbols.go says",
 			where, strings.Join(missing, ", "))
 	}
-	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.yaml, frames)
+	art := j.art
+	art.Root = j.page.root()
+	j.block.html = figure.HTML(art, j.block.text, frames)
 	return nil
 }
 
@@ -299,6 +304,9 @@ func (s *Site) write(root, out string) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
+	if err := os.WriteFile(filepath.Join(out, marker), []byte("Built by perch's cmd/site, which replaces this directory whole.\n"), 0o644); err != nil {
+		return err
+	}
 	if err := s.writeAssets(root, out); err != nil {
 		return err
 	}
@@ -372,18 +380,19 @@ func (s *Site) navFor(current *Page) []navSection {
 // iconsDir holds the artwork previews draw.
 func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
 
-// darkArt is every asset in dir that ships a <name>~dark.png beside it, which
-// the app draws in dark mode.
-func darkArt(dir string) (map[string]bool, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*~dark.png"))
-	if err != nil {
-		return nil, err
+// artOf is what previews can draw from icons. The <name>~dark.png beside an
+// asset is what the app draws in dark mode, and no asset of its own.
+func artOf(icons []string) figure.Art {
+	art := figure.Art{Files: map[string]bool{}, Dark: map[string]bool{}}
+	for _, f := range icons {
+		name := strings.TrimSuffix(filepath.Base(f), ".png")
+		if light, ok := strings.CutSuffix(name, "~dark"); ok {
+			art.Dark[light] = true
+		} else {
+			art.Files[name] = true
+		}
 	}
-	out := map[string]bool{}
-	for _, f := range files {
-		out[strings.TrimSuffix(filepath.Base(f), "~dark.png")] = true
-	}
-	return out, nil
+	return art
 }
 
 func (s *Site) writeAssets(root, out string) error {
@@ -409,14 +418,13 @@ func (s *Site) writeAssets(root, out string) error {
 		}
 	}
 
-	icons, err := filepath.Glob(filepath.Join(iconsDir(root), "*.png"))
-	if err != nil || len(icons) == 0 {
-		return err
+	if len(s.icons) == 0 {
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Join(out, "icons"), 0o755); err != nil {
 		return err
 	}
-	for _, src := range icons {
+	for _, src := range s.icons {
 		body, err := os.ReadFile(src)
 		if err != nil {
 			return err
@@ -426,76 +434,4 @@ func (s *Site) writeAssets(root, out string) error {
 		}
 	}
 	return nil
-}
-
-var (
-	href   = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
-	idAttr = regexp.MustCompile(`\sid="([^"]+)"`)
-)
-
-// checkLinks reads the built site back and follows every link that stays on it,
-// to the heading it names as well as the file. A page moved in the nav, or a
-// heading renamed, otherwise leaves a link that only a reader finds.
-func checkLinks(out string) error {
-	type page struct {
-		path  string
-		links [][]string
-	}
-	var pages []page
-	ids := map[string]map[string]bool{} // by the path of the page holding them
-	err := filepath.Walk(out, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || filepath.Ext(path) != ".html" {
-			return err
-		}
-		body, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		pages = append(pages, page{path, href.FindAllStringSubmatch(string(body), -1)})
-		ids[path] = map[string]bool{}
-		for _, m := range idAttr.FindAllStringSubmatch(string(body), -1) {
-			ids[path][html.UnescapeString(m[1])] = true
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	var broken []string
-	for _, p := range pages {
-		for _, m := range p.links {
-			target, frag, ok := resolve(p.path, m[1])
-			if !ok {
-				continue
-			}
-			_, err := os.Stat(target)
-			// A browser takes #top to the top of any page.
-			if held, isPage := ids[target]; err != nil || isPage && frag != "" && frag != "top" && !held[frag] {
-				rel, _ := filepath.Rel(out, p.path)
-				broken = append(broken, fmt.Sprintf("%s → %s", rel, m[1]))
-			}
-		}
-	}
-	if len(broken) > 0 {
-		return fmt.Errorf("the built site has links to nothing:\n  %s", strings.Join(broken, "\n  "))
-	}
-	return nil
-}
-
-// resolve turns one link into the file it wants and the id in it, or reports
-// that it leaves the site.
-func resolve(from, link string) (target, frag string, ok bool) {
-	u, ok := relativeLink(html.UnescapeString(link))
-	if !ok {
-		return "", "", false
-	}
-	if u.Path == "" {
-		return from, u.Fragment, true
-	}
-	target = filepath.Join(filepath.Dir(from), filepath.FromSlash(u.Path))
-	if strings.HasSuffix(u.Path, "/") || filepath.Ext(u.Path) == "" {
-		target = filepath.Join(target, "index.html")
-	}
-	return target, u.Fragment, true
 }

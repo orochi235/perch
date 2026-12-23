@@ -232,7 +232,7 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 // in, whatever the system's, and leaves the status item to the bar.
 func TestArtworkInAnOpaqueMenuFollowsItsTint(t *testing.T) {
 	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
-	art := Art{Dark: map[string]bool{"wall": true}}
+	art := Art{Files: map[string]bool{"wall": true}, Dark: map[string]bool{"wall": true}}
 	wall := preview.Icon{Asset: "wall"}
 	for _, c := range []struct {
 		name string
@@ -334,5 +334,16 @@ func TestABadgeHasAGapOnlyBesideTheLabel(t *testing.T) {
 		if got := withBadges("Jobs", []preview.Badge{{Text: "3", At: at}}); got != want {
 			t.Errorf("at %s: got %s, want %s", at, got, want)
 		}
+	}
+}
+
+// A template can name an asset that ships no file, which the app leaves out.
+func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
+	art := Art{Files: map[string]bool{"wall": true}}
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
+		t.Errorf("the artwork is missing: %s", got)
+	}
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label">a</div>` {
+		t.Errorf("got %s, want the row with no icon", got)
 	}
 }

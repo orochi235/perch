@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html"
+	"iter"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -12,9 +13,12 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
+	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
 	gohtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 
 	"github.com/orochi235/perch/v2/internal/site/figure"
 )
@@ -24,25 +28,66 @@ const repo = "https://github.com/orochi235/perch"
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Table),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-	goldmark.WithRendererOptions(gohtml.WithUnsafe()),
+	goldmark.WithRendererOptions(gohtml.WithUnsafe(), renderer.WithNodeRenderers(
+		util.Prioritized(blockRenderer{}, 100),
+		util.Prioritized(tableRenderer{}, 100), // ahead of the extension's own, at 500
+	)),
 )
 
-// parse reads the markdown p publishes, which starts on line first of its
-// source. The anchors come from the tree that is rendered, so a link resolved
-// against them lands on an id the page has.
-func (p *Page) parse(src string, first int) {
-	body, blocks := extractFences(src, first)
-	p.markdown, p.blocks = []byte(body), blocks
-	p.doc = md.Parser().Parse(text.NewReader(p.markdown))
-	p.anchors = nil
-	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if h, ok := n.(*ast.Heading); ok && entering {
-			if id, ok := h.AttributeString("id"); ok {
-				p.anchors = append(p.anchors, string(id.([]byte)))
-			}
+// tableRenderer sets a table in a box of its own, since it can be wider than a
+// phone and has to scroll.
+type tableRenderer struct{}
+
+func (tableRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(extast.KindTable, func(w util.BufWriter, _ []byte, _ ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			_, _ = w.WriteString(`<div class="table"><table>` + "\n")
+		} else {
+			_, _ = w.WriteString("</table></div>\n")
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// parse reads the markdown p publishes, which starts on line first of its
+// source. refs are link definitions elsewhere in that source. The anchors come
+// from the tree that is rendered, so a link resolved against them lands on an
+// id the page has.
+func (p *Page) parse(src []byte, first int, refs []parser.Reference) {
+	ctx := parser.NewContext()
+	for _, ref := range refs {
+		ctx.AddReference(ref)
+	}
+	p.markdown = src
+	p.doc = md.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
+	p.blocks = takeFences(p.doc, src, first)
+	p.anchors = nil
+	for h := range headings(p.doc) {
+		if id, ok := h.AttributeString("id"); ok {
+			p.anchors = append(p.anchors, string(id.([]byte)))
+		}
+	}
+}
+
+// promote lifts every heading by one level, for a page that is one section of
+// its source: the section's own heading is now the page's title, and nothing
+// may skip a level under it.
+func (p *Page) promote() {
+	for h := range headings(p.doc) {
+		h.Level = max(h.Level-1, 1)
+	}
+}
+
+// headings is every heading in doc, in order.
+func headings(doc ast.Node) iter.Seq[*ast.Heading] {
+	return func(yield func(*ast.Heading) bool) {
+		_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+			if h, ok := n.(*ast.Heading); ok && entering && !yield(h) {
+				return ast.WalkStop, nil
+			}
+			return ast.WalkContinue, nil
+		})
+	}
 }
 
 func (s *Site) renderMarkdown(p *Page) error {
@@ -53,12 +98,7 @@ func (s *Site) renderMarkdown(p *Page) error {
 	if err := md.Renderer().Render(&out, p.markdown, p.doc); err != nil {
 		return err
 	}
-	// A table can be wider than a phone, so it scrolls in a box of its own.
-	rendered := strings.NewReplacer("<table>", `<div class="table"><table>`, "</table>", "</table></div>").Replace(out.String())
-	for _, b := range p.blocks {
-		rendered = strings.Replace(rendered, b.placeholder(), b.html, 1)
-	}
-	p.html = rendered
+	p.html = out.String()
 	return nil
 }
 
@@ -90,21 +130,20 @@ func (s *Site) rewriteLinks(p *Page) error {
 // several other pages have is an error, since the link could mean any of them.
 func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	u, ok := relativeLink(dest)
-	if !ok {
-		return dest, nil
+	if !ok || strings.HasPrefix(u.Path, "/") {
+		return dest, nil // off the site, or for checkLinks to name
 	}
 	source, frag := p.Source, u.Fragment
 	if u.Path != "" {
 		source = filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	}
-	fragment := (&url.URL{Fragment: frag}).String()
 
 	targets := s.anchors[source+"#"+frag]
 	switch {
 	case slices.Contains(targets, p):
-		return fragment, nil
+		return moved(u, ""), nil
 	case len(targets) == 1:
-		return p.linkTo(targets[0]) + fragment, nil
+		return moved(u, p.linkTo(targets[0])), nil
 	case len(targets) > 1:
 		var urls []string
 		for _, t := range targets {
@@ -116,17 +155,17 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 		return dest, nil
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target) + fragment, nil
+		return moved(u, p.linkTo(target)), nil
 	}
-	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String(), nil
+	return repo + "/blob/main/" + moved(u, source), nil
 }
 
 // publishImage queues the file an image shows for writeAssets to copy, at its
 // path in the repo, and returns where the page finds it.
 func (s *Site) publishImage(p *Page, dest string) string {
 	u, ok := relativeLink(dest)
-	if !ok {
-		return dest
+	if !ok || strings.HasPrefix(u.Path, "/") {
+		return dest // off the site, or for checkLinks to name
 	}
 	source := filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	if !filepath.IsLocal(source) {
@@ -135,7 +174,15 @@ func (s *Site) publishImage(p *Page, dest string) string {
 	if !slices.Contains(s.images, source) {
 		s.images = append(s.images, source)
 	}
-	return p.root() + (&url.URL{Path: source}).EscapedPath()
+	return moved(u, p.root()+source)
+}
+
+// moved is the relative link u with its path, written unescaped, now path. Its
+// query and fragment are the author's, and stay.
+func moved(u *url.URL, path string) string {
+	to := *u
+	to.Path, to.RawPath = path, ""
+	return to.String()
 }
 
 // relativeLink reads a link as a URL, its path decoded, or reports that it
