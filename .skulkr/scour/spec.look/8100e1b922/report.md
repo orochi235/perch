@@ -4,8 +4,8 @@ Repeated blind reviews of the area `spec.look` (4 files, 508 lines) at the froze
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.10. `skulkr scour report spec.look` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
+Stopped: D15 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report spec.look` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -19,6 +19,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   2 | codex  |        8 |   5 |       10 |   8 |   2 |       18.0 |    8.0 |    44.4% | $0.23 |    $0.04 |     2.8 |
 |   3 | codex  |        7 |   1 |       11 |   6 |   3 |       15.0 |    4.0 |    22.2% | $0.20 |    $0.05 |     1.4 |
 |   4 | codex  |        9 |   1 |       12 |   4 |   4 |       13.5 |    1.5 |     9.2% | $0.22 |    $0.07 |     2.7 |
+|   5 | codex  |       14 |  14 |       26 |  18 |   4 |       58.4 |   32.4 |    40.5% | $0.28 |    $0.04 |     1.6 |
+|   6 | codex  |       10 |   2 |       28 |  12 |  12 |       33.0 |    5.0 |    17.1% | $0.24 |    $0.05 |     1.1 |
+|   7 | codex  |        8 |   1 |       29 |  10 |  11 |       32.9 |    3.9 |    12.6% | $0.27 |    $0.06 |     1.3 |
+|   8 | codex  |       11 |   1 |       30 |   9 |   9 |       33.9 |    3.9 |    10.1% | $0.22 |    $0.06 |     1.3 |
+|   9 | codex  |        8 |   0 |       30 |   9 |   7 |       35.1 |    5.1 |     9.8% | $0.24 |    $0.07 |     1.1 |
 
 ## Estimates
 
@@ -27,7 +32,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         4 |       12 |        4.0 |    1.5 |     9.2% |       – |
+| codex       | Chao2     |         5 |       18 |       21.3 |    3.3 |     7.5% |       – |
+| all sources | Chao2     |         9 |       30 |        9.0 |    5.1 |     9.8% |       – |
 
 ## Defects
 
@@ -47,3 +53,21 @@ Each source's column counts the occasions that found the defect.
 | D10 | Hexadecimal opacity literals bypass the range check                                 | internal/spec/look/tint.go:158 (ParseTint)     |     2 |     2 | low      |
 | D11 | A boolean icon value builds as an unknown symbol                                    | internal/spec/look/icon.go:78 (parseIconName)  |     3 |     1 | medium   |
 | D12 | An icon mapping can specify both forms without being rejected if one value is empty | internal/spec/look/icon.go:87 (parseIconName)  |     4 |     1 | low      |
+| D13 | A merged symbol name can crash perch while parsing an icon                          | internal/spec/look/icon.go:92 (parseIconName)  |     5 |     3 | medium   |
+| D14 | A condition hole containing true is rejected beside a badge background              | internal/spec/look/badge.go:107 (parseBadge)   |     5 |     4 | medium   |
+| D15 | A null plain flag is silently accepted                                              | internal/spec/look/badge.go:130 (parsePlain)   |     5 |     5 | low      |
+| D16 | An unquoted number is accepted as a static asset name                               | internal/spec/look/icon.go:104 (parseIconName) |     5 |     2 | low      |
+| D17 | Status symbol mappings bypass the documented icon forms                             | internal/spec/look/icon.go:58 (ParseIcon)      |     5 |     2 | low      |
+| D18 | Numeric badge labels bypass the required YAML string type                           | internal/spec/look/badge.go:87 (parseBadge)    |     5 |     3 | low      |
+| D19 | Status badge expressions accept unquoted YAML numbers and booleans                  | internal/spec/look/status.go:63 (ParseStatus)  |     5 |     4 | low      |
+| D20 | A null or YAML 1.1 word is accepted as status dim                                   | internal/spec/look/status.go:63 (ParseStatus)  |     5 |     5 | low      |
+| D21 | A merged blank status badge is silently dropped                                     | internal/spec/look/status.go:69 (ParseStatus)  |     5 |     4 | low      |
+| D22 | A null or YAML 1.1 word is accepted as tint menu                                    | internal/spec/look/tint.go:106 (ParseTint)     |     5 |     5 | low      |
+| D23 | A merged blank tint style bypasses the explicit-value check                         | internal/spec/look/tint.go:109 (ParseTint)     |     5 |     2 | low      |
+| D24 | A merged asset is silently discarded when the icon also specifies a symbol          | internal/spec/look/icon.go:86 (parseIconName)  |     5 |     4 | medium   |
+| D25 | A merged blank badge position silently defaults to end                              | internal/spec/look/badge.go:110 (parseBadge)   |     5 |     1 | low      |
+| D26 | Status when accepts a YAML boolean where the schema requires CEL source text        | internal/spec/look/status.go:71 (ParseStatus)  |     5 |     1 | low      |
+| D27 | A valid icon inherited through a YAML merge is rejected                             | internal/spec/look/icon.go:84 (parseIconName)  |     6 |     1 | medium   |
+| D28 | A merged non-string badge symbol bypasses validation                                | internal/spec/look/badge.go:93 (parseBadge)    |     6 |     1 | low      |
+| D29 | A YAML binary number is rejected as a tint opacity expression                       | internal/spec/look/tint.go:162 (ParseTint)     |     7 |     3 | low      |
+| D30 | An explicit null icon color is silently ignored                                     | internal/spec/look/icon.go:120 (checkColor)    |     8 |     1 | low      |

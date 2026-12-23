@@ -50,6 +50,61 @@
    "at": "2026-12-18T21:17:17.904Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2844886,
+   "minutes": 1.6023,
+   "at": "2026-12-23T14:13:01.041Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 14
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2416067,
+   "minutes": 1.1262333333333334,
+   "at": "2026-12-23T14:14:09.003Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.27248479999999997,
+   "minutes": 1.2742166666666668,
+   "at": "2026-12-23T14:15:25.695Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2174395,
+   "minutes": 1.2739666666666667,
+   "at": "2026-12-23T14:16:42.348Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.23819970000000001,
+   "minutes": 1.0638,
+   "at": "2026-12-23T14:17:46.401Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -316,10 +371,475 @@
      4
     ]
    }
+  },
+  {
+   "id": "D13",
+   "claim": "A merged symbol name can crash perch while parsing an icon",
+   "where": "internal/spec/look/icon.go:92 (parseIconName)",
+   "severity": "medium",
+   "scenario": "A menu row uses `icon: {<<: {symbol: folder}, fg: teal}` to add a color to a shared icon mapping. Strict YAML decoding fills raw.Symbol, but ValueAt only searches direct keys. The color triggers an erroneous asset diagnostic. With `icon: {<<: {symbol: folder, fg: teal}}` instead, the parser reaches node.String with a nil symbol node and panics. Both should build a colored folder icon.",
+   "fix": [
+    "internal/spec/node/value.go",
+    "internal/spec/look/icon.go",
+    "internal/spec/icon_test.go"
+   ],
+   "size": "function",
+   "cause": "direct key lookup after merge-aware decoding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A condition hole containing true is rejected beside a badge background",
+   "where": "internal/spec/look/badge.go:107 (parseBadge)",
+   "severity": "medium",
+   "scenario": "A row uses `badges: [{text: Ready, plain: \"{{true}}\", bg: teal}]`. The schema allows a condition hole beside a background and Swift skips the background while the condition holds. parsePlain collapses both a condition hole containing true and a YAML boolean true to the same string, so parseBadge rejects this row before Swift is emitted.",
+   "size": "function",
+   "cause": "validation loses the source form of plain",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/badge.go",
+    "internal/spec/badge_test.go"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "A null plain flag is silently accepted",
+   "where": "internal/spec/look/badge.go:130 (parsePlain)",
+   "severity": "low",
+   "scenario": "A row uses `badges: [{text: Ready, plain: null}]`. YAML decodes null into bool without an error and leaves it false, so the row draws a pill. The schema requires true, false, or one condition hole when plain is written, so the build should flag the missing value.",
+   "size": "function",
+   "cause": "bool decoding treats null as absent",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/badge.go",
+    "internal/spec/badge_test.go"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "An unquoted number is accepted as a static asset name",
+   "where": "internal/spec/look/icon.go:104 (parseIconName)",
+   "severity": "low",
+   "scenario": "With a valid menubar/Icons/123.png, `app.icon: {asset: 123}` builds and draws that file. The schema requires an asset name string, and both bare symbols and the mapping's symbol field already reject unquoted numbers. This should flag the wrong type and ask for `\"123\"`.",
+   "size": "line",
+   "cause": "asset skips string tag validation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Status symbol mappings bypass the documented icon forms",
+   "where": "internal/spec/look/icon.go:58 (ParseIcon)",
+   "severity": "low",
+   "scenario": "`status: [{icon: {symbol: folder, fg: \"\"}}]` builds and emits an ordinary folder symbol. The status schema permits a bare symbol or an asset mapping and reserves colored-symbol mappings for menu items. The parser decides whether the mapping is menu-only from its decoded color values, so empty colors bypass the check.",
+   "size": "function",
+   "cause": "menu-only form checked by color value",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Numeric badge labels bypass the required YAML string type",
+   "where": "internal/spec/look/badge.go:87 (parseBadge)",
+   "severity": "low",
+   "scenario": "`badges: [{text: 8080}]` on a server row emits a pill showing 8080. The schema requires a string and should ask the author to quote the port, as it already does for a numeric badge symbol. Decoding straight into rawBadge.Text coerces the YAML number into a string before template lowering.",
+   "size": "function",
+   "cause": "badge text skips string tag validation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/spec/look/badge.go"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Status badge expressions accept unquoted YAML numbers and booleans",
+   "where": "internal/spec/look/status.go:63 (ParseStatus)",
+   "severity": "low",
+   "scenario": "`status: [{badge: 3}]` emits a status badge reading 3 because strict decoding coerces the YAML integer to CEL source and LowerText stringifies it. The status schema requires a string expression, so perch should prompt for `badge: \"3\"`.",
+   "size": "function",
+   "cause": "badge expression decoded directly to string",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/spec/look/status.go"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "A null or YAML 1.1 word is accepted as status dim",
+   "where": "internal/spec/look/status.go:63 (ParseStatus)",
+   "severity": "low",
+   "scenario": "`status: [{dim: null}]` builds with the usual undimmed face, and `status: [{dim: \"yes\"}]` builds a dimmed face through yaml.v3's legacy bool coercion. The field takes a YAML boolean, so either written value should be a build error.",
+   "size": "function",
+   "cause": "bool decoder used without YAML tag validation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/status.go",
+    "internal/spec/status_test.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "A merged blank status badge is silently dropped",
+   "where": "internal/spec/look/status.go:69 (ParseStatus)",
+   "severity": "low",
+   "scenario": "In `status: [{<<: {badge: \"\"}, dim: true}]`, strict decoding obtains the empty badge from the merge, but the explicit-blank check only looks for direct keys. The emitter skips the empty Badge and the app shows only the dimmed icon. The build should reject the blank expression just as it does for a directly written badge.",
+   "fix": [
+    "internal/spec/node/value.go",
+    "internal/spec/look/status.go",
+    "internal/spec/status_test.go"
+   ],
+   "size": "function",
+   "cause": "direct key lookup after merge-aware decoding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A null or YAML 1.1 word is accepted as tint menu",
+   "where": "internal/spec/look/tint.go:106 (ParseTint)",
+   "severity": "low",
+   "scenario": "`tint: {color: teal, menu: null}` builds with no menu tint, and `tint: {color: teal, menu: \"yes\"}` emits menu tint. The schema requires a YAML boolean and should reject both values before Swift emission.",
+   "size": "function",
+   "cause": "bool decoder used without YAML tag validation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/tint.go",
+    "internal/spec/tint_test.go"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "A merged blank tint style bypasses the explicit-value check",
+   "where": "internal/spec/look/tint.go:109 (ParseTint)",
+   "severity": "low",
+   "scenario": "`tint: {<<: {style: \"\"}, color: teal}` builds and emits a dot. Strict decoding applies the merge but the blank check cannot see the merged key. Writing the same style directly fails, as the schema permits only named styles when provided.",
+   "fix": [
+    "internal/spec/node/value.go"
+   ],
+   "size": "function",
+   "cause": "direct key lookup after merge-aware decoding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A merged asset is silently discarded when the icon also specifies a symbol",
+   "where": "internal/spec/look/icon.go:86 (parseIconName)",
+   "severity": "medium",
+   "scenario": "A menu row uses `icon: {<<: {asset: logo}, symbol: folder}`. Both decoded names are present, but the exclusivity check only sees the directly written symbol and returns it. The emitter draws folder and the asset never reaches static asset validation. The build should reject the two icon sources.",
+   "fix": [
+    "internal/spec/node/value.go",
+    "internal/spec/look/icon.go",
+    "internal/spec/icon_test.go"
+   ],
+   "size": "function",
+   "cause": "direct key lookup after merge-aware decoding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A merged blank badge position silently defaults to end",
+   "where": "internal/spec/look/badge.go:110 (parseBadge)",
+   "severity": "low",
+   "scenario": "`badges: [{<<: {at: \"\"}, text: Ready}]` builds and renders the pill after the label. A directly written blank position fails, and the schema only permits start, end, or a template when the field is present.",
+   "fix": [
+    "internal/spec/node/value.go"
+   ],
+   "size": "function",
+   "cause": "direct key lookup after merge-aware decoding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Status when accepts a YAML boolean where the schema requires CEL source text",
+   "where": "internal/spec/look/status.go:71 (ParseStatus)",
+   "severity": "low",
+   "scenario": "`status: [{when: true, dim: true}]` builds and dims the face. Condition returns the boolean node's raw spelling, which the emitter accepts as CEL. The status schema requires a string, so this should prompt for `when: \"true\"`.",
+   "size": "line",
+   "cause": "condition scalar tag is unchecked",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A valid icon inherited through a YAML merge is rejected",
+   "where": "internal/spec/look/icon.go:84 (parseIconName)",
+   "severity": "medium",
+   "scenario": "Put an anchor on `app.icon: &folder {symbol: folder}` and use `icon: {<<: *folder, bg: teal}` on a menu row. Alias resolution leaves the merge key in place and strict decoding populates Symbol, but the direct-key lookup says no symbol was given. Build rejects a valid colored folder icon.",
+   "fix": [
+    "internal/spec/node/value.go"
+   ],
+   "size": "function",
+   "cause": "presence checks ignore merged keys",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A merged non-string badge symbol bypasses validation",
+   "where": "internal/spec/look/badge.go:93 (parseBadge)",
+   "severity": "low",
+   "scenario": "Use `badges: [{<<: {symbol: false}}]` on a labeled row. Strict decoding turns false into the string \"false\", so the badge passes the content check. The symbol type check misses the merged key, and AppKit drops the badge when its symbol lookup fails. A direct `symbol: false` is correctly rejected at build time.",
+   "fix": [
+    "internal/spec/node/value.go"
+   ],
+   "size": "function",
+   "cause": "symbol type check ignores merged keys",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A YAML binary number is rejected as a tint opacity expression",
+   "where": "internal/spec/look/tint.go:162 (ParseTint)",
+   "severity": "low",
+   "scenario": "`tint: {color: teal, opacity: 0b1}` supplies the YAML integer 1, within the documented range. The parser discards the numeric tag and sends the spelling to Go's float parser and then CEL, neither of which accepts a binary integer. The build fails instead of emitting full opacity.",
+   "size": "function",
+   "cause": "YAML number treated as expression text",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/tint.go",
+    "internal/spec/tint_test.go"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "An explicit null icon color is silently ignored",
+   "where": "internal/spec/look/icon.go:120 (checkColor)",
+   "severity": "low",
+   "scenario": "A menu row with `icon: {symbol: bolt, fg: null}` builds and renders an ordinary template icon. The optional color may be omitted or supplied as a string, but null is neither a color nor a string that can resolve to one. The same happens for null fg or bg on a badge.",
+   "fix": [
+    "internal/spec/look/icon.go",
+    "internal/spec/look/badge.go"
+   ],
+   "size": "function",
+   "cause": "explicit null color decodes to the omitted-color sentinel",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 508,
- "reviewAt": "d2c42edb11c6d87e8b5593a071122d821252f334",
+ "reviewAt": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
  "fixMoves": [
   {
    "run": 13,
@@ -327,6 +847,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "d2c42edb11c6d87e8b5593a071122d821252f334",
    "changed": true
+  },
+  {
+   "run": 30,
+   "after": 4,
+   "from": "d2c42edb11c6d87e8b5593a071122d821252f334",
+   "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 4,
+   "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "to": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
+   "kept": 1
   }
  ]
 }

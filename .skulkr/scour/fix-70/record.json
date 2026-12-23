@@ -1,0 +1,297 @@
+{
+ "run": 70,
+ "areas": [
+  {
+   "area": "spec.look",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "23235bc03fe788644b807a5b227aeb935df419a5",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/badge.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/badge.go",
+        "internal/spec/badge_test.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": true,
+       "files": [
+        "internal/spec/look/badge.go",
+        "internal/spec/badge_test.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go",
+        "internal/spec/look/icon.go",
+        "internal/spec/icon_test.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go",
+        "internal/spec/look/icon.go",
+        "internal/spec/icon_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Numeric badge text taken as a string (scour): fixed 665d5dc",
+       "sha": "665d5dc"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Merged non-string badge symbol skips validation (scour): fixed 665d5dc",
+       "sha": "665d5dc"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] `plain: \"{{true}}\"` refused beside a `bg` (scour): fixed f084695",
+       "sha": "f084695"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Merged blank badge `at` defaults to end (scour): fixed 665d5dc",
+       "sha": "665d5dc"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] `plain: null` silently accepted (scour): fixed 665d5dc",
+       "sha": "665d5dc"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] `{symbol: …}` mapping accepted as `app.icon` or a status icon (scour): fixed a81df8d",
+       "sha": "a81df8d"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Icon symbol inherited through a merge rejected (scour): fixed 0a3d507",
+       "sha": "0a3d507"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Merged asset silently dropped beside a symbol (scour): fixed 0a3d507",
+       "sha": "0a3d507"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Merged symbol name crashes the icon parser (scour): fixed 0a3d507",
+       "sha": "0a3d507"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour70-spec.look-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.5103681999999998,
+     "minutes": 14.459283333333333
+    },
+    {
+     "n": 2,
+     "on": "27e859e6504118a576de4a546890349f70b570e3",
+     "defects": [
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/icon.go",
+        "internal/spec/look/badge.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "internal/spec/look/status.go",
+        "internal/spec/status_test.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go",
+        "internal/spec/look/status.go",
+        "internal/spec/status_test.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": true,
+       "files": [
+        "internal/spec/look/tint.go",
+        "internal/spec/tint_test.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/tint.go",
+        "internal/spec/tint_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D16",
+       "verdict": "not a defect",
+       "line": "- [D16] An unquoted number accepted as a static asset name (scour): not a defect (no longer applies). 5328b78 reads `asset:` through `node.String`; `TestASymbolNameIsAString` covers `{asset: 42}`.",
+       "sha": null
+      },
+      {
+       "id": "D30",
+       "verdict": "not a defect",
+       "line": "- [D30] An explicit null icon color silently ignored (scour): not a defect (no longer applies). 5328b78 (icons) and 66513a6 (badges) refuse a null `fg:` or `bg:`, and a badge's null `text:` or `symbol:`. The icon and badge tests cover these.",
+       "sha": null
+      },
+      {
+       "id": "D19",
+       "verdict": "not a defect",
+       "line": "- [D19] Status badge accepts unquoted numbers and booleans (scour): not a defect (no longer applies). 4f872e4 reads it through `node.String`; `TestAStatusRuleRefusesAValueOfTheWrongType` covers `{badge: 3}`.",
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": "not a defect",
+       "line": "- [D20] A null or YAML 1.1 word accepted as status `dim:` (scour): not a defect (no longer applies). 4f872e4 reads it through `node.Bool`; the same test covers `null`, `\"yes\"` and a merged null.",
+       "sha": null
+      },
+      {
+       "id": "D21",
+       "verdict": "not a defect",
+       "line": "- [D21] A merged blank status badge silently dropped (scour): not a defect (no longer applies). 4f872e4 checks for a blank on the decoded node, which sees merged keys; the same test covers `{<<: {badge: \"\"}, dim: true}`.",
+       "sha": null
+      },
+      {
+       "id": "D26",
+       "verdict": "not a defect",
+       "line": "- [D26] Status `when:` accepts a YAML boolean (scour): not a defect (no longer applies). 30c6245 makes `node.Condition` refuse it for status, menu and quit rules; `TestAConditionIsAString` covers all three.",
+       "sha": null
+      },
+      {
+       "id": "D22",
+       "verdict": "not a defect",
+       "line": "- [D22] A null or YAML 1.1 word accepted as tint `menu:` (scour): not a defect (no longer applies). 4f872e4 reads it through `node.Bool`; `TestTintRefusesWhatItCannotDraw` covers `null`, `\"yes\"` and a merged null.",
+       "sha": null
+      },
+      {
+       "id": "D23",
+       "verdict": "not a defect",
+       "line": "- [D23] A merged blank tint style bypasses the explicit-value check (scour): not a defect (no longer applies). 4f872e4 checks for a blank on the decoded node; the same test covers merged blank `style:`, `size:`, `corner:` and `wrap:`.",
+       "sha": null
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "- [D29] A YAML binary number refused as a tint opacity (scour): fixed 5b920a4. `opacity:`, `size:` and `indent:` now all read an unquoted number through one helper, `node.ScalarNumber`. This also covers `0o12`, and `012`, which was taken as twelve instead of YAML's ten. A quoted `\"0b1\"` stays CEL source and is still refused at build.",
+       "sha": "5b920a4"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour70-spec.look-b2",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.5528458,
+     "minutes": 4.00745
+    }
+   ]
+  }
+ ],
+ "commit": "23235bc03fe788644b807a5b227aeb935df419a5",
+ "on": "main",
+ "started": "2026-12-23T23:09:49.900Z"
+}
