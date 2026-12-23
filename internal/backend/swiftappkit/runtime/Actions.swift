@@ -135,9 +135,11 @@ enum Act {
     /// launchd refuses to bootstrap a disabled label, and disabling is how a
     /// job is kept from starting at login — so starting one by hand enables
     /// it for the bootstrap and disables it again, which leaves it running.
+    /// When launchd does not say which it is, the setting is left alone, and a
+    /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
-        guard Launchd.disabled(label) else { return Watcher.run(start, timeout: 10) }
+        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
         let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
         guard enabled.ok else { return enabled }
         let outcome = Watcher.run(start, timeout: 10)

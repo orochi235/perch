@@ -286,19 +286,33 @@ enum Launchd {
     /// launchctl is handed argv directly, with no shell to expand a tilde.
     static func expand(_ path: String) -> String { (path as NSString).expandingTildeInPath }
 
+    /// The last answer launchd gave for each label asked about.
+    private static let answers = Box<[String: Bool]>([:])
+
     /// Whether launchd's disabled database holds the label off, which is what
-    /// keeps it from loading at login. A label it has no entry for is enabled.
-    /// Older macOS writes `=> true` where 27 writes `=> disabled`.
+    /// keeps it from loading at login. A lookup that fails says nothing new, so
+    /// the last answer stands, and a label never answered for is enabled.
     static func disabled(_ label: String) -> Bool {
+        lookUpDisabled(label) ?? answers.current[label] ?? false
+    }
+
+    /// What launchd says now, or nil when it did not answer: what a change to
+    /// the setting has to go by. A label it has no entry for is enabled. Older
+    /// macOS writes `=> true` where 27 writes `=> disabled`.
+    static func lookUpDisabled(_ label: String) -> Bool? {
         let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10)
+        guard printed.ok else { return nil }
+        var disabled = false
         let key = "\"" + label + "\" => "
         for line in printed.out.split(separator: "\n") {
             let field = line.trimmingCharacters(in: .whitespaces)
             guard field.hasPrefix(key) else { continue }
             let value = field.dropFirst(key.count)
-            return value == "disabled" || value == "true"
+            disabled = value == "disabled" || value == "true"
+            break
         }
-        return false
+        answers.mutate { $0[label] = disabled }
+        return disabled
     }
 }
 

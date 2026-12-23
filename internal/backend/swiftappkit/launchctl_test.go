@@ -1,0 +1,120 @@
+package swiftappkit
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fakeLaunchctl stands in for launchctl, which cannot be made to fail or stall
+// on request. The files in $PERCH_FAKE are launchd's state, <label>.loaded and
+// <label>.disabled, and the faults a probe asks for.
+const fakeLaunchctl = `#!/bin/sh
+cd "$PERCH_FAKE" || exit 99
+echo "$*" >> log
+label=${2##*/}
+case $1 in
+print-disabled)
+	[ -e fail-lookup ] && exit 1
+	for f in *.disabled; do [ -e "$f" ] && echo "		\"${f%.disabled}\" => disabled"; done
+	exit 0 ;;
+print)
+	[ -e slow-print ] && sleep 0.5
+	[ -e "$label.loaded" ] || exit 113 ;;
+enable) rm -f "$label.disabled" ;;
+disable)
+	[ -e fail-disable ] && { echo "disable refused" >&2; exit 5; }
+	touch "$label.disabled" ;;
+bootstrap)
+	label=$(basename "$3" .plist)
+	[ -e "$label.slow" ] && sleep 1
+	[ -e "$label.disabled" ] && { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
+	touch "$label.loaded" ;;
+bootout)
+	[ -e "$label.loaded" ] || { echo "Boot-out failed: 3: No such process" >&2; exit 3; }
+	[ -e fail-bootout ] && { echo "bootout refused" >&2; exit 5; }
+	[ -e held ] || rm -f "$label.loaded" ;;
+esac
+`
+
+// fakeProbe is what each of the agentCases runs after, as a case of one switch.
+const fakeProbe = `
+import Foundation
+
+let state = ProcessInfo.processInfo.environment["PERCH_FAKE"]! + "/"
+func on(_ files: String...) { files.forEach { _ = FileManager.default.createFile(atPath: state + $0, contents: nil) } }
+func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: state + file) }
+func reset() { try! FileManager.default.contentsOfDirectory(atPath: state).forEach { try! FileManager.default.removeItem(atPath: state + $0) } }
+func log() -> [String] { ((try? String(contentsOfFile: state + "log", encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+
+var alerts: [String] = []
+Act.alert = { _, detail in alerts.append(detail) }
+
+var finished: [String] = []
+func begin(_ label: String, _ verb: LaunchAgentVerb) {
+    Act.agent(label: label, plist: "/" + label + ".plist", verb: verb) { ok in finished.append("\(label).\(verb)=\(ok)") }
+}
+/// Waits for n actions, then says how each finished, in the order they did.
+func settle(_ n: Int) -> String {
+    let until = Date().addingTimeInterval(40)
+    while finished.count < n && Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    defer { finished = [] }
+    return finished.joined(separator: ",")
+}
+
+switch CommandLine.arguments[1] {
+`
+
+// agentCases are what an agent action and the launchagent watch do when launchd
+// is slow, busy or refusing.
+var agentCases = []struct{ name, probe, want string }{
+	// A launchd too busy to answer has not said a job loads at login: the menu
+	// would check Start at Login on a job that is off, and Start would change
+	// the setting on a guess.
+	{"a failed login lookup is not an answer", `
+func enabled(_ label: String) -> Bool { Watcher.launchAgent(label: label, plist: "").enabled }
+on("off.disabled")
+print("off=\(enabled("off")) on=\(enabled("on"))")
+on("fail-lookup")
+print("busy off=\(enabled("off")) on=\(enabled("on")) never=\(enabled("never"))")
+begin("off", .start)
+print("start \(settle(1)) touched=\(log().contains { $0.hasPrefix("enable") || $0.hasPrefix("disable") })")
+`, `off=false on=true
+busy off=false on=true never=true
+start off.start=false touched=false`},
+	// more
+}
+
+func TestAgentActionsWhenLaunchdMisbehaves(t *testing.T) {
+	var source strings.Builder
+	source.WriteString(fakeProbe)
+	for _, c := range agentCases {
+		fmt.Fprintf(&source, "case %q:%s", c.name, c.probe)
+	}
+	source.WriteString("default: fatalError()\n}\n")
+	bin := buildProbe(t, source.String())
+	path := t.TempDir()
+	if err := os.WriteFile(filepath.Join(path, "launchctl"), []byte(fakeLaunchctl), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range agentCases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, bin, c.name)
+			cmd.Env = append(os.Environ(), "PERCH_FAKE="+t.TempDir(), "PATH="+path+":"+os.Getenv("PATH"))
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("probe: %v\n%s", err, out)
+			}
+			if got := strings.TrimSpace(string(out)); got != c.want {
+				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}
