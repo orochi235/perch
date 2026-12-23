@@ -192,3 +192,14 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 		}
 	}
 }
+
+// A template can name an asset that ships no file, which the app leaves out.
+func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
+	art := Art{Files: map[string]bool{"wall": true}}
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
+		t.Errorf("the artwork is missing: %s", got)
+	}
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label">a</div>` {
+		t.Errorf("got %s, want the row with no icon", got)
+	}
+}

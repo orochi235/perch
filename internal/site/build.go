@@ -100,7 +100,7 @@ type previewJob struct {
 	page  *Page
 	block *block
 	spec  *spec.Spec
-	dark  map[string]bool // the assets with a dark variant
+	art   figure.Art // less its Root, which is the page's
 }
 
 func (s *Site) render(root string) error {
@@ -109,7 +109,7 @@ func (s *Site) render(root string) error {
 	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
 		return err
 	}
-	dark := darkArt(s.icons)
+	art := artOf(s.icons)
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch b.kind {
@@ -124,7 +124,7 @@ func (s *Site) render(root string) error {
 					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
 						return fmt.Errorf("%s: %w", b.where(p), err)
 					}
-					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, dark: dark})
+					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
 					continue
 				}
 				b.html = codeHTML("yaml", b.text)
@@ -218,7 +218,9 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg, its secondary layer marked as symbols.go says",
 			where, strings.Join(missing, ", "))
 	}
-	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.text, frames)
+	art := j.art
+	art.Root = j.page.root()
+	j.block.html = figure.HTML(art, j.block.text, frames)
 	return nil
 }
 
@@ -379,16 +381,19 @@ func (s *Site) navFor(current *Page) []navSection {
 // iconsDir holds the artwork previews draw.
 func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
 
-// darkArt is every asset that ships a <name>~dark.png among icons, which the
-// app draws in dark mode.
-func darkArt(icons []string) map[string]bool {
-	out := map[string]bool{}
+// artOf is what previews can draw from icons. The <name>~dark.png beside an
+// asset is what the app draws in dark mode, and no asset of its own.
+func artOf(icons []string) figure.Art {
+	art := figure.Art{Files: map[string]bool{}, Dark: map[string]bool{}}
 	for _, f := range icons {
-		if name, ok := strings.CutSuffix(filepath.Base(f), "~dark.png"); ok {
-			out[name] = true
+		name := strings.TrimSuffix(filepath.Base(f), ".png")
+		if light, ok := strings.CutSuffix(name, "~dark"); ok {
+			art.Dark[light] = true
+		} else {
+			art.Files[name] = true
 		}
 	}
-	return out
+	return art
 }
 
 func (s *Site) writeAssets(root, out string) error {

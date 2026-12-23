@@ -12,8 +12,9 @@ import (
 
 // Art is the artwork a page's previews draw from.
 type Art struct {
-	Root string          // the page's way back to the site's root, which holds icons/
-	Dark map[string]bool // the assets that ship a <name>~dark.png
+	Root  string          // the page's way back to the site's root, which holds icons/
+	Files map[string]bool // the assets that ship a <name>.png
+	Dark  map[string]bool // and those that ship a <name>~dark.png
 }
 
 // HTML draws what the emitted app decided: the status item in a menu
@@ -189,7 +190,8 @@ func nodeHTML(art Art, n preview.Node) string {
 		return `<div class="row field"` + tip + `><span class="input">` + html.EscapeString(*n.Field) + `</span></div>`
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
-	if n.Icon != nil && (n.Icon.Symbol != "" || n.Icon.Asset != "") {
+	// A templated asset can name no file, and the app draws no icon for it.
+	if n.Icon != nil && (n.Icon.Symbol != "" || art.Files[n.Icon.Asset]) {
 		title = iconHTML(art, *n.Icon) + title
 	}
 	if n.On != nil {

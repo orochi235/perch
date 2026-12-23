@@ -546,7 +546,11 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
 		wantFile(t, filepath.Join(out, "icons", name), name)
 	}
-	if dark := darkArt(s.icons); len(dark) != 1 || !dark["wall"] {
-		t.Errorf("darkArt = %v, want wall alone", dark)
+	art := artOf(s.icons)
+	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {
+		t.Errorf("assets are %v, want wall and plain", art.Files)
+	}
+	if len(art.Dark) != 1 || !art.Dark["wall"] {
+		t.Errorf("assets with a dark variant are %v, want wall alone", art.Dark)
 	}
 }
