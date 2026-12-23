@@ -55,6 +55,34 @@ func TestWriteGeneratedDropsFilesTheSpecNoLongerProduces(t *testing.T) {
 	}
 }
 
+// A full disk fails a build partway through its files. The last build's have to
+// still be there and compile, with nothing left beside them to be committed.
+func TestWriteGeneratedKeepsTheLastBuildWhenAWriteFails(t *testing.T) {
+	p := scratch(t)
+	if err := p.WriteGenerated([]backend.File{
+		{Name: "main.swift", Body: []byte("x")},
+		{Name: "Shapes.swift", Body: []byte("y")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The second file cannot be written: its directory is not there.
+	if err := p.WriteGenerated([]backend.File{
+		{Name: "main.swift", Body: []byte("x2")},
+		{Name: "gone/Shapes.swift", Body: []byte("y2")},
+	}); err == nil {
+		t.Fatal("want the failed write reported")
+	}
+	for name, want := range map[string]string{"main.swift": "x", "Shapes.swift": "y"} {
+		if b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), name)); err != nil || string(b) != want {
+			t.Errorf("%s = %q, %v, want the last build's %q", name, b, err, want)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Dir(p.GeneratedDir()))
+	if err != nil || len(entries) != 1 {
+		t.Errorf("menubar/ holds %v, %v, want only Generated", entries, err)
+	}
+}
+
 // Nothing outside Generated/ is ever overwritten. This is the whole of the
 // drift story, so it gets a test rather than a comment.
 func TestWriteGeneratedNeverTouchesSources(t *testing.T) {

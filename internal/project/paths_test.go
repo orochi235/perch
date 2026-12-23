@@ -163,12 +163,10 @@ func TestSwiftSourcesReportsASourcesDirectoryItCannotRead(t *testing.T) {
 	}
 }
 
-// WriteGenerated removes the directory before writing it, so a failure there
-// has to surface rather than leave a half-written build behind.
+// A menubar/ that cannot be written to has to surface as a failed build.
 func TestWriteGeneratedReportsAnUnusableDirectory(t *testing.T) {
 	p := scratch(t)
-	// A file where the directory goes: neither RemoveAll's replacement nor the
-	// files under it can be created.
+	// A file where the directory goes, in a parent that will not let it be moved.
 	if err := os.MkdirAll(filepath.Dir(p.GeneratedDir()), 0o755); err != nil {
 		t.Fatal(err)
 	}
