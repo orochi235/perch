@@ -5,6 +5,7 @@ package figure
 import (
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/preview"
@@ -305,6 +306,22 @@ func actionText(a preview.Action) string {
 	case a.Swift:
 		return "runs the app's own Swift"
 	default:
-		return "runs " + strings.Join(a.Run, " ")
+		return "runs " + commandLine(a.Run)
 	}
+}
+
+// bareArg is an argument a shell would take as written.
+var bareArg = regexp.MustCompile(`^[\pL\pN_@%+=:,./-]+$`)
+
+// commandLine is argv as it would be typed in a shell, so each argument's ends
+// show: quoted wherever a shell would read it as anything else.
+func commandLine(argv []string) string {
+	words := make([]string, len(argv))
+	for i, arg := range argv {
+		if !bareArg.MatchString(arg) {
+			arg = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+		}
+		words[i] = arg
+	}
+	return strings.Join(words, " ")
 }
