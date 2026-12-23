@@ -109,3 +109,23 @@ func TestAHeaderConditionMayShareAnItemWithASubmenu(t *testing.T) {
 	parse(t, badgeHead+"menu:\n  - {text: a, each: x, header: it.header, menu: [{text: b}]}\n"+
 		"  - {text: c, header: y.ok, open: 'https://x'}\n  - {text: Quit, quit: true}\n")
 }
+
+// A chord picks one item, so two always there cannot share it, whichever of the
+// file and its uses each came from.
+func TestTwoItemsOfAMenuCannotShareAShortcut(t *testing.T) {
+	src := fakeTemplates{"r": "params: {target: ~}\nmenu:\n  default:\n    - {text: \"${target}\", key: cmd+shift+r, run: [refresh, \"${target}\"]}\n"}
+	for doc, want := range map[string]string{
+		"use: {a: {r: {target: x}}, b: {r: {target: y}}}":                                                                 "use.b (templates/r.yaml): menu.default[0].key: shift+cmd+r is already the shortcut of use.a (templates/r.yaml): menu.default[0]",
+		"use: {a: {r: {target: x}}}\nmenu: [{text: b, key: shift+cmd+r, run: [y]}]":                                       "use.a (templates/r.yaml): menu.default[0].key: shift+cmd+r is already the shortcut of menu[0]",
+		"menu: [{text: m, menu: [{text: a, key: f1, run: [x]}, {text: b, key: f1, quit: true}]}]":                         "menu[0].menu[1].key: f1 is already the shortcut of menu[0].menu[0]",
+		"watch: {w: {exists: /tmp}}\nmenu: [{text: a, when: w.ok, key: f1, run: [x]}, {text: b, key: f1, run: [y]}]":      "",
+		"watch: {w: {exists: /tmp}}\nmenu: [{text: a, enabled: w.ok, key: f1, run: [x]}, {text: b, key: f1, run: [y]}]":   "",
+		"watch: {w: {launchagent: dev.a}}\nmenu: [{text: a, key: f1, agent: w.start}, {text: b, key: f1, agent: w.stop}]": "",
+		"menu: [{text: a, key: f1, run: [x]}, {text: m, menu: [{text: b, key: f1, run: [y]}]}]":                           "",
+	} {
+		_, err := ParseWith([]byte(useHead+doc+"\n"), src)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s\n err = %v\nwant %q", doc, err, want)
+		}
+	}
+}

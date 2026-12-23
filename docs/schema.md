@@ -1008,7 +1008,9 @@ outside the range is brought to its nearest end. `subtitle:` is a smaller second
 line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
-where every row would share it.
+where every row would share it. Two items of one menu cannot share a shortcut
+either, a use's items included, unless one has a `when:` or `enabled:`, or is an
+`agent:` or `toggle:` item, which perch shows only when it can work.
 
 ### Headers, separators and enabled
 
