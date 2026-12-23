@@ -5,10 +5,8 @@ package project
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image/png"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,7 +31,7 @@ func Load(root string) (*Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", p.SpecPath(), err)
 	}
-	s, err := spec.ParseWith(src, spec.TemplatesIn(p.TemplatesDir()))
+	s, err := spec.ParseWith(src, spec.TemplatesIn(root, p.TemplatesDir()))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
@@ -154,32 +152,16 @@ func (p *Project) WriteGenerated(files []backend.File) error {
 	return nil
 }
 
-// checkInside refuses a dir that links lead out of the project. One that is not
-// there yet is fine: it will be made where its path says.
+// checkInside refuses a dir that links lead out of the project.
 func (p *Project) checkInside(dir string) error {
-	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	root, err := realPath(p.Root)
+	target, outside, err := files.Outside(p.Root, dir)
 	if err != nil {
 		return err
 	}
-	real, err := realPath(dir)
-	if err != nil {
-		return err
-	}
-	if rel, err := filepath.Rel(root, real); err != nil || !filepath.IsLocal(rel) {
-		return fmt.Errorf("%s links to %s, outside the project, and a build would replace files there; link the directories inside it that you share instead, such as menubar/Sources", dir, real)
+	if outside {
+		return fmt.Errorf("%s links to %s, outside the project, and a build would replace files there; make it a directory, and link only the menubar/Sources inside it if you share that", dir, target)
 	}
 	return nil
-}
-
-func realPath(path string) (string, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	return filepath.EvalSymlinks(abs)
 }
 
 // SwiftSources is every file the compiler needs: emitted and hand-written.

@@ -286,6 +286,8 @@ of their own, so naming one is not a constant.
 A mapping of names to templates. A template is a set of watches, states, status
 rules and menu items written once and used under any number of names. perch
 ships [`service`](#service); a repo's own go in `menubar/templates/<name>.yaml`.
+A link out of the repo is refused there: to share a template between repos, copy
+the file.
 
 ```yaml
 app: {name: wall, id: dev.example.wall.menubar, icon: rectangle.stack, interval: 5s}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/spec/node"
 	"github.com/orochi235/perch/v2/internal/spec/template/shipped"
 )
@@ -24,29 +25,32 @@ type Source interface {
 	Names() []string
 }
 
-// In is what a repo can use: its own templates in dir, and the ones
+// In is what the repo at root can use: its own templates in dir, and the ones
 // perch ships. dir is "" for the shipped ones alone. Nothing outside the repo
-// is read, so a build answers the same on a laptop and on CI.
-func In(dir string) Source { return repoTemplates{dir: dir} }
+// is read, links included, so a build answers the same on a laptop and on CI.
+func In(root, dir string) Source { return repoTemplates{root: root, dir: dir} }
 
-type repoTemplates struct{ dir string }
+type repoTemplates struct{ root, dir string }
 
 func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 	if err := node.CheckTemplateName("use", name); err != nil {
 		return nil, "", false, err
 	}
-	files, err := r.files()
+	found, err := r.files()
 	if err != nil {
 		return nil, r.dir, false, err
 	}
 	body, isShipped := shipped.Source(name)
-	for _, f := range files {
+	for _, f := range found {
 		// Compared ignoring case: on macOS use: service would read Service.yaml.
 		if f.shadows != "" && strings.EqualFold(f.name, name) {
 			return nil, f.path, false, fmt.Errorf("%s has the name of a template perch ships (perch's %s.yaml); a reader could not tell which one runs, so give it another name", f.path, f.shadows)
 		}
 		if f.name != name || isShipped {
 			continue
+		}
+		if err := r.checkInside(f.path, "the file"); err != nil {
+			return nil, f.path, false, err
 		}
 		src, err := os.ReadFile(f.path)
 		if err != nil {
@@ -64,20 +68,33 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 // repo's own, less any that Template would refuse.
 func (r repoTemplates) Names() []string {
 	names := shipped.Names()
-	files, err := r.files()
+	found, err := r.files()
 	if err != nil {
 		return names
 	}
-	for _, f := range files {
+	for _, f := range found {
 		switch {
 		case f.shadows != "":
 			names = slices.DeleteFunc(names, func(n string) bool { return n == f.shadows })
-		case !f.isDir && node.CheckTemplateName("", f.name) == nil:
+		case !f.isDir && node.CheckTemplateName("", f.name) == nil && r.checkInside(f.path, "") == nil:
 			names = append(names, f.name)
 		}
 	}
 	sort.Strings(names)
 	return names
+}
+
+// checkInside refuses a path that links lead out of the repo; what says what to
+// copy in instead.
+func (r repoTemplates) checkInside(path, what string) error {
+	target, outside, err := files.Outside(r.root, path)
+	if err != nil {
+		return err
+	}
+	if outside {
+		return fmt.Errorf("%s links to %s, outside the project, where another checkout would find something else or nothing; copy %s into the project instead", path, target, what)
+	}
+	return nil
 }
 
 // repoFile is an entry of the templates directory named like a template.
@@ -93,6 +110,9 @@ type repoFile struct {
 func (r repoTemplates) files() ([]repoFile, error) {
 	if r.dir == "" {
 		return nil, nil
+	}
+	if err := r.checkInside(r.dir, "its templates"); err != nil {
+		return nil, err
 	}
 	entries, err := os.ReadDir(r.dir)
 	if err != nil {

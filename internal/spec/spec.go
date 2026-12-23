@@ -71,7 +71,7 @@ type rawApp struct {
 
 // Parse reads a menubar.yaml document into a Spec, with perch's shipped
 // templates and no repo's.
-func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("")) }
+func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("", "")) }
 
 // ParseIdentity reads only app.name and app.id, which say where an install
 // went. Removing an app must not depend on artwork, templates or anything else
