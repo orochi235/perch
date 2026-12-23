@@ -21,7 +21,12 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
 
     private var window: NSWindow?
     private var webView: WKWebView?
-    private var loadFailed = false
+    /// Whether what the window shows is not the page: nothing yet, an error, or
+    /// one a server went away behind. A navigation still in flight changes what
+    /// is shown only once it commits, so canceling one leaves this alone.
+    private var pageFailed = true
+    /// The navigation in flight was answered with an HTTP error.
+    private var answeredError = false
 
     /// Raised and lowered as the window appears and disappears, so the app only
     /// occupies the Dock while there is something to click on.
@@ -47,8 +52,11 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     func show() {
         if let window {
             // Held open across a server restart the page is dead HTML. Only
-            // reload in that case, so the usual reopen keeps its state.
-            if loadFailed { load() }
+            // reload in that case, so the usual reopen keeps its state. A page
+            // whose WebContent process died needs nothing here: WebKit reloads
+            // it when it is next visible, unless the delegate implements
+            // webViewWebContentProcessDidTerminate.
+            if pageFailed, webView?.isLoading == false { load() }
             present(window)
             return
         }
@@ -78,7 +86,6 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     /// Always a fresh load rather than reload(), which does nothing when the
     /// first navigation failed and left no back-forward entry to reload.
     func load() {
-        loadFailed = false
         webView?.load(URLRequest(url: url))
     }
 
@@ -122,16 +129,35 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
 
     // MARK: - WKNavigationDelegate
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        loadFailed = false
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        answeredError = false
+    }
+
+    /// WebKit renders a 503's body like any page, so only the status says that
+    /// it is not one. The policy is the one WebKit applies without this method.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if navigationResponse.isForMainFrame, let http = navigationResponse.response as? HTTPURLResponse {
+            answeredError = !(200..<300).contains(http.statusCode)
+        }
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        pageFailed = answeredError
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        loadFailed = true
+        pageFailed = true
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        loadFailed = true
+        let error = error as NSError
+        // Canceled, or turned into something other than a page, such as a link
+        // to a download (WebKit's 102, which has no public name).
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
+        if error.domain == "WebKitErrorDomain" && error.code == 102 { return }
+        pageFailed = true
     }
 }
 
@@ -204,7 +230,9 @@ enum MainMenu {
 
     private static func fileMenuItem(_ target: WindowActions) -> NSMenuItem {
         let menu = NSMenu(title: "File")
-        menu.addItem(item("Close", #selector(WindowActions.closeWindow), "w", target: target))
+        // No target: it closes the window under the keyboard, which can be the
+        // About panel. WebWindow answers it by hiding.
+        menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
         // Cmd-Q is muscle memory. Binding it visibly to "close the window" is
         // safer than leaving it on Quit and kinder than swallowing it.
         menu.addItem(item("Close Window", #selector(WindowActions.closeWindow), "q", target: target))

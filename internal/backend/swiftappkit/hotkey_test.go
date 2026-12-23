@@ -92,3 +92,43 @@ func TestHotkeyOpensTheMenuIntoTheField(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
+
+// foreignHotkeyProbe sends the application the events Carbon sends for a press:
+// one for a shortcut some hand-written code registered, then perch's own.
+const foreignHotkeyProbe = `
+import AppKit
+import Carbon.HIToolbox
+
+_ = NSApplication.shared
+var fired = 0
+let hotkey = Hotkey(key: kVK_F18, modifiers: cmdKey | optionKey | controlKey | shiftKey) { fired += 1 }
+print("registered=\(hotkey != nil)")
+
+func send(_ signature: Int, _ number: UInt32) -> OSStatus {
+    var event: EventRef?
+    CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, EventAttributes(kEventAttributeNone), &event)
+    var id = EventHotKeyID(signature: OSType(signature), id: number)
+    SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+    return SendEventToEventTarget(event, GetApplicationEventTarget())
+}
+print("foreign=\(send(0x6F74_6872, 1) == OSStatus(eventNotHandledErr)) fired=\(fired)")
+print("second=\(send(0x7065_7263, 2) == OSStatus(eventNotHandledErr)) fired=\(fired)")
+print("own=\(send(0x7065_7263, 1) == noErr) fired=\(fired)")
+`
+
+// An app's own Sources/ can register a shortcut too, and both arrive at the
+// same place: perch takes its own and passes the rest on.
+func TestHotkeyLeavesOtherShortcutsAlone(t *testing.T) {
+	requireAqua(t)
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	bin := compileProbe(t, swiftc, []backend.File{
+		{Name: "Hotkey.swift", Body: hotkeySwift},
+		{Name: "main.swift", Body: []byte(foreignHotkeyProbe)}})
+	out, _ := exec.Command(bin).CombinedOutput()
+	if want := "registered=true\nforeign=true fired=0\nsecond=true fired=0\nown=true fired=1\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
