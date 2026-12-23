@@ -70,9 +70,17 @@ func (v value) number() (int, error) {
 	return n, nil
 }
 
-// text is what the command printed. A scalar is taken literally; a mapping or a
-// list is encoded as the JSON such a command would have written.
+// text is a scalar as it is written.
 func (v value) text() (string, error) {
+	if v.n.Kind != yaml.ScalarNode {
+		return "", fmt.Errorf("want text, got a mapping or a list")
+	}
+	return v.n.Value, nil
+}
+
+// output is what the command printed: a scalar as it is written, and a mapping
+// or a list as the JSON such a command would have written.
+func (v value) output() (string, error) {
 	if v.n.Kind == yaml.ScalarNode {
 		return v.n.Value, nil
 	}

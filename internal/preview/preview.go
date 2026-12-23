@@ -265,7 +265,7 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 		}
 		switch f.key {
 		case "out":
-			out, err := f.value.text()
+			out, err := f.value.output()
 			if err != nil {
 				return s, fmt.Errorf("out: %w", err)
 			}

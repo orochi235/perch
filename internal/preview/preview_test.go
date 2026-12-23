@@ -139,6 +139,16 @@ func TestParseStateKeepsDatesAndNumericKeysInStructuredOut(t *testing.T) {
 	}
 }
 
+// err: is the text a command wrote to stderr, which has no JSON shorthand.
+func TestParseStateRefusesStructuredErr(t *testing.T) {
+	for _, src := range []string{"fleet: {err: {permission: denied}}", "fleet: {err: [denied]}"} {
+		_, err := ParseState("x", []byte(src), parse(t, jobs))
+		if err == nil || !strings.Contains(err.Error(), "fleet: err: want text") {
+			t.Errorf("%s: err = %v, want the structure refused", src, err)
+		}
+	}
+}
+
 func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
 	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
 	got := st.Watches["fleet"].Err
