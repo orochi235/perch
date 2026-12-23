@@ -8,6 +8,19 @@ func HasHole(s string) bool {
 	return found && HoleEnd(after) >= 0
 }
 
+// SoleHole is the expression in s when s is one {{ }} hole and nothing else.
+func SoleHole(s string) (expr string, ok bool) {
+	after, found := strings.CutPrefix(strings.TrimSpace(s), "{{")
+	if !found {
+		return "", false
+	}
+	end := HoleEnd(after)
+	if end < 0 || end+2 != len(after) {
+		return "", false
+	}
+	return after[:end], true
+}
+
 // FillHoles is s with each whole {{ }} hole replaced by with.
 func FillHoles(s, with string) string {
 	var b strings.Builder

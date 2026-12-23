@@ -29,6 +29,8 @@ func TestBadgesRefuseWhatTheyCannotDraw(t *testing.T) {
 		"nothing":     {"{text: a, badges: [{bg: teal}]}", "menu[0].badges[0]: needs text:, symbol:, or both"},
 		"bad color":   {"{text: a, badges: [{text: x, bg: chartreuse}]}", "menu[0].badges[0].bg"},
 		"alpha":       {"{text: a, badges: [{text: x, bg: '#ff000080'}]}", "menu[0].badges[0].bg"},
+		"plain text":  {"{text: a, badges: [{text: x, plain: yes please}]}", "menu[0].badges[0].plain: want true or false, got a string"},
+		"plain holes": {"{text: a, badges: [{text: x, plain: '{{a}}{{b}}'}]}", "menu[0].badges[0].plain: want true or false, or one {{ }}"},
 		"bad side":    {"{text: a, badges: [{text: x, at: middle}]}", "neither start nor end"},
 		"unknown key": {"{text: a, badges: [{text: x, color: red}]}", "color"},
 		"template":    {"{text: a, badges: '{{it.badges}}'}", "takes no {{ }}"},
@@ -58,12 +60,20 @@ func TestABadgeCanBeOnlyASymbol(t *testing.T) {
 
 func TestAPlainBadgeTakesNoBackground(t *testing.T) {
 	s := parse(t, badgeHead+"menu:\n  - {text: a, badges: [{text: '74915', plain: true}]}\n  - {text: Quit, quit: true}\n")
-	if b := s.Menu[0].Badges.List[0]; !b.Plain || b.At != look.BadgeEnd {
+	if b := s.Menu[0].Badges.List[0]; !b.Plain.Always || b.At != look.BadgeEnd {
 		t.Errorf("badge = %+v", b)
 	}
 	_, err := Parse([]byte(badgeHead + "menu: [{text: a, badges: [{text: x, plain: true, bg: teal}]}, {text: Quit, quit: true}]\n"))
 	if err == nil || !strings.Contains(err.Error(), "no pill to fill") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestABadgeTakesHolesInItsSideAndPlain(t *testing.T) {
+	s := parse(t, badgeHead+"menu:\n  - {text: a, badges: [{text: x, at: \"{{it.urgent ? 'start' : 'end'}}\", plain: '{{it.compact}}', bg: teal}]}\n")
+	want := look.Badge{Text: "x", BG: "teal", At: "{{it.urgent ? 'start' : 'end'}}", Plain: look.Plain{When: "it.compact"}}
+	if got := s.Menu[0].Badges.List[0]; got != want {
+		t.Errorf("badge = %+v", got)
 	}
 }
 
