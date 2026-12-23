@@ -59,7 +59,9 @@ final class TintPainter {
         if let painter = objc_getAssociatedObject(item, &key) as? TintPainter { return painter }
         let painter = TintPainter(item)
         objc_setAssociatedObject(item, &key, painter, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        painter.observers = MenuGlass.follow { [weak painter] in MainActor.assumeIsolated { painter?.shownTint } }
+        painter.observers = MenuGlass.follow({ [weak item] in item?.menu }) { [weak painter] in
+            MainActor.assumeIsolated { painter?.shownTint }
+        }
         return painter
     }
 

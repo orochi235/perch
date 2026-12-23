@@ -365,13 +365,16 @@ enum StatusButton {
 /// that renames it leaves the menu untinted rather than broken.
 enum MenuGlass {
     /// Runs before each menu window first draws, submenus included, so the
-    /// tint never arrives a frame late. Returns as StatusButton.follow does.
+    /// tint never arrives a frame late. A popup window does not say whose menu
+    /// it draws, so it is taken as this menu's, or one of its submenus', only
+    /// while this menu is the one open. Returns as StatusButton.follow does.
     @discardableResult
-    static func follow(_ tint: @escaping () -> Tint?) -> [Observer] {
+    static func follow(_ menu: @escaping () -> NSMenu?, _ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
         guard #available(macOS 26, *) else { return [] }
-        return [Observer(NSWindow.didUpdateNotification) { note in
-            guard let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
+        var open = false
+        return StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification) { note in
+            guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
             let t = tint()
             let color = t?.menu == true ? t?.color : nil

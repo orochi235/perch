@@ -20,7 +20,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.menuOpen = open
             self?.refresh()
         }
-        MenuGlass.follow { [weak self] in self.flatMap { renderFace($0.results).tint } }
+        MenuGlass.follow({ [weak menu] in menu }) { [weak self] in self.flatMap { renderFace($0.results).tint } }
         refresh()
         poll()
         timer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in

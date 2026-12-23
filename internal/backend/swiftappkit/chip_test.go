@@ -204,6 +204,52 @@ func TestAStronglyTintedMenuTakesTheChipsInk(t *testing.T) {
 	}
 }
 
+const menuGlassProbe = `
+import AppKit
+
+guard #available(macOS 26, *) else { print("skip"); exit(0) }
+
+/// Stands in for AppKit's own, which MenuGlass knows by this name.
+final class NSPopupMenuWindow: NSWindow {}
+
+func popup() -> (NSWindow, NSGlassEffectView) {
+    let window = NSPopupMenuWindow(contentRect: NSRect(x: 0, y: 0, width: 50, height: 50), styleMask: .borderless,
+                                   backing: .buffered, defer: true)
+    let glass = NSGlassEffectView()
+    window.contentView = glass
+    return (window, glass)
+}
+let red = NSMenu(), plain = NSMenu(), other = NSMenu()
+MenuGlass.follow({ red }) { Tint(color: "#a50a22", alpha: 1, style: .chip, size: .small, corner: .bottomRight, menu: true) }
+MenuGlass.follow({ plain }) { Tint(color: "teal", alpha: 1, style: .chip, size: .small, corner: .bottomRight) }
+for (name, menu) in [("red", red), ("plain", plain), ("other", other)] {
+    let (window, glass) = popup()
+    NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+    NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window)
+    NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+    // A popup still fading out, or another app menu's, is nobody's.
+    NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window)
+    print("\(name) tinted \(glass.tintColor != nil) \(window.appearance?.name.rawValue ?? "system")")
+}
+`
+
+// Two tinted status items in one app each tint their own menu, and neither
+// touches the other's or a menu that is not a status item's.
+func TestEachStatusItemTintsOnlyItsOwnMenu(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, menuGlassProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if string(out) == "skip\n" {
+		t.Skip("menus have no glass before macOS 26")
+	}
+	want := "red tinted true NSAppearanceNameDarkAqua\nplain tinted false system\nother tinted false system\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const perchKitProbe = `
 import AppKit
 
