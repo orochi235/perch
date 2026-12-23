@@ -25,7 +25,7 @@ func Emit(s *spec.Spec, n swift.Names) (string, error) {
 	if err := emitUseStates(b, s, n); err != nil {
 		return "", err
 	}
-	if err := emitStates(b, s); err != nil {
+	if err := emitStates(b, s, n); err != nil {
 		return "", err
 	}
 	if err := emitFace(b, s, e, scopes); err != nil {

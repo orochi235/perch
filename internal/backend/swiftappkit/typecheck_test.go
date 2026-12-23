@@ -236,6 +236,37 @@ menu:
   - {text: Quit, quit: true}
 `
 
+// shadowedTypes names fields, watches and a state after the types the emitted
+// code uses beside them.
+const shadowedTypes = `
+app: {name: shade, id: dev.shade.menubar, icon: circle, interval: 5s}
+watch:
+  String: {run: [echo, x]}
+  JSONValue: {run: [echo, x]}
+  loose: {run: [echo, "{}"], json: true}
+  a: {run: [echo, x]}
+  AResult: {run: [echo, x]}
+  w:
+    run: [echo, "{}"]
+    json: true
+    shape:
+      String: string
+      Int: int
+      Double: double
+      Bool: bool
+      JSONValue: any
+      strings: [string]
+      loose: [any]
+      kid: {n: int}
+      WDataKid: {String: string}
+state:
+  - odd: "string(String.code) == '1' || loose.data == 'x'"
+  - fine:
+menu:
+  - {text: "{{w.data.String}} {{w.data.Int}} {{w.data.WDataKid.String}} {{string(a.code)}}", when: fine}
+  - {text: Quit, quit: true}
+`
+
 // TestEmittedSwiftTypechecks is the check a golden test alone cannot make: a
 // golden stays green while emitting Swift that does not compile.
 func TestEmittedSwiftTypechecks(t *testing.T) {
@@ -260,6 +291,7 @@ func TestEmittedSwiftTypechecks(t *testing.T) {
 		"badges":              badgesDoc,
 		"look":                lookDoc,
 		"underscoredNames":    underscoredNames,
+		"shadowedTypes":       shadowedTypes,
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, err := spec.Parse([]byte(doc))

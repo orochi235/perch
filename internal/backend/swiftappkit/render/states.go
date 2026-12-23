@@ -15,10 +15,10 @@ import (
 // refused. They are properties rather than locals because a state a given
 // function never reads is then simply unread, instead of an unused binding the
 // compiler warns about.
-func emitStates(b *swift.Buf, s *spec.Spec) error {
+func emitStates(b *swift.Buf, s *spec.Spec, n swift.Names) error {
 	// self., because a watch or use named default reads as a keyword bare.
 	e := celswift.NewEnv(s.Watches).WithUses(s.Uses).Prefixed("self.")
-	return emitStateList(b, "Results", s.States, e, stateProp, "")
+	return emitStateList(b, "Results", s.States, e, n, stateProp, "")
 }
 
 // emitUseStates writes each use's states as properties of its own struct, so
@@ -27,7 +27,7 @@ func emitUseStates(b *swift.Buf, s *spec.Spec, n swift.Names) error {
 	for _, u := range s.Uses {
 		e := celswift.ForUseStates(u, "self")
 		own := func(name string) string { return name }
-		if err := emitStateList(b, n.UseType(u), u.States, e, own, "use."+u.Name+": "); err != nil {
+		if err := emitStateList(b, n.UseType(u), u.States, e, n, own, "use."+u.Name+": "); err != nil {
 			return err
 		}
 	}
@@ -38,7 +38,7 @@ func emitUseStates(b *swift.Buf, s *spec.Spec, n swift.Names) error {
 // testing in turn the conditions of the states before it. It tests those and
 // not their properties, which would each test every state before them again.
 // prop names a state's property, and where prefixes an error.
-func emitStateList(b *swift.Buf, typeName string, states []spec.State, e *celswift.Env, prop func(string) string, where string) error {
+func emitStateList(b *swift.Buf, typeName string, states []spec.State, e *celswift.Env, n swift.Names, prop func(string) string, where string) error {
 	if len(states) == 0 {
 		return nil
 	}
@@ -56,6 +56,7 @@ func emitStateList(b *swift.Buf, typeName string, states []spec.State, e *celswi
 		}
 		b.Line("var %s: Bool {", swift.Decl(prop(st.Name)))
 		b.In()
+		n.Unhide(b)
 		// A statement each: one long && is slow for swiftc to type-check.
 		for _, cond := range earlier {
 			b.Line("if %s { return false }", cond)
