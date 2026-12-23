@@ -517,6 +517,12 @@ menu:
     menu: [{text: Inside}]
   - text: Usual
     menu: [{text: Inside}]
+  - {text: Back, key: cmd+left, run: [x]}
+  - {text: Top, key: cmd+home, run: [x]}
+  - {text: Next, key: opt+pagedown, run: [x]}
+  - {text: Help, key: f1, run: [x]}
+  - {text: Last, key: f20, run: [x]}
+  - {text: Reload, key: cmd+r, run: [x]}
 `
 
 func TestRenderSaysHowTheMenuIsLaidOut(t *testing.T) {
@@ -529,6 +535,11 @@ func TestRenderSaysHowTheMenuIsLaidOut(t *testing.T) {
 	}{{"the menu", f.Gutter, false}, {"Bare", f.Menu[0].Gutter, false}, {"Usual", f.Menu[1].Gutter, true}} {
 		if drawn := m.gutter == nil || *m.gutter; drawn != m.drawn {
 			t.Errorf("%s has a gutter: %v, want %v", m.name, drawn, m.drawn)
+		}
+	}
+	for i, want := range []string{"⌘←", "⌘↖", "⌥⇟", "F1", "F20", "⌘R"} {
+		if n := f.Menu[2+i]; n.Key != want {
+			t.Errorf("%s shows its key as %q, want %q", n.Title, n.Key, want)
 		}
 	}
 }
