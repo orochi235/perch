@@ -96,6 +96,17 @@ print(settle(1), "loaded=\(has("a.loaded")) alerts=\(alerts.count)")
 print("says=\(alerts.first?.contains("at login") == true && alerts.first?.contains("disable refused") == true)")
 `, `a.start=false loaded=true alerts=1
 says=true`},
+	// A stop launchctl refused is why Restart failed, not a slow release. One
+	// refused because the job was already stopped is no failure.
+	{"a stop that failed", `
+on("a.loaded", "fail-bootout")
+begin("a", .restart)
+print(settle(1), alerts)
+reset()
+begin("a", .restart)
+print(settle(1), "loaded=\(has("a.loaded"))")
+`, `a.restart=false ["bootout refused\n"]
+a.restart=true loaded=true`},
 	// more
 }
 

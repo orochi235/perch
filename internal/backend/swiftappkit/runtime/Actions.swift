@@ -118,14 +118,17 @@ enum Act {
     /// bootout returns before launchd has let go of the label, and
     /// bootstrapping into that gap fails with Input/output error — so this
     /// polls until the label is genuinely gone rather than bootstrapping blind.
+    /// A failed bootout is only a failure if the label stays: launchctl also
+    /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
-        _ = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
         for _ in 0..<40 {
             if !Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: 10).ok {
                 return bootstrap(label: label, plist: plist)
             }
             Thread.sleep(forTimeInterval: 0.05)
         }
+        guard stopped.ok else { return stopped }
         return RunOutcome(
             ok: false, code: -1, out: "",
             err: "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
