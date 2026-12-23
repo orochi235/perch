@@ -911,7 +911,9 @@ pill: at the label's size and on its baseline, in `fg` or, without one, the
 gray macOS gives secondary text, with digits of one width so a changing number
 does not shift its row. A plain badge has no pill, so it takes no `bg`.
 
-Written as a list, each field takes `{{ }}` holes:
+Written as a list, each field takes `{{ }}` holes. An `at` that gives neither
+`start` nor `end` is `end`. `plain` takes one hole holding a condition, and may
+then sit beside a `bg`, which is not drawn while the condition holds:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}

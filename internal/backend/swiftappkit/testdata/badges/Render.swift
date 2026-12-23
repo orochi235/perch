@@ -57,7 +57,7 @@ func renderFace(_ results: Results) -> Face {
 func renderMenu(_ results: Results) -> [MenuNode] {
     var menu: [MenuNode] = []
     for it1 in results.m.data.rows {
-        menu.append(.item("\(it1.text)", nil, look: Look(badges: [MenuBadge(text: "\(it1.state)", symbol: "\(((it1.state == "up") ? "bolt" : ""))", fg: "", bg: "green", at: "end"), MenuBadge(text: "\(it1.port)", symbol: "", fg: "", bg: "", at: "end", plain: true), MenuBadge(text: ":\(it1.port)", symbol: "", fg: "#ffffff", bg: "\(((it1.state == "up") ? "blue" : "gray"))", at: "start")])))
+        menu.append(.item("\(it1.text)", nil, look: Look(badges: [MenuBadge(text: "\(it1.state)", symbol: "\(((it1.state == "up") ? "bolt" : ""))", fg: "", bg: "green", at: "end"), MenuBadge(text: "\(it1.port)", symbol: "", fg: "", bg: "", at: "end", plain: true), MenuBadge(text: "New", symbol: "", fg: "", bg: "green", at: "\(it1.position)", plain: (it1.state == "up")), MenuBadge(text: ":\(it1.port)", symbol: "", fg: "#ffffff", bg: "\(((it1.state == "up") ? "blue" : "gray"))", at: "start")])))
     }
     for it2 in results.m.data.rows {
         var sub4: [MenuNode] = []

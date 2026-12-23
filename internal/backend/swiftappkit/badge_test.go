@@ -17,7 +17,7 @@ watch:
     run: [echo, "{}"]
     json: true
     shape:
-      rows: [{text: string, state: string, port: string, badges: [{text: string, symbol: string, bg: string, plain: bool}]}]
+      rows: [{text: string, state: string, port: string, position: string, badges: [{text: string, symbol: string, bg: string, plain: bool}]}]
   loose:
     run: [echo, "{}"]
     json: true
@@ -27,6 +27,7 @@ menu:
     badges:
       - {text: "{{it.state}}", symbol: "{{it.state == 'up' ? 'bolt' : ''}}", bg: green}
       - {text: "{{it.port}}", plain: true}
+      - {text: New, at: "{{it.position}}", plain: "{{it.state == 'up'}}", bg: green}
       - {text: ":{{it.port}}", fg: "#ffffff", bg: "{{it.state == 'up' ? 'blue' : 'gray'}}", at: start}
   - each: m.data.rows
     text: "{{it.text}}"
@@ -56,6 +57,7 @@ func TestBadgesLowerToMenuBadges(t *testing.T) {
 	for _, want := range []string{
 		`badges: [MenuBadge(text: "\(`,
 		`at: "start")]`,
+		`at: "\(it1.position)", plain: (it1.state == "up")`,
 		`.badges.map { badge`,
 		`in MenuBadge(text: `,
 		`symbol: badge`,

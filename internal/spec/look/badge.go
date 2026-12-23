@@ -26,26 +26,26 @@ type Badge struct {
 	Symbol string
 	FG     string
 	BG     string
-	At     BadgeAt
-	// Plain draws the text as a run of the label, in FG, with no pill.
-	Plain bool
+	// At is which side of the label the badge sits on: BadgeStart, BadgeEnd, or
+	// text with holes, where anything but start is the end.
+	At string
+	// Plain is a condition, "" for never: while it holds, the text is drawn as
+	// a run of the label, in FG, with no pill and so no BG.
+	Plain string
 }
 
-// BadgeAt is which side of the label a badge sits on.
-type BadgeAt string
-
 const (
-	BadgeEnd   BadgeAt = "end"
-	BadgeStart BadgeAt = "start"
+	BadgeEnd   = "end"
+	BadgeStart = "start"
 )
 
 type rawBadge struct {
-	Text   string `yaml:"text"`
-	Symbol string `yaml:"symbol"`
-	FG     string `yaml:"fg"`
-	BG     string `yaml:"bg"`
-	At     string `yaml:"at"`
-	Plain  bool   `yaml:"plain"`
+	Text   string    `yaml:"text"`
+	Symbol string    `yaml:"symbol"`
+	FG     string    `yaml:"fg"`
+	BG     string    `yaml:"bg"`
+	At     string    `yaml:"at"`
+	Plain  yaml.Node `yaml:"plain"`
 }
 
 func ParseBadges(n *yaml.Node, path string) (Badges, error) {
@@ -98,19 +98,43 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 			return Badge{}, fmt.Errorf("%s.%s: %w", path, key, err)
 		}
 	}
-	if raw.Plain && raw.BG != "" {
+	plain, err := parsePlain(&raw.Plain, path+".plain")
+	if err != nil {
+		return Badge{}, err
+	}
+	if plain == "true" && raw.BG != "" {
 		return Badge{}, fmt.Errorf("%s.bg: a plain: badge is a run of text with no pill to fill", path)
 	}
 	if node.IsBlank(node.ValueAt(n, "at")) {
 		return Badge{}, fmt.Errorf("%s.at: blank; leave it out to take the default, end", path)
 	}
-	at := BadgeAt(raw.At)
-	switch at {
-	case "":
+	at := raw.At
+	switch {
+	case at == "":
 		at = BadgeEnd
-	case BadgeEnd, BadgeStart:
+	case at == BadgeEnd, at == BadgeStart, node.HasHole(at):
 	default:
-		return Badge{}, fmt.Errorf("%s.at: %q is neither start nor end", path, raw.At)
+		return Badge{}, fmt.Errorf("%s.at: %q is neither start nor end", path, at)
 	}
-	return Badge{Text: raw.Text, Symbol: raw.Symbol, FG: raw.FG, BG: raw.BG, At: at, Plain: raw.Plain}, nil
+	return Badge{Text: raw.Text, Symbol: raw.Symbol, FG: raw.FG, BG: raw.BG, At: at, Plain: plain}, nil
+}
+
+// parsePlain reads plain: as a condition: "" for one that is off or left out.
+func parsePlain(n *yaml.Node, path string) (string, error) {
+	if n.Kind == 0 {
+		return "", nil
+	}
+	var on bool
+	if n.Decode(&on) == nil {
+		if on {
+			return "true", nil
+		}
+		return "", nil
+	}
+	if n.Kind == yaml.ScalarNode {
+		if expr, ok := node.SoleHole(n.Value); ok {
+			return expr, nil
+		}
+	}
+	return "", fmt.Errorf("%s: want true, false, or a condition in one {{ }} hole", path)
 }
