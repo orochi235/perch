@@ -546,7 +546,9 @@ moves to ⌥⌘Q, because for a menu-bar-first app ⌘Q otherwise costs the stat
 item and its polling.
 
 The mirrored menu is rebuilt from the last poll every time it opens, the same
-way the status menu is, so the two cannot disagree about what is possible.
+way the status menu is, so the two cannot disagree about what is possible. It
+leaves out each item's [`key:`](#indent-subtitle-and-key), which works only
+while the status item's own menu is open.
 
 What the window does is fixed, because each one is a trap:
 
