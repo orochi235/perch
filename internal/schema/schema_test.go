@@ -309,6 +309,19 @@ func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, gutter: false}`,
+		`{text: a, gutter: true}`,
+		`{text: a, gutter: false, menu: []}`,
+		`{text: a, gutter: false, menu: [{text: b}, separator]}`,
+		`{text: a, gutter: false, menu: [{toggle: worker.enabled}]}`,
+		`{text: a, gutter: true, menu: [{toggle: worker.enabled}]}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
