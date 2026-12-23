@@ -262,7 +262,7 @@ menu: [{text: T, txet: no}]
 // install joins app.name onto ~/Applications and uninstall calls RemoveAll on
 // the result, so a name that walks out of that directory removes something else.
 func TestValidateRejectsAppNameThatEscapesItsDirectory(t *testing.T) {
-	for _, name := range []string{"../../tmp/x", `a\b`, ".", "..", ".hidden"} {
+	for _, name := range []string{"../../tmp/x", ".", "..", ".hidden"} {
 		got := parseErr(t, `
 app: {name: `+strconv.Quote(name)+`, id: dev.a, icon: circle, interval: 1s}
 menu: [{text: Quit, quit: true}]
@@ -270,6 +270,19 @@ menu: [{text: Quit, quit: true}]
 		if !strings.Contains(got, "app.name") {
 			t.Errorf("name %q: error = %q, want it to name app.name", name, got)
 		}
+	}
+}
+
+// macOS takes a backslash in a file name, and no path can hold a NUL.
+func TestAppNameIsWhatMacOSTakesAsAFileName(t *testing.T) {
+	doc := func(name string) string {
+		return "app: {name: " + strconv.Quote(name) + ", id: dev.a, icon: circle, interval: 1s}\nmenu: [{text: Quit, quit: true}]\n"
+	}
+	if s := parse(t, doc(`Team\Ops`)); s.App.Name != `Team\Ops` {
+		t.Errorf("name = %q", s.App.Name)
+	}
+	if got := parseErr(t, doc("a\x00b")); !strings.Contains(got, "app.name") || !strings.Contains(got, "NUL") {
+		t.Errorf("error = %q, want it to name app.name and the NUL", got)
 	}
 }
 

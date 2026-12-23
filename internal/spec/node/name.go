@@ -89,8 +89,10 @@ var bundleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // walks out of that directory deletes somewhere else entirely.
 func CheckAppName(name string) error {
 	switch {
-	case strings.ContainsAny(name, `/\`):
+	case strings.Contains(name, "/"):
 		return fmt.Errorf("app.name: %q cannot contain a path separator; it names a bundle in ~/Applications", name)
+	case strings.ContainsRune(name, 0):
+		return fmt.Errorf("app.name: %q holds a NUL character, which no file name can", name)
 	case name == "." || name == "..":
 		return fmt.Errorf("app.name: %q is not a name", name)
 	case strings.HasPrefix(name, "."):

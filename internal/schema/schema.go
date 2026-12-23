@@ -25,7 +25,7 @@ const body = `{
       "additionalProperties": false,
       "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
       "properties": {
-        "name": {"type": "string", "pattern": "^[^./\\\\][^/\\\\]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
+        "name": {"type": "string", "pattern": "^[^./\\x00][^/\\x00]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
         "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
         "tint": {"$ref": "#/definitions/tint"},

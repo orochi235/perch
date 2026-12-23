@@ -41,7 +41,7 @@ The first four keys are required.
 
 | Key | Takes |
 |---|---|
-| `name` | A string, one path component: no `/`, no leading dot, not `.` or `..`. It names the `.app` under `~/Applications` and the executable inside it. |
+| `name` | A string, one path component: no `/`, no NUL, no leading dot, not `.` or `..`. It names the `.app` under `~/Applications` and the executable inside it. |
 | `id` | A string of letters, digits, dots, dashes and underscores, starting with a letter or digit — `dev.example.menubar`. launchd takes it as a label and `install` as a plist filename. |
 | `icon` | An [SF Symbol](#sf-symbols) name, or `{asset: <name>}` where `<name>` is letters, digits, dashes and underscores. Shown when no `status:` rule overrides it. See [Icons](#icons). |
 | `tint` | Optional. A color, or a mapping that picks how it is drawn, to tell this app's status item from others. See [Tint](#tint). |

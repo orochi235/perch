@@ -62,7 +62,7 @@ func nameRule(t *testing.T, path ...string) func(string) bool {
 // two drift, because each states the rule in its own notation.
 func TestSchemaPatternsAgreeWithTheParser(t *testing.T) {
 	appName := nameRule(t, "properties", "app", "properties", "name")
-	for _, name := range []string{"onto", "my app", "../x", ".hidden", "a/b"} {
+	for _, name := range []string{"onto", "my app", "../x", ".hidden", "a/b", `Team\Ops`, "a\x00b"} {
 		agree(t, name, appName, `
 app: {name: `+strconv.Quote(name)+`, id: dev.a, icon: circle, interval: 1s}
 menu: [{text: Q, quit: true}]
