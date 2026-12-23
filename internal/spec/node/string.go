@@ -48,6 +48,14 @@ func Bool(n *yaml.Node, path string) (bool, error) {
 	return b, nil
 }
 
+// BoolOr is Bool for a key whose default, when left out, is def.
+func BoolOr(n *yaml.Node, path string, def bool) (bool, error) {
+	if n.Kind == 0 {
+		return def, nil
+	}
+	return Bool(n, path)
+}
+
 // Strings reads a list of strings, or nil for one left out or null. Decoding
 // into a []string would drop a null element and move the rest up one. An
 // unquoted number or boolean is taken as written: argv holds text either way.

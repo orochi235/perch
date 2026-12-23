@@ -48,6 +48,14 @@ func parseWith(t *testing.T, doc string, src fakeTemplates) *Spec {
 	return s
 }
 
+func TestAnUnquotedParamCanFillDim(t *testing.T) {
+	src := fakeTemplates{"d": "params: {faint: ~}\nwatch: {w: {exists: /tmp}}\nstatus:\n  default:\n    - when: self.w.ok\n      dim: ${faint}\n"}
+	s := parseWith(t, useHead+"use: {u: {d: {faint: true}}}\n", src)
+	if len(s.Status) != 1 || !s.Status[0].Dim {
+		t.Errorf("status = %+v, want one dimmed rule", s.Status)
+	}
+}
+
 func TestAUseGetsItsOwnWatchesAndStates(t *testing.T) {
 	s := parseWith(t, useHead+`
 use:

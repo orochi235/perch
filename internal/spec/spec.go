@@ -66,7 +66,7 @@ type rawApp struct {
 	Sign     yaml.Node `yaml:"sign"`
 	Quit     yaml.Node `yaml:"quit"`
 	Hotkey   yaml.Node `yaml:"hotkey"`
-	Gutter   *bool     `yaml:"gutter"`
+	Gutter   yaml.Node `yaml:"gutter"`
 }
 
 // Parse reads a menubar.yaml document into a Spec, with perch's shipped
@@ -165,7 +165,11 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 		return nil, err
 	}
 	s.App.Quit = quit
-	s.App.NoGutter = app.Gutter != nil && !*app.Gutter
+	gutter, err := node.BoolOr(&app.Gutter, "app.gutter", true)
+	if err != nil {
+		return nil, err
+	}
+	s.App.NoGutter = !gutter
 	if s.App.Hotkey, err = menu.ParseHotkey(&app.Hotkey, "app.hotkey"); err != nil {
 		return nil, err
 	}

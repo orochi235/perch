@@ -505,6 +505,26 @@ watch: {w: `+watch+`}
 	}
 }
 
+// yaml.v3 reads a null, and YAML 1.1's yes and off, into a Go bool.
+func TestSchemaAgreesWithTheParserOnBooleans(t *testing.T) {
+	for _, v := range []string{`true`, `false`, `null`, `yes`, `"yes"`, `off`, `"true"`} {
+		for _, item := range []string{
+			`{text: a, quit: ` + v + `}`,
+			`{text: a, gutter: ` + v + `, menu: [{text: b}]}`,
+			`{text: a, badges: [{text: b, plain: ` + v + `}]}`,
+		} {
+			agreeOnItem(t, item)
+		}
+		for _, file := range []string{
+			`{name: a, id: dev.a, icon: circle, interval: 1s, gutter: ` + v + `}`,
+			`{name: a, id: dev.a, icon: circle, interval: 1s, tint: {color: teal, menu: ` + v + `}}`,
+			"{name: a, id: dev.a, icon: circle, interval: 1s}\nstatus: [{icon: circle, dim: " + v + `}]`,
+		} {
+			agreeOnFile(t, file, "app: "+file+"\n")
+		}
+	}
+}
+
 // Draft-07 cannot say which entry is last, so a fallback written too early is
 // the build's to refuse; a list with none is the schema's too.
 func TestSchemaAgreesWithTheParserOnFallbacks(t *testing.T) {

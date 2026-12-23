@@ -126,12 +126,12 @@ func parsePlain(n *yaml.Node, path string) (string, error) {
 	if n.Kind == 0 {
 		return "", nil
 	}
-	var on bool
-	if n.Decode(&on) == nil {
+	if n.ShortTag() == "!!bool" {
+		on, err := node.Bool(n, path)
 		if on {
-			return "true", nil
+			return "true", err
 		}
-		return "", nil
+		return "", err
 	}
 	got := "a list or mapping"
 	if n.Kind == yaml.ScalarNode {

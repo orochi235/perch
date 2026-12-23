@@ -164,7 +164,7 @@ type itemFields struct {
 	Subtitle  string    `yaml:"subtitle"`
 	Key       yaml.Node `yaml:"key"`
 	Header    string    `yaml:"header"`
-	Gutter    *bool     `yaml:"gutter"`
+	Gutter    yaml.Node `yaml:"gutter"`
 	Separator string    `yaml:"separator"`
 	When      yaml.Node `yaml:"when"`
 	Each      string    `yaml:"each"`
@@ -178,7 +178,7 @@ type actionFields struct {
 	Run    yaml.Node `yaml:"run"`
 	Open   string    `yaml:"open"`
 	Post   yaml.Node `yaml:"post"`
-	Quit   bool      `yaml:"quit"`
+	Quit   yaml.Node `yaml:"quit"`
 	Agent  string    `yaml:"agent"`
 	Swift  string    `yaml:"swift"`
 	Window string    `yaml:"window"`
@@ -392,7 +392,11 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 		}
 		a.Kind, a.PostURL, a.PostBody = ActionPost, post.URL, body
 	}
-	if f.Quit {
+	quit, err := node.Bool(&f.Quit, path+".quit")
+	if err != nil {
+		return a, err
+	}
+	if quit {
 		verbs = append(verbs, "quit")
 		a.Kind = ActionQuit
 	}

@@ -35,7 +35,7 @@ type rawStatusRule struct {
 	When  yaml.Node `yaml:"when"`
 	Icon  yaml.Node `yaml:"icon"`
 	Tint  yaml.Node `yaml:"tint"`
-	Dim   bool      `yaml:"dim"`
+	Dim   yaml.Node `yaml:"dim"`
 	Badge string    `yaml:"badge"`
 }
 
@@ -80,7 +80,11 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, StatusRule{When: when, Icon: icon, Tint: tint, Dim: raw.Dim, Badge: raw.Badge, path: at})
+		dim, err := node.Bool(&raw.Dim, at+".dim")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, StatusRule{When: when, Icon: icon, Tint: tint, Dim: dim, Badge: raw.Badge, path: at})
 	}
 	return out, nil
 }
