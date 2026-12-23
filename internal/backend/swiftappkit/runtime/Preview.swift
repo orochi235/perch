@@ -122,7 +122,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         return ["field": placeholder, "action": encoded(make("query"))]
     }
     if let icon = look.icon { out["icon"] = encoded(icon) }
-    if look.size > 0 { out["size"] = min(look.size, Badges.maxSize) }
+    if let points = look.points { out["size"] = points }
     if Look.weights[look.weight] != nil { out["weight"] = look.weight }
     let indent = Int(min(max(look.indent, 0), 15))
     if indent > 0 { out["indent"] = indent }

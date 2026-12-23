@@ -20,7 +20,9 @@ struct MenuBadge {
 }
 
 enum Badges {
-    /// The largest size a label takes, so a stray number cannot fill the screen.
+    /// The sizes a label takes, so a stray number can neither vanish nor fill
+    /// the screen.
+    static let minSize = 6.0
     static let maxSize = 32.0
 
     /// The badges that draw anything, each with a symbol name that names

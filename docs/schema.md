@@ -977,10 +977,10 @@ opens its submenu and takes the keyboard like any other. An item may leave out
 
 `size:` sets an item's font size in points, from 6 to 32; the menu's own is
 13. Its badges grow with it. It takes a number, or an expression giving one,
-where 0 or less leaves the item at the menu's size. `weight:` takes
-`ultralight`, `thin`, `light`, `regular`, `medium`, `semibold`, `bold`,
-`heavy` or `black`, with `{{ }}` holes; a name that resolves to nothing is
-regular.
+where 0 or less leaves the item at the menu's size and any other result outside
+the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
+`light`, `regular`, `medium`, `semibold`, `bold`, `heavy` or `black`, with
+`{{ }}` holes; a name that resolves to nothing is regular.
 
 ### Indent, subtitle and key
 

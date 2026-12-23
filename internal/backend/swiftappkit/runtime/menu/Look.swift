@@ -10,7 +10,7 @@ import AppKit
 struct Look {
     var icon: MenuIcon? = nil
     var badges: [MenuBadge] = []
-    /// Points; 0 or less is the menu's own.
+    /// As the spec gives it; 0 or less is the menu's own. `points` is what is drawn.
     var size: Double = 0
     /// A weight's name, such as "semibold"; one that names nothing is regular.
     var weight = ""
@@ -23,8 +23,14 @@ struct Look {
     /// false drops the checkmark column of the submenu this item opens.
     var gutter = true
 
+    /// The size drawn: `size` brought into the range a label takes, or nil for
+    /// the menu's own.
+    var points: Double? {
+        size > 0 ? min(max(size, Badges.minSize), Badges.maxSize) : nil
+    }
+
     var font: NSFont {
-        let points = size > 0 ? CGFloat(min(size, Badges.maxSize)) : NSFont.menuFont(ofSize: 0).pointSize
+        let points = self.points.map { CGFloat($0) } ?? NSFont.menuFont(ofSize: 0).pointSize
         guard let w = Look.weights[weight] else { return NSFont.menuFont(ofSize: points) }
         return NSFont.systemFont(ofSize: points, weight: w)
     }
