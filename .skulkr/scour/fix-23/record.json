@@ -1,0 +1,202 @@
+{
+ "run": 23,
+ "areas": [
+  {
+   "area": "swift.runtime",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Overlapping agent actions can overwrite a newer login preference (scour): fixed 05241e5. Each label has its own serial queue, so different labels don't wait on each other and nothing blocks the main thread.",
+       "sha": "05241e5"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] A failed bootout is misreported as a two-second release delay (scour): fixed 016a824. The wait still runs its two seconds before the bootout error is shown, because launchctl can also fail a bootout for a job that is still stopping.",
+       "sha": "016a824"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Restart can wait far longer than its two-second release deadline (scour): fixed 59e5f91. A look at launchd that times out no longer counts as the label being gone.",
+       "sha": "59e5f91"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] Starting a disabled agent can silently leave it enabled at login (scour): fixed fcf2dd1. The setting is also put back when the enable itself failed or timed out.",
+       "sha": "fcf2dd1"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Synchronous quit choices reply before AppKit has received terminateLater (scour): fixed fdd2a08. The test needed a seam for the modal, `Quit.ask`. It covers the gap recorded in `docs/TODO.md`, so I removed that entry.",
+       "sha": "fdd2a08"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] A failed launchd query is reported as enabled at login (scour): fixed 7896665. When the lookup fails, Start leaves the setting alone, so a disabled job then fails to bootstrap with an alert.",
+       "sha": "7896665"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Command timeouts move when the system clock changes (scour): fixed e635d54. Found and fixed by reading the code. It has no test and was not reproduced, because that means changing the machine's clock. The new clock stops while the Mac sleeps.",
+       "sha": "e635d54"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] A busy stdout pipe can keep a watch from enforcing its timeout (scour): fixed c2e010f. Each drain is now capped at 64 reads. I could not reproduce the stall: with up to 32 parallel writers the old code still timed out on time, so there is no permanent test. Throughput before and after differed only within noise on a heavily loaded machine.",
+       "sha": "c2e010f"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] HTTP watches can report success for a broken response body (scour): fixed 9885086.",
+       "sha": "9885086"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] A timed-out HTTP poll leaves its request running into later polls (scour): fixed 2deeef6. `Watcher.http` gained a `timeout` parameter, default 10 s as before, so the test takes one second.",
+       "sha": "2deeef6"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Preview frames drop the submenu gutter setting (scour): fixed ed63908. The frame now also carries `app.gutter`, which was dropped the same way. The docs figure draws no gutter column, so its pictures don't change.",
+       "sha": "ed63908"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Preview shortcuts replace arrow and function keys with the same bullet (scour): fixed d745c2e. This covers arrows, home, end, page up, page down and f1 to f20.",
+       "sha": "d745c2e"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Run silently truncates YAML arguments containing an embedded NUL (scour): fixed 2f25628. It is refused when the file loads if written in the YAML, and when the command runs if it came from a watch.",
+       "sha": "2f25628"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour23-swift.runtime-b1",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.3089821999999995,
+     "minutes": 23.24505
+    }
+   ]
+  }
+ ],
+ "commit": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+ "on": "main",
+ "started": "2026-12-23T03:10:12.484Z"
+}
