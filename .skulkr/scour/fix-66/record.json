@@ -1,0 +1,150 @@
+{
+ "run": 66,
+ "areas": [
+  {
+   "area": "preview",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": true,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/preview/yaml.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/strict.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- `fixed 4edf5a6` [D18] rendering zero states fails when the slice is nil (scour). Nil `Watches` was the same defect and is fixed too. I checked both through a real compiled preview; the kept test covers only the encoding, to avoid two extra `swiftc` runs on every verify.",
+       "sha": "4edf5a6"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- `fixed 1f0ebf5` [D16] an unusable cached preview blocks every rebuild of the same page (scour). An entry that won't start or is killed by a signal is compiled again once and replaced; an ordinary nonzero exit is still reported as is.",
+       "sha": "1f0ebf5"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- `fixed bf573e4` [D17] cache-only rebuilds never evict abandoned previews (scour, recurs D6). D6's fix pruned only after publishing a compile. One call in `Render` now prunes on every render, hit or miss, at the cost of one cache-directory read and a stat per entry.",
+       "sha": "bf573e4"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- `fixed 0da7c80` [D15] the preview cache never fills when temporary files and the cache are on different volumes (scour). On a scratch RAM-disk volume, two renders compiled twice before the fix and once after. That check was throwaway; the kept test covers a compiled preview being cached once, with no staging file left behind.",
+       "sha": "0da7c80"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- `fixed 1f0ebf5` [D11] pruning can delete a preview another job is about to run (scour). Same commit as D16: losing the race now costs one recompile, and a fresh build runs from its private directory. The test uses an entry whose interpreter is missing, to stand in for a file deleted after lookup.",
+       "sha": "1f0ebf5"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- `fixed a85e298` [D19] pruning deletes old files perch did not cache (scour)",
+       "sha": "a85e298"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- `fixed 42eae89` [D12] an open action loses its kind when its target resolves to empty (scour). The tooltip now says \"opens an empty target\". The check was added to an existing render test, so it adds no compile.",
+       "sha": "42eae89"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- `fixed 21ff7ab` [D20] a state fence accepts structured stderr and substitutes JSON text (scour). The ledger had no ruling on this one; I refused mappings and lists for `err:`, as the docs-site design doc gives the JSON shorthand only to `out`.",
+       "sha": "21ff7ab"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- `fixed dfcb8fe` [D13] a YAML merge key fails inside a sample mapping (scour). It now works in a sample, inside a use and at the top of a fence, all through a new `node.Entries`, which `out:` JSON uses too.",
+       "sha": "dfcb8fe"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour66-preview-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9795851999999999,
+     "minutes": 6.32365
+    }
+   ]
+  }
+ ],
+ "commit": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+ "on": "main",
+ "started": "2026-12-23T22:49:04.335Z"
+}

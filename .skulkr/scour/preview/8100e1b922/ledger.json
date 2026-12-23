@@ -37,6 +37,61 @@
    "at": "2026-12-18T20:42:01.220Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2260695,
+   "minutes": 1.0946500000000001,
+   "at": "2026-12-23T14:26:12.283Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.1769463,
+   "minutes": 0.8128666666666667,
+   "at": "2026-12-23T14:27:01.260Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.210346,
+   "minutes": 0.95765,
+   "at": "2026-12-23T14:27:58.894Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.1966487,
+   "minutes": 0.9080333333333332,
+   "at": "2026-12-23T14:28:53.559Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2039231,
+   "minutes": 1.1164,
+   "at": "2026-12-23T14:30:00.736Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -269,10 +324,237 @@
      3
     ]
    }
+  },
+  {
+   "id": "D11",
+   "claim": "Cache pruning can delete a preview executable that another job is about to run",
+   "where": "internal/preview/preview.go:433 (Renderer.prune)",
+   "severity": "medium",
+   "scenario": "A site rebuild starts a job that reuses a 31-day-old preview and another that compiles a new preview. The compiler job reads the old entry's mtime, the reuse job refreshes it and returns its path, then the compiler job removes that path before the reuse job starts the executable. The site build fails with a missing executable even though the preview was just reused.",
+   "size": "design",
+   "cause": "cache lookup and executable startup race with eviction based on a stale mtime",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "An open action loses its kind in the preview frame when its target resolves to empty",
+   "where": "internal/preview/preview.go:72 (Action)",
+   "severity": "low",
+   "scenario": "A visible menu item has open set to \"{{target.out}}\" and the sampled command returns no stdout. Swift serializes an open action with an empty string. The Go frame cannot distinguish that action from a missing open key, and the site caption falls through to \"runs \" instead of describing an open action.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "empty string doubles as the absent-action sentinel",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A YAML merge key works inside sample output but fails inside a sample mapping",
+   "where": "internal/preview/yaml.go:42 (value.fields)",
+   "severity": "low",
+   "scenario": "A state fence for two run watches has `first: &failed {code: 1, err: offline}` followed by `second: {<<: *failed, code: 2}`. The alias is resolved, but the preview reports that a run watch does not bind \"<<\". The merged sample should have exit code 2 and stderr \"offline\", following the same merge and override rules already used inside structured out values.",
+   "fix": [
+    "internal/spec/node/strict.go"
+   ],
+   "size": "function",
+   "cause": "sample field iteration treats the YAML merge directive as a literal key",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "HTTP previews cannot represent a failed response with a 2xx status",
+   "where": "internal/preview/preview.go:328 (sampleKeys)",
+   "severity": "medium",
+   "scenario": "A response sends HTTP 200 headers and then fails during the body transfer. The live HTTP watcher can preserve status 200 while setting ok to false because URLSession supplied an error. The state fence rejects an explicit ok field and Preview.swift derives ok solely from status, so the preview cannot show the same failure menu and numeric status together.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "design",
+   "cause": "HTTP sample success inferred from status alone",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Preview cache never fills when temporary files and the cache are on different volumes",
+   "where": "internal/preview/preview.go:423 (Renderer.binary)",
+   "severity": "medium",
+   "scenario": "Build the docs on macOS with TMPDIR on a separate scratch volume from the user cache. swiftc succeeds, but os.Rename cannot publish the binary across volumes. Every preview runs from its temporary directory and deletes its binary, so the next unchanged site build recompiles every preview.",
+   "size": "function",
+   "cause": "cache publication assumes a same-volume rename",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "An unusable cached preview can block every rebuild of the same page",
+   "where": "internal/preview/preview.go:386 (Renderer.binary)",
+   "severity": "medium",
+   "scenario": "Reuse a user cache restored from an Intel Mac on an Apple Silicon Mac without Rosetta. If the emitted Swift is identical, the cache hits the Intel executable, refreshes its age and returns it. Starting it fails, and later builds repeat the error despite having a working local compiler. The build should regenerate the unusable entry.",
+   "size": "function",
+   "cause": "source-only cache key and no recovery from launch failure",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Cache-only rebuilds never evict abandoned preview executables, so they stay in the cache when every preview is a cache hit",
+   "where": "internal/preview/preview.go:387 (Renderer.binary)",
+   "severity": "low",
+   "scenario": "After removing a recipe, rebuild the site using the same cache. Once the removed recipe's binary is older than 30 days, every remaining recipe can still be a cache hit. Every hit returns before pruning, so the unused binary stays on disk indefinitely during regular rebuilds until some unrelated preview compiles and is cached.",
+   "size": "function",
+   "cause": "pruning tied to publishing a cache miss",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Rendering zero states fails when the slice is nil",
+   "where": "internal/preview/preview.go:360 (Renderer.Render)",
+   "severity": "low",
+   "scenario": "A caller passes a zero-value slice of states to Render for a valid spec. Go sends JSON null, which Swift's decoder for an array rejects. Passing a non-nil empty slice works and produces zero frames. Both inputs represent zero states under Render's contract.",
+   "size": "line",
+   "cause": "nil slice marshals as null",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Pruning deletes old regular files in the cache directory regardless of whether perch cached them",
+   "where": "internal/preview/preview.go:441 (Renderer.prune)",
+   "severity": "low",
+   "scenario": "A caller points Renderer.CacheDir at a directory they also use to retain build logs. Compiling a new preview silently deletes any log older than 30 days. Eviction should apply to compiled preview entries owned by the renderer.",
+   "size": "function",
+   "cause": "eviction has no cache entry identity check",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A state fence accepts structured (non-string) stderr and silently substitutes JSON text",
+   "where": "internal/preview/preview.go:273 (parseSample)",
+   "severity": "low",
+   "scenario": "A docs author writes `err: {permission: denied}` for a failed run watch. The fence accepts it and feeds `{\"permission\":\"denied\"}` to the emitted Swift as stderr. The state-fence format gives structured JSON shorthand to `out`, while `err` is the command's text. The build should flag the mapping so the author can supply the intended stderr string.",
+   "fix": [
+    "internal/preview/yaml.go"
+   ],
+   "size": "function",
+   "cause": "stdout JSON shorthand reused for stderr",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 529,
- "reviewAt": "4372dd38965d228b10a3a25b6075e92c0d824ccd",
+ "reviewAt": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
  "fixMoves": [
   {
    "run": 7,
@@ -280,6 +562,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "4372dd38965d228b10a3a25b6075e92c0d824ccd",
    "changed": true
+  },
+  {
+   "run": 39,
+   "after": 3,
+   "from": "4372dd38965d228b10a3a25b6075e92c0d824ccd",
+   "to": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "to": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
+   "kept": 1
   }
  ]
 }
