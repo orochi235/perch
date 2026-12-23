@@ -330,6 +330,54 @@ func TestQuitReasonSeparatesLogoutFromAQuit(t *testing.T) {
 	}
 }
 
+// quitProbe answers the prompt and records when the reply comes. AppKit takes
+// one only after applicationShouldTerminate has returned .terminateLater, and
+// hangs the quit if none ever comes.
+const quitProbe = `
+import AppKit
+
+_ = NSApplication.shared
+var hooked = false
+let prompt = QuitPrompt(message: "Quit?", detail: "", buttons: [
+    QuitChoice(text: "Hook", action: .swift { hooked = true }),
+    QuitChoice(text: "Fails", action: .run(["false"])),
+    QuitChoice(text: "Quit", action: nil),
+])
+Act.alert = { _, _ in }
+
+func answer(_ button: Int) -> String {
+    Quit.ask = { _ in NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + button) }
+    var replies: [Bool] = []
+    let decided = Quit.should(prompt, event: nil) { replies.append($0) }
+    let early = replies.count
+    let until = Date().addingTimeInterval(decided == .terminateLater ? 10 : 0.1)
+    while replies.isEmpty && Date() < until { RunLoop.main.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05)) }
+    let name = decided == .terminateLater ? "later" : decided == .terminateNow ? "now" : "cancel"
+    return "\(name) early=\(early) replies=\(replies)"
+}
+
+print("hook \(answer(0)) ran=\(hooked)")
+print("fails \(answer(1))")
+print("quit \(answer(2))")
+print("cancel \(answer(3))")
+`
+
+func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
+	bin := buildProbe(t, quitProbe)
+	out, err := exec.Command(bin).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `hook later early=0 replies=[true] ran=true
+fails later early=0 replies=[false]
+quit now early=0 replies=[]
+cancel cancel early=0 replies=[]
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 // drawProbe hands Draw.menu one of each node that can carry an icon, and says
 // what AppKit was left holding.
 const drawProbe = `
