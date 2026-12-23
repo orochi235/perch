@@ -534,7 +534,8 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
-Only `url` is required. It is an `http://` or `https://` URL.
+Only `url` is required. It is an `http://` or `https://` URL. `zoom` must take in
+1.0, the size the window opens at and Actual Size returns to.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an

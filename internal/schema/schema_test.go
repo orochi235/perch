@@ -570,6 +570,21 @@ watch: {worker: {launchagent: dev.a.worker}}
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnZoom(t *testing.T) {
+	for _, zoom := range []string{
+		`{min: 0.5, max: 2, step: 0.1}`,
+		`{min: 1, max: 2, step: 0.1}`,
+		`{min: 0.5, max: 1, step: 0.1}`,
+		`{min: 1.25, max: 2, step: 0.1}`,
+		`{min: 0.5, max: 0.9, step: 0.1}`,
+	} {
+		agreeOnFile(t, zoom, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: "http://localhost:4747", zoom: `+zoom+`}
+`)
+	}
+}
+
 // A qualifier of one kind of watch may be a ${param} filled with nothing, or
 // with the value the kind needs.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {

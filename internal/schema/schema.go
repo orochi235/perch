@@ -161,12 +161,12 @@ const body = `{
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
           "type": "object",
-          "description": "Page zoom bounds. Omit for no zoom controls.",
+          "description": "Page zoom bounds, which must take in 1.0, the size the window opens at. Omit for no zoom controls.",
           "required": ["min", "max", "step"],
           "additionalProperties": false,
           "properties": {
-            "min": {"type": "number", "exclusiveMinimum": 0},
-            "max": {"type": "number", "exclusiveMinimum": 0},
+            "min": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "max": {"type": "number", "minimum": 1},
             "step": {"type": "number", "exclusiveMinimum": 0}
           }
         }

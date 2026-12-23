@@ -125,6 +125,9 @@ func (w *Window) validate() error {
 		if z.Min >= z.Max {
 			return fmt.Errorf("window.zoom: min %v is not below max %v, so there is nothing to zoom between", z.Min, z.Max)
 		}
+		if z.Min > 1 || z.Max < 1 {
+			return fmt.Errorf("window.zoom: %v to %v leaves out 1.0, the size the window opens at and Actual Size returns to", z.Min, z.Max)
+		}
 	}
 	return nil
 }
