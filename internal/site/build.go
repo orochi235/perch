@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/preview"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
@@ -104,10 +105,11 @@ type previewJob struct {
 
 func (s *Site) render(root string) error {
 	var jobs []previewJob
-	dark, err := darkArt(iconsDir(root))
-	if err != nil {
+	var err error
+	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
 		return err
 	}
+	dark := darkArt(s.icons)
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch b.kind {
@@ -377,18 +379,16 @@ func (s *Site) navFor(current *Page) []navSection {
 // iconsDir holds the artwork previews draw.
 func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
 
-// darkArt is every asset in dir that ships a <name>~dark.png beside it, which
-// the app draws in dark mode.
-func darkArt(dir string) (map[string]bool, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*~dark.png"))
-	if err != nil {
-		return nil, err
-	}
+// darkArt is every asset that ships a <name>~dark.png among icons, which the
+// app draws in dark mode.
+func darkArt(icons []string) map[string]bool {
 	out := map[string]bool{}
-	for _, f := range files {
-		out[strings.TrimSuffix(filepath.Base(f), "~dark.png")] = true
+	for _, f := range icons {
+		if name, ok := strings.CutSuffix(filepath.Base(f), "~dark.png"); ok {
+			out[name] = true
+		}
 	}
-	return out, nil
+	return out
 }
 
 func (s *Site) writeAssets(root, out string) error {
@@ -414,14 +414,13 @@ func (s *Site) writeAssets(root, out string) error {
 		}
 	}
 
-	icons, err := filepath.Glob(filepath.Join(iconsDir(root), "*.png"))
-	if err != nil || len(icons) == 0 {
-		return err
+	if len(s.icons) == 0 {
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Join(out, "icons"), 0o755); err != nil {
 		return err
 	}
-	for _, src := range icons {
+	for _, src := range s.icons {
 		body, err := os.ReadFile(src)
 		if err != nil {
 			return err

@@ -20,6 +20,7 @@ type Site struct {
 	pages    []*Page
 	anchors  map[string][]*Page // "docs/schema.md#icon-assets" -> the pages with that heading
 	images   []string           // repo paths of the images pages show
+	icons    []string           // the artwork previews draw, dark variants included
 	perchBin string             // built once, for the usage text the commands page quotes
 	perchDir string             // holds perchBin, until clean
 }

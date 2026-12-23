@@ -530,15 +530,23 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	}
 }
 
-func TestDarkArtNamesTheAssetsWithADarkVariant(t *testing.T) {
-	dir := t.TempDir()
+// The brackets are a pattern to filepath.Glob, and the checkout's path is not.
+func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
+	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		putFile(t, filepath.Join(iconsDir(checkout), name), name)
 	}
-	got, err := darkArt(dir)
-	if err != nil || len(got) != 1 || !got["wall"] {
-		t.Errorf("darkArt = %v, %v, want wall alone", got, err)
+	s := pageOf("text\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
+		wantFile(t, filepath.Join(out, "icons", name), name)
+	}
+	if dark := darkArt(s.icons); len(dark) != 1 || !dark["wall"] {
+		t.Errorf("darkArt = %v, want wall alone", dark)
 	}
 }
