@@ -291,6 +291,24 @@ func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, key: cmd+r}`,
+		`{text: a, key: cmd+r, run: [x]}`,
+		`{text: a, key: cmd+r, quit: true}`,
+		`{text: a, key: cmd+r, quit: false}`,
+		`{text: a, key: cmd+r, toggle: worker.enabled}`,
+		`{text: a, key: cmd+r, menu: [{text: b}]}`,
+		`{text: a, key: cmd+r, menu: [], run: [x]}`,
+		`{text: a, key: cmd+r, each: worker.rows, run: [x]}`,
+		`{text: a, key: cmd+r, each: "", run: [x]}`,
+		`{text: a, key: cmd+r, header: false, run: [x]}`,
+		`{text: a, key: cmd+r, header: "", run: [x]}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -379,6 +397,9 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
 		`[{text: a, header: true, run: [x]}]`:                           false,
 		`[{text: a, quit: "${quits}", run: [x]}]`:                       true,
+		`[{text: a, quit: "${quits}", key: cmd+r}]`:                     true,
+		`[{text: a, key: "${key}"}]`:                                    true,
+		`[{text: a, key: cmd+r}]`:                                       false,
 		`[{field: Search, run: [x], subtitle: "${note}"}]`:              true,
 		`[{field: Search, subtitle: "${note}"}]`:                        false,
 		`[{field: "${hint}", text: a}]`:                                 true,
