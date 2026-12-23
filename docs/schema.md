@@ -905,7 +905,8 @@ port, a count. Each badge is `{text, symbol, fg, bg, at, plain}`. `symbol` is an
 Symbol drawn before the text, inside the pill, the height of its capitals.
 `fg` and `bg` take colors the way a [colored symbol](#colored-symbols) does,
 and with only `bg` the text and symbol are white or black, whichever reads on
-it; with no `bg` the pill is an outline.
+it; with no `bg` the pill is an outline. A pill is one line: a line break in its
+text is drawn as a space.
 `at: start` puts a badge before the label, and the default, `end`, after it. A
 badge with neither text nor a symbol macOS knows is not drawn, so one row can
 show a port and the next, with none, does not.
