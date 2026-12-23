@@ -29,8 +29,8 @@ func CheckName(kind, path, name string) error {
 	switch {
 	case name == "":
 		return fmt.Errorf("%s: a %s name cannot be empty", path, kind)
-	case name == "_":
-		return fmt.Errorf("%s: _ is not a usable %s name", path, kind)
+	case strings.Trim(name, "_") == "":
+		return fmt.Errorf("%s: %s is not a usable %s name; it needs a letter or a digit", path, name, kind)
 	case !Identifier.MatchString(name):
 		return fmt.Errorf("%s: %q is not a usable %s name; expressions select it by name, so it must be letters, digits and underscores, starting with a letter or underscore", path, name, kind)
 	case CELReserved[name]:

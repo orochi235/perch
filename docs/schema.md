@@ -141,7 +141,7 @@ re-poll on the [`interval`](#app) the `app:` block sets. Their results are what
 every expression in the document reads.
 
 A name is letters, digits and underscores, starting with a letter or
-underscore. It cannot be `it`, `self` or `query`, which perch binds itself (`it`
+underscore, and not underscores alone. It cannot be `it`, `self` or `query`, which perch binds itself (`it`
 in an [`each:`](#each), `self` in a [template](#use), `query` in a
 [`field:`](#field)); a CEL reserved word; or `init`, `Type` or `Protocol`, which
 Swift reserves after a dot. A [shape](#shape) field follows the same rule, except
@@ -269,8 +269,8 @@ two differ, because a state also excludes every state declared before it.
 says an agent that is not installed is not also stopped.
 
 The block is optional, and a name follows the rule a watch name follows:
-letters, digits and underscores, starting with a letter or underscore, and not
-one of the [reserved names](#watch). States, watches and uses are named
+letters, digits and underscores, starting with a letter or underscore, not
+underscores alone, and not one of the [reserved names](#watch). States, watches and uses are named
 the same way in an expression, so a state may not take a watch's or a use's
 name.
 
