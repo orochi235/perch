@@ -65,6 +65,17 @@ func TestEmitCarriesAppIdentityAndInterval(t *testing.T) {
 	}
 }
 
+// A watch reads no results, so braces in its argv belong to the command.
+func TestEmitPassesAWatchsBracesToItsCommand(t *testing.T) {
+	files := emit(t, `
+app: {name: tiny, id: dev.tiny.menubar, icon: circle, interval: 3s}
+watch: {ps: {run: [docker, ps, --format, "{{json .}}"]}}
+`)
+	if !strings.Contains(files["main.swift"], `["docker", "ps", "--format", "{{json .}}"]`) {
+		t.Errorf("main.swift does not run the argv as written:\n%s", files["main.swift"])
+	}
+}
+
 func TestBackendName(t *testing.T) {
 	var b backend.Backend = New()
 	if b.Name() != "swift-appkit" {

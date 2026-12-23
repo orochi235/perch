@@ -166,10 +166,9 @@ Three more keys qualify a kind rather than choosing one:
 | `plist` | A string: where the LaunchAgent file is. Defaults to `~/Library/LaunchAgents/<label>.plist`. | `launchagent` |
 | `timeout` | A duration, like `2m`: how long the command may run. Defaults to `1m`. | `run` |
 
-`run:` is a list rather than one string because a `{{ }}` hole would otherwise
-decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
-turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
-element whatever it holds.
+A watch is polled before there are results to read, so `{{ }}` in its `run`,
+`http`, `exists` or `plist` is not a hole. It is passed as written, which lets
+`[docker, ps, --format, "{{json .}}"]` reach `docker` whole.
 
 What a watch binds depends on its kind:
 
@@ -632,6 +631,11 @@ Every action re-polls the watches as soon as it finishes, which is what makes a
 Start item feel like it did something. A failure raises an alert naming what was
 attempted.
 
+`run:` is a list rather than one string because a `{{ }}` hole would otherwise
+decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
+turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
+element whatever it holds.
+
 `agent:` is the one action perch writes the command for: see
 [LaunchAgents](#launchagents).
 
@@ -709,7 +713,8 @@ magnifier), no submenu, and nothing that styles a label, such as `size` or
 
 ## Expressions
 
-Every `when:`, every `badge:`, and every `{{ }}` hole is a
+Every `when:`, every `badge:`, and every `{{ }}` hole outside a
+[`watch`](#watch) is a
 [CEL](https://github.com/google/cel-spec) expression. perch parses it at build
 time and lowers it to a plain Swift expression.
 
