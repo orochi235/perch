@@ -175,8 +175,9 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 		if raw.Opacity.Kind != yaml.ScalarNode || raw.Opacity.ShortTag() == "!!bool" || node.IsBlank(&raw.Opacity) {
 			return Tint{}, fmt.Errorf("%s.opacity: want a number from 0 to 1, or a CEL expression giving one", path)
 		}
-		t.Opacity = raw.Opacity.Value
-		if f, ok := node.LiteralNumber(t.Opacity); ok {
+		f, src, ok := node.ScalarNumber(&raw.Opacity)
+		t.Opacity = src
+		if ok {
 			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}

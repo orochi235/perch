@@ -32,12 +32,14 @@ func TestSizeRefusesWhatCannotBeAFont(t *testing.T) {
 // CEL reads each of these as the number it is, so the range holds for them too.
 func TestALookNumberIsCheckedHoweverItIsSpelled(t *testing.T) {
 	for item, want := range map[string]string{
-		"{text: a, indent: 0x10}":   "menu[0].indent: 16 is outside 0 to 15",
-		"{text: a, indent: '16u'}":  "menu[0].indent: 16 is outside 0 to 15",
-		"{text: a, indent: '(16)'}": "menu[0].indent: 16 is outside 0 to 15",
-		"{text: a, size: 0x21}":     "menu[0].size: 33 is outside 6 to 32",
-		"{text: a, size: '33u'}":    "menu[0].size: 33 is outside 6 to 32",
-		"{text: a, size: '(33)'}":   "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, indent: 0x10}":    "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, indent: '16u'}":   "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, indent: '(16)'}":  "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, indent: 0b10000}": "menu[0].indent: 16 is outside 0 to 15",
+		"{text: a, size: 0b100001}":  "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, size: 0x21}":      "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, size: '33u'}":     "menu[0].size: 33 is outside 6 to 32",
+		"{text: a, size: '(33)'}":    "menu[0].size: 33 is outside 6 to 32",
 	} {
 		if got := parseErr(t, badgeHead+"menu: ["+item+"]\n"); !strings.Contains(got, want) {
 			t.Errorf("%s: error = %q, want %q", item, got, want)
@@ -45,6 +47,17 @@ func TestALookNumberIsCheckedHoweverItIsSpelled(t *testing.T) {
 	}
 	for _, zero := range []string{"0x0", "'(0)'"} {
 		parse(t, badgeHead+"menu: [{text: a, size: "+zero+"}]\n")
+	}
+}
+
+// Size and Indent are lowered as CEL, which lacks some of YAML's spellings and
+// reads 012 as twelve.
+func TestALookNumberIsTheOneYAMLReads(t *testing.T) {
+	for written, want := range map[string]string{"0b1010": "10", "0o12": "10", "012": "10", "+10": "10", "0xa": "0xa", "10.0": "10.0", "'5 + 5'": "5 + 5"} {
+		l := parse(t, badgeHead+"menu: [{text: a, size: "+written+", indent: "+written+"}]\n").Menu[0].Look
+		if l.Size != want || l.Indent != want {
+			t.Errorf("%s: size = %q, indent = %q, want %q", written, l.Size, l.Indent, want)
+		}
 	}
 }
 

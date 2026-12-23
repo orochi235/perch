@@ -37,6 +37,18 @@ func TestTintTakesAStyleAndPlacesADot(t *testing.T) {
 	}
 }
 
+func TestTintOpacityIsTheNumberYAMLReads(t *testing.T) {
+	for opacity, want := range map[string]float64{"0b1": 1, "0o1": 1, "0b0": 0, "0x1": 1, "0_0.5": 0.5} {
+		got := parse(t, tinted("{color: teal, opacity: "+opacity+"}")).App.Tint
+		if got.Alpha != want || got.Opacity != "" {
+			t.Errorf("opacity %s: alpha = %v, expression = %q, want %v and none", opacity, got.Alpha, got.Opacity, want)
+		}
+	}
+	if got := parse(t, tinted(`{color: teal, opacity: "0b1"}`)).App.Tint.Opacity; got != "0b1" {
+		t.Errorf("quoted 0b1: expression = %q, want it kept as CEL source", got)
+	}
+}
+
 func TestTintRefusesWhatItCannotDraw(t *testing.T) {
 	for doc, msg := range map[string]string{
 		`magenta`:                                   "neither #rrggbb",
@@ -56,6 +68,7 @@ func TestTintRefusesWhatItCannotDraw(t *testing.T) {
 		`{color: red, opacity: 1.5}`:                "outside 0 to 1",
 		`{color: red, opacity: " 2 "}`:              "outside 0 to 1",
 		`{color: red, opacity: 0x2}`:                "outside 0 to 1",
+		`{color: red, opacity: 0b10}`:               "outside 0 to 1",
 		`{color: red, opacity: 2u}`:                 "outside 0 to 1",
 		`{color: red, opacity: (2)}`:                "outside 0 to 1",
 		`{color: red, opacity: NaN}`:                "want a finite number",

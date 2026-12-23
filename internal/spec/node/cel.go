@@ -123,13 +123,18 @@ func memberEnd(toks []antlr.Token, i int) int {
 	return i
 }
 
-// LiteralNumber is the number src writes out, in any spelling YAML or CEL has
+// literalNumber is the number text writes out, in any spelling Go or CEL has
 // for one: 2, " 2 ", 0x2, 2u, (2). It is false for an expression that has to be
 // evaluated.
-func LiteralNumber(src string) (float64, bool) {
+func literalNumber(src string) (float64, bool) {
 	if f, err := strconv.ParseFloat(strings.TrimSpace(src), 64); err == nil {
 		return f, true
 	}
+	return celNumber(src)
+}
+
+// celNumber is the number src is a CEL literal of.
+func celNumber(src string) (float64, bool) {
 	x, err := ParseCEL(src)
 	if err != nil || x.Kind() != celast.LiteralKind {
 		return 0, false
