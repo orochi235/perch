@@ -1082,10 +1082,11 @@ once the app has polled, so nothing checks it, and one that names no file draws
 no icon. Holes are refused in `app.icon` and `status:`, where that would leave
 the status item blank.
 
-Ship artwork at twice the size you want it drawn: it is scaled to the menu
-bar's 18pt height with its aspect kept, or to 16pt beside a menu item. Where an icon has to read against both
-a light and a dark menu bar, add `<name>~dark.png` beside `<name>.png` and the
-app picks per appearance.
+Artwork is scaled, its aspect kept, to the menu bar's thickness less 5pt (19pt
+on a 24pt bar, and never under 12pt), or to 16pt beside a menu item. Ship a PNG
+at least twice that tall so it stays sharp on a Retina display. Where an icon
+has to read against both a light and a dark menu bar, add `<name>~dark.png`
+beside `<name>.png` and the app picks per appearance.
 
 ### Tint
 
