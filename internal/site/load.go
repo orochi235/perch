@@ -1,11 +1,16 @@
 package site
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
 )
 
 // Site is every page, loaded and split, before anything is rendered.
@@ -23,25 +28,23 @@ type Site struct {
 // pages that quote from it.
 func Load(root string) (*Site, error) {
 	s := &Site{Root: root, Sections: nav(), anchors: map[string][]*Page{}}
-	sources := map[string]string{}
+	sources := map[string]*document{}
 
 	for _, section := range s.Sections {
 		for _, p := range section.Pages {
 			p.Section = section.Title
-			src, ok := sources[p.Source]
+			doc, ok := sources[p.Source]
 			if !ok {
 				body, err := os.ReadFile(filepath.Join(root, p.Source))
 				if err != nil {
 					return nil, err
 				}
-				src = string(body)
-				sources[p.Source] = src
+				doc = readDocument(body)
+				sources[p.Source] = doc
 			}
-			body, line, err := s.bodyFor(p, src)
-			if err != nil {
+			if err := p.parseFrom(doc); err != nil {
 				return nil, err
 			}
-			p.parse(body, line)
 			if err := checkSubs(p); err != nil {
 				return nil, err
 			}
@@ -66,95 +69,81 @@ func checkSubs(p *Page) error {
 	return nil
 }
 
-// bodyFor is the markdown a page publishes, and the line of its source that
-// markdown starts on.
-func (s *Site) bodyFor(p *Page, src string) (string, int, error) {
+// document is one source file, and the `##` sections it can be split at.
+type document struct {
+	text     []byte
+	refs     []parser.Reference // its link definitions, which every section may use
+	sections []docSection
+}
+
+// docSection is where a section starts, at its own heading.
+type docSection struct {
+	slug  string
+	start int // offset in the document
+	line  int
+}
+
+// readDocument finds the sections in the tree goldmark reads, so a line that
+// only looks like a heading, in an example or a comment, starts none.
+func readDocument(src []byte) *document {
+	ctx := parser.NewContext()
+	tree := md.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
+	doc := &document{text: src, refs: ctx.References()}
+	at, line := 0, 1
+	for n := tree.FirstChild(); n != nil; n = n.NextSibling() {
+		h, ok := n.(*ast.Heading)
+		if !ok || h.Level != 2 {
+			continue
+		}
+		start := bytes.LastIndexByte(src[:h.Pos()], '\n') + 1
+		line += bytes.Count(src[at:start], []byte("\n"))
+		at = start
+		doc.sections = append(doc.sections, docSection{slug: anchor(string(h.Lines().Value(src))), start: start, line: line})
+	}
+	return doc
+}
+
+// section returns the markdown of one section, or of what comes before the
+// first, and the line it starts on.
+func (d *document) section(slug string) ([]byte, int, bool) {
+	start, line := 0, 1
+	next := 0 // the section after the one wanted
+	if slug != introSection {
+		n := slices.IndexFunc(d.sections, func(s docSection) bool { return s.slug == slug })
+		if n < 0 {
+			return nil, 0, false
+		}
+		start, line, next = d.sections[n].start, d.sections[n].line, n+1
+	}
+	end := len(d.text)
+	if next < len(d.sections) {
+		end = d.sections[next].start
+	}
+	return d.text[start:end], line, true
+}
+
+// parseFrom reads the part of doc that p publishes: all of it, or one section
+// as a page of its own.
+func (p *Page) parseFrom(doc *document) error {
 	if p.Schema == "" {
-		return src, 1, nil
+		p.parse(doc.text, 1, nil)
+		return nil
 	}
-	section, line, ok := schemaSection(src, p.Schema)
+	body, line, ok := doc.section(p.Schema)
 	if !ok {
-		return "", 0, fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
+		return fmt.Errorf("%s has no section %q, which %s publishes", p.Source, p.Schema, p.URL)
 	}
-	return section, line, nil
-}
-
-// schemaSection returns one `##` section of schema.md as its own page, with its
-// headings promoted so the page starts at a first-level heading, and the
-// line of schema.md it starts on.
-func schemaSection(src, slug string) (string, int, bool) {
-	lines := strings.Split(src, "\n")
-	starts := sectionStarts(lines)
-	if slug == introSection {
-		if len(starts) == 0 {
-			return src, 1, true
-		}
-		return strings.Join(lines[:starts[0]], "\n"), 1, true
+	p.parse(body, line, doc.refs)
+	if p.Schema != introSection {
+		p.promote()
 	}
-	for n, start := range starts {
-		if sectionSlug(lines[start]) != slug {
-			continue
-		}
-		end := len(lines)
-		if n+1 < len(starts) {
-			end = starts[n+1]
-		}
-		return promote(lines[start:end]), start + 1, true
-	}
-	return "", 0, false
-}
-
-// sectionStarts is every line that opens a `##` section. A fenced line that
-// looks like one is a comment in an example.
-func sectionStarts(lines []string) []int {
-	var out []int
-	fenced := inFence(lines)
-	for i, line := range lines {
-		if strings.HasPrefix(line, "## ") && !fenced[i] {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
-func sectionSlug(heading string) string { return anchor(strings.TrimPrefix(heading, "## ")) }
-
-// promote lifts every heading by one level, since the section's own heading is
-// now the page's title and nothing may skip a level under it.
-func promote(lines []string) string {
-	out := make([]string, len(lines))
-	fenced := inFence(lines)
-	for i, line := range lines {
-		if strings.HasPrefix(line, "##") && !fenced[i] {
-			out[i] = strings.TrimPrefix(line, "#")
-			continue
-		}
-		out[i] = line
-	}
-	return strings.Join(out, "\n")
-}
-
-// inFence marks the lines that are a fenced block, its fences included.
-func inFence(lines []string) []bool {
-	out := make([]bool, len(lines))
-	for i := 0; i < len(lines); i++ {
-		f, ok := fenceAt(lines[i])
-		if !ok {
-			continue
-		}
-		end := f.end(lines, i)
-		for ; i < len(lines) && i <= end; i++ {
-			out[i] = true
-		}
-		i--
-	}
-	return out
+	return nil
 }
 
 // checkSchemaIsPublished fails the build when schema.md grows a section the nav
 // does not carry: the alternative is reference that silently never appears.
-func (s *Site) checkSchemaIsPublished(src string) error {
-	if src == "" {
+func (s *Site) checkSchemaIsPublished(doc *document) error {
+	if doc == nil {
 		return nil
 	}
 	published := map[string]bool{}
@@ -163,10 +152,9 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 			published[p.Schema] = true
 		}
 	}
-	lines := strings.Split(src, "\n")
-	for _, start := range sectionStarts(lines) {
-		if slug := sectionSlug(lines[start]); !published[slug] {
-			return fmt.Errorf("docs/schema.md has a section %q that no page publishes; add it to internal/site/nav.go", slug)
+	for _, section := range doc.sections {
+		if !published[section.slug] {
+			return fmt.Errorf("docs/schema.md has a section %q that no page publishes; add it to internal/site/nav.go", section.slug)
 		}
 	}
 	return nil

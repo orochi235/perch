@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html"
+	"iter"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -12,9 +13,12 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
+	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
 	gohtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 
 	"github.com/orochi235/perch/v2/internal/site/figure"
 )
@@ -24,25 +28,66 @@ const repo = "https://github.com/orochi235/perch"
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Table),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-	goldmark.WithRendererOptions(gohtml.WithUnsafe()),
+	goldmark.WithRendererOptions(gohtml.WithUnsafe(), renderer.WithNodeRenderers(
+		util.Prioritized(blockRenderer{}, 100),
+		util.Prioritized(tableRenderer{}, 100), // ahead of the extension's own, at 500
+	)),
 )
 
-// parse reads the markdown p publishes, which starts on line first of its
-// source. The anchors come from the tree that is rendered, so a link resolved
-// against them lands on an id the page has.
-func (p *Page) parse(src string, first int) {
-	body, blocks := extractFences(src, first)
-	p.markdown, p.blocks = []byte(body), blocks
-	p.doc = md.Parser().Parse(text.NewReader(p.markdown))
-	p.anchors = nil
-	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if h, ok := n.(*ast.Heading); ok && entering {
-			if id, ok := h.AttributeString("id"); ok {
-				p.anchors = append(p.anchors, string(id.([]byte)))
-			}
+// tableRenderer sets a table in a box of its own, since it can be wider than a
+// phone and has to scroll.
+type tableRenderer struct{}
+
+func (tableRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(extast.KindTable, func(w util.BufWriter, _ []byte, _ ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			_, _ = w.WriteString(`<div class="table"><table>` + "\n")
+		} else {
+			_, _ = w.WriteString("</table></div>\n")
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// parse reads the markdown p publishes, which starts on line first of its
+// source. refs are link definitions elsewhere in that source. The anchors come
+// from the tree that is rendered, so a link resolved against them lands on an
+// id the page has.
+func (p *Page) parse(src []byte, first int, refs []parser.Reference) {
+	ctx := parser.NewContext()
+	for _, ref := range refs {
+		ctx.AddReference(ref)
+	}
+	p.markdown = src
+	p.doc = md.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
+	p.blocks = takeFences(p.doc, src, first)
+	p.anchors = nil
+	for h := range headings(p.doc) {
+		if id, ok := h.AttributeString("id"); ok {
+			p.anchors = append(p.anchors, string(id.([]byte)))
+		}
+	}
+}
+
+// promote lifts every heading by one level, for a page that is one section of
+// its source: the section's own heading is now the page's title, and nothing
+// may skip a level under it.
+func (p *Page) promote() {
+	for h := range headings(p.doc) {
+		h.Level = max(h.Level-1, 1)
+	}
+}
+
+// headings is every heading in doc, in order.
+func headings(doc ast.Node) iter.Seq[*ast.Heading] {
+	return func(yield func(*ast.Heading) bool) {
+		_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+			if h, ok := n.(*ast.Heading); ok && entering && !yield(h) {
+				return ast.WalkStop, nil
+			}
+			return ast.WalkContinue, nil
+		})
+	}
 }
 
 func (s *Site) renderMarkdown(p *Page) error {
@@ -53,12 +98,7 @@ func (s *Site) renderMarkdown(p *Page) error {
 	if err := md.Renderer().Render(&out, p.markdown, p.doc); err != nil {
 		return err
 	}
-	// A table can be wider than a phone, so it scrolls in a box of its own.
-	rendered := strings.NewReplacer("<table>", `<div class="table"><table>`, "</table>", "</table></div>").Replace(out.String())
-	for _, b := range p.blocks {
-		rendered = strings.Replace(rendered, b.placeholder(), b.html, 1)
-	}
-	p.html = rendered
+	p.html = out.String()
 	return nil
 }
 
