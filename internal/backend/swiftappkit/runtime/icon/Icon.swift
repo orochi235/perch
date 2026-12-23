@@ -300,6 +300,22 @@ enum Prefs {
     }
 }
 
+// MARK: - Observer
+
+/// One notification callback, which stays registered until it is removed.
+struct Observer {
+    private let center: NotificationCenter
+    private let token: NSObjectProtocol
+
+    init(_ name: Notification.Name, from center: NotificationCenter = .default, queue: OperationQueue? = nil,
+         _ call: @escaping (Notification) -> Void) {
+        self.center = center
+        token = center.addObserver(forName: name, object: nil, queue: queue) { call($0) }
+    }
+
+    func remove() { center.removeObserver(token) }
+}
+
 // MARK: - Status button
 
 enum StatusButton {
@@ -319,19 +335,25 @@ enum StatusButton {
     /// Calls back as the menu opens and closes, and when another app becomes
     /// active: an image's inactive-bar fade is worked out at draw time, so it
     /// has to be redrawn when the thing it is worked out from moves. The menu
-    /// is asked for each time, so one attached later is still followed.
-    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) {
+    /// is asked for each time, so one attached later is still followed. An app
+    /// that outlives its status item removes what this returns.
+    @discardableResult
+    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
         var open = false
-        for (name, isOpen) in [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+        return track(menu) { open = $0; redraw(open) } + [
+            Observer(NSWorkspace.didActivateApplicationNotification, from: NSWorkspace.shared.notificationCenter,
+                     queue: .main) { _ in redraw(open) },
+        ]
+    }
+
+    /// Calls back as the menu opens and closes.
+    static func track(_ menu: @escaping () -> NSMenu?, _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
+        [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)].map { name, open in
+            Observer(name) { note in
                 guard let tracked = note.object as? NSMenu, tracked === menu() else { return }
-                open = isOpen
-                redraw(open)
+                change(open)
             }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { _ in redraw(open) }
     }
 }
 
@@ -343,11 +365,12 @@ enum StatusButton {
 /// that renames it leaves the menu untinted rather than broken.
 enum MenuGlass {
     /// Runs before each menu window first draws, submenus included, so the
-    /// tint never arrives a frame late.
-    static func follow(_ tint: @escaping () -> Tint?) {
+    /// tint never arrives a frame late. Returns as StatusButton.follow does.
+    @discardableResult
+    static func follow(_ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
-        guard #available(macOS 26, *) else { return }
-        NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: nil) { note in
+        guard #available(macOS 26, *) else { return [] }
+        return [Observer(NSWindow.didUpdateNotification) { note in
             guard let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
             let t = tint()
@@ -355,7 +378,9 @@ enum MenuGlass {
             if glass.tintColor != color { glass.tintColor = color }
             let look = appearance(for: t)
             if window.appearance?.name != look?.name { window.appearance = look }
-        }
+        }]
+        #else
+        return []
         #endif
     }
 

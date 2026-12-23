@@ -49,14 +49,17 @@ final class TintPainter {
     private var drawn: (image: NSImage?, title: String)?
     private var menuOpen = false
     private var following = false
+    private var observers: [Observer] = []
 
     private init(_ item: NSStatusItem) { self.item = item }
+
+    deinit { observers.forEach { $0.remove() } }
 
     static func of(_ item: NSStatusItem) -> TintPainter {
         if let painter = objc_getAssociatedObject(item, &key) as? TintPainter { return painter }
         let painter = TintPainter(item)
         objc_setAssociatedObject(item, &key, painter, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        MenuGlass.follow { [weak painter] in MainActor.assumeIsolated { painter?.shownTint } }
+        painter.observers = MenuGlass.follow { [weak painter] in MainActor.assumeIsolated { painter?.shownTint } }
         return painter
     }
 
@@ -72,7 +75,7 @@ final class TintPainter {
         let badge = badgeGiven ?? title.trimmingCharacters(in: .whitespaces)
         if !following {
             following = true
-            StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
+            observers += StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
                 MainActor.assumeIsolated {
                     self?.menuOpen = open
                     self?.paint()
