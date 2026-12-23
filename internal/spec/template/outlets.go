@@ -114,7 +114,7 @@ func group[T any](marks []mark, uses []Use, fragments func(Use) []fragment[T], s
 	var offered []string
 	for _, u := range uses {
 		for _, f := range fragments(u) {
-			if name := cmp.Or(f.outlet, "default"); !slices.Contains(offered, name) {
+			if name := cmp.Or(f.outlet, "default"); len(f.entries) > 0 && !slices.Contains(offered, name) {
 				offered = append(offered, name)
 			}
 			at := f.outlet

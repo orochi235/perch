@@ -209,6 +209,7 @@ func TestOutletRefusals(t *testing.T) {
 	src := fakeTemplates{
 		"frag":      fragTemplate,
 		"warn":      warnTemplate,
+		"empty":     "menu:\n  controls: []\n",
 		"marks":     "menu:\n  default:\n    - outlet\n",
 		"submarks":  "menu:\n  default:\n    - {text: x, menu: [outlet]}\n",
 		"catchall":  "status:\n  default:\n    - {dim: true}\n",
@@ -220,6 +221,10 @@ func TestOutletRefusals(t *testing.T) {
 		"an outlet no use fills": {
 			"use:\n  a:\n    frag:\nmenu:\n  - {text: Quit, quit: true}\n  - outlet: nope\n",
 			`menu[1]: no use fills the outlet "nope"; the uses fill default, controls`,
+		},
+		"an outlet a use names but puts nothing in": {
+			"use:\n  a:\n    empty:\nmenu:\n  - outlet: controls\n",
+			`menu[0]: no use fills the outlet "controls"; the uses fill no outlets`,
 		},
 		"an outlet in a file with no use: block": {
 			"menu:\n  - outlet: nope\n",
