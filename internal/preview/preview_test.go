@@ -58,6 +58,7 @@ menu:
   - {text: Open, icon: safari, open: "http://127.0.0.1:8765"}
   - {text: Ping, icon: {asset: alarm}, post: {url: "http://127.0.0.1:8765/ping", body: {source: menubar}}}
   - {text: Quit, quit: true}
+  - {text: Reported, open: "{{server.out}}"}
 `
 
 func parse(t *testing.T, doc string) *spec.Spec {
@@ -264,7 +265,7 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	if up.Face.Badge != "2" || up.Face.Icon.Symbol != "circle" {
 		t.Errorf("up shows %+v", up.Face)
 	}
-	if got := up.Menu[0].Action; got == nil || got.Open != "http://127.0.0.1:8765" {
+	if got := up.Menu[0].Action; got == nil || got.Open == nil || *got.Open != "http://127.0.0.1:8765" {
 		t.Errorf("Open opens %+v", got)
 	}
 	ping := up.Menu[1].Action
@@ -283,6 +284,9 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 
 	if down := frames[1].Face; down.Icon.Asset != "alarm" || !down.Dim {
 		t.Errorf("a 503 shows %+v", down)
+	}
+	if got := frames[1].Menu[3].Action; got == nil || got.Open == nil || *got.Open != "" {
+		t.Errorf("an open: whose target is empty does %+v, want it to open", got)
 	}
 	if gone := frames[2].Face; gone.Icon.Symbol != "circle.dashed" {
 		t.Errorf("a missing plist shows %+v", gone)
@@ -583,7 +587,7 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 	s := parse(t, fieldPreviewDoc)
 	frames := render(t, s, []State{state(t, s, "any", "")})
 	n := frames[0].Menu[0]
-	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
+	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open == nil || *n.Action.Open != "https://github.com/search?q=query" {
 		t.Errorf("got %+v", n)
 	}
 }

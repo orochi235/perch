@@ -278,8 +278,10 @@ func actionText(a preview.Action) string {
 	switch {
 	case a.Quit:
 		return "quits"
-	case a.Open != "":
-		return "opens " + a.Open
+	case a.Open != nil && *a.Open == "":
+		return "opens an empty target"
+	case a.Open != nil:
+		return "opens " + *a.Open
 	case a.Post != nil:
 		return "posts " + a.Post.Body + " to " + a.Post.URL
 	case a.Agent != nil:

@@ -69,7 +69,7 @@ type Post struct {
 // resolved against the state the frame was rendered for.
 type Action struct {
 	Run    []string `json:"run,omitempty"`
-	Open   string   `json:"open,omitempty"`
+	Open   *string  `json:"open,omitempty"` // set on an open: action: its target, which may resolve to ""
 	Post   *Post    `json:"post,omitempty"`
 	Agent  *Agent   `json:"agent,omitempty"`
 	Window string   `json:"window,omitempty"` // the verb: open, close or reload
