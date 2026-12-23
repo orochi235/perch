@@ -267,6 +267,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   height: 18px;
   padding: 0 7px;
   border-radius: 5px;
@@ -282,7 +283,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .icon.symbol > svg { display: block; width: 100%; height: 100%; }
 .icon.art { width: auto; height: 13px; border-radius: 2px; }
 .icon.art > img { display: block; height: 100%; border-radius: inherit; }
-.pill { flex: none; display: inline-block; padding: 0 .5em; border-radius: .4em;
+.pill { flex: none; display: inline-block; max-width: 100%; padding: 0 .5em; border-radius: .4em;
   font-size: 0.77em; font-weight: 600; line-height: 1.4em; font-variant-numeric: tabular-nums; }
 .pill .glyph { display: inline-block; width: .8em; height: .8em; vertical-align: 0; }
 .pill .glyph:not(:last-child) { margin-right: .3em; }
@@ -322,6 +323,10 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .at-top-left .dotted::after { left: -1px; top: -1px; }
 
 .badge { font-variant-numeric: tabular-nums; line-height: 1; }
+.badge, .tint-chip .chip { min-width: 0; }
+/* The app draws a badge on one line. Clipped across only, since hiding the
+   overflow would cut descenders and move a pill off the label's baseline. */
+.badge, .pill { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
 
 .menu {
   --gutter: 0px; /* set on every menu, so a submenu takes none from the one it opens from */
