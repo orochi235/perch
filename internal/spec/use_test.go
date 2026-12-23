@@ -68,6 +68,21 @@ func TestAParamFillsAConditionOnlyAsAString(t *testing.T) {
 	}
 }
 
+// launchd takes a label that YAML would read as a number or a boolean.
+func TestServiceTakesALabelThatLooksLikeAnotherType(t *testing.T) {
+	for _, label := range []string{"123", "true"} {
+		s, err := Parse([]byte(useHead + "use: {d: {service: {label: \"" + label + "\"}}}\n"))
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+		} else if got := s.Uses[0].Watches[0].Label; got != label {
+			t.Errorf("label = %q, want %q", got, label)
+		}
+	}
+	if got := parseErr(t, useHead+"use: {d: {service: {label: \"\"}}}\n"); !strings.Contains(got, "launchagent: empty") {
+		t.Errorf("an empty label: error = %q", got)
+	}
+}
+
 func TestAUseGetsItsOwnWatchesAndStates(t *testing.T) {
 	s := parseWith(t, useHead+`
 use:

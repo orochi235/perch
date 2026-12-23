@@ -6,7 +6,7 @@ params:
 
 watch:
   agent:
-    launchagent: ${label}
+    launchagent: "${label}"
 
 state:
   - uninstalled: "!self.agent.installed"
