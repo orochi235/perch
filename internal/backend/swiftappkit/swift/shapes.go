@@ -228,11 +228,15 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 		b.Line("")
 		return
 	}
-	keys := keysName(t)
+	keys, cases := keysNames(t)
 	b.Line("private enum %s: String, CodingKey {", keys)
 	b.In()
-	for _, f := range t.Fields {
-		b.Line("case %s", Decl(f.Name))
+	for i, f := range t.Fields {
+		if cases[i] == f.Name {
+			b.Line("case %s", Decl(f.Name))
+		} else {
+			b.Line("case %s = %q", cases[i], f.Name)
+		}
 	}
 	b.Out()
 	b.Line("}")
@@ -240,11 +244,11 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	b.Line("init(from decoder: Decoder) throws {")
 	b.In()
 	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
-	for _, f := range t.Fields {
+	for i, f := range t.Fields {
 		// Qualified with self. because a field named self binds to the instance
 		// otherwise, backticks and all, and the assignment stops compiling.
 		b.Line("self.%s = (try? c.decode(%s.self, forKey: .%s)) ?? %s",
-			Decl(f.Name), n.swiftType(f.Type), Decl(f.Name), n.swiftZero(f.Type))
+			Decl(f.Name), n.swiftType(f.Type), Decl(cases[i]), n.swiftZero(f.Type))
 	}
 	b.Out()
 	b.Line("}")
@@ -257,14 +261,27 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 }
 
-// keysName is the struct's CodingKey enum, named so no field of the struct
-// shadows it: a field named CodingKeys makes CodingKeys.self ambiguous.
-func keysName(t *spec.Type) string {
+// rawMembers are what Swift gives an enum with raw values, which no case of one
+// can be named.
+var rawMembers = map[string]bool{"rawValue": true, "RawValue": true}
+
+// keysNames is the struct's CodingKey enum and its case for each field. The enum
+// is named so no field of the struct shadows it: a field named CodingKeys makes
+// CodingKeys.self ambiguous. A case has its field's name unless Swift takes it.
+func keysNames(t *spec.Type) (enum string, cases []string) {
 	taken := map[string]bool{}
 	for _, f := range t.Fields {
 		taken[f.Name] = true
 	}
-	return unique("CodingKeys", taken)
+	enum = unique("CodingKeys", taken)
+	for _, f := range t.Fields {
+		name := f.Name
+		if rawMembers[name] {
+			name = unique(name+"_", taken)
+		}
+		cases = append(cases, name)
+	}
+	return enum, cases
 }
 
 // resultTypeName is the struct holding one watch's poll outcome.

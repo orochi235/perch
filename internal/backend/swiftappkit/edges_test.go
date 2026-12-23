@@ -25,6 +25,9 @@ watch:
       jobs: [{name: string}]
       nothing: {}
       CodingKeys: string
+      rawValue: string
+      rawValue_: string
+      RawValue: {rawValue: int}
   d:
     run: [echo, '{}']
     json: true
@@ -39,7 +42,7 @@ menu:
   - {text: "{{d.data.items[d.data.i]}}"}
   - {text: Found, when: "w.data.jobs[0] in w.data.jobs"}
   - {text: "{{(w.ok ? w.data.jobs[0] : w.data.jobs[1]).name}}"}
-  - {text: "{{w.data.CodingKeys}}"}
+  - {text: "{{w.data.CodingKeys}}{{w.data.rawValue}}{{w.data.RawValue.rawValue}}"}
   - text: Post
     post:
       url: http://localhost:3000

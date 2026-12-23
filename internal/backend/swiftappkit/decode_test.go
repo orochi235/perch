@@ -13,7 +13,7 @@ app: {name: decode, id: dev.decode.menubar, icon: circle, interval: 3s}
 watch:
   w: {run: [echo, "{}"], json: true, shape: {workers: [{}]}}
   loose: {run: [echo, "{}"], json: true}
-  web: {http: "http://localhost/", json: true, shape: {n: int}}
+  web: {http: "http://localhost/", json: true, shape: {n: int, rawValue: int}}
   looseWeb: {http: "http://localhost/", json: true}
 menu: [{text: Quit, quit: true}]
 `
@@ -28,6 +28,7 @@ func ran(_ out: String, code: Int = 0) -> RunOutcome {
 for out in [#"{"workers":[false]}"#, #"{"workers":[[]]}"#, #"{"workers":[{},{"a":1}]}"#] {
     print("\(out) \(WResult(ran(out)).data.workers.count)")
 }
+print("rawValue=\(WebResult(HTTPOutcome(ok: true, status: 200, out: #"{"rawValue":3}"#)).data.rawValue)")
 
 // A failure may print the last good document too.
 for ok in [true, false] {
@@ -66,6 +67,7 @@ func TestEmittedResultsDecode(t *testing.T) {
 	want := `{"workers":[false]} 0
 {"workers":[[]]} 0
 {"workers":[{},{"a":1}]} 2
+rawValue=3
 ok=true run=1 loose=7 out={"n":7} http=7 looseHTTP=7
 ok=false run=0 loose= out={"n":7} http=0 looseHTTP=
 `
