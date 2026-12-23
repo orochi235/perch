@@ -356,6 +356,55 @@ func TestPerchKitKeepsATitleWithNoChipToHoldIt(t *testing.T) {
 	}
 }
 
+const perchKitReleaseProbe = `
+import AppKit
+import ObjectiveC
+
+// Every block observer registered while recording, and which were removed.
+nonisolated(unsafe) var recording = false, added: [NSObject] = [], removed: [NSObject] = []
+let add = #selector(NotificationCenter.addObserver(forName:object:queue:using:))
+let addMethod = class_getInstanceMethod(NotificationCenter.self, add)!
+typealias Add = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?, AnyObject?, AnyObject) -> NSObject
+let realAdd = unsafeBitCast(method_getImplementation(addMethod), to: Add.self)
+let recordAdd: @convention(block) (AnyObject, AnyObject?, AnyObject?, AnyObject?, AnyObject) -> NSObject = {
+    let token = realAdd($0, add, $1, $2, $3, $4)
+    if recording { added.append(token) }
+    return token
+}
+method_setImplementation(addMethod, imp_implementationWithBlock(recordAdd))
+let remove = #selector(NotificationCenter.removeObserver(_:) as (NotificationCenter) -> (Any) -> Void)
+let removeMethod = class_getInstanceMethod(NotificationCenter.self, remove)!
+typealias Remove = @convention(c) (AnyObject, Selector, NSObject) -> Void
+let realRemove = unsafeBitCast(method_getImplementation(removeMethod), to: Remove.self)
+let recordRemove: @convention(block) (AnyObject, NSObject) -> Void = {
+    if added.contains($1) { removed.append($1) }
+    realRemove($0, remove, $1)
+}
+method_setImplementation(removeMethod, imp_implementationWithBlock(recordRemove))
+
+MainActor.assumeIsolated {
+    autoreleasepool {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        recording = true
+        item.perchTint(color: "teal")
+        recording = false
+        print("follows \(added.count >= 3) before \(removed.count)")
+        NSStatusBar.system.removeStatusItem(item)
+    }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+    print("left \(added.count - removed.count)")
+}
+`
+
+// An app that removes a tinted status item and makes another leaves nothing
+// following the first.
+func TestPerchKitStopsFollowingAReleasedItem(t *testing.T) {
+	want := "follows true before 0\nleft 0\n"
+	if got := runPerchKitProbe(t, perchKitReleaseProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // runPerchKitProbe runs a probe that calls perchTint, and returns what it printed.
 func runPerchKitProbe(t *testing.T, probe string) string {
 	t.Helper()
