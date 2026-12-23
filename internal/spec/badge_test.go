@@ -95,3 +95,35 @@ func TestABadgesExpressionMayQuoteBraces(t *testing.T) {
 		t.Errorf("badges expression = %q", got)
 	}
 }
+
+func TestABadgeReadsKeysMergedIn(t *testing.T) {
+	s := parse(t, badgeHead+"menu: [{text: a, badges: [{<<: {symbol: bolt, at: start, bg: teal}, text: Ready, bg: \"\"}]}]\n")
+	want := look.Badge{Text: "Ready", Symbol: "bolt", At: look.BadgeStart}
+	if got := s.Menu[0].Badges.List[0]; got != want {
+		t.Errorf("badge = %+v, want %+v", got, want)
+	}
+}
+
+func TestABadgeRefusesAValueOfTheWrongType(t *testing.T) {
+	for badge, want := range map[string]string{
+		`{text: 8080}`:                           `.text: want a string, got a number; quote it: "8080"`,
+		`{<<: {text: 8080}}`:                     `.text: want a string, got a number`,
+		`{text: null, symbol: bolt}`:             `.text: want a string, got nothing`,
+		`{text: x, symbol: }`:                    `.symbol: want a string, got nothing`,
+		`{<<: {symbol: false}}`:                  `.symbol: want a string, got true or false`,
+		`{text: x, fg: null}`:                    `.fg: want a string, got nothing`,
+		`{text: x, <<: {bg: 123456}}`:            `.bg: want a string, got a number`,
+		`{<<: {at: ""}, text: Ready}`:            `.at: blank`,
+		`{text: x, at: true}`:                    `.at: want a string, got true or false`,
+		`{text: x, plain: null}`:                 `.plain: want true, false, or a condition in one {{ }} hole, got nothing`,
+		`{<<: {plain: }, text: x}`:               `.plain: want true, false, or a condition in one {{ }} hole, got nothing`,
+		`{text: x, plain: "yes"}`:                `.plain: want true, false, or a condition in one {{ }} hole, got "yes"`,
+		`{text: x, plain: "true"}`:               `.plain: want true, false, or a condition in one {{ }} hole, got "true"`,
+		`{<<: {plain: true, bg: teal}, text: x}`: `.bg: a plain: badge is a run of text`,
+	} {
+		_, err := Parse([]byte(badgeHead + "menu: [{text: a, badges: [" + badge + "]}]\n"))
+		if err == nil || !strings.Contains(err.Error(), "menu[0].badges[0]"+want) {
+			t.Errorf("%s: err = %v, want %q", badge, err, want)
+		}
+	}
+}
