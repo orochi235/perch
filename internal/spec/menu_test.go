@@ -88,11 +88,17 @@ func TestAPostBodyIsSentAsWritten(t *testing.T) {
 	for body, want := range map[string]string{
 		`{200: ok, date: 2026-12-18}`:              `{"200":"ok","date":"2026-12-18"}`,
 		`{<<: {a: 1, b: 1}, "<<": incoming, b: 2}`: `{"<<":"incoming","a":1,"b":2}`,
+		`null`: `null`,
+		`""`:   `""`,
 	} {
 		items := menuOf(t, "  - {text: P, post: {url: 'http://x/y', body: "+body+"}}\n")
 		if got := items[0].Action.PostBody; got != want {
 			t.Errorf("%s was sent as %s, want %s", body, got, want)
 		}
+	}
+	// Only a body left out is no body.
+	if got := menuOf(t, "  - {text: P, post: {url: 'http://x/y'}}\n")[0].Action.PostBody; got != "" {
+		t.Errorf("a post with no body sends %q", got)
 	}
 	got := parseErr(t, badgeHead+"menu: [{text: P, post: {url: 'http://x/y', body: {? [a] : b}}}]\n")
 	if !strings.HasPrefix(got, "menu[0].post.body: a key is itself a list") {
