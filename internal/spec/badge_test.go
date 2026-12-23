@@ -35,6 +35,8 @@ func TestBadgesRefuseWhatTheyCannotDraw(t *testing.T) {
 		"unknown key": {"{text: a, badges: [{text: x, color: red}]}", "color"},
 		"template":    {"{text: a, badges: '{{it.badges}}'}", "takes no {{ }}"},
 		"mapping":     {"{text: a, badges: {text: x}}", "want a list"},
+		"null":        {"{text: a, badges: null}", "menu[0].badges: want a list of badges"},
+		"boolean":     {"{text: a, badges: true}", "menu[0].badges: want a string, got true or false"},
 		"field item":  {"{field: Search, open: 'https://x/?q={{query}}', badges: [{text: x}]}", "takes no badges"},
 	} {
 		_, err := Parse([]byte(badgeHead + "menu: [" + c.item + ", {text: Quit, quit: true}]\n"))

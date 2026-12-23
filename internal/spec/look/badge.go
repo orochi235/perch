@@ -55,10 +55,14 @@ func ParseBadges(n *yaml.Node, path string) (Badges, error) {
 	case 0:
 		return Badges{}, nil
 	case yaml.ScalarNode:
-		expr := strings.TrimSpace(n.Value)
-		if expr == "" {
+		if node.IsBlank(n) {
 			return Badges{}, fmt.Errorf("%s: want a list of badges, or an expression naming one", path)
 		}
+		expr, err := node.String(n, path)
+		if err != nil {
+			return Badges{}, err
+		}
+		expr = strings.TrimSpace(expr)
 		// A {{ inside a CEL string is the author's own text, so only one that
 		// CEL cannot read is a hole.
 		if _, err := node.ParseCEL(expr); err != nil && strings.Contains(expr, "{{") {
