@@ -300,6 +300,27 @@ func TestANullKeyIsAnUnknownKey(t *testing.T) {
 	}
 }
 
+// A hole can add digits to a port but take none away.
+func TestAPortNothingListensOnIsRefused(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for port, refused := range map[string]bool{
+		"65535": false, "65536": true, "0": true,
+		"{{w.ok}}": false, "65535{{w.ok}}": false, "{{w.ok}}65535": false, "0{{w.ok}}": false,
+		"65536{{w.ok}}": true, "655{{w.ok}}36": true,
+	} {
+		docs := []string{"menu: [{text: a, post: {url: 'http://{{w.ok}}h:" + port + "/{{w.ok}}'}}]\n"}
+		if !strings.Contains(port, "{") {
+			docs = append(docs, "watch: {w: {http: 'http://h:"+port+"'}}\n", "window: {url: 'http://h:"+port+"/'}\n")
+		}
+		for _, doc := range docs {
+			_, err := Parse([]byte(head + doc))
+			if (err != nil) != refused || refused && !strings.Contains(err.Error(), "a port is 1 to 65535") {
+				t.Errorf("%s: err = %v, want refused = %v", doc, err, refused)
+			}
+		}
+	}
+}
+
 // env, which the app runs argv through, prints its environment and exits 0
 // when it is given variables and no command.
 func TestARunThatOnlySetsVariablesNamesNoCommand(t *testing.T) {

@@ -144,11 +144,7 @@ func checkPostURL(path, target string) error {
 	if before, _, _ := strings.Cut(target, "{{"); node.HasHole(target) && !strings.ContainsAny(before, ":/?#") {
 		return nil
 	}
-	// A digit can stand for a hole in a host, a port or a path.
-	if node.CheckHTTPURL(path, node.FillHoles(target, "1")) != nil {
-		return node.CheckHTTPURL(path, target)
-	}
-	return nil
+	return node.CheckHTTPURLHoles(path, target)
 }
 
 // AgentWatch finds the launchagent watch an agent: target names, as seen from

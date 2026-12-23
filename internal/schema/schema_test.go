@@ -92,7 +92,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", ""} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -237,6 +237,13 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://{{worker.label}}/{{worker.pid}}"}}`,
 		`{text: a, post: {url: "{{worker.label}}/refresh"}}`,
 		`{text: a, post: {url: "http{{worker.ok ? 's' : ''}}://localhost/"}}`,
+		`{text: a, post: {url: "http://localhost:65535/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:65536/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:0"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:65536/"}}`,
+		`{text: a, post: {url: "http://{{worker.ok ? 'a:1' : 'b/2'}}:4747/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:4747/"}}`,
+		`{text: a, post: {url: "http://localhost:80{{worker.pid}}"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
