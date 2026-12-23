@@ -28,7 +28,7 @@ public extension NSStatusItem {
 extension Tint {
     /// A #rrggbbaa color's #rrggbb and alpha; any other color as given.
     static func split(_ color: String) -> (String, CGFloat?) {
-        guard color.hasPrefix("#"), color.count == 9, let a = UInt8(color.suffix(2), radix: 16) else { return (color, nil) }
+        guard color.hasPrefix("#"), color.count == 9, let a = hex(color.suffix(2), digits: 2) else { return (color, nil) }
         return (String(color.prefix(7)), CGFloat(a) / 255)
     }
 }
@@ -44,18 +44,24 @@ final class TintPainter {
     /// title is blanked, so an app blanking it too could not be told apart.
     var badgeGiven: String?
     private var image: NSImage?
-    private var badge = ""
+    /// The app's own title, as it gave it.
+    private var title = ""
     private var drawn: (image: NSImage?, title: String)?
     private var menuOpen = false
     private var following = false
+    private var observers: [Observer] = []
 
     private init(_ item: NSStatusItem) { self.item = item }
+
+    deinit { observers.forEach { $0.remove() } }
 
     static func of(_ item: NSStatusItem) -> TintPainter {
         if let painter = objc_getAssociatedObject(item, &key) as? TintPainter { return painter }
         let painter = TintPainter(item)
         objc_setAssociatedObject(item, &key, painter, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        MenuGlass.follow { [weak painter] in MainActor.assumeIsolated { painter?.shownTint } }
+        painter.observers = MenuGlass.follow({ [weak item] in item?.menu }) { [weak painter] in
+            MainActor.assumeIsolated { painter?.shownTint }
+        }
         return painter
     }
 
@@ -67,14 +73,11 @@ final class TintPainter {
         guard let item, let button = item.button else { return }
         // Whatever the button holds that this did not draw is the app's own.
         if button.image !== drawn?.image { image = button.image }
-        if let badgeGiven {
-            badge = badgeGiven
-        } else if button.title != drawn?.title {
-            badge = button.title.trimmingCharacters(in: .whitespaces)
-        }
+        if button.title != drawn?.title { title = button.title }
+        let badge = badgeGiven ?? title.trimmingCharacters(in: .whitespaces)
         if !following {
             following = true
-            StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
+            observers += StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
                 MainActor.assumeIsolated {
                     self?.menuOpen = open
                     self?.paint()
@@ -83,6 +86,8 @@ final class TintPainter {
         }
         StatusButton.paint(image, tint: shownTint, badge: badge, dim: button.appearsDisabled,
                            menuOpen: menuOpen, on: button)
+        // With nothing drawn over it, the app's title goes back as it was.
+        if badgeGiven == nil, tint == nil || image == nil { button.title = title }
         drawn = (button.image, button.title)
     }
 }

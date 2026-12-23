@@ -39,15 +39,62 @@ menu:
   - {text: Quit, quit: true}
 `
 
+const badgeLinesProbe = `
+import AppKit
+
+for (text, plain) in [("Deploying\n2 pending", false), ("\r\nup\r\n\r\n3\r\n", false), ("\n\n", false), ("a\nb", true)] {
+    let badges = [MenuBadge(text: text, plain: plain)]
+    let menu = frame("s", Face(icon: .symbol("circle")), [.item("a", nil, look: Look(badges: badges))])["menu"] as! [[String: Any]]
+    let preview = (menu[0]["badges"] as? [[String: Any]])?.map { $0["text"] as! String } ?? []
+    print(Badges.shown(badges).map { $0.text }, preview)
+}
+`
+
+// A pill is one line high, so a watch's two-line status is put on one.
+func TestAPillsTextIsOneLine(t *testing.T) {
+	want := `["Deploying 2 pending"] ["Deploying 2 pending"]
+["up 3"] ["up 3"]
+[] []
+["a\nb"] ["a\nb"]
+`
+	if got := runPreviewProbe(t, badgeLinesProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// runPreviewProbe runs a probe that has Preview.swift to call, and returns what it printed.
+func runPreviewProbe(t *testing.T, probe string) string {
+	t.Helper()
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	files := append(runtimeFiles(),
+		backend.File{Name: "Preview.swift", Body: previewSwift},
+		backend.File{Name: "main.swift", Body: []byte(probe)})
+	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
 const computedLookProbe = `
 import AppKit
 
 let own = NSFont.menuFont(ofSize: 0).pointSize
-for size in [4.0, 0, -1, 6, 40] {
+for size in [4.0, 0, -1, 6, 40, .nan] {
     let look = Look(size: size)
     let menu = frame("s", Face(icon: .symbol("circle")), [.item("a", nil, look: look)])["menu"] as! [[String: Any]]
     let drawn = look.font.pointSize == own ? "own" : "\(Int(look.font.pointSize))"
-    print("\(Int(size)) font=\(drawn) preview=\((menu[0]["size"] as? Double).map { "\(Int($0))" } ?? "own")")
+    print("\(size) font=\(drawn) preview=\((menu[0]["size"] as? Double).map { "\(Int($0))" } ?? "own")")
+}
+for indent in [.nan, -1, 2.5, 20, .infinity] as [Double] {
+    let look = Look(indent: indent)
+    let item = NSMenuItem()
+    Draw.look(look, on: item, shortcuts: true)
+    let menu = frame("s", Face(icon: .symbol("circle")), [.item("a", nil, look: look)])["menu"] as! [[String: Any]]
+    print("\(indent) indent=\(item.indentationLevel) preview=\(menu[0]["indent"] ?? 0)")
 }
 for at in ["start", "end", "middle"] {
     let title = Look(badges: [MenuBadge(text: "b", at: at, plain: true)]).title("label")!.string
@@ -58,27 +105,22 @@ for at in ["start", "end", "middle"] {
 // A literal size: or at: is checked when the app is built. A computed one is
 // known only here.
 func TestAComputedLookStaysInRange(t *testing.T) {
-	swiftc, err := exec.LookPath("swiftc")
-	if err != nil {
-		t.Skip("swiftc not on PATH")
-	}
-	files := append(runtimeFiles(),
-		backend.File{Name: "Preview.swift", Body: previewSwift},
-		backend.File{Name: "main.swift", Body: []byte(computedLookProbe)})
-	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
-	if err != nil {
-		t.Fatalf("the probe died: %v\n%s", err, out)
-	}
-	want := `4 font=6 preview=6
-0 font=own preview=own
--1 font=own preview=own
-6 font=6 preview=6
-40 font=32 preview=32
+	want := `4.0 font=6 preview=6
+0.0 font=own preview=own
+-1.0 font=own preview=own
+6.0 font=6 preview=6
+40.0 font=32 preview=32
+nan font=own preview=own
+nan indent=0 preview=0
+-1.0 indent=0 preview=0
+2.5 indent=2 preview=2
+20.0 indent=15 preview=15
+inf indent=15 preview=15
 start: b label
 end: label b
 middle: label b
 `
-	if string(out) != want {
-		t.Errorf("got\n%s\nwant\n%s", out, want)
+	if got := runPreviewProbe(t, computedLookProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

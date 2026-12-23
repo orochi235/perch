@@ -82,8 +82,18 @@ print(ran.joined(separator: " "))
 
 Draw.menu(nodes(2), into: menu, repoll: {})
 print("reopened=[\((item("Search", menu) as! FieldItem).field.stringValue)]")
+
+func claims() -> String { menu.items.map { "\($0.title):\(($0 as! FieldItem).takesFocus)" }.joined(separator: " ") }
+func named(_ names: [String]) -> [MenuNode] { names.map { .field($0, { _ in .swift({}) }) } }
+Draw.menu(named(["a", "b"]), into: menu, repoll: {})
+Draw.refresh(named(["new", "a", "b"]), into: menu, repoll: {})
+print(claims())
+Draw.refresh(named(["new", "b"]), into: menu, repoll: {})
+print(claims())
 `
 
+// One field at a time takes the keyboard, and one a poll brings does not take it
+// from the field that has it.
 func TestAPollLeavesTypedTextInAnOpenMenu(t *testing.T) {
 	out, err := exec.Command(buildProbe(t, refreshProbe)).CombinedOutput()
 	if err != nil {
@@ -94,6 +104,8 @@ row 2, Find
 kept=true true true
 top2:a docs2:c jobs2:d
 reopened=[]
+new:false a:true b:false
+new:true b:false
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
@@ -117,12 +129,16 @@ let menu = NSMenu()
 Draw.menu([
     .field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) }),
     .item("A label long enough to make the menu much wider than a search field", nil),
+    .field("Second", { _ in .swift({}) }),
+    .submenu("More", [.field("Inner", { _ in .swift({}) }), .field("Inner second", { _ in .swift({}) })]),
 ], into: menu, repoll: {})
 status.menu = menu
 
 let check = Timer(timeInterval: 0.5, repeats: false) { _ in
     let field = (menu.items[0] as! FieldItem).field
     let editor = field.currentEditor()
+    let inner = menu.items[3].submenu!.items
+    print("claims=\(([menu.items[0], menu.items[2]] + inner).map { ($0 as! FieldItem).takesFocus })")
     print("focused=\(editor != nil && field.window?.firstResponder === editor)")
     let host = field.superview!
     print("fills=\(host.frame.width > 400 && field.frame.maxX == host.bounds.maxX - 14)")
@@ -136,12 +152,14 @@ DispatchQueue.main.async { status.button?.performClick(nil) }
 app.run()
 `
 
+// With several fields, the first in the menu has the keyboard, and the first in
+// a submenu takes it there.
 func TestFieldTakesFocusWhenTheMenuOpens(t *testing.T) {
 	requireAqua(t)
 	requireScreen(t)
 	bin := buildProbe(t, fieldFocusProbe)
 	out, _ := exec.Command(bin).CombinedOutput()
-	if want := "focused=true\nfills=true\nsubmitted=a&b c\n"; string(out) != want {
+	if want := "claims=[true, false, true, false]\nfocused=true\nfills=true\nsubmitted=a&b c\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }

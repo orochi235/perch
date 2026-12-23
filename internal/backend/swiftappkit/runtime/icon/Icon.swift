@@ -40,9 +40,7 @@ enum MenuIcon {
             image?.isTemplate = true
             return image
         case .asset(let name):
-            guard let image = MenuIcon.load(name), image.size.height > 0 else { return nil }
-            image.size = NSSize(width: height * (image.size.width / image.size.height), height: height)
-            return image
+            return MenuIcon.asset(name, height: height)
         case .colored(let name, let fg, let bg):
             return MenuIcon.colored(name, fg: Tint.base(fg), bg: Tint.base(bg), side: height)
         }
@@ -87,21 +85,36 @@ enum MenuIcon {
         return screen == active ? 1 : 0.55
     }
 
-    /// `<name>~dark.png` where the bundle carries one. A template gets its two
-    /// appearances from macOS; artwork that keeps its own color does not, so an
-    /// asset whose outline must read against both menu bars ships both.
-    private static func load(_ name: String) -> NSImage? {
+    /// Artwork at a height, its aspect kept, and `<name>~dark.png` in its place
+    /// wherever it is drawn on something dark, if the bundle carries one. A
+    /// template gets its two appearances from macOS; artwork that keeps its own
+    /// color does not, so an asset whose outline must read against both ships
+    /// both. Which one is settled as it draws, since a menu bar or a tinted menu
+    /// can be dark in a light app.
+    private static func asset(_ name: String, height: CGFloat) -> NSImage? {
         // A templated name is only known now, so the check perch makes at
         // build is made again here: one file in the bundle's Resources.
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-        guard !name.isEmpty, name.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        if dark, let path = Bundle.main.path(forResource: name + "~dark", ofType: "png"),
-           let image = NSImage(contentsOfFile: path) {
-            return image
-        }
-        guard let path = Bundle.main.path(forResource: name, ofType: "png") else { return nil }
-        return NSImage(contentsOfFile: path)
+        guard !name.isEmpty, name.unicodeScalars.allSatisfy(allowed.contains),
+              let path = Bundle.main.path(forResource: name, ofType: "png"),
+              let light = NSImage(contentsOfFile: path), light.size.height > 0 else { return nil }
+        light.size = NSSize(width: height * (light.size.width / light.size.height), height: height)
+        // By reference, so the file is read only if something dark needs it.
+        guard let darkPath = Bundle.main.path(forResource: name + "~dark", ofType: "png"),
+              let dark = NSImage(byReferencingFile: darkPath) else { return light }
+        return Tint.untemplated(NSImage(size: light.size, flipped: false) { rect in
+            guard NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                  dark.isValid, dark.size.width > 0, dark.size.height > 0 else {
+                light.draw(in: rect)
+                return true
+            }
+            // The two are meant to match; one of another shape is fitted, not stretched.
+            let scale = min(rect.width / dark.size.width, rect.height / dark.size.height)
+            let size = NSSize(width: dark.size.width * scale, height: dark.size.height * scale)
+            dark.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
+                                 width: size.width, height: size.height))
+            return true
+        })
     }
 }
 
@@ -160,17 +173,27 @@ public struct Tint {
         return Tint.ink(on: c)
     }
 
-    /// White or black, whichever reads on `color`.
+    /// White or black, whichever has the higher WCAG contrast against `color`.
+    /// The site's figures hold the same rule, in internal/site/figure/tint.go.
     static func ink(on color: NSColor) -> NSColor {
         guard let c = color.usingColorSpace(.sRGB) else { return .labelColor }
-        return 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent < 0.6 ? .white : .black
+        func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05 ? .white : .black
     }
 
     static let coversBar: CGFloat = 0.6
 
+    /// The number exactly this many hex digits spell. UInt32's own parsing
+    /// takes a leading sign as well.
+    static func hex(_ text: Substring, digits: Int) -> UInt32? {
+        guard text.count == digits, text.allSatisfy(\.isHexDigit) else { return nil }
+        return UInt32(text, radix: 16)
+    }
+
     static func base(_ name: String) -> NSColor? {
         if name.hasPrefix("#") {
-            guard name.count == 7, let v = UInt32(name.dropFirst(), radix: 16) else { return nil }
+            guard let v = hex(name.dropFirst(), digits: 6) else { return nil }
             return NSColor(srgbRed: CGFloat(v >> 16 & 0xff) / 255, green: CGFloat(v >> 8 & 0xff) / 255,
                            blue: CGFloat(v & 0xff) / 255, alpha: 1)
         }
@@ -233,14 +256,20 @@ public struct Tint {
     }
 
     /// The icon with a dot on one corner, and a gap cut around the dot so it
-    /// reads apart from whatever stroke it lands on.
+    /// reads apart from whatever stroke it lands on. Artwork smaller than the
+    /// dot is centered on a canvas the dot fits. A dot at no opacity leaves the
+    /// icon whole, at the size it has with one.
     func dot(_ icon: NSImage) -> NSImage {
-        let size = icon.size, d = diameter, color = color
+        let d = diameter, color = color, visible = alpha > 0
+        let size = NSSize(width: max(icon.size.width, d), height: max(icon.size.height, d))
+        let art = NSRect(x: (size.width - icon.size.width) / 2, y: (size.height - icon.size.height) / 2,
+                         width: icon.size.width, height: icon.size.height)
         let x = corner == .bottomLeft || corner == .topLeft ? 0 : size.width - d
         let y = corner == .bottomLeft || corner == .bottomRight ? 0 : size.height - d
         let spot = NSRect(x: x, y: y, width: d, height: d)
-        return Tint.untemplated(NSImage(size: size, flipped: false) { rect in
-            icon.draw(in: rect)
+        return Tint.untemplated(NSImage(size: size, flipped: false) { _ in
+            icon.draw(in: art)
+            guard visible else { return true }
             NSGraphicsContext.current?.compositingOperation = .clear
             NSBezierPath(ovalIn: spot.insetBy(dx: -1.5, dy: -1.5)).fill()
             NSGraphicsContext.current?.compositingOperation = .sourceOver
@@ -284,6 +313,22 @@ enum Prefs {
     }
 }
 
+// MARK: - Observer
+
+/// One notification callback, which stays registered until it is removed.
+struct Observer {
+    private let center: NotificationCenter
+    private let token: NSObjectProtocol
+
+    init(_ name: Notification.Name, from center: NotificationCenter = .default, queue: OperationQueue? = nil,
+         _ call: @escaping (Notification) -> Void) {
+        self.center = center
+        token = center.addObserver(forName: name, object: nil, queue: queue) { call($0) }
+    }
+
+    func remove() { center.removeObserver(token) }
+}
+
 // MARK: - Status button
 
 enum StatusButton {
@@ -295,25 +340,33 @@ enum StatusButton {
         button.image = drawn
         button.alphaValue = MenuIcon.alpha(of: drawn, on: button)
         button.appearsDisabled = dim
-        button.title = badge.isEmpty || tint?.wrapsBadge == true ? "" : " " + badge
+        // With no image there is no chip to hold the badge.
+        let onChip = drawn != nil && tint?.wrapsBadge == true
+        button.title = badge.isEmpty || onChip ? "" : " " + badge
     }
 
     /// Calls back as the menu opens and closes, and when another app becomes
     /// active: an image's inactive-bar fade is worked out at draw time, so it
     /// has to be redrawn when the thing it is worked out from moves. The menu
-    /// is asked for each time, so one attached later is still followed.
-    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) {
+    /// is asked for each time, so one attached later is still followed. An app
+    /// that outlives its status item removes what this returns.
+    @discardableResult
+    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
         var open = false
-        for (name, isOpen) in [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+        return track(menu) { open = $0; redraw(open) } + [
+            Observer(NSWorkspace.didActivateApplicationNotification, from: NSWorkspace.shared.notificationCenter,
+                     queue: .main) { _ in redraw(open) },
+        ]
+    }
+
+    /// Calls back as the menu opens and closes.
+    static func track(_ menu: @escaping () -> NSMenu?, _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
+        [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)].map { name, open in
+            Observer(name) { note in
                 guard let tracked = note.object as? NSMenu, tracked === menu() else { return }
-                open = isOpen
-                redraw(open)
+                change(open)
             }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { _ in redraw(open) }
     }
 }
 
@@ -325,19 +378,25 @@ enum StatusButton {
 /// that renames it leaves the menu untinted rather than broken.
 enum MenuGlass {
     /// Runs before each menu window first draws, submenus included, so the
-    /// tint never arrives a frame late.
-    static func follow(_ tint: @escaping () -> Tint?) {
+    /// tint never arrives a frame late. A popup window does not say whose menu
+    /// it draws, so it is taken as this menu's, or one of its submenus', only
+    /// while this menu is the one open. Returns as StatusButton.follow does.
+    @discardableResult
+    static func follow(_ menu: @escaping () -> NSMenu?, _ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
-        guard #available(macOS 26, *) else { return }
-        NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: nil) { note in
-            guard let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
+        guard #available(macOS 26, *) else { return [] }
+        var open = false
+        return StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification) { note in
+            guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
             let t = tint()
             let color = t?.menu == true ? t?.color : nil
             if glass.tintColor != color { glass.tintColor = color }
             let look = appearance(for: t)
             if window.appearance?.name != look?.name { window.appearance = look }
-        }
+        }]
+        #else
+        return []
         #endif
     }
 

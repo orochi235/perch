@@ -13,3 +13,14 @@ func TestEverySystemColorHasACSSColor(t *testing.T) {
 		}
 	}
 }
+
+// The app's half of this table is TestInkIsWhateverContrastsMore in swiftappkit.
+func TestInkIsWhateverContrastsMore(t *testing.T) {
+	for color, want := range map[string]string{
+		"#888888": "#000", "#909090": "#000", "#707070": "#fff", "#a50a22": "#fff", "#116C80": "#fff", "#ffe066": "#000",
+	} {
+		if got := inkOn(color); got != want {
+			t.Errorf("ink on %s: got %s, want %s", color, got, want)
+		}
+	}
+}

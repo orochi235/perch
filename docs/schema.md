@@ -103,7 +103,7 @@ Leave the block out and the app quits without asking.
 ### `hotkey`
 
 A shortcut that opens the menu from whatever app is in front, as clicking the
-status item would. With a [`field`](#field) in the menu, the field has the
+status item would. With a [`field`](#field) in the menu, the first one has the
 keyboard as soon as it opens, so the shortcut lands you in a search box.
 
 ```yaml
@@ -671,6 +671,12 @@ action with what was typed bound as `query`, then closes the menu and re-polls
 like any other action. Enter on an empty field does nothing, and the text is
 gone the next time the menu opens.
 An [`app.hotkey`](#hotkey) opens the menu straight into the field.
+`field:` draws a search field, with its value as the placeholder. The first
+field in a menu, or in a submenu, takes the keyboard when that menu opens. Enter fires the item's action with what was typed
+bound as `query`, then closes the menu and re-polls like any other action.
+Enter on an empty field does nothing, and the text is gone the next time the
+menu opens.
+An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
 
 ```yaml
 app: {name: finder, id: dev.example.finder.menubar, icon: magnifyingglass, interval: 1m}
@@ -911,7 +917,8 @@ port, a count. Each badge is `{text, symbol, fg, bg, at, plain}`. `symbol` is an
 Symbol drawn before the text, inside the pill, the height of its capitals.
 `fg` and `bg` take colors the way a [colored symbol](#colored-symbols) does,
 and with only `bg` the text and symbol are white or black, whichever reads on
-it; with no `bg` the pill is an outline.
+it; with no `bg` the pill is an outline. A pill is one line: a line break in its
+text is drawn as a space.
 `at: start` puts a badge before the label, and the default, `end`, after it. A
 badge with neither text nor a symbol macOS knows is not drawn, so one row can
 show a port and the next, with none, does not.
@@ -995,9 +1002,9 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 
 ### Indent, subtitle and key
 
-`indent:` is a level from 0 to 15, or an expression giving one. `subtitle:` is
-a smaller second line under the label, with `{{ }}` holes, on macOS 14 and
-later. `key:` is a shortcut while the menu is open, spelled like
+`indent:` is a level from 0 to 15, or an expression giving one, whose result
+outside the range is brought to its nearest end. `subtitle:` is a smaller second
+line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
 where every row would share it.
@@ -1089,10 +1096,12 @@ once the app has polled, so nothing checks it, and one that names no file draws
 no icon. Holes are refused in `app.icon` and `status:`, where that would leave
 the status item blank.
 
-Ship artwork at twice the size you want it drawn: it is scaled to the menu
-bar's 18pt height with its aspect kept, or to 16pt beside a menu item. Where an icon has to read against both
-a light and a dark menu bar, add `<name>~dark.png` beside `<name>.png` and the
-app picks per appearance.
+Artwork is scaled, its aspect kept, to the menu bar's thickness less 5pt (19pt
+on a 24pt bar, and never under 12pt), or to 16pt beside a menu item. Ship a PNG
+at least twice that tall so it stays sharp on a Retina display. Where an icon
+has to read against both a light and a dark menu bar, add `<name>~dark.png`
+beside `<name>.png` and the app picks by what the icon is drawn on, a dark
+[tinted menu](#tint) included.
 
 ### Tint
 

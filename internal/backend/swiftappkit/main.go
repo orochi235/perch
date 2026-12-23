@@ -52,7 +52,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Out()
 	b.Line("}")
 	if s.TintsMenu() {
-		b.Line("MenuGlass.follow { [weak self] in self.flatMap { renderFace($0.results).tint } }")
+		b.Line("MenuGlass.follow({ [weak menu] in menu }) { [weak self] in self.flatMap { renderFace($0.results).tint } }")
 	}
 	b.Line("refresh()")
 	b.Line("poll()")

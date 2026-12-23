@@ -26,12 +26,16 @@ enum Badges {
     static let maxSize = 32.0
 
     /// The badges that draw anything, each with a symbol name that names
-    /// nothing cleared: one with neither text nor a symbol is dropped.
+    /// nothing cleared: one with neither text nor a symbol is dropped. A pill is
+    /// one line high, so its text is put on one line.
     static func shown(_ badges: [MenuBadge]) -> [MenuBadge] {
         badges.compactMap { badge in
             var b = badge
             if !b.symbol.isEmpty, NSImage(systemSymbolName: b.symbol, accessibilityDescription: nil) == nil {
                 b.symbol = ""
+            }
+            if !b.plain, b.text.contains(where: \.isNewline) {
+                b.text = b.text.split(whereSeparator: \.isNewline).joined(separator: " ")
             }
             return b.text.isEmpty && b.symbol.isEmpty ? nil : b
         }

@@ -127,8 +127,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     if let icon = look.icon { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }
     if Look.weights[look.weight] != nil { out["weight"] = look.weight }
-    let indent = Int(min(max(look.indent, 0), 15))
-    if indent > 0 { out["indent"] = indent }
+    if look.level > 0 { out["indent"] = look.level }
     if let enabled = look.enabled { out["enabled"] = enabled }
     if !look.subtitle.isEmpty { out["subtitle"] = look.subtitle }
     if let key = look.key { out["key"] = shortcut(key) }

@@ -10,6 +10,13 @@ final class FieldItem: NSMenuItem {
     let field = NSSearchField()
     /// What Enter does. A poll that lands while the menu is open replaces it.
     var submit: (String) -> Void
+    /// Whether the field takes the keyboard as its menu opens. One in a menu
+    /// can, so whoever fills the menu says which.
+    var takesFocus: Bool {
+        get { host.focus != nil }
+        set { host.focus = newValue ? field : nil }
+    }
+    private let host = FocusView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
 
     init(placeholder: String, submit: @escaping (String) -> Void) {
         self.submit = submit
@@ -18,13 +25,11 @@ final class FieldItem: NSMenuItem {
         field.sendsWholeSearchString = true
         field.target = self
         field.action = #selector(enter)
-        let host = FocusView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
         field.frame = host.bounds.insetBy(dx: 14, dy: 4)
         field.autoresizingMask = [.width]
         // A menu widens a custom view to its own width only if the view says it can stretch.
         host.autoresizingMask = [.width]
         host.addSubview(field)
-        host.focus = field
         view = host
     }
 
