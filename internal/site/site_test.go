@@ -175,14 +175,32 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	if from == nil {
 		t.Fatal("schema.md publishes no page")
 	}
-	if got := s.rewrite(from, "#icon-assets"); got != "../menubar/icons/#icon-assets" {
-		t.Errorf("an anchor to another page resolves to %q", got)
+	for link, want := range map[string]string{
+		"#icon-assets": "../menubar/icons/#icon-assets",
+		// Files the site does not publish are read on GitHub.
+		"superpowers/specs/2026-09-05-perch-design.md": repo + "/blob/main/docs/superpowers/specs/2026-09-05-perch-design.md",
+		"../README.md?plain=1#install":                 repo + "/blob/main/README.md?plain=1#install",
+	} {
+		if got, err := s.rewrite(from, link); err != nil || got != want {
+			t.Errorf("%s resolves to %q, %v, want %q", link, got, err, want)
+		}
 	}
-	if got := s.rewrite(from, "superpowers/specs/2026-09-05-perch-design.md"); !strings.HasPrefix(got, repo+"/blob/main/") {
-		t.Errorf("a file the site does not publish resolves to %q", got)
+}
+
+// Two sections of schema.md may each have a heading of the same name.
+func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
+	watch := &Page{URL: "menubar/watch/", Source: "docs/schema.md"}
+	menu := &Page{URL: "menubar/menu/", Source: "docs/schema.md"}
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]*Page{"docs/schema.md#usage": {watch, menu}}}
+	for _, link := range []string{"#usage", "schema.md#usage"} {
+		if got, err := s.rewrite(watch, link); err != nil || got != "#usage" {
+			t.Errorf("%s from watch resolves to %q, %v, want its own heading", link, got, err)
+		}
 	}
-	if got := s.rewrite(from, "../README.md?plain=1#install"); got != repo+"/blob/main/README.md?plain=1#install" {
-		t.Errorf("a heading in a file the site does not publish resolves to %q", got)
+	_, err := s.rewrite(guide, "schema.md#usage")
+	if err == nil || !strings.Contains(err.Error(), "menubar/watch/, menubar/menu/") {
+		t.Errorf("a link to either heading: err = %v, want both pages named", err)
 	}
 }
 
@@ -289,7 +307,7 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
 	p.parse(markdown, 1)
-	return &Site{pages: []*Page{p}, anchors: map[string]*Page{}}
+	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
 }
 
 const exampleApp = "app: {name: a, id: dev.a, icon: circle, interval: 5s}\n"

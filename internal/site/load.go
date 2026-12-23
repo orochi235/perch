@@ -13,16 +13,16 @@ type Site struct {
 	Root     string
 	Sections []*Section
 	pages    []*Page
-	anchors  map[string]*Page // "docs/schema.md#icon-assets" -> the page holding it
-	images   []string         // repo paths of the images pages show
-	perchBin string           // built once, for the usage text the commands page quotes
-	perchDir string           // holds perchBin, until clean
+	anchors  map[string][]*Page // "docs/schema.md#icon-assets" -> the pages with that heading
+	images   []string           // repo paths of the images pages show
+	perchBin string             // built once, for the usage text the commands page quotes
+	perchDir string             // holds perchBin, until clean
 }
 
 // Load reads every page named in the nav, splitting docs/schema.md into the
 // pages that quote from it.
 func Load(root string) (*Site, error) {
-	s := &Site{Root: root, Sections: nav(), anchors: map[string]*Page{}}
+	s := &Site{Root: root, Sections: nav(), anchors: map[string][]*Page{}}
 	sources := map[string]string{}
 
 	for _, section := range s.Sections {
@@ -46,7 +46,8 @@ func Load(root string) (*Site, error) {
 				return nil, err
 			}
 			for _, a := range p.anchors {
-				s.anchors[p.Source+"#"+a] = p
+				key := p.Source + "#" + a
+				s.anchors[key] = append(s.anchors[key], p)
 			}
 			s.pages = append(s.pages, p)
 		}

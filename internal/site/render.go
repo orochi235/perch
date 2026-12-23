@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"fmt"
 	"html"
 	"net/url"
 	"path/filepath"
@@ -45,7 +46,9 @@ func (p *Page) parse(src string, first int) {
 }
 
 func (s *Site) renderMarkdown(p *Page) error {
-	s.rewriteLinks(p)
+	if err := s.rewriteLinks(p); err != nil {
+		return err
+	}
 	var out bytes.Buffer
 	if err := md.Renderer().Render(&out, p.markdown, p.doc); err != nil {
 		return err
@@ -61,14 +64,18 @@ func (s *Site) renderMarkdown(p *Page) error {
 
 // rewriteLinks sends every relative link somewhere that exists on the site, and
 // everything else to the file on GitHub. An image is published with the page.
-func (s *Site) rewriteLinks(p *Page) {
-	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+func (s *Site) rewriteLinks(p *Page) error {
+	return ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
 		case *ast.Link:
-			n.Destination = []byte(s.rewrite(p, string(n.Destination)))
+			dest, err := s.rewrite(p, string(n.Destination))
+			if err != nil {
+				return ast.WalkStop, err
+			}
+			n.Destination = []byte(dest)
 		case *ast.Image:
 			n.Destination = []byte(s.publishImage(p, string(n.Destination)))
 		}
@@ -78,31 +85,40 @@ func (s *Site) rewriteLinks(p *Page) {
 
 // rewrite resolves one link written for a reader of the markdown. An anchor
 // into a schema.md section that is now its own page is the case that matters:
-// the text is unchanged and the target moved.
-func (s *Site) rewrite(p *Page, dest string) string {
+// the text is unchanged and the target moved. A heading the linking page has
+// itself wins over the same one on another page of its source; one that only
+// several other pages have is an error, since the link could mean any of them.
+func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	u, ok := relativeLink(dest)
 	if !ok {
-		return dest
+		return dest, nil
 	}
-	path, frag := u.Path, u.Fragment
-
-	if path == "" {
-		if target, ok := s.anchors[p.Source+"#"+frag]; ok && target != p {
-			return p.linkTo(target) + "#" + frag
-		}
-		return dest
+	source, frag := p.Source, u.Fragment
+	if u.Path != "" {
+		source = filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	}
+	fragment := (&url.URL{Fragment: frag}).String()
 
-	source := filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), path))
-	if frag != "" {
-		if target, ok := s.anchors[source+"#"+frag]; ok {
-			return p.linkTo(target) + "#" + frag
+	targets := s.anchors[source+"#"+frag]
+	switch {
+	case slices.Contains(targets, p):
+		return fragment, nil
+	case len(targets) == 1:
+		return p.linkTo(targets[0]) + fragment, nil
+	case len(targets) > 1:
+		var urls []string
+		for _, t := range targets {
+			urls = append(urls, t.URL)
 		}
+		return "", fmt.Errorf("%s links to %s, a heading on several pages: %s; rename one, so the link can say which it means",
+			p.Source, dest, strings.Join(urls, ", "))
+	case u.Path == "":
+		return dest, nil
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target) + (&url.URL{Fragment: frag}).String()
+		return p.linkTo(target) + fragment, nil
 	}
-	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String()
+	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String(), nil
 }
 
 // publishImage queues the file an image shows for writeAssets to copy, at its
