@@ -19,8 +19,10 @@ menu:
 
 func TestSwiftActionLowersToAMethodReference(t *testing.T) {
 	files := emit(t, swiftActionDoc)
-	if !strings.Contains(files["Render.swift"], ".swift(Dash.showPreferences)") {
-		t.Errorf("Render.swift does not reference the method:\n%s", files["Render.swift"])
+	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = Dash.showPreferences\n"} {
+		if !strings.Contains(files["Render.swift"], want) {
+			t.Errorf("Render.swift lacks %q:\n%s", want, files["Render.swift"])
+		}
 	}
 }
 
@@ -44,8 +46,11 @@ menu:
 `
 
 func TestSwiftActionInAFieldTakesTheText(t *testing.T) {
-	if r := emit(t, swiftFieldDoc)["Render.swift"]; !strings.Contains(r, ".swift({ Dash.find(query1) })") {
-		t.Errorf("Render.swift does not pass the text:\n%s", r)
+	r := emit(t, swiftFieldDoc)["Render.swift"]
+	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { Dash.find($0) }\n"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("Render.swift lacks %q:\n%s", want, r)
+		}
 	}
 	compileWithHand(t, swiftFieldDoc, `import AppKit
 
@@ -80,6 +85,30 @@ enum JobsResult { static func show() {} }
 enum JobsData { static func show() {} }
 enum PlainString { static func show() {} }
 enum AgentUse { static func save() {} }
+`)
+}
+
+// The functions that build the menu and the quit prompt have names of their own,
+// which a type of the author's may share.
+func TestAnActionsTypeMayHaveTheNameOfAnEmittedLocal(t *testing.T) {
+	compileWithHand(t, `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: results.save}, {text: Reload, swift: menu.reload}]}]
+menu:
+  - {text: Reload, swift: menu.reload}
+  - {text: More, menu: [{text: Show, swift: sub1.show}, {text: Hook, swift: hook1.run}]}
+  - {field: Find, swift: query2.find}
+  - {field: Find again, swift: menu.find}
+`, `
+enum menu { static func reload() {}; static func find(_ text: String) {} }
+enum results { static func save() {} }
+enum sub1 { static func show() {} }
+enum hook1 { static func run() {} }
+enum query2 { static func find(_ text: String) {} }
 `)
 }
 
