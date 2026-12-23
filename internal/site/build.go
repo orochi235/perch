@@ -26,7 +26,8 @@ import (
 var assets embed.FS
 
 // Build renders the site from the repo at root into out, replacing the site
-// already there. It refuses an out holding anything else.
+// already there once the new one is whole and its links hold. It refuses an out
+// holding anything else.
 func Build(root, out string) error {
 	if err := checkReplaceable(out); err != nil {
 		return err
@@ -39,14 +40,41 @@ func Build(root, out string) error {
 	if err := s.render(root); err != nil {
 		return err
 	}
-	if err := s.write(root, out); err != nil {
+	return s.publish(root, out)
+}
+
+// publish writes the site beside out and moves it there only once its links
+// hold, so a build that fails leaves the last good site being served.
+func (s *Site) publish(root, out string) error {
+	out = filepath.Clean(out)
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	return checkLinks(out)
+	work, err := os.MkdirTemp(filepath.Dir(out), filepath.Base(out)+".tmp-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+
+	built, old := filepath.Join(work, "new"), filepath.Join(work, "old")
+	if err := s.write(root, built); err != nil {
+		return err
+	}
+	if err := checkLinks(built); err != nil {
+		return err
+	}
+	if err := os.Rename(out, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(built, out); err != nil {
+		_ = os.Rename(old, out)
+		return err
+	}
+	return nil
 }
 
 // checkReplaceable refuses an out that holds anything but an earlier build,
-// since write deletes it whole: a mistyped -o could take the docs it reads or
+// since publish deletes it whole: a mistyped -o could take the docs it reads or
 // the checkout. A build is known by its front page and stylesheet, which no
 // source directory holds together.
 func checkReplaceable(out string) error {
@@ -262,19 +290,15 @@ type navLink struct {
 	Sub     []navLink
 }
 
+// write writes every page and asset into out, a directory of its own.
 func (s *Site) write(root, out string) error {
 	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"title": titleHTML, "plain": plainTitle}).ParseFS(assets, "assets/layout.html")
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(out); err != nil {
-		return err
-	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	// The stylesheet and then the front page go first: checkReplaceable knows a
-	// build by them, so one that fails on a later page can still be built over.
 	if err := s.writeAssets(root, out); err != nil {
 		return err
 	}

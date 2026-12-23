@@ -1,3 +1,4 @@
 /perch
 /_site
+/_site.tmp-*
 /.build

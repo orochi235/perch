@@ -33,6 +33,33 @@ func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
 	}
 }
 
+// A server may be reading the last good site from out.
+func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
+	parent := t.TempDir()
+	out := filepath.Join(parent, "_site")
+	front := filepath.Join(out, "index.html")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(front, []byte("good"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkout := t.TempDir()
+	s := pageOf("[gone](#gone)\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.publish(checkout, out); err == nil || !strings.Contains(err.Error(), "#gone") {
+		t.Errorf("publish = %v, want the broken link named", err)
+	}
+	if body, err := os.ReadFile(front); err != nil || string(body) != "good" {
+		t.Errorf("the last site's front page is %q, %v", body, err)
+	}
+	if left, _ := os.ReadDir(parent); len(left) != 1 {
+		t.Errorf("the failed build is left beside out: %v", left)
+	}
+}
+
 func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
 	out := t.TempDir()
 	for _, name := range []string{"index.html", "site.css"} {
