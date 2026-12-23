@@ -137,14 +137,13 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	if u.Path != "" {
 		source = filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	}
-	fragment := (&url.URL{Fragment: frag}).String()
 
 	targets := s.anchors[source+"#"+frag]
 	switch {
 	case slices.Contains(targets, p):
-		return fragment, nil
+		return moved(u, ""), nil
 	case len(targets) == 1:
-		return p.linkTo(targets[0]) + fragment, nil
+		return moved(u, p.linkTo(targets[0])), nil
 	case len(targets) > 1:
 		var urls []string
 		for _, t := range targets {
@@ -156,9 +155,9 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 		return dest, nil
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target) + fragment, nil
+		return moved(u, p.linkTo(target)), nil
 	}
-	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String(), nil
+	return repo + "/blob/main/" + moved(u, source), nil
 }
 
 // publishImage queues the file an image shows for writeAssets to copy, at its
@@ -175,7 +174,15 @@ func (s *Site) publishImage(p *Page, dest string) string {
 	if !slices.Contains(s.images, source) {
 		s.images = append(s.images, source)
 	}
-	return p.root() + (&url.URL{Path: source}).EscapedPath()
+	return moved(u, p.root()+source)
+}
+
+// moved is the relative link u with its path, written unescaped, now path. Its
+// query and fragment are the author's, and stay.
+func moved(u *url.URL, path string) string {
+	to := *u
+	to.Path, to.RawPath = path, ""
+	return to.String()
 }
 
 // relativeLink reads a link as a URL, its path decoded, or reports that it

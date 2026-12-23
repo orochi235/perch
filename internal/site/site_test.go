@@ -267,6 +267,32 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	}
 }
 
+func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	install := &Page{URL: "guide/install/", Source: "docs/install.md"}
+	s := &Site{pages: []*Page{guide, install}, anchors: map[string][]*Page{
+		"docs/guide.md#usage":     {guide},
+		"docs/install.md#signing": {install},
+	}}
+	for link, want := range map[string]string{
+		"?from=a#usage":                   "?from=a#usage",
+		"guide.md?from=a#usage":           "?from=a#usage",
+		"install.md?from=a&b=%20#signing": "../guide/install/?from=a&b=%20#signing",
+		"install.md?from=a":               "../guide/install/?from=a",
+		"notes%20old.md?plain=1#L3":       repo + "/blob/main/docs/notes%20old.md?plain=1#L3",
+	} {
+		if got, err := s.rewrite(guide, link); err != nil || got != want {
+			t.Errorf("%s resolves to %q, %v, want %q", link, got, err, want)
+		}
+	}
+	if got, want := s.publishImage(guide, "art/a%20b.svg?v=2#menu"), "../docs/art/a%20b.svg?v=2#menu"; got != want {
+		t.Errorf("the image is at %q, want %q", got, want)
+	}
+	if len(s.images) != 1 || s.images[0] != "docs/art/a b.svg" {
+		t.Errorf("published images are %q", s.images)
+	}
+}
+
 // Two sections of schema.md may each have a heading of the same name.
 func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 	watch := &Page{URL: "menubar/watch/", Source: "docs/schema.md"}
