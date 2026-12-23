@@ -232,21 +232,7 @@ MainActor.assumeIsolated {
 // PerchKit follows a menu attached after perchTint, and badge: "" clears a
 // count the chip drew, which blanking the title could not.
 func TestPerchKitFollowsALateMenuAndClearsABadge(t *testing.T) {
-	requireScreen(t) // puts an item in the menu bar for a moment
-	swiftc, err := exec.LookPath("swiftc")
-	if err != nil {
-		t.Skip("swiftc not on PATH")
-	}
-	files := []backend.File{
-		{Name: "Icon.swift", Body: iconSwift},
-		{Name: "StatusItem.swift", Body: statusItemSwift(t)},
-		{Name: "main.swift", Body: []byte(perchKitProbe)},
-	}
-	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
-	if err != nil {
-		t.Fatalf("probe: %v\n%s", err, out)
-	}
-	got := string(out)
+	got := runPerchKitProbe(t, perchKitProbe)
 	for _, want := range []string{"open patch 0.0\n", "narrower true\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("probe output lacks %q:\n%s", want, got)
@@ -255,6 +241,65 @@ func TestPerchKitFollowsALateMenuAndClearsABadge(t *testing.T) {
 	if strings.Contains(got, "closed patch 0.0\n") {
 		t.Errorf("the patch stayed clear after the menu closed:\n%s", got)
 	}
+}
+
+const perchKitTitleProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    for title in ["Ready", "  Ready "] {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        let button = item.button!
+        func say(_ what: String) { print("\(what) [\(button.title)]") }
+        button.image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: nil)
+        button.title = title
+        item.perchTint(color: "teal", style: .chip, wrap: .all)
+        say("chip")
+        item.perchTint(color: nil)
+        say("cleared")
+        let menu = NSMenu()
+        item.menu = menu
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+        say("open")
+        NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+        item.perchTint(color: "teal", badge: "12")
+        say("badge")
+        item.perchTint(color: nil)
+        say("cleared")
+    }
+}
+`
+
+// Clearing a tint gives the app back the title it set, spaces and all.
+func TestPerchKitClearsATintBackToTheAppsTitle(t *testing.T) {
+	want := ""
+	for _, title := range []string{"Ready", "  Ready "} {
+		want += "chip []\ncleared [" + title + "]\nopen [" + title + "]\nbadge [ 12]\ncleared [" + title + "]\n"
+	}
+	if got := runPerchKitProbe(t, perchKitTitleProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// runPerchKitProbe runs a probe that calls perchTint, and returns what it printed.
+func runPerchKitProbe(t *testing.T, probe string) string {
+	t.Helper()
+	requireScreen(t) // puts an item in the menu bar for a moment
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	files := []backend.File{
+		{Name: "Icon.swift", Body: iconSwift},
+		{Name: "StatusItem.swift", Body: statusItemSwift(t)},
+		{Name: "main.swift", Body: []byte(probe)},
+	}
+	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	return string(out)
 }
 
 func statusItemSwift(t *testing.T) []byte {

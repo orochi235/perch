@@ -44,7 +44,8 @@ final class TintPainter {
     /// title is blanked, so an app blanking it too could not be told apart.
     var badgeGiven: String?
     private var image: NSImage?
-    private var badge = ""
+    /// The app's own title, as it gave it.
+    private var title = ""
     private var drawn: (image: NSImage?, title: String)?
     private var menuOpen = false
     private var following = false
@@ -67,11 +68,8 @@ final class TintPainter {
         guard let item, let button = item.button else { return }
         // Whatever the button holds that this did not draw is the app's own.
         if button.image !== drawn?.image { image = button.image }
-        if let badgeGiven {
-            badge = badgeGiven
-        } else if button.title != drawn?.title {
-            badge = button.title.trimmingCharacters(in: .whitespaces)
-        }
+        if button.title != drawn?.title { title = button.title }
+        let badge = badgeGiven ?? title.trimmingCharacters(in: .whitespaces)
         if !following {
             following = true
             StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
@@ -83,6 +81,8 @@ final class TintPainter {
         }
         StatusButton.paint(image, tint: shownTint, badge: badge, dim: button.appearsDisabled,
                            menuOpen: menuOpen, on: button)
+        // With nothing drawn over it, the app's title goes back as it was.
+        if badgeGiven == nil, tint == nil { button.title = title }
         drawn = (button.image, button.title)
     }
 }
