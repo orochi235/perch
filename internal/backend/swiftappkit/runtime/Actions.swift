@@ -90,11 +90,22 @@ enum Act {
         }.resume()
     }
 
+    /// One serial queue per label, so an action chosen while another is still
+    /// running on that agent takes effect after it. Main thread only.
+    private static var agentQueues: [String: DispatchQueue] = [:]
+
+    private static func agentQueue(_ label: String) -> DispatchQueue {
+        if let queue = agentQueues[label] { return queue }
+        let queue = DispatchQueue(label: "perch.agent." + label, qos: .userInitiated)
+        agentQueues[label] = queue
+        return queue
+    }
+
     /// The three things perch will do to a LaunchAgent. The verbs are the
     /// modern ones: `load`/`unload` also write launchd's disabled database,
     /// which is a second effect nobody asking for Start is asking for.
     static func agent(label: String, plist: String, verb: LaunchAgentVerb, then done: @escaping Done) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        agentQueue(label).async {
             let outcome: RunOutcome
             switch verb {
             case .start:
@@ -118,14 +129,18 @@ enum Act {
     /// bootout returns before launchd has let go of the label, and
     /// bootstrapping into that gap fails with Input/output error — so this
     /// polls until the label is genuinely gone rather than bootstrapping blind.
+    /// A failed bootout is only a failure if the label stays: launchctl also
+    /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
-        _ = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
-        for _ in 0..<40 {
-            if !Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: 10).ok {
-                return bootstrap(label: label, plist: plist)
-            }
+        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+        let deadline = Elapsed.now + 2
+        while case let left = deadline - Elapsed.now, left > 0 {
+            // -1 is a look that timed out, which says nothing about the label.
+            let held = Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: left)
+            if !held.ok, held.code != -1 { return bootstrap(label: label, plist: plist) }
             Thread.sleep(forTimeInterval: 0.05)
         }
+        guard stopped.ok else { return stopped }
         return RunOutcome(
             ok: false, code: -1, out: "",
             err: "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
@@ -135,13 +150,19 @@ enum Act {
     /// launchd refuses to bootstrap a disabled label, and disabling is how a
     /// job is kept from starting at login — so starting one by hand enables
     /// it for the bootstrap and disables it again, which leaves it running.
+    /// When launchd does not say which it is, the setting is left alone, and a
+    /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
-        guard Launchd.disabled(label) else { return Watcher.run(start, timeout: 10) }
+        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
         let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
-        guard enabled.ok else { return enabled }
-        let outcome = Watcher.run(start, timeout: 10)
-        _ = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+        // Restored even when enabling failed: one that timed out may have landed.
+        var outcome = enabled.ok ? Watcher.run(start, timeout: 10) : enabled
+        let restored = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+        guard !restored.ok else { return outcome }
+        let began = outcome.ok ? "\(label) was started" : outcome.err
+        outcome.ok = false
+        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.err)"
         return outcome
     }
 
@@ -205,6 +226,9 @@ enum Quit {
         return !unattended.contains(reason.enumCodeValue)
     }
 
+    /// Shows the prompt. A variable so a headless probe can answer it.
+    static var ask: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
+
     /// Asks, and reports what to do. A helper that cancels someone's logout is
     /// worse than one that exits without asking, and a modal raised during
     /// shutdown is a dialog nobody is there to dismiss — so an unattended quit
@@ -227,14 +251,16 @@ enum Quit {
         // sit behind another app with nothing to click while runModal blocks.
         NSApp.activate(ignoringOtherApps: true)
 
-        let picked = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        let picked = ask(alert).rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         guard picked >= 0, picked < choices.count else { return .terminateCancel }
         guard let action = choices[picked].action else { return .terminateNow }
 
         // Captured strongly on purpose: every path out of this has to reply
         // exactly once, and a dropped reply hangs termination forever. A failed
         // action has been alerted, and cancels the quit.
-        Act.perform(action) { ok in finish(ok) }
+        // Queued because an open: or swift: action completes before perform
+        // returns, and AppKit takes a reply only once it has .terminateLater.
+        Act.perform(action) { ok in DispatchQueue.main.async { finish(ok) } }
         return .terminateLater
     }
 }

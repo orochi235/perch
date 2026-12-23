@@ -45,7 +45,7 @@ func emitDriver(s *spec.Spec, n swift.Names) string {
 			b.Line("}")
 		}
 	}
-	b.Line("frames.append(frame(state.name, renderFace(results), renderMenu(results)))")
+	b.Line("frames.append(frame(state.name, renderFace(results), renderMenu(results)%s))", gutterArg(s))
 	b.Out()
 	b.Line("}")
 	b.Line("emit(frames)")

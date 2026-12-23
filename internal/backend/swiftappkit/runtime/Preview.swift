@@ -67,8 +67,10 @@ func readStates() -> [SampleState] {
     }
 }
 
-func frame(_ state: String, _ face: Face, _ menu: [MenuNode]) -> [String: Any] {
-    ["state": state, "face": encoded(face), "menu": menu.map { encoded($0) }]
+func frame(_ state: String, _ face: Face, _ menu: [MenuNode], gutter: Bool = true) -> [String: Any] {
+    var out: [String: Any] = ["state": state, "face": encoded(face), "menu": menu.map { encoded($0) }]
+    if !gutter { out["gutter"] = false }
+    return out
 }
 
 private func encoded(_ icon: MenuIcon) -> [String: Any] {
@@ -117,6 +119,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         look = l
     case .submenu(let title, let items, let l):
         out = ["title": title, "items": items.map { encoded($0) }]
+        if !l.gutter { out["gutter"] = false }
         look = l
     case .field(let placeholder, let make):
         return ["field": placeholder, "action": encoded(make("query"))]
@@ -141,6 +144,17 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     return out
 }
 
+/// Each key whose keyEquivalent is not what a menu prints for it.
+private let keyNames: [String: String] = {
+    var names = ["\r": "↩", "\t": "⇥", "\u{1b}": "⎋", "\u{8}": "⌫", "\u{7f}": "⌦", " ": "Space"]
+    for (key, glyph) in ["left": "←", "right": "→", "up": "↑", "down": "↓",
+                         "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟"] {
+        names[KeyCombo.function(key)] = glyph
+    }
+    for n in 1...20 { names[KeyCombo.function("f\(n)")] = "F\(n)" }
+    return names
+}()
+
 /// A shortcut as a menu prints it: ⌃⌥⇧⌘ then the key.
 private func shortcut(_ k: KeyCombo) -> String {
     var s = ""
@@ -148,8 +162,7 @@ private func shortcut(_ k: KeyCombo) -> String {
     if k.modifiers.contains(.option) { s += "⌥" }
     if k.modifiers.contains(.shift) { s += "⇧" }
     if k.modifiers.contains(.command) { s += "⌘" }
-    let names: [String: String] = ["\r": "↩", "\t": "⇥", "\u{1b}": "⎋", "\u{8}": "⌫", "\u{7f}": "⌦", " ": "Space"]
-    return s + (names[k.key] ?? (k.key.unicodeScalars.first.map { $0.value >= 0xF700 } == true ? "•" : k.key.uppercased()))
+    return s + (keyNames[k.key] ?? k.key.uppercased())
 }
 
 func emit(_ frames: [Any]) {

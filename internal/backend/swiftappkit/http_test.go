@@ -59,6 +59,10 @@ print("ok ok=\(ok.ok) status=\(ok.status) out=\(ok.out)")
 let bad = Watcher.http(base + "/bad")
 print("bad ok=\(bad.ok) status=\(bad.status) out=\(bad.out)")
 
+// A 200 whose body never finished arriving is not a working endpoint.
+let broken = Watcher.http(base + "/broken")
+print("broken ok=\(broken.ok) status=\(broken.status)")
+
 print("empty=\(Watcher.http("").ok)|\(Watcher.http("").status)")
 
 // A closed port answers immediately; the widget must not sit on it.
@@ -71,6 +75,10 @@ let started = Date()
 let slow = Watcher.http(base + "/slow")
 let elapsed = Date().timeIntervalSince(started)
 print("slow ok=\(slow.ok) status=\(slow.status) under9=\(elapsed < 9)")
+
+// A body that keeps trickling in never trips the request's own timeout. The
+// poll gives up on it, and has to end it or the next poll adds another.
+_ = Watcher.http(base + "/trickle", timeout: 1)
 
 var posted = false
 Act.post(base + "/post", body: "{\"source\":\"probe\"}") { _ in posted = true }
@@ -93,13 +101,38 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		w.WriteHeader(500)
 		_, _ = w.Write([]byte("boom"))
 	})
+	mux.HandleFunc("/broken", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100000")
+		_, _ = w.Write(make([]byte, 50000))
+	})
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(8 * time.Second):
 		case <-r.Context().Done():
 		}
 	})
+	abandoned := make(chan struct{})
+	mux.HandleFunc("/trickle", func(w http.ResponseWriter, r *http.Request) {
+		for range 100 {
+			_, _ = w.Write([]byte("."))
+			w.(http.Flusher).Flush()
+			select {
+			case <-time.After(100 * time.Millisecond):
+			case <-r.Context().Done():
+				close(abandoned)
+				return
+			}
+		}
+	})
+	posted := make(chan bool, 1)
 	mux.HandleFunc("/post", func(w http.ResponseWriter, r *http.Request) {
+		// The post follows the trickle, so by now it should have been ended.
+		select {
+		case <-abandoned:
+			posted <- true
+		case <-time.After(2 * time.Second):
+			posted <- false
+		}
 		body := make([]byte, r.ContentLength)
 		_, _ = r.Body.Read(body)
 		mu.Lock()
@@ -125,6 +158,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	want := []string{
 		`ok ok=true status=200 out={"jobs":[]}`,
 		"bad ok=false status=500 out=boom",
+		"broken ok=false status=200",
 		"empty=false|0",
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",
@@ -138,6 +172,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("line %d:\n got %q\nwant %q", i+1, got[i], want[i])
 		}
+	}
+
+	if !<-posted {
+		t.Error("a poll that timed out left its request running")
 	}
 
 	mu.Lock()

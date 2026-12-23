@@ -250,6 +250,12 @@ private final class Box<T> {
     }
 }
 
+/// Seconds on a clock that only runs forward, for deadlines: Date moves when the
+/// system clock is corrected. It stops while the Mac sleeps, as commands do.
+enum Elapsed {
+    static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+}
+
 // MARK: - Watches
 
 struct RunOutcome {
@@ -286,19 +292,33 @@ enum Launchd {
     /// launchctl is handed argv directly, with no shell to expand a tilde.
     static func expand(_ path: String) -> String { (path as NSString).expandingTildeInPath }
 
+    /// The last answer launchd gave for each label asked about.
+    private static let answers = Box<[String: Bool]>([:])
+
     /// Whether launchd's disabled database holds the label off, which is what
-    /// keeps it from loading at login. A label it has no entry for is enabled.
-    /// Older macOS writes `=> true` where 27 writes `=> disabled`.
+    /// keeps it from loading at login. A lookup that fails says nothing new, so
+    /// the last answer stands, and a label never answered for is enabled.
     static func disabled(_ label: String) -> Bool {
+        lookUpDisabled(label) ?? answers.current[label] ?? false
+    }
+
+    /// What launchd says now, or nil when it did not answer: what a change to
+    /// the setting has to go by. A label it has no entry for is enabled. Older
+    /// macOS writes `=> true` where 27 writes `=> disabled`.
+    static func lookUpDisabled(_ label: String) -> Bool? {
         let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10)
+        guard printed.ok else { return nil }
+        var disabled = false
         let key = "\"" + label + "\" => "
         for line in printed.out.split(separator: "\n") {
             let field = line.trimmingCharacters(in: .whitespaces)
             guard field.hasPrefix(key) else { continue }
             let value = field.dropFirst(key.count)
-            return value == "disabled" || value == "true"
+            disabled = value == "disabled" || value == "true"
+            break
         }
-        return false
+        answers.mutate { $0[label] = disabled }
+        return disabled
     }
 }
 
@@ -316,6 +336,11 @@ enum Watcher {
     /// a poll does not wait on a daemon.
     static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
+        // A C string ends at its first NUL, so the command would get less than
+        // it was given and could do the wrong thing with it.
+        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
+            return failed("perch: argument \(i) holds a NUL character, which no command can be given")
+        }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
@@ -364,17 +389,17 @@ enum Watcher {
             return pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         }
         var captured = [Capture(), Capture()]
-        let started = Date()
+        let started = Elapsed.now
         var status: Int32 = 0
-        var exitedAt: Date?
-        var termAt: Date?
+        var exitedAt: TimeInterval?
+        var termAt: TimeInterval?
         var killed = false
         while true {
             let open = fds.contains { $0.fd >= 0 }
             // Once a timeout has begun, the group is stopped whether or not the
             // child itself is still there to reap.
             let stopping = termAt != nil && !killed && killpg(pid, 0) == 0
-            if let exitedAt, !stopping, !open || Date().timeIntervalSince(exitedAt) > 1 { break }
+            if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
             if open {
                 _ = poll(&fds, nfds_t(fds.count), 50)
             } else {
@@ -386,12 +411,12 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
-            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Date() }
+            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
             guard let timeout else { continue }
-            if termAt == nil, exitedAt == nil, Date().timeIntervalSince(started) >= timeout {
+            if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
                 killpg(pid, SIGTERM)
-                termAt = Date()
-            } else if let termAt, !killed, Date().timeIntervalSince(termAt) >= 2 {
+                termAt = Elapsed.now
+            } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
                 killpg(pid, SIGKILL)
                 killed = true
             }
@@ -431,10 +456,12 @@ enum Watcher {
         var data = Data()
         var dropped = 0
 
-        /// Reads what the pipe holds now. False once it reaches EOF.
+        /// Reads what the pipe holds now, up to a bound: a child can refill it as
+        /// fast as it empties, and the other pipe and the timeout wait on this.
+        /// False once it reaches EOF.
         mutating func drain(_ fd: Int32) -> Bool {
             var chunk = [UInt8](repeating: 0, count: 1 << 16)
-            while true {
+            for _ in 0..<64 {
                 let n = read(fd, &chunk, chunk.count)
                 if n > 0 {
                     let room = max(0, Watcher.outputCap - data.count)
@@ -446,10 +473,11 @@ enum Watcher {
                     return n < 0 && errno == EAGAIN
                 }
             }
+            return true
         }
     }
 
-    static func http(_ urlString: String) -> HTTPOutcome {
+    static func http(_ urlString: String, timeout: TimeInterval = 10) -> HTTPOutcome {
         guard let url = URL(string: urlString) else { return HTTPOutcome() }
         // Boxed because the wait below can time out while the request is still
         // in flight, leaving the handler to write after this call has returned.
@@ -457,17 +485,20 @@ enum Watcher {
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
-        URLSession.shared.dataTask(with: request) { data, response, _ in
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
-                    outcome.ok = (200..<300).contains(http.statusCode)
+                    outcome.ok = error == nil && (200..<300).contains(http.statusCode)
                 }
                 if let data { outcome.out = String(data: data, encoding: .utf8) ?? "" }
             }
             done.signal()
-        }.resume()
-        _ = done.wait(timeout: .now() + 10)
+        }
+        task.resume()
+        // The request's own timeout is for silence, so a body that trickles in
+        // outlasts it. Cancelling ends it instead of leaving it to later polls.
+        if done.wait(timeout: .now() + timeout) == .timedOut { task.cancel() }
         return box.current
     }
 

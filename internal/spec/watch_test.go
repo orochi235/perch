@@ -124,5 +124,8 @@ func TestRunNeedsACommandButTakesAnEmptyArgument(t *testing.T) {
 	if got := parseErr(t, app+`watch: {w: {run: ["", --json]}}`); !strings.Contains(got, "watch.w.run[0]") {
 		t.Errorf("error = %q, want it to name watch.w.run[0]", got)
 	}
+	if got := parseErr(t, app+`watch: {w: {run: [echo, "a\0b"]}}`); !strings.Contains(got, "watch.w.run[1]: holds a NUL") {
+		t.Errorf("error = %q, want it to refuse the NUL in watch.w.run[1]", got)
+	}
 	parse(t, app+`watch: {w: {run: [x, ""]}}`)
 }
