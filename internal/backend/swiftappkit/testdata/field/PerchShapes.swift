@@ -8,12 +8,12 @@ struct FleetData: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case jobs
+        case key0 = "jobs"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .jobs)) ?? []
+        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .key0)) ?? []
     }
 }
 
@@ -24,14 +24,14 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case id
-        case node
+        case key0 = "id"
+        case key1 = "node"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = (try? c.decode(String.self, forKey: .id)) ?? ""
-        self.node = (try? c.decode(String.self, forKey: .node)) ?? ""
+        self.id = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.node = (try? c.decode(String.self, forKey: .key1)) ?? ""
     }
 }
 

@@ -92,7 +92,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536"} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -205,6 +205,22 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: "it.ok ? 'a' : {{it.badges}}"}`,
 		`{text: a, badges: "source.data['{{']"}`,
 		`{text: a, badges: "source.data['it\\'s {{']"}`,
+		`{text: a, when: " "}`,
+		`{text: a, header: ""}`,
+		`{text: a, header: " "}`,
+		`{text: a, header: ~}`,
+		`{text: a, enabled: ""}`,
+		`{text: a, enabled: " "}`,
+		`{text: a, enabled: ~}`,
+		`{text: a, enabled: false}`,
+		`{text: a, separator: ""}`,
+		`{text: a, separator: " "}`,
+		`{text: a, separator: ~}`,
+		`{text: a, separator: true}`,
+		`{text: a, each: ""}`,
+		`{text: a, each: " "}`,
+		`{text: a, each: ~}`,
+		`{text: a, each: worker.rows}`,
 		`{text: a, header: true}`,
 		`{text: a, header: true, run: [x]}`,
 		`{text: a, header: "true", open: "http://x"}`,
@@ -234,6 +250,8 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "localhost:{{worker.pid}}/refresh"}}`,
 		`{text: a, post: {url: "/{{worker.pid}}"}}`,
 		`{text: a, post: {url: "http://localhost:{{worker.pid}}/x"}}`,
+		`{text: a, post: {url: "http://localhost:74747/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:74747/"}}`,
 		`{text: a, post: {url: "http://{{worker.label}}/{{worker.pid}}"}}`,
 		`{text: a, post: {url: "{{worker.label}}/refresh"}}`,
 		`{text: a, post: {url: "http{{worker.ok ? 's' : ''}}://localhost/"}}`,

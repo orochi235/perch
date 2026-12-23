@@ -66,11 +66,11 @@ func TestGolden(t *testing.T) {
 // fixedFile is a runtime file every app or option ships unchanged, so it has no
 // golden copy: it is not generated from the spec.
 func fixedFile(name string) bool {
-	if name == "Window.swift" || name == "Hotkey.swift" {
+	if name == emittedName("Window.swift") || name == emittedName("Hotkey.swift") {
 		return true
 	}
 	for _, f := range runtimeFiles() {
-		if f.Name == name {
+		if emittedName(f.Name) == name {
 			return true
 		}
 	}

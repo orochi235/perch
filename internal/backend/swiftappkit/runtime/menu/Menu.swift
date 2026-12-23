@@ -11,9 +11,11 @@ enum MenuNode {
     case item(String, MenuAction?, look: Look = Look())
     case toggle(String, on: Bool, MenuAction, look: Look = Look())
     case submenu(String, [MenuNode], look: Look = Look())
-    case field(String, (String) -> MenuAction)
+    /// The id says which field this is from one poll to the next, whatever its
+    /// placeholder says: where it is written and, for each row of an each:
+    /// around it, that row's label.
+    case field(String, id: [String], (String) -> MenuAction)
 }
-
 
 /// Drops separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
@@ -129,8 +131,8 @@ enum Draw {
             let sub = NSMenu()
             Draw.menu(items, into: sub, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             item.submenu = sub
-        case .field(let placeholder, let make):
-            item = FieldItem(placeholder: placeholder, submit: submit(make, repoll))
+        case .field(let placeholder, let id, let make):
+            item = FieldItem(placeholder: placeholder, id: id, submit: submit(make, repoll))
             item.isEnabled = true
         }
         return item
@@ -144,27 +146,36 @@ enum Draw {
     /// typing in stays, never leaving the menu, which would take the focus with
     /// it; so does a submenu that holds one. Everything else is replaced. A field
     /// that is new here does not take the keyboard from whatever has it.
-    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
-        var kept = menu.items.filter { $0 is FieldItem || !fields(in: $0.submenu).isEmpty }
-        let titles = kept.isEmpty ? [] : Set(nodes.compactMap { node -> String? in
-            if case .submenu(let title, _, _) = node { return title }
-            return nil
-        })
+    /// shortcuts: is as menu(_:into:) takes it.
+    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, shortcuts: Bool = true,
+                        repoll: @escaping () -> Void) {
+        var kept = menu.items.map { (item: $0, fields: fields(of: $0)) }.filter { !$0.fields.isEmpty }
+        // How many entries hold each field, before and now. Rows of an each: with
+        // one label share an id, and where their number changed nothing says which
+        // is which. Their text goes, rather than to another row's action.
+        let before = kept.isEmpty ? [:] : count(kept.map(\.fields))
+        let now = kept.isEmpty ? [:] : count(nodes.map { fields(of: $0) })
         let items = nodes.map { node -> NSMenuItem in
-            guard !kept.isEmpty, let i = match(node, in: kept, titles: titles) else {
-                return item(node, shortcuts: true, repoll: repoll)
+            let wanted = kept.isEmpty ? [] : fields(of: node)
+            let match = kept.firstIndex { old in
+                let shared = old.fields.intersection(wanted)
+                return !shared.isEmpty && shared.allSatisfy { before[$0] == now[$0] }
             }
-            let old = kept[i]
+            guard let i = match else {
+                return item(node, shortcuts: shortcuts, repoll: repoll)
+            }
+            let old = kept[i].item
             // Only what follows can match next, so the kept items stay in order.
             kept.removeFirst(i + 1)
-            if let field = old as? FieldItem, case .field(_, let make) = node {
+            if let field = old as? FieldItem, case .field(let placeholder, _, let make) = node {
+                field.rename(placeholder)
                 // The new action may hold values from this poll.
                 field.submit = submit(make, repoll)
             } else if let sub = old.submenu, case .submenu(let title, let inner, let look) = node {
                 old.title = title
-                Draw.look(look, on: old, shortcuts: true)
+                Draw.look(look, on: old, shortcuts: shortcuts)
                 Draw.enable(old, acts: true, look: look)
-                refresh(inner, into: sub, gutter: look.gutter, repoll: repoll)
+                refresh(inner, into: sub, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             }
             return old
         }
@@ -179,41 +190,22 @@ enum Draw {
         menu.autoenablesItems = false
     }
 
-    /// Which kept item draws this node: a field by its placeholder, and a
-    /// submenu by a field they share, under the same title or, for a title that
-    /// counts something, one no submenu has any more.
-    private static func match(_ node: MenuNode, in kept: [NSMenuItem], titles: Set<String>) -> Int? {
+    /// The ids of the fields an item is or holds, in its submenus too.
+    private static func fields(of item: NSMenuItem) -> Set<[String]> {
+        if let field = item as? FieldItem { return [field.id] }
+        return (item.submenu?.items ?? []).reduce(into: []) { $0.formUnion(fields(of: $1)) }
+    }
+
+    private static func fields(of node: MenuNode) -> Set<[String]> {
         switch node {
-        case .field(let placeholder, _):
-            return kept.firstIndex { ($0 as? FieldItem)?.title == placeholder }
-        case .submenu(let title, let items, _):
-            let wanted = fields(in: items)
-            guard !wanted.isEmpty else { return nil }
-            let shares = { (old: NSMenuItem) in !wanted.isDisjoint(with: fields(in: old.submenu)) }
-            return kept.firstIndex { $0.title == title && shares($0) }
-                ?? kept.firstIndex { !titles.contains($0.title) && shares($0) }
-        default:
-            return nil
+        case .field(_, let id, _): return [id]
+        case .submenu(_, let items, _): return items.reduce(into: []) { $0.formUnion(fields(of: $1)) }
+        default: return []
         }
     }
 
-    /// The placeholders of the fields a menu holds, in its submenus too.
-    private static func fields(in menu: NSMenu?) -> Set<String> {
-        var out: Set<String> = []
-        for item in menu?.items ?? [] {
-            if item is FieldItem { out.insert(item.title) }
-            if let sub = item.submenu { out.formUnion(fields(in: sub)) }
-        }
-        return out
-    }
-
-    private static func fields(in nodes: [MenuNode]) -> Set<String> {
-        var out: Set<String> = []
-        for node in nodes {
-            if case .field(let placeholder, _) = node { out.insert(placeholder) }
-            if case .submenu(_, let items, _) = node { out.formUnion(fields(in: items)) }
-        }
-        return out
+    private static func count(_ held: [Set<[String]>]) -> [[String]: Int] {
+        held.reduce(into: [:]) { out, ids in ids.forEach { out[$0, default: 0] += 1 } }
     }
 
     /// macOS 14's section header, a small bold label; a plain label before it.

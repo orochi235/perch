@@ -32,7 +32,7 @@ menu: [{text: Quit, quit: true}]
 
 func TestEmitProducesRuntimeAndApp(t *testing.T) {
 	files := emit(t, minimal)
-	for _, want := range []string{"Runtime.swift", "Render.swift", "main.swift"} {
+	for _, want := range []string{"PerchRuntime.swift", "PerchRender.swift", "main.swift"} {
 		if _, ok := files[want]; !ok {
 			t.Errorf("no %s emitted; got %v", want, keys(files))
 		}
@@ -40,7 +40,7 @@ func TestEmitProducesRuntimeAndApp(t *testing.T) {
 }
 
 func TestEmitOmitsShapesWhenNoWatchDeclaresOne(t *testing.T) {
-	if _, ok := emit(t, minimal)["Shapes.swift"]; ok {
+	if _, ok := emit(t, minimal)["PerchShapes.swift"]; ok {
 		t.Error("Shapes.swift emitted for a spec with no shapes")
 	}
 }
@@ -53,11 +53,30 @@ func TestEmitEveryFileSaysRegeneratingOverwrites(t *testing.T) {
 	}
 }
 
+// menubar/Sources/ is compiled with the emitted files, and swiftc refuses two of
+// one name, so a file the author wrote must be free to be called Window.swift.
+func TestEmittedFilesCarryPerchsPrefix(t *testing.T) {
+	files := emit(t, windowDoc)
+	for name := range emit(t, fieldDoc) { // an app.hotkey, and a shape
+		files[name] = ""
+	}
+	for name := range files {
+		if name != "main.swift" && !strings.HasPrefix(name, "Perch") {
+			t.Errorf("%s is a name an author might give a file in menubar/Sources/", name)
+		}
+	}
+	for _, want := range []string{"PerchWindow.swift", "PerchHotkey.swift", "PerchShapes.swift"} {
+		if _, ok := files[want]; !ok {
+			t.Errorf("no %s emitted; got %v", want, keys(files))
+		}
+	}
+}
+
 // The icon is decided in Render.swift and the cadence is the app's, so the two
 // halves of the split each carry one.
 func TestEmitCarriesAppIdentityAndInterval(t *testing.T) {
 	files := emit(t, minimal)
-	if !strings.Contains(files["Render.swift"], `"circle"`) {
+	if !strings.Contains(files["PerchRender.swift"], `"circle"`) {
 		t.Error("Render.swift does not name the app's icon")
 	}
 	if !strings.Contains(files["main.swift"], "3.0") {
@@ -117,7 +136,7 @@ menu: [{text: "{{aB.data.a_b.x}}"}]
 func TestEmitGivesEveryGeneratedStructItsOwnName(t *testing.T) {
 	files := emit(t, collidingNames)
 	seen := map[string]bool{}
-	for _, body := range []string{files["Shapes.swift"], files["main.swift"]} {
+	for _, body := range []string{files["PerchShapes.swift"], files["main.swift"]} {
 		for _, line := range strings.Split(body, "\n") {
 			line = strings.TrimSpace(line)
 			if !strings.HasPrefix(line, "struct ") {
@@ -141,8 +160,8 @@ watch:
 menu:
   - {agent: worker.stop, when: "worker.running // up"}
 `)
-	if !strings.Contains(files["Render.swift"], "results.worker.loaded") {
-		t.Errorf("Render.swift has no guard for the stop item:\n%s", files["Render.swift"])
+	if !strings.Contains(files["PerchRender.swift"], "results.worker.loaded") {
+		t.Errorf("Render.swift has no guard for the stop item:\n%s", files["PerchRender.swift"])
 	}
 }
 

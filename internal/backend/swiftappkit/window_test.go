@@ -30,26 +30,26 @@ menu:
 
 func TestWindowRuntimeEmittedOnlyWhenDeclared(t *testing.T) {
 	with := emit(t, windowDoc)
-	if _, ok := with["Window.swift"]; !ok {
+	if _, ok := with["PerchWindow.swift"]; !ok {
 		t.Error("a window: app got no Window.swift")
 	}
 	without := emit(t, noWindowDoc)
-	if _, ok := without["Window.swift"]; ok {
+	if _, ok := without["PerchWindow.swift"]; ok {
 		t.Error("an app with no window: links WebKit anyway")
 	}
 }
 
 func TestWindowRuntimeImportsWebKit(t *testing.T) {
 	files := emit(t, windowDoc)
-	if !strings.Contains(files["Window.swift"], "import WebKit") {
+	if !strings.Contains(files["PerchWindow.swift"], "import WebKit") {
 		t.Error("Window.swift does not import WebKit")
 	}
 }
 
 func TestWindowActionLowers(t *testing.T) {
 	files := emit(t, windowDoc)
-	if !strings.Contains(files["Render.swift"], ".window(.open)") {
-		t.Errorf("Render.swift does not lower the window action:\n%s", files["Render.swift"])
+	if !strings.Contains(files["PerchRender.swift"], ".window(.open)") {
+		t.Errorf("Render.swift does not lower the window action:\n%s", files["PerchRender.swift"])
 	}
 }
 
@@ -139,5 +139,44 @@ func TestTheMirroredMenuHasNoShortcuts(t *testing.T) {
 	}
 	if want := `["r", "", "q"] ["", "", ""]` + "\n"; string(out) != want {
 		t.Errorf("got %s, want %s", out, want)
+	}
+}
+
+const openMirrorProbe = `
+import AppKit
+
+var turn = 1
+func nodes() -> [MenuNode] {
+    [
+        .item(turn == 1 ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
+        .field("Search", id: ["Search"], { _ in .quit }),
+        .submenu("More", [.field("Find", id: ["Find"], { _ in .quit }), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+    ]
+}
+func show(_ menu: NSMenu) -> String {
+    menu.items.map { "\($0.title)[\($0.keyEquivalent)]" + ($0.submenu.map { "(" + show($0) + ")" } ?? "") }.joined(separator: " ")
+}
+let menu = NSMenu()
+let mirror = MenuMirror(nodes: nodes, repoll: {})
+mirror.refresh()
+mirror.menuNeedsUpdate(menu)
+let field = menu.items[1] as! FieldItem
+field.field.stringValue = "typed"
+turn = 2
+mirror.refresh()
+print(show(menu))
+print("kept=\(menu.items[1] === field) \(field.field.stringValue)")
+`
+
+// A poll that lands while the mirror is open changes what it offers, and leaves
+// it without shortcuts and with what was typed.
+func TestAnOpenMirrorFollowsAPoll(t *testing.T) {
+	out, err := exec.Command(buildWindowProbe(t, openMirrorProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := "Start[] Search[] More[](Find[] poll 2[])\nkept=true typed\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }

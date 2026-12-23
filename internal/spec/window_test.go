@@ -66,6 +66,7 @@ func TestWindowRefusals(t *testing.T) {
 	cases := map[string]string{
 		"no url":            "window: {title: w}",
 		"not a url":         `window: {url: "not a url"}`,
+		"port too high":     `window: {url: "http://x:74747/"}`,
 		"size of one":       `window: {url: "http://x/", size: [800]}`,
 		"size of three":     `window: {url: "http://x/", size: [800, 600, 400]}`,
 		"empty size":        `window: {url: "http://x/", size: []}`,

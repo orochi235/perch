@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -26,9 +27,14 @@ func NameStructs(s *spec.Spec) Names {
 	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}, alias: map[string]string{}}
 	// Each declared name becomes a property, and inside its struct it hides a
 	// type of the same name from every expression.
-	taken := declaredNames(s)
+	declared := declaredNames(s)
+	// A type a swift: action names is the author's, in the same module.
+	taken := ActionTypes(s)
+	for name := range declared {
+		taken[name] = true
+	}
 	for _, t := range fixedTypes {
-		if taken[t] {
+		if declared[t] {
 			n.alias[t] = unique("Plain"+t, taken)
 		}
 	}
@@ -45,6 +51,32 @@ func NameStructs(s *spec.Spec) Names {
 		n.assign(w.Shape, watchStem(w)+"Data", taken)
 	}
 	return n
+}
+
+// ActionTypes is every type the app's swift: actions name: the part of each
+// before the dot, which the author declares in menubar/Sources/.
+func ActionTypes(s *spec.Spec) map[string]bool {
+	types := map[string]bool{}
+	add := func(a spec.Action) {
+		if a.Kind == spec.ActionSwift {
+			name, _, _ := strings.Cut(a.Swift, ".")
+			types[name] = true
+		}
+	}
+	var items func([]spec.Item)
+	items = func(list []spec.Item) {
+		for _, it := range list {
+			add(it.Action)
+			items(it.Menu)
+		}
+	}
+	items(s.Menu)
+	for _, r := range s.App.Quit {
+		for _, b := range r.Buttons {
+			add(b.Action)
+		}
+	}
+	return types
 }
 
 // declaredNames is every name of the author's that becomes a property.
@@ -231,8 +263,10 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	keys := keysName(t)
 	b.Line("private enum %s: String, CodingKey {", keys)
 	b.In()
-	for _, f := range t.Fields {
-		b.Line("case %s", Decl(f.Name))
+	// The cases are perch's names, not the fields': the enum has members of its
+	// own, and a field named rawValue or hashValue would clash with one.
+	for i, f := range t.Fields {
+		b.Line("case key%d = %s", i, celswift.SwiftString(f.Name))
 	}
 	b.Out()
 	b.Line("}")
@@ -240,11 +274,11 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	b.Line("init(from decoder: Decoder) throws {")
 	b.In()
 	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
-	for _, f := range t.Fields {
+	for i, f := range t.Fields {
 		// Qualified with self. because a field named self binds to the instance
 		// otherwise, backticks and all, and the assignment stops compiling.
-		b.Line("self.%s = (try? c.decode(%s.self, forKey: .%s)) ?? %s",
-			Decl(f.Name), n.swiftType(f.Type), Decl(f.Name), n.swiftZero(f.Type))
+		b.Line("self.%s = (try? c.decode(%s.self, forKey: .key%d)) ?? %s",
+			Decl(f.Name), n.swiftType(f.Type), i, n.swiftZero(f.Type))
 	}
 	b.Out()
 	b.Line("}")

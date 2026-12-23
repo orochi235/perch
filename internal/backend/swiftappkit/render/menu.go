@@ -17,8 +17,49 @@ type menuGen struct {
 	spec   *spec.Spec
 	file   *celswift.Env
 	scopes map[string]*celswift.Env
+	// rows is the label of each each: row around the item being written, in Swift.
+	rows []string
 	// preview empties swift: actions, whose methods a preview is built without.
 	preview bool
+	hooks   []hook
+}
+
+// hook is one method a swift: action names. It is written as a constant outside
+// the functions, whose own names (menu, results, sub1) would hide a type of the
+// author's with the same one.
+type hook struct {
+	name   string
+	target string // Type.method
+	query  bool   // a field's, which hands it the text
+}
+
+// hook is the constant holding target, made once per kind of call.
+func (g *menuGen) hook(target string, query bool) string {
+	for _, h := range g.hooks {
+		if h.target == target && h.query == query {
+			return h.name
+		}
+	}
+	types := swift.ActionTypes(g.spec)
+	name := fmt.Sprintf("hook%d", len(g.hooks)+1)
+	for types[name] {
+		name += "_"
+	}
+	g.hooks = append(g.hooks, hook{name: name, target: target, query: query})
+	return name
+}
+
+func (g *menuGen) writeHooks() {
+	if len(g.hooks) > 0 {
+		g.b.Line("")
+	}
+	for _, h := range g.hooks {
+		if h.query {
+			g.b.Line("private let %s: (String) -> Void = { %s($0) }", h.name, h.target)
+		} else {
+			g.b.Line("private let %s: () -> Void = %s", h.name, h.target)
+		}
+	}
 }
 
 func (g *menuGen) envFor(scope string) *celswift.Env {
@@ -61,6 +102,7 @@ func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*ce
 	if err := emitQuit(b, s, e, g); err != nil {
 		return "", err
 	}
+	g.writeHooks()
 	return b.String(), nil
 }
 
@@ -97,6 +139,17 @@ func (g *menuGen) item(it spec.Item, into string, e *celswift.Env) error {
 		g.b.In()
 		closes++
 		inner = e.WithEach(elem, loopVar)
+
+		key, label := "text", it.Text
+		if it.IsField {
+			key, label = "field", it.Field
+		}
+		row, err := inner.LowerTemplate(label)
+		if err != nil {
+			return fmt.Errorf("%s.%s: %w", path, key, err)
+		}
+		g.rows = append(g.rows, row)
+		defer func() { g.rows = g.rows[:len(g.rows)-1] }()
 	}
 
 	var conds []string
@@ -223,7 +276,9 @@ func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string)
 	if err != nil {
 		return err
 	}
-	g.b.Line("%s.append(.field(%s, { %s in %s }))", into, placeholder, q, action)
+	// q is this field's alone, so it says which one this is.
+	id := strings.Join(append([]string{celswift.SwiftString(q)}, g.rows...), ", ")
+	g.b.Line("%s.append(.field(%s, id: [%s], { %s in %s }))", into, placeholder, id, q, action)
 	return nil
 }
 
@@ -260,13 +315,11 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 		if g.preview {
 			return ".swift({})", nil
 		}
-		// Emitted verbatim: a method reference, which is a () -> Void, or in a
-		// field a call taking the text. perch cannot check the target exists;
-		// swiftc does, in the same module.
+		// perch cannot check the target exists; swiftc does, in the same module.
 		if q, ok := e.Query(); ok {
-			return ".swift({ " + a.Swift + "(" + q + ") })", nil
+			return ".swift({ " + g.hook(a.Swift, true) + "(" + q + ") })", nil
 		}
-		return ".swift(" + a.Swift + ")", nil
+		return ".swift(" + g.hook(a.Swift, false) + ")", nil
 
 	case spec.ActionWindow:
 		return ".window(." + string(a.Window) + ")", nil

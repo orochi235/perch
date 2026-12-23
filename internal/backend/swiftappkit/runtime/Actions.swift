@@ -70,6 +70,8 @@ enum Act {
         done(true)
     }
 
+    /// The body is JSON, or empty for an item that has none: any JSON document
+    /// has at least one character.
     static func post(_ urlString: String, body: String, then done: @escaping Done) {
         guard let url = URL(string: urlString) else {
             alert("POST \(urlString)", "Not a URL.")
@@ -78,8 +80,10 @@ enum Act {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body.data(using: .utf8)
+        if !body.isEmpty {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body.data(using: .utf8)
+        }
         URLSession.shared.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0

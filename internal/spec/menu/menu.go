@@ -160,14 +160,14 @@ type itemFields struct {
 	Size      yaml.Node `yaml:"size"`
 	Weight    string    `yaml:"weight"`
 	Indent    yaml.Node `yaml:"indent"`
-	Enabled   string    `yaml:"enabled"`
+	Enabled   yaml.Node `yaml:"enabled"`
 	Subtitle  string    `yaml:"subtitle"`
 	Key       yaml.Node `yaml:"key"`
-	Header    string    `yaml:"header"`
+	Header    yaml.Node `yaml:"header"`
 	Gutter    yaml.Node `yaml:"gutter"`
-	Separator string    `yaml:"separator"`
+	Separator yaml.Node `yaml:"separator"`
 	When      yaml.Node `yaml:"when"`
-	Each      string    `yaml:"each"`
+	Each      yaml.Node `yaml:"each"`
 	Menu      yaml.Node `yaml:"menu"`
 
 	actionFields `yaml:",inline"`
@@ -238,7 +238,15 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	repeated = repeated || f.Each != ""
+	each, err := node.Expression(&f.Each, path+".each", "an expression naming a list", "leave the key out")
+	if err != nil {
+		return Item{}, err
+	}
+	separator, err := itemCondition(&f.Separator, path+".separator")
+	if err != nil {
+		return Item{}, err
+	}
+	repeated = repeated || each != ""
 	sub, err := parseItems(&f.Menu, path+".menu", repeated)
 	if err != nil {
 		return Item{}, err
@@ -285,7 +293,13 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
+	return Item{Text: f.Text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: separator, When: when, Each: each, Menu: sub, Action: act, path: path}, nil
+}
+
+// itemCondition reads a condition other than when:, whose absence means
+// whatever the item does by default.
+func itemCondition(n *yaml.Node, path string) (string, error) {
+	return node.Expression(n, path, "a condition", "leave the key out")
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a
@@ -334,7 +348,7 @@ func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges loo
 		return fmt.Errorf("%s: a field: item takes no icon:; the search field draws its own", path)
 	case !badges.IsZero():
 		return fmt.Errorf("%s: a field: item takes no badges:; it has no label to set them beside", path)
-	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key.Kind != 0 || f.Header != "" || f.Enabled != "":
+	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key.Kind != 0 || f.Header.Kind != 0 || f.Enabled.Kind != 0:
 		return fmt.Errorf("%s: a field: item takes no size:, weight:, indent:, subtitle:, key:, header: or enabled:; the search field draws itself", path)
 	}
 	switch act.Kind {

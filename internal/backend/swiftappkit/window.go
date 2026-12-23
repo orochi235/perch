@@ -135,7 +135,14 @@ func emitQuitDelegate(b *swift.Buf, s *spec.Spec) {
 	b.In()
 	b.Line("renderQuit(results),")
 	b.Line("event: NSAppleEventManager.shared().currentAppleEvent,")
-	b.Line("then: { ok in NSApp.reply(toApplicationShouldTerminate: ok) })")
+	b.Line("then: { [weak self] ok in")
+	b.In()
+	b.Line("NSApp.reply(toApplicationShouldTerminate: ok)")
+	// The app stays up only when the action failed, which may still have
+	// changed what the watches see.
+	b.Line("if !ok { self?.poll() }")
+	b.Out()
+	b.Line("})")
 	b.Out()
 	b.Out()
 	b.Line("}")

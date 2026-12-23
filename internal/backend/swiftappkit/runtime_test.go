@@ -227,7 +227,7 @@ func show(_ nodes: [MenuNode]) -> String {
         case .submenu(let t, let items, let look):
             let mark = if case .symbol(let name)? = look.icon { "[" + name + "]" } else { "" }
             return t + mark + "(" + show(items) + ")"
-        case .field(let t, _): return "[" + t + "]"
+        case .field(let t, _, _): return "[" + t + "]"
         }
     }.joined(separator: ",")
 }

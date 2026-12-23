@@ -22,9 +22,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         refresh()
         poll()
-        timer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
             self?.poll(queueIfBusy: false)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     fileprivate func poll(queueIfBusy: Bool = true) {
@@ -59,7 +61,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.results = sync.sync { next }
             self.refresh()
-            if let menu = self.statusItem.menu, menu.numberOfItems > 0 {
+            if let menu = self.statusItem.menu {
                 Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
             }
             self.polling = false

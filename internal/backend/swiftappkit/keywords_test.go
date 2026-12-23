@@ -37,7 +37,7 @@ menu:
 
 func TestEmitBackticksSwiftKeywordFieldNames(t *testing.T) {
 	files := emit(t, swiftKeywordShape)
-	shapes := files["Shapes.swift"]
+	shapes := files["PerchShapes.swift"]
 	for _, word := range []string{"default", "class", "func", "static", "repeat", "switch", "case"} {
 		if !strings.Contains(shapes, "var `"+word+"`:") {
 			t.Errorf("field %q is declared without backticks:\n%s", word, shapes)
@@ -52,7 +52,7 @@ func TestEmitBackticksSwiftKeywordFieldNames(t *testing.T) {
 // Every scalar a shape can declare has a Swift type and a zero value; a missing
 // one shows up as a struct with no default, which stops the file compiling.
 func TestEmitGivesEveryDeclaredScalarATypeAndAZero(t *testing.T) {
-	shapes := emit(t, swiftKeywordShape)["Shapes.swift"]
+	shapes := emit(t, swiftKeywordShape)["PerchShapes.swift"]
 	for _, want := range []string{
 		"String = \"\"",
 		"Int = 0",

@@ -7,7 +7,8 @@ import (
 )
 
 // CheckHTTPURL refuses a URL the app could not request. A scheme left off
-// localhost:4747 reads as the scheme "localhost", so having one is not enough.
+// localhost:4747 reads as the scheme "localhost", so having one is not enough, and
+// url.Parse takes any digits for a port.
 func CheckHTTPURL(path, raw string) error {
 	u, err := httpURL(path, raw)
 	if err != nil {

@@ -8,12 +8,12 @@ struct MData: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case rows
+        case key0 = "rows"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.rows = (try? c.decode([MDataRows].self, forKey: .rows)) ?? []
+        self.rows = (try? c.decode([MDataRows].self, forKey: .key0)) ?? []
     }
 }
 
@@ -26,18 +26,18 @@ struct MDataRows: Decodable, Equatable, Blank {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case text
-        case header
-        case depth
-        case note
+        case key0 = "text"
+        case key1 = "header"
+        case key2 = "depth"
+        case key3 = "note"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.text = (try? c.decode(String.self, forKey: .text)) ?? ""
-        self.header = (try? c.decode(Bool.self, forKey: .header)) ?? false
-        self.depth = (try? c.decode(Int.self, forKey: .depth)) ?? 0
-        self.note = (try? c.decode(String.self, forKey: .note)) ?? ""
+        self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
+        self.header = (try? c.decode(Bool.self, forKey: .key1)) ?? false
+        self.depth = (try? c.decode(Int.self, forKey: .key2)) ?? 0
+        self.note = (try? c.decode(String.self, forKey: .key3)) ?? ""
     }
 }
 

@@ -164,7 +164,7 @@ func TestBuildEmitsSwiftAndNamesEveryFile(t *testing.T) {
 	if got := h.run("build"); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
-	for _, want := range []string{"menubar/Generated/main.swift", "menubar/Generated/Shapes.swift", "built onto"} {
+	for _, want := range []string{"menubar/Generated/main.swift", "menubar/Generated/PerchShapes.swift", "built onto"} {
 		if !strings.Contains(h.stdout(), want) {
 			t.Errorf("stdout = %q, want it to mention %q", h.stdout(), want)
 		}
@@ -177,7 +177,7 @@ func TestBuildEmitsSwiftAndNamesEveryFile(t *testing.T) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 	}
-	for _, want := range []string{"main.swift", "Runtime.swift", "Shapes.swift"} {
+	for _, want := range []string{"main.swift", "PerchRuntime.swift", "PerchShapes.swift"} {
 		if !contains(names, want) {
 			t.Errorf("emitted %v, want it to include %s", names, want)
 		}

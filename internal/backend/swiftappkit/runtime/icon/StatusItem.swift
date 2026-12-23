@@ -1,5 +1,5 @@
 // PerchKit's entry point: app.tint for a status item an app draws itself.
-// Only the library compiles this file; generated apps draw through Render.swift.
+// Only the library compiles this file; generated apps draw through PerchRender.swift.
 
 import AppKit
 import ObjectiveC

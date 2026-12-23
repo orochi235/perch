@@ -38,7 +38,7 @@ menu:
 func TestAUseIsAStructInsideResults(t *testing.T) {
 	files := emit(t, templatesDoc)
 	for file, wants := range map[string][]string{
-		"Render.swift": {
+		"PerchRender.swift": {
 			"struct DaemonUse {",
 			"var agent = DaemonAgentResult()",
 			"var daemon = DaemonUse()",
@@ -212,7 +212,7 @@ func TestItemsCrossBetweenATemplatesScopeAndTheFiles(t *testing.T) {
 	}
 	render := ""
 	for _, f := range files {
-		if f.Name == "Render.swift" {
+		if f.Name == "PerchRender.swift" {
 			render = string(f.Body)
 		}
 	}
@@ -326,7 +326,7 @@ func TestAnUnfilledSubmenuIsCheckedButNotDrawn(t *testing.T) {
 			t.Errorf("%s: err = %v, want %q", item, err, want)
 		}
 	}
-	if r := emit(t, head+"menu: [{text: More, when: fleet.ok, menu: [outlet]}]\n")["Render.swift"]; strings.Contains(r, "More") {
+	if r := emit(t, head+"menu: [{text: More, when: fleet.ok, menu: [outlet]}]\n")["PerchRender.swift"]; strings.Contains(r, "More") {
 		t.Errorf("Render.swift draws the empty submenu\n%s", r)
 	}
 }

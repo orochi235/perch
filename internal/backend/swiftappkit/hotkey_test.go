@@ -11,13 +11,13 @@ import (
 
 func TestHotkeyRuntimeEmittedOnlyWhenDeclared(t *testing.T) {
 	with := emit(t, fieldDoc)
-	if _, ok := with["Hotkey.swift"]; !ok {
+	if _, ok := with["PerchHotkey.swift"]; !ok {
 		t.Error("an app with app.hotkey got no Hotkey.swift")
 	}
 	if !strings.Contains(with["main.swift"], "Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey)") {
 		t.Errorf("main.swift does not register the hotkey:\n%s", with["main.swift"])
 	}
-	if _, ok := emit(t, noWindowDoc)["Hotkey.swift"]; ok {
+	if _, ok := emit(t, noWindowDoc)["PerchHotkey.swift"]; ok {
 		t.Error("an app with no app.hotkey links Carbon anyway")
 	}
 }
@@ -56,7 +56,7 @@ app.setActivationPolicy(.accessory)
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 status.button?.title = "probe"
 let menu = NSMenu()
-Draw.menu([.field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) })], into: menu, repoll: {})
+Draw.menu([.field("Search", id: ["Search"], { q in .swift({ print("submitted=\(q)"); exit(0) }) })], into: menu, repoll: {})
 status.menu = menu
 
 let mods = cmdKey | optionKey | controlKey | shiftKey

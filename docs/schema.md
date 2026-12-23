@@ -82,9 +82,9 @@ menu:
 | Key | Takes |
 |---|---|
 | `when` | A string: the condition. Omit it to match always. The last rule must omit it, and no other may. |
-| `confirm` | A string: the question. Required. |
-| `detail` | A string: the smaller text under it. |
-| `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
+| `confirm` | A string: the question. Required. `{{ }}` holes interpolate expressions. |
+| `detail` | A string: the smaller text under it. `{{ }}` holes interpolate expressions. |
+| `buttons` | A list of `{text: …}` mappings, whose `text` takes `{{ }}` holes too, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. A button's action runs before the app terminates; if it fails,
@@ -541,9 +541,9 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
-Only `url` is required. It is an `http://` or `https://` URL. The window opens
-at a zoom of 1.0 and Actual Size returns to it, so `min` is at most 1 and `max`
-at least 1.
+Only `url` is required. It is an `http://` or `https://` URL, whose port, if it
+names one, is 1 to 65535. The window opens at a zoom of 1.0 and Actual Size
+returns to it, so `min` is at most 1 and `max` at least 1.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an
@@ -552,8 +552,8 @@ menu ⌘C does not work inside the window at all. ⌘Q closes the window; quitti
 moves to ⌥⌘Q, because for a menu-bar-first app ⌘Q otherwise costs the status
 item and its polling.
 
-The mirrored menu is rebuilt from the last poll every time it opens, the same
-way the status menu is, so the two cannot disagree about what is possible. It
+The mirrored menu is rebuilt from the last poll every time it opens, and redrawn
+when a poll lands while it is open, the same way the status menu is, so the two cannot disagree about what is possible. It
 leaves out each item's [`key:`](#indent-subtitle-and-key), which works only
 while the status item's own menu is open.
 
@@ -600,6 +600,9 @@ Everything else is a mapping:
 | `each` | A string: an expression naming a list. The item repeats, with `it` bound to each element. |
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
+`when`, `each`, `header`, `separator` and `enabled` written with no value are
+refused; leave the key out instead.
+
 Then at most one action, which is what activating the item does. An action key
 written with no value is refused; leave the key out for a label:
 
@@ -607,7 +610,7 @@ written with no value is refused; leave the key out for a label:
 |---|---|
 | `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it. |
 | `open` | A string: a URL, or a path with `~` expanded. |
-| `post` | A mapping of `url` (an `http://` or `https://` URL) and `body` (any YAML, sent as JSON). |
+| `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
 | `quit` | `true`. Ends the app. |
 | `swift` | A string, `<Type>.<method>`: a static method in `menubar/Sources/`. |
@@ -631,8 +634,11 @@ attempted.
 [LaunchAgents](#launchagents).
 
 `swift:` calls hand-written Swift. It names a static method — dotted, so your
-names cannot collide with the emitted ones — and perch emits the call without
-checking it exists; `swiftc` does that when the app is built, in the same module
+names cannot collide with the emitted ones: perch names what it makes from your
+watches around any type a `swift:` names. It never reads `menubar/Sources/`, so
+a type there that no `swift:` names can still clash with one it emits, and no
+type can take the name of one every app has, such as `Draw`, `Watcher` or
+`Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
 as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other
 action, and raises no alert on failure: there is no exit status to inspect.
@@ -756,6 +762,9 @@ menubar/templates/     authored; this repo's own templates, for use:
 The directory boundary is the whole of the drift story: nothing outside
 `Generated/` is ever overwritten, and nothing inside it is ever authored.
 Ejecting is moving a file across that line and deleting the YAML that made it.
+
+Every file in `Generated/` is named `Perch….swift`, except `main.swift`. swiftc
+takes no two files of one name, so give yours in `Sources/` any other.
 
 Generated Swift is committed, so the repo builds without perch installed.
 

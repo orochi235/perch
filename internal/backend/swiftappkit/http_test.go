@@ -2,11 +2,14 @@ package swiftappkit
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -80,13 +83,17 @@ print("slow ok=\(slow.ok) status=\(slow.status) under9=\(elapsed < 9)")
 // poll gives up on it, and has to end it or the next poll adds another.
 _ = Watcher.http(base + "/trickle", timeout: 1)
 
-var posted = false
-Act.post(base + "/post", body: "{\"source\":\"probe\"}") { _ in posted = true }
-let deadline = Date().addingTimeInterval(20)
-while !posted && Date() < deadline {
-    RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+func post(_ path: String, _ body: String) -> Bool {
+    var posted = false
+    Act.post(base + path, body: body) { _ in posted = true }
+    let deadline = Date().addingTimeInterval(20)
+    while !posted && Date() < deadline {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return posted
 }
-print("post repolled=\(posted)")
+print("post repolled=\(post("/post", "{\"source\":\"probe\"}"))")
+print("bare repolled=\(post("/bare", "")) null repolled=\(post("/bare", "null"))")
 `
 
 func TestRuntimeHTTPAndPost(t *testing.T) {
@@ -139,6 +146,13 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		postBody, postType, postMethod = string(body), r.Header.Get("Content-Type"), r.Method
 		mu.Unlock()
 	})
+	var bare []string
+	mux.HandleFunc("/bare", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bare = append(bare, fmt.Sprintf("%q %q", r.Header.Get("Content-Type"), body))
+		mu.Unlock()
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
@@ -163,6 +177,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",
 		"post repolled=true",
+		"bare repolled=true null repolled=true",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -180,6 +195,9 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+	if want := []string{`"" ""`, `"application/json" "null"`}; !slices.Equal(bare, want) {
+		t.Errorf("a post with no body, then with null, sent %q, want %q", bare, want)
+	}
 	if postMethod != "POST" {
 		t.Errorf("post used %s", postMethod)
 	}

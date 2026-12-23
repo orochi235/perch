@@ -9,7 +9,7 @@ import (
 )
 
 // emitMain writes main.swift: the app itself. It polls, hands what came back to
-// Render.swift to decide, and hands that to the runtime to draw.
+// PerchRender.swift to decide, and hands that to the runtime to draw.
 func emitMain(s *spec.Spec, n swift.Names) string {
 	b := &swift.Buf{}
 
@@ -56,11 +56,14 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	}
 	b.Line("refresh()")
 	b.Line("poll()")
-	b.Line("timer = Timer.scheduledTimer(withTimeInterval: %s, repeats: true) { [weak self] _ in", swift.Double(s.App.Interval.Seconds()))
+	// In the common modes, because an open menu runs the loop in one of its own.
+	b.Line("let timer = Timer(timeInterval: %s, repeats: true) { [weak self] _ in", swift.Double(s.App.Interval.Seconds()))
 	b.In()
 	b.Line("self?.poll(queueIfBusy: false)")
 	b.Out()
 	b.Line("}")
+	b.Line("RunLoop.main.add(timer, forMode: .common)")
+	b.Line("self.timer = timer")
 	if s.Window != nil {
 		b.Line("setUpWindow()")
 	}
@@ -130,11 +133,16 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.Line("guard let self else { return }")
 	b.Line("self.results = sync.sync { next }")
 	b.Line("self.refresh()")
-	b.Line("if let menu = self.statusItem.menu, menu.numberOfItems > 0 {")
+	// Any menu showing the last poll may be open, even one it left empty. A
+	// closed one is rebuilt when it opens, so filling it does no harm.
+	b.Line("if let menu = self.statusItem.menu {")
 	b.In()
 	b.Line("Draw.refresh(renderMenu(self.results), into: menu%s) { [weak self] in self?.poll() }", gutterArg(s))
 	b.Out()
 	b.Line("}")
+	if s.Window != nil {
+		b.Line("self.mirror?.refresh()")
+	}
 	b.Line("self.polling = false")
 	b.Line("if self.pollQueued {")
 	b.In()

@@ -60,8 +60,7 @@ func sampleCall(w spec.Watch, n swift.Names) string {
 	case spec.WatchExists:
 		return fmt.Sprintf("%s(exists: o.exists ?? false)", n.ResultType(w))
 	case spec.WatchLaunchAgent:
-		return fmt.Sprintf("%s(LaunchAgentOutcome(sample: o, label: %s, plist: %s))",
-			n.ResultType(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
+		return fmt.Sprintf("%s(LaunchAgentOutcome(sample: o))", n.ResultType(w))
 	default:
 		return fmt.Sprintf("%s(RunOutcome(sample: o))", n.ResultType(w))
 	}
