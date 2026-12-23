@@ -366,7 +366,10 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle, .run) { color: inherit; }
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .pill.outline { opacity: 1; }
 .sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
-.chev { position: absolute; right: 10px; }
+/* Out of the flow, so the row keeps its strip clear and it sits on the first line. */
+.chev { position: absolute; right: 10px; top: 4px; }
+.row.header > .chev { top: 6px; }
+.row:has(> .chev) { padding-right: calc(10px + 1em); }
 .row > .icon { margin-right: 6px; vertical-align: -2px; }
 .row > .check { position: absolute; left: 9px; }
 
