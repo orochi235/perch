@@ -74,6 +74,16 @@ func TestWindowAppBuildsTheWindowAndMainMenu(t *testing.T) {
 	}
 }
 
+func TestAPollRedrawsTheMirroredMenu(t *testing.T) {
+	watch := "watch: {up: {run: [\"true\"]}}\n"
+	if main := emit(t, windowDoc+watch)["main.swift"]; !strings.Contains(main, "self.mirror?.refresh()") {
+		t.Errorf("a poll leaves the Status menu as it was:\n%s", main)
+	}
+	if main := emit(t, noWindowDoc+watch)["main.swift"]; strings.Contains(main, "mirror") {
+		t.Errorf("an app with no window: has a mirrored menu:\n%s", main)
+	}
+}
+
 func TestNoWindowAppMentionsNoWindow(t *testing.T) {
 	main := emit(t, noWindowDoc)["main.swift"]
 	for _, unwanted := range []string{"WebWindow", "MainMenu", "setActivationPolicy(.regular)"} {
@@ -177,16 +187,32 @@ let own = NSMenu(), mirrored = NSMenu()
 Draw.menu(nodes, into: own, repoll: {})
 MenuMirror(nodes: { nodes }, repoll: {}).menuNeedsUpdate(mirrored)
 print(keys(own), keys(mirrored))
+
+var loaded = true
+let live = MenuMirror(nodes: {
+    [.item(loaded ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "s", modifiers: [.command]))),
+     .submenu("More", [.item(loaded ? "Restart" : "Off", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command])))], origin: .once(1))]
+}, repoll: {})
+func titles(_ menu: NSMenu) -> [String] { menu.items.flatMap { [$0.title] + ($0.submenu.map(titles) ?? []) } }
+live.menuNeedsUpdate(mirrored)
+loaded = false
+live.refresh()
+print(titles(mirrored), keys(mirrored))
+live.menuDidClose(mirrored)
+loaded = true
+live.refresh()
+print(titles(mirrored)[0])
 `
 
 // key: works while the status item's menu is open. AppKit matches the main
-// menu's shortcuts all the time, so the copy there carries none.
-func TestTheMirroredMenuHasNoShortcuts(t *testing.T) {
+// menu's shortcuts all the time, so the copy there carries none, and a poll that
+// lands while it is open changes what it offers without bringing them back.
+func TestTheMirroredMenuFollowsThePollWithoutShortcuts(t *testing.T) {
 	out, err := exec.Command(buildWindowProbe(t, mirrorProbe)).CombinedOutput()
 	if err != nil {
 		t.Fatalf("the probe died: %v\n%s", err, out)
 	}
-	if want := `["r", "", "q"] ["", "", ""]` + "\n"; string(out) != want {
+	if want := `["r", "", "q"] ["", "", ""]` + "\n" + `["Start", "More", "Off"] ["", "", ""]` + "\nStart\n"; string(out) != want {
 		t.Errorf("got %s, want %s", out, want)
 	}
 }

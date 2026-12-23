@@ -162,18 +162,19 @@ enum Draw {
     /// Redraws a menu that may be open, when a poll lands. A field someone may be
     /// typing in stays, with its text, and so does a submenu they may be in, both
     /// brought up to date where they are; Reuse says which. The rest is replaced.
-    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
+    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, shortcuts: Bool = true,
+                        repoll: @escaping () -> Void) {
         let kept = Reuse.pair(nodes, with: menu.items)
         let items = nodes.enumerated().map { i, node -> NSMenuItem in
-            guard let old = kept[i] else { return item(node, shortcuts: true, repoll: repoll) }
+            guard let old = kept[i] else { return item(node, shortcuts: shortcuts, repoll: repoll) }
             if let field = old as? FieldItem, case .field(let placeholder, let make, _) = node {
                 // The new action may hold values from this poll.
                 field.update(placeholder: placeholder, make: make, repoll: repoll)
             } else if let sub = old.submenu, case .submenu(let title, let inner, let look, _) = node {
                 old.title = title
-                Draw.look(look, on: old, shortcuts: true)
+                Draw.look(look, on: old, shortcuts: shortcuts)
                 Draw.enable(old, acts: true, look: look)
-                refresh(inner, into: sub, gutter: look.gutter, repoll: repoll)
+                refresh(inner, into: sub, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             }
             return old
         }

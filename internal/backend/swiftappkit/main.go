@@ -135,6 +135,9 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.Line("Draw.refresh(renderMenu(self.results), into: menu%s) { [weak self] in self?.poll() }", gutterArg(s))
 	b.Out()
 	b.Line("}")
+	if s.Window != nil {
+		b.Line("self.mirror?.refresh()")
+	}
 	b.Line("self.polling = false")
 	b.Line("if self.pollQueued {")
 	b.In()

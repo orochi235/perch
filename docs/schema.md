@@ -558,8 +558,9 @@ menu ⌘C does not work inside the window at all. ⌘Q closes the window; quitti
 moves to ⌥⌘Q, because for a menu-bar-first app ⌘Q otherwise costs the status
 item and its polling.
 
-The mirrored menu is rebuilt from the last poll every time it opens, the same
-way the status menu is, so the two cannot disagree about what is possible. It
+The mirrored menu is rebuilt from the last poll every time it opens, and brought
+up to date when a poll lands while it is open, the same way the status menu is,
+so the two cannot disagree about what is possible. It
 leaves out each item's [`key:`](#indent-subtitle-and-key), which works only
 while the status item's own menu is open.
 

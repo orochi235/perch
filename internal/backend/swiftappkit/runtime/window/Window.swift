@@ -194,14 +194,16 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDel
     }
 }
 
-/// Rebuilds the mirrored menu from the last poll every time it opens, so the
-/// menu bar and the status item cannot disagree about what is possible. It
+/// Rebuilds the mirrored menu from the last poll every time it opens, and redraws
+/// it when one lands while it is open, so the menu bar and the status item cannot
+/// disagree about what is possible. It
 /// leaves shortcuts out: AppKit matches the main menu's all the time, so one
 /// here would work with no menu open, and over the window's own.
 final class MenuMirror: NSObject, NSMenuDelegate {
     private let nodes: () -> [MenuNode]
     private let gutter: Bool
     private let repoll: () -> Void
+    private weak var open: NSMenu?
 
     init(nodes: @escaping () -> [MenuNode], gutter: Bool = true, repoll: @escaping () -> Void) {
         self.nodes = nodes
@@ -211,6 +213,15 @@ final class MenuMirror: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         Draw.menu(nodes(), into: menu, gutter: gutter, shortcuts: false, repoll: repoll)
+        open = menu
+    }
+
+    func menuDidClose(_ menu: NSMenu) { open = nil }
+
+    /// Called when a poll lands.
+    func refresh() {
+        guard let open else { return }
+        Draw.refresh(nodes(), into: open, gutter: gutter, shortcuts: false, repoll: repoll)
     }
 }
 
