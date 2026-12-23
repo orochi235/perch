@@ -61,14 +61,29 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 }
 
 func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
+	checkout, out := t.TempDir(), t.TempDir()
+	s := pageOf("text\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkReplaceable(out); err != nil {
+		t.Errorf("a built site: %v", err)
+	}
+}
+
+// A site written by hand has the names any site has.
+func TestCheckReplaceableRefusesAHandWrittenSite(t *testing.T) {
 	out := t.TempDir()
 	for _, name := range []string{"index.html", "site.css"} {
 		if err := os.WriteFile(filepath.Join(out, name), nil, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := checkReplaceable(out); err != nil {
-		t.Errorf("a built site: %v", err)
+	if err := checkReplaceable(out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		t.Errorf("checkReplaceable = %v, want it refused", err)
 	}
 }
 

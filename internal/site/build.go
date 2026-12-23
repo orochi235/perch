@@ -73,10 +73,13 @@ func (s *Site) publish(root, out string) error {
 	return nil
 }
 
+// marker is the file a build leaves at the root of its output, and nothing else
+// writes, so a later build knows the directory for one it may delete.
+const marker = ".perch-site"
+
 // checkReplaceable refuses an out that holds anything but an earlier build,
-// since publish deletes it whole: a mistyped -o could take the docs it reads or
-// the checkout. A build is known by its front page and stylesheet, which no
-// source directory holds together.
+// since publish deletes it whole: a mistyped -o could take the docs it reads,
+// the checkout, or a site someone wrote by hand.
 func checkReplaceable(out string) error {
 	entries, err := os.ReadDir(out)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
@@ -85,10 +88,8 @@ func checkReplaceable(out string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"index.html", "site.css"} {
-		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
-			return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, name)
-		}
+	if _, err := os.Lstat(filepath.Join(out, marker)); err != nil {
+		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, marker)
 	}
 	return nil
 }
@@ -297,6 +298,9 @@ func (s *Site) write(root, out string) error {
 		return err
 	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(out, marker), []byte("Built by perch's cmd/site, which replaces this directory whole.\n"), 0o644); err != nil {
 		return err
 	}
 	if err := s.writeAssets(root, out); err != nil {
