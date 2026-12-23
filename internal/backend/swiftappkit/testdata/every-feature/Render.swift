@@ -84,7 +84,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     }
     var sub1: [MenuNode] = []
     sub1.append(.item("Ping", .post(url: "http://127.0.0.1:8765/api/ping", body: "{\"source\":\"menubar\"}")))
-    menu.append(.submenu("Server", sub1, look: Look(icon: MenuIcon.asset("alarm"))))
+    menu.append(.submenu("Server", sub1, look: Look(icon: MenuIcon.asset("alarm")), origin: .once(1)))
     menu.append(.separator)
     menu.append(.item("Quit", .quit))
     return tidy(menu)

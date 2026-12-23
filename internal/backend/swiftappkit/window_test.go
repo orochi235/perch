@@ -168,7 +168,7 @@ import AppKit
 
 let nodes: [MenuNode] = [
     .item("Refresh", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
-    .submenu("More", [.item("Quit", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+    .submenu("More", [.item("Quit", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))], origin: .once(1)),
 ]
 func keys(_ menu: NSMenu) -> [String] {
     menu.items.flatMap { [$0.keyEquivalent] + ($0.submenu.map(keys) ?? []) }

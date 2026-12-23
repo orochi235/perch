@@ -679,6 +679,8 @@ menu:
 that menu opens. Enter fires the item's action with what was typed bound as
 `query`, then closes the menu and re-polls like any other action. Enter on an
 empty field does nothing, and the text is gone the next time the menu opens.
+A poll that lands while the menu is open leaves the text alone, but clears it in
+a field under an `each:` when no row's action is still the one it was typed for.
 An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
 
 ```yaml

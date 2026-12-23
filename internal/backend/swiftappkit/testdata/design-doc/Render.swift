@@ -48,7 +48,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
         sub2.append(.item("Logs", .run(["onto", "logs", "\(it1.id)"])))
         sub2.append(.item("Prune", .run(["onto", "prune", "\(it1.id)"])))
         sub2.append(.item("Kill", .run(["onto", "kill", "\(it1.id)"])))
-        menu.append(.submenu("\(it1.node) — \(it1.cmd)", sub2))
+        menu.append(.submenu("\(it1.node) — \(it1.cmd)", sub2, origin: .each(1)))
     }
     menu.append(.separator)
     menu.append(.item("Quit", .quit))

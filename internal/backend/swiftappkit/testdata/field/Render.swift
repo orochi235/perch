@@ -34,10 +34,10 @@ func renderFace(_ results: Results) -> Face {
 
 func renderMenu(_ results: Results) -> [MenuNode] {
     var menu: [MenuNode] = []
-    menu.append(.field("Search GitHub", { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") }))
-    menu.append(.field("Find job", { query2 in .run(["onto", "find", "\(query2)"]) }))
+    menu.append(.field("Search GitHub", { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") }, origin: .once(1)))
+    menu.append(.field("Find job", { query2 in .run(["onto", "find", "\(query2)"]) }, origin: .once(2)))
     for it3 in results.fleet.data.jobs {
-        menu.append(.field("Grep \(it3.node)", { query4 in .post(url: "http://localhost/\(it3.id)", body: "{\"q\":\"\(Act.jsonEscaped(query4))\"}") }))
+        menu.append(.field("Grep \(it3.node)", { query4 in .post(url: "http://localhost/\(it3.id)", body: "{\"q\":\"\(Act.jsonEscaped(query4))\"}") }, origin: .each(3)))
     }
     menu.append(.item("Quit", .quit))
     return tidy(menu)

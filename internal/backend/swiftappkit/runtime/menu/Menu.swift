@@ -10,10 +10,34 @@ enum MenuNode {
     case separator
     case item(String, MenuAction?, look: Look = Look())
     case toggle(String, on: Bool, MenuAction, look: Look = Look())
-    case submenu(String, [MenuNode], look: Look = Look())
-    case field(String, (String) -> MenuAction)
+    case submenu(String, [MenuNode], look: Look = Look(), origin: Origin)
+    case field(String, (String) -> MenuAction, origin: Origin)
 }
 
+/// The item of menubar.yaml a node was drawn from, by a number of its own. An
+/// item under an each:, its own or one around it, draws several rows that share
+/// the number.
+enum Origin: Hashable {
+    case once(Int)
+    case each(Int)
+}
+
+extension MenuAction {
+    /// The action as text, equal for two that do the same. What a closure does
+    /// cannot be read, so all of them look alike; a field's is given nothing but
+    /// what was typed, so two from one item are.
+    var parts: [String] {
+        switch self {
+        case .run(let argv): return ["run"] + argv
+        case .open(let target): return ["open", target]
+        case .post(let url, let body): return ["post", url, body]
+        case .agent(let label, let plist, let verb): return ["agent", label, plist, verb.rawValue]
+        case .swift: return ["swift"]
+        case .window(let verb): return ["window", String(describing: verb)]
+        case .quit: return ["quit"]
+        }
+    }
+}
 
 /// Drops separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
@@ -30,7 +54,7 @@ func tidy(_ nodes: [MenuNode]) -> [MenuNode] {
             continue
         }
         // A row whose header: holds is a label: its submenu or action is dropped.
-        if case .submenu(let title, _, let look) = node, look.header {
+        if case .submenu(let title, _, let look, _) = node, look.header {
             out.append(.item(title, nil, look: look))
             continue
         }
@@ -38,10 +62,10 @@ func tidy(_ nodes: [MenuNode]) -> [MenuNode] {
             out.append(.item(title, nil, look: look))
             continue
         }
-        if case .submenu(let title, let items, let look) = node {
+        if case .submenu(let title, let items, let look, let origin) = node {
             // Every item guarded away leaves a label, not an arrow into nothing.
             let kept = tidy(items)
-            out.append(kept.isEmpty ? .item(title, nil, look: look) : .submenu(title, kept, look: look))
+            out.append(kept.isEmpty ? .item(title, nil, look: look) : .submenu(title, kept, look: look, origin: origin))
             continue
         }
         out.append(node)
@@ -120,45 +144,32 @@ enum Draw {
             item.state = on ? .on : .off
             Draw.look(look, on: item, shortcuts: shortcuts)
             Draw.enable(item, acts: true, look: look)
-        case .submenu(let title, let items, let look):
-            item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        case .submenu(let title, let items, let look, let origin):
+            item = SubmenuItem(title: title, origin: origin)
             Draw.look(look, on: item, shortcuts: shortcuts)
             Draw.enable(item, acts: true, look: look)
             let sub = NSMenu()
             sub.delegate = OpeningFocus.shared
             fill(sub, with: items, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             item.submenu = sub
-        case .field(let placeholder, let make):
-            item = FieldItem(placeholder: placeholder, submit: submit(make, repoll))
+        case .field(let placeholder, let make, let origin):
+            item = FieldItem(placeholder: placeholder, origin: origin, make: make, repoll: repoll)
             item.isEnabled = true
         }
         return item
     }
 
-    private static func submit(_ make: @escaping (String) -> MenuAction, _ repoll: @escaping () -> Void) -> (String) -> Void {
-        { text in Act.perform(make(text)) { _ in repoll() } }
-    }
-
     /// Redraws a menu that may be open, when a poll lands. A field someone may be
-    /// typing in stays, never leaving the menu, which would take the focus with
-    /// it; so does a submenu that holds one. Everything else is replaced.
+    /// typing in stays, with its text, and so does a submenu they may be in, both
+    /// brought up to date where they are; Reuse says which. The rest is replaced.
     static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
-        var kept = menu.items.filter { $0 is FieldItem || !fields(in: $0.submenu).isEmpty }
-        let titles = kept.isEmpty ? [] : Set(nodes.compactMap { node -> String? in
-            if case .submenu(let title, _, _) = node { return title }
-            return nil
-        })
-        let items = nodes.map { node -> NSMenuItem in
-            guard !kept.isEmpty, let i = match(node, in: kept, titles: titles) else {
-                return item(node, shortcuts: true, repoll: repoll)
-            }
-            let old = kept[i]
-            // Only what follows can match next, so the kept items stay in order.
-            kept.removeFirst(i + 1)
-            if let field = old as? FieldItem, case .field(_, let make) = node {
+        let kept = Reuse.pair(nodes, with: menu.items)
+        let items = nodes.enumerated().map { i, node -> NSMenuItem in
+            guard let old = kept[i] else { return item(node, shortcuts: true, repoll: repoll) }
+            if let field = old as? FieldItem, case .field(let placeholder, let make, _) = node {
                 // The new action may hold values from this poll.
-                field.submit = submit(make, repoll)
-            } else if let sub = old.submenu, case .submenu(let title, let inner, let look) = node {
+                field.update(placeholder: placeholder, make: make, repoll: repoll)
+            } else if let sub = old.submenu, case .submenu(let title, let inner, let look, _) = node {
                 old.title = title
                 Draw.look(look, on: old, shortcuts: true)
                 Draw.enable(old, acts: true, look: look)
@@ -166,53 +177,190 @@ enum Draw {
             }
             return old
         }
-        let staying = Set(items.map { ObjectIdentifier($0) })
-        for old in menu.items where !staying.contains(ObjectIdentifier(old)) { menu.removeItem(old) }
-        for (i, item) in items.enumerated() where item.menu !== menu { menu.insertItem(item, at: i) }
+        arrange(items, in: menu)
         menu.showsStateColumn = gutter
         menu.autoenablesItems = false
     }
 
-    /// Which kept item draws this node: a field by its placeholder, and a
-    /// submenu by a field they share, under the same title or, for a title that
-    /// counts something, one no submenu has any more.
-    private static func match(_ node: MenuNode, in kept: [NSMenuItem], titles: Set<String>) -> Int? {
-        switch node {
-        case .field(let placeholder, _):
-            return kept.firstIndex { ($0 as? FieldItem)?.title == placeholder }
-        case .submenu(let title, let items, _):
-            let wanted = fields(in: items)
-            guard !wanted.isEmpty else { return nil }
-            let shares = { (old: NSMenuItem) in !wanted.isDisjoint(with: fields(in: old.submenu)) }
-            return kept.firstIndex { $0.title == title && shares($0) }
-                ?? kept.firstIndex { !titles.contains($0.title) && shares($0) }
-        default:
-            return nil
-        }
-    }
+    /// Makes items what the menu holds. Taking an item out closes its submenu and
+    /// takes the keyboard from its field, so one in use never leaves, and the
+    /// others move around it; of those, only what is out of order does.
+    private static func arrange(_ items: [NSMenuItem], in menu: NSMenu) {
+        let places = Dictionary(uniqueKeysWithValues: items.enumerated().map { (ObjectIdentifier($1), $0) })
+        let old = menu.items.enumerated().map { (item: $1, from: $0, to: places[ObjectIdentifier($1)]) }
+        var fixed: [(from: Int, to: Int)] = []
+        func inOrder(_ from: Int, _ to: Int) -> Bool { fixed.allSatisfy { ($0.from < from) == ($0.to < to) } }
 
-    /// The placeholders of the fields a menu holds, in its submenus too.
-    private static func fields(in menu: NSMenu?) -> Set<String> {
-        var out: Set<String> = []
-        for item in menu?.items ?? [] {
-            if item is FieldItem { out.insert(item.title) }
-            if let sub = item.submenu { out.formUnion(fields(in: sub)) }
+        let open = menu.highlightedItem.flatMap { $0.submenu == nil ? nil : $0 }
+        for inUse in [old.first { $0.item === open }, old.first { ($0.item as? FieldItem)?.field.currentEditor() != nil }] {
+            if let inUse, let to = inUse.to, inOrder(inUse.from, to) { fixed.append((inUse.from, to)) }
         }
-        return out
-    }
-
-    private static func fields(in nodes: [MenuNode]) -> Set<String> {
-        var out: Set<String> = []
-        for node in nodes {
-            if case .field(let placeholder, _) = node { out.insert(placeholder) }
-            if case .submenu(_, let items, _) = node { out.formUnion(fields(in: items)) }
+        var last = -1
+        for (item, from, to) in old {
+            if let to, to > last, inOrder(from, to) { last = to } else { menu.removeItem(item) }
         }
-        return out
+        for (i, item) in items.enumerated() where item.menu !== menu { menu.insertItem(item, at: i) }
     }
 
     /// macOS 14's section header, a small bold label; a plain label before it.
     static func header(_ title: String) -> NSMenuItem {
         if #available(macOS 14.0, *) { return NSMenuItem.sectionHeader(title: title) }
         return NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    }
+}
+
+/// A row that opens a submenu.
+final class SubmenuItem: NSMenuItem {
+    let origin: Origin
+
+    init(title: String, origin: Origin) {
+        self.origin = origin
+        super.init(title: title, action: nil, keyEquivalent: "")
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("not supported") }
+}
+
+/// Decides which rows of a menu a poll's nodes are, so that they can stay. What a
+/// row reads is no guide, since a poll can change it: an item written once is the
+/// same row whatever it says now. The rows of an each: have only what they say
+/// and do to tell them apart, and text typed for one must never reach another.
+enum Reuse {
+    /// The item that draws each node, by the node's index.
+    static func pair(_ nodes: [MenuNode], with items: [NSMenuItem]) -> [Int: NSMenuItem] {
+        let oldFields = Dictionary(grouping: items.compactMap { $0 as? FieldItem }, by: \.origin)
+        let oldSubmenus = Dictionary(grouping: items.compactMap { $0 as? SubmenuItem }, by: \.origin)
+        if oldFields.isEmpty, oldSubmenus.isEmpty { return [:] }
+
+        var fields: [Origin: [Field<Int>]] = [:]
+        var submenus: [Origin: [Submenu]] = [:]
+        for (i, node) in nodes.enumerated() {
+            switch node {
+            case .field(let placeholder, let make, let origin):
+                fields[origin, default: []].append(Field(row: i, placeholder: placeholder, make: make))
+            case .submenu(let title, let inner, _, let origin):
+                submenus[origin, default: []].append(Submenu(row: i, title: title, nodes: inner))
+            default:
+                break
+            }
+        }
+        var kept: [Int: NSMenuItem] = [:]
+        for (origin, new) in fields {
+            guard let old = oldFields[origin] else { continue }
+            if case .once = origin { kept[new[0].row] = old[0] } else { pairFields(new, with: old, into: &kept) }
+        }
+        for (origin, new) in submenus {
+            guard let old = oldSubmenus[origin] else { continue }
+            if case .once = origin { kept[new[0].row] = old[0] } else { pairSubmenus(new, with: old, into: &kept) }
+        }
+        return kept
+    }
+
+    private struct Field<Row> {
+        let row: Row
+        let placeholder: String
+        /// What the field would do with some text, which is the same text for all.
+        let action: [String]
+
+        init(row: Row, placeholder: String, make: (String) -> MenuAction) {
+            self.row = row
+            self.placeholder = placeholder
+            action = Reuse.action(make)
+        }
+    }
+
+    private struct Submenu {
+        let row: Int
+        let title: String
+        let nodes: [MenuNode]
+    }
+
+    private static func action(_ make: (String) -> MenuAction) -> [String] { make("query").parts }
+
+    /// Repeated fields are the same where they do the same; of those, the ones
+    /// that read the same go together.
+    private static func pairFields(_ new: [Field<Int>], with old: [FieldItem], into kept: inout [Int: NSMenuItem]) {
+        var new = new
+        var old = old.map { Field(row: $0, placeholder: $0.title, make: $0.make) }
+        var used: Set<ObjectIdentifier> = []
+        for reading in [true, false] {
+            // Reversed, so that popLast hands them out from the top.
+            var left = Dictionary(grouping: old.reversed()) { $0.action + (reading ? [$0.placeholder] : []) }
+            new.removeAll { field in
+                guard let match = left[field.action + (reading ? [field.placeholder] : [])]?.popLast() else { return false }
+                kept[field.row] = match.row
+                used.insert(ObjectIdentifier(match.row))
+                return true
+            }
+            if new.isEmpty { return }
+            old.removeAll { used.contains(ObjectIdentifier($0.row)) }
+        }
+    }
+
+    /// Repeated submenus are the same where they read the same, unless there are
+    /// several and one came or went. Failing that, one whose title changed is known
+    /// by a field in it that does the same, where only one old and one new have it.
+    private static func pairSubmenus(_ new: [Submenu], with old: [SubmenuItem], into kept: inout [Int: NSMenuItem]) {
+        let titled = Dictionary(grouping: new, by: \.title)
+        let oldTitled = Dictionary(grouping: old, by: \.title)
+        for (title, rows) in titled {
+            guard let same = oldTitled[title], same.count == rows.count else { continue }
+            for (row, item) in zip(rows, same) { kept[row.row] = item }
+        }
+        let renamed = new.filter { oldTitled[$0.title] == nil }
+        let gone = old.filter { titled[$0.title] == nil }
+        if renamed.isEmpty || gone.isEmpty { return }
+
+        let newHeld = renamed.map { held(in: $0.nodes) }, oldHeld = gone.map { held(in: $0.submenu) }
+        let newOwners = owners(newHeld), oldOwners = owners(oldHeld)
+        for (i, fields) in newHeld.enumerated() {
+            guard let o = sole(fields, oldOwners), sole(oldHeld[o], newOwners) == i else { continue }
+            kept[renamed[i].row] = gone[o]
+        }
+    }
+
+    /// A field inside a submenu: which one it is, and what it does.
+    private struct Held: Hashable {
+        let origin: Origin
+        let action: [String]
+    }
+
+    private static func held(in menu: NSMenu?) -> Set<Held> {
+        var out: Set<Held> = []
+        for item in menu?.items ?? [] {
+            if let field = item as? FieldItem { out.insert(Held(origin: field.origin, action: action(field.make))) }
+            if let sub = item.submenu { out.formUnion(held(in: sub)) }
+        }
+        return out
+    }
+
+    private static func held(in nodes: [MenuNode]) -> Set<Held> {
+        var out: Set<Held> = []
+        for node in nodes {
+            if case .field(_, let make, let origin) = node { out.insert(Held(origin: origin, action: action(make))) }
+            if case .submenu(_, let inner, _, _) = node { out.formUnion(held(in: inner)) }
+        }
+        return out
+    }
+
+    /// The one submenu holding each field, or nil under it for several.
+    private static func owners(_ submenus: [Set<Held>]) -> [Held: Int?] {
+        var out: [Held: Int?] = [:]
+        for (i, fields) in submenus.enumerated() {
+            for field in fields { out[field] = .some(out[field] == nil ? i : nil) }
+        }
+        return out
+    }
+
+    /// The only submenu holding any of these fields.
+    private static func sole(_ fields: Set<Held>, _ owners: [Held: Int?]) -> Int? {
+        var found: Int?
+        for field in fields {
+            guard let owner = owners[field] else { continue }
+            guard let owner, found == nil || found == owner else { return nil }
+            found = owner
+        }
+        return found
     }
 }
