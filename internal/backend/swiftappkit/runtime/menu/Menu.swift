@@ -55,7 +55,7 @@ enum Draw {
     static func look(_ look: Look, on item: NSMenuItem, shortcuts: Bool) {
         Draw.icon(look.icon, on: item)
         item.attributedTitle = look.title(item.title)
-        item.indentationLevel = Int(min(max(look.indent, 0), 15))
+        item.indentationLevel = look.level
         if #available(macOS 14.0, *) { item.subtitle = look.subtitle.isEmpty ? nil : look.subtitle }
         if shortcuts, let key = look.key {
             item.keyEquivalent = key.key

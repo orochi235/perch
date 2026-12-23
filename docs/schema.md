@@ -988,9 +988,9 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 
 ### Indent, subtitle and key
 
-`indent:` is a level from 0 to 15, or an expression giving one. `subtitle:` is
-a smaller second line under the label, with `{{ }}` holes, on macOS 14 and
-later. `key:` is a shortcut while the menu is open, spelled like
+`indent:` is a level from 0 to 15, or an expression giving one, whose result
+outside the range is brought to its nearest end. `subtitle:` is a smaller second
+line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
 where every row would share it.

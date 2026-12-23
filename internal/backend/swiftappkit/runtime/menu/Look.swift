@@ -14,6 +14,7 @@ struct Look {
     var size: Double = 0
     /// A weight's name, such as "semibold"; one that names nothing is regular.
     var weight = ""
+    /// As the spec gives it; `level` is what is drawn.
     var indent: Double = 0
     /// nil leaves it to whether the item acts.
     var enabled: Bool? = nil
@@ -29,6 +30,12 @@ struct Look {
         size > 0 ? min(max(size, Badges.minSize), Badges.maxSize) : nil
     }
 
+    /// The indent drawn: `indent` brought into the range AppKit takes. An
+    /// expression can give NaN, which no Int holds, and that is no indent.
+    var level: Int {
+        indent.isNaN ? 0 : Int(min(max(indent, 0), 15))
+    }
+
     var font: NSFont {
         let points = self.points.map { CGFloat($0) } ?? NSFont.menuFont(ofSize: 0).pointSize
         guard let w = Look.weights[weight] else { return NSFont.menuFont(ofSize: points) }
@@ -41,7 +48,7 @@ struct Look {
     /// keyboard navigation AppKit's own.
     func title(_ text: String) -> NSAttributedString? {
         let shown = Badges.shown(badges)
-        guard !shown.isEmpty || size > 0 || Look.weights[weight] != nil else { return nil }
+        guard !shown.isEmpty || points != nil || Look.weights[weight] != nil else { return nil }
         let font = self.font
         let out = NSMutableAttributedString()
         let gap = NSAttributedString(string: " ", attributes: [.font: font])
