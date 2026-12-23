@@ -326,7 +326,8 @@ reaches the use's watches and states — `daemon.agent.pid`, `client.stopped`.
 An outlet is a place in the file where a use's status rules and menu items go.
 `- outlet` in `menu:` or `status:` is the default outlet, and so is
 `- outlet: default`; `- outlet: controls` is a named one. In `menu:`, an outlet
-may sit inside a submenu.
+may sit inside a submenu, but not one under an `each:` item, at any depth: every
+use's items would repeat once per element.
 
 Each use's status rules and menu items land at the outlet the template names
 them under, in `use:` order. Those under an outlet the file does not declare go
