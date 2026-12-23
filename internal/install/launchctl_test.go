@@ -2,28 +2,35 @@ package install
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 // fakeLaunchctl models launchd's actual timing: bootout returns before launchd
-// has let go of the label, so print keeps succeeding for a few more calls.
+// has let go of the label, so the label stays loaded for a few more probes.
 type fakeLaunchctl struct {
 	loaded       bool
-	releaseAfter int // print calls still reporting the job after bootout
+	releaseAfter int // probes still reporting the job after bootout
+	unanswered   int // probes that fail before one gets an answer
 	calls        []string
 }
 
-func (f *fakeLaunchctl) Print(label string) error {
+func (f *fakeLaunchctl) Loaded(label string) (bool, error) {
 	f.calls = append(f.calls, "print")
+	if f.unanswered > 0 {
+		f.unanswered--
+		return false, errors.New("signal: killed")
+	}
 	if !f.loaded {
-		return errors.New("could not find service")
+		return false, nil
 	}
 	if f.releaseAfter > 0 {
 		f.releaseAfter--
-		return nil
+		return true, nil
 	}
-	return errors.New("could not find service")
+	return false, nil
 }
 
 func (f *fakeLaunchctl) Bootout(label string) error {
@@ -94,5 +101,54 @@ func TestReloadGivesUpRatherThanBootstrappingIntoTheGap(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(f.calls, " "), "bootstrap") {
 		t.Error("Reload bootstrapped anyway; that is the Input/output error this loop exists to avoid")
+	}
+}
+
+// A probe that failed is not launchd saying the label is gone.
+func TestReloadKeepsPollingPastAProbeThatFails(t *testing.T) {
+	f := &fakeLaunchctl{loaded: true, unanswered: 1, releaseAfter: 2}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 10, Sleep: func() {}}); err != nil {
+		t.Errorf("Reload: %v", err)
+	}
+}
+
+func TestReloadReportsWhyItsProbesFailed(t *testing.T) {
+	f := &fakeLaunchctl{loaded: true, unanswered: 100}
+	err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
+	if err == nil || !strings.Contains(err.Error(), "signal: killed") {
+		t.Errorf("error = %v, want the last probe's", err)
+	}
+	if strings.Contains(strings.Join(f.calls, " "), "bootstrap") {
+		t.Error("Reload bootstrapped without knowing the label was gone")
+	}
+}
+
+// stubLaunchctl puts a shell script on PATH as launchctl.
+func stubLaunchctl(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "launchctl"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+}
+
+func TestLoadedTakesOnlyLaunchctlsOwnAnswerForGone(t *testing.T) {
+	for _, tc := range []struct {
+		name, script    string
+		loaded, wantErr bool
+	}{
+		{"loaded", "exit 0", true, false},
+		{"gone", "exit 113", false, false},
+		{"another failure", "exit 1", false, true},
+		{"killed", "kill -9 $$", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stubLaunchctl(t, tc.script)
+			loaded, err := NewCLI().Loaded("dev.x")
+			if loaded != tc.loaded || (err != nil) != tc.wantErr {
+				t.Errorf("Loaded = %v, %v; want %v, error %v", loaded, err, tc.loaded, tc.wantErr)
+			}
+		})
 	}
 }
