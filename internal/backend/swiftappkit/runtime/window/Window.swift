@@ -11,7 +11,7 @@ struct ZoomConfig {
 
 /// One long-lived window whose WebView is hidden rather than destroyed, so
 /// reopening keeps scroll position and whatever the user had expanded.
-final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
+final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     private let url: URL
     private let windowTitle: String
     private let width: CGFloat
@@ -31,6 +31,9 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     /// Raised and lowered as the window appears and disappears, so the app only
     /// occupies the Dock while there is something to click on.
     var onVisibilityChange: ((Bool) -> Void)?
+
+    /// Opens a link the page wants in a new tab or window.
+    var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     init(url: String, title: String, width: Int, height: Int, zoom: ZoomConfig?, autosaveName: String) {
         self.url = URL(string: url) ?? URL(fileURLWithPath: "/")
@@ -60,8 +63,12 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
             present(window)
             return
         }
-        let webView = WKWebView(frame: .zero)
+        let configuration = WKWebViewConfiguration()
+        // A new window here is a browser tab, which only a click may open.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -133,6 +140,19 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         hide()
         return false
+    }
+
+    // MARK: - WKUIDelegate
+
+    /// The app has one window, and following the link in it would lose the page,
+    /// so a link that asks for another goes to the browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
+           ["http", "https", "mailto"].contains(scheme) {
+            openInBrowser(url)
+        }
+        return nil
     }
 
     // MARK: - WKNavigationDelegate

@@ -407,6 +407,57 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 	}
 }
 
+// newTabProbe has the page open links the way a click does, which
+// evaluateJavaScript counts as, after the page tried one of its own.
+const newTabProbe = `
+import AppKit
+import WebKit
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let window = WebWindow(
+    url: CommandLine.arguments[1], title: "probe", width: 400, height: 300,
+    zoom: nil, autosaveName: "NewTabProbeWindow")
+var opened: [String] = []
+window.openInBrowser = { opened.append($0.absoluteString) }
+
+func settle(_ seconds: TimeInterval) {
+    let until = Date().addingTimeInterval(seconds)
+    while Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+}
+window.show()
+settle(3)
+print("unasked=\(opened)")
+let page = NSApp.windows.first { $0.title == "probe" }!.contentView as! WKWebView
+for link in ["https://example.com/docs", "mailto:a@example.com", "file:///etc/hosts", "about:blank"] {
+    page.evaluateJavaScript("var a = document.createElement('a'); a.target = '_blank'; a.href = '\(link)'; document.body.append(a); a.click()")
+    settle(0.5)
+}
+page.evaluateJavaScript("window.open()")
+settle(0.5)
+print("opened=\(opened)")
+print("stayed=\(page.url?.absoluteString == CommandLine.arguments[1])")
+`
+
+func TestALinkForANewTabOpensInTheBrowser(t *testing.T) {
+	requireScreen(t)
+	bin := buildWindowProbe(t, newTabProbe)
+	ln := serve(t, func(c net.Conn) {
+		defer c.Close()
+		path(c)
+		body := "<body><script>onload = () => window.open('https://example.com/popup')</script></body>"
+		fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
+	})
+	out, err := exec.Command(bin, "http://"+ln.Addr().String()+"/").CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := "unasked=[]\nopened=[\"https://example.com/docs\", \"mailto:a@example.com\"]\nstayed=true\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 // path reads the request line and returns what was asked for, or "" if nothing
 // arrived. A connection opened and dropped without a request is not a fetch.
 func path(c net.Conn) string {
