@@ -128,6 +128,58 @@ func TestASignIsNotAHexDigit(t *testing.T) {
 	}
 }
 
+const dotProbe = `
+import AppKit
+
+func art(_ width: CGFloat, _ height: CGFloat) -> NSImage {
+    NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+        NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1).setFill()
+        rect.fill()
+        return true
+    }
+}
+func dotted(_ icon: NSImage, _ corner: Tint.Corner, _ alpha: CGFloat) -> NSImage {
+    Tint(color: "#ff0000", alpha: alpha, style: .dot, size: .large, corner: corner).apply(to: icon)
+}
+/// What is drawn at a point, measured from the bottom left.
+func at(_ image: NSImage, _ x: CGFloat, _ y: CGFloat) -> String {
+    let rep = NSBitmapImageRep(data: image.tiffRepresentation!)!
+    let scale = CGFloat(rep.pixelsWide) / image.size.width
+    let c = rep.colorAt(x: Int(x * scale), y: rep.pixelsHigh - 1 - Int(y * scale))!
+    return c.alphaComponent < 0.5 ? "clear" : c.redComponent > 0.5 ? "dot" : "icon"
+}
+
+let wide = art(20, 20)
+for alpha in [0, 0.6] as [CGFloat] {
+    let image = dotted(wide, .bottomRight, alpha)
+    print("\(alpha) \(image.size) template \(image.isTemplate) corner \(at(image, 17, 3)) gap \(at(image, 13.3, 3))")
+}
+let narrow = art(4, 16)
+for corner in [Tint.Corner.bottomLeft, .topRight] {
+    let image = dotted(narrow, corner, 1), y: CGFloat = corner == .topRight ? 13 : 3
+    print("\(corner) \(image.size) edges \(at(image, 0.6, y)) \(at(image, 5.4, y)) far \(at(image, 3, 16 - y)) beside \(at(image, 0.5, 16 - y))")
+}
+print("clear \(dotted(narrow, .bottomLeft, 0).size)")
+`
+
+// A dot whose opacity an expression takes to 0 leaves the icon whole without
+// moving it, and artwork narrower than the dot does not cut the dot off.
+func TestADotFitsItsIconAndLeavesNoHole(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, dotProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := `0.0 (20.0, 20.0) template false corner icon gap icon
+0.6 (20.0, 20.0) template false corner dot gap clear
+bottomLeft (6.0, 16.0) edges dot dot far icon beside clear
+topRight (6.0, 16.0) edges dot dot far icon beside clear
+clear (6.0, 16.0)
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const menuInkProbe = `
 import AppKit
 

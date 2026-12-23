@@ -243,14 +243,20 @@ public struct Tint {
     }
 
     /// The icon with a dot on one corner, and a gap cut around the dot so it
-    /// reads apart from whatever stroke it lands on.
+    /// reads apart from whatever stroke it lands on. Artwork smaller than the
+    /// dot is centered on a canvas the dot fits. A dot at no opacity leaves the
+    /// icon whole, at the size it has with one.
     func dot(_ icon: NSImage) -> NSImage {
-        let size = icon.size, d = diameter, color = color
+        let d = diameter, color = color, visible = alpha > 0
+        let size = NSSize(width: max(icon.size.width, d), height: max(icon.size.height, d))
+        let art = NSRect(x: (size.width - icon.size.width) / 2, y: (size.height - icon.size.height) / 2,
+                         width: icon.size.width, height: icon.size.height)
         let x = corner == .bottomLeft || corner == .topLeft ? 0 : size.width - d
         let y = corner == .bottomLeft || corner == .bottomRight ? 0 : size.height - d
         let spot = NSRect(x: x, y: y, width: d, height: d)
-        return Tint.untemplated(NSImage(size: size, flipped: false) { rect in
-            icon.draw(in: rect)
+        return Tint.untemplated(NSImage(size: size, flipped: false) { _ in
+            icon.draw(in: art)
+            guard visible else { return true }
             NSGraphicsContext.current?.compositingOperation = .clear
             NSBezierPath(ovalIn: spot.insetBy(dx: -1.5, dy: -1.5)).fill()
             NSGraphicsContext.current?.compositingOperation = .sourceOver
