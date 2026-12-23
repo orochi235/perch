@@ -56,7 +56,7 @@ app.setActivationPolicy(.accessory)
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 status.button?.title = "probe"
 let menu = NSMenu()
-Draw.menu([.field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) })], into: menu, repoll: {})
+Draw.menu([.field("Search", id: ["Search"], { q in .swift({ print("submitted=\(q)"); exit(0) }) })], into: menu, repoll: {})
 status.menu = menu
 
 let mods = cmdKey | optionKey | controlKey | shiftKey

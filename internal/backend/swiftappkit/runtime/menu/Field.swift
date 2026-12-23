@@ -8,6 +8,8 @@ import AppKit
 /// menu; an empty or blank field does nothing.
 final class FieldItem: NSMenuItem {
     let field = NSSearchField()
+    /// Which field this is, as MenuNode.field has it.
+    let id: [String]
     /// What Enter does. A poll that lands while the menu is open replaces it.
     var submit: (String) -> Void
     /// Whether the field takes the keyboard as its menu opens. One in a menu
@@ -18,7 +20,8 @@ final class FieldItem: NSMenuItem {
     }
     private let host = FocusView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
 
-    init(placeholder: String, submit: @escaping (String) -> Void) {
+    init(placeholder: String, id: [String], submit: @escaping (String) -> Void) {
+        self.id = id
         self.submit = submit
         super.init(title: placeholder, action: nil, keyEquivalent: "")
         field.placeholderString = placeholder
@@ -35,6 +38,13 @@ final class FieldItem: NSMenuItem {
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("not supported") }
+
+    /// Changes what an empty field says, keeping what is typed and the keyboard.
+    func rename(_ placeholder: String) {
+        guard title != placeholder else { return }
+        title = placeholder
+        field.placeholderString = placeholder
+    }
 
     @objc func enter() {
         let text = field.stringValue

@@ -17,6 +17,8 @@ type menuGen struct {
 	spec   *spec.Spec
 	file   *celswift.Env
 	scopes map[string]*celswift.Env
+	// rows is the label of each each: row around the item being written, in Swift.
+	rows []string
 	// preview empties swift: actions, whose methods a preview is built without.
 	preview bool
 }
@@ -97,6 +99,17 @@ func (g *menuGen) item(it spec.Item, into string, e *celswift.Env) error {
 		g.b.In()
 		closes++
 		inner = e.WithEach(elem, loopVar)
+
+		key, label := "text", it.Text
+		if it.IsField {
+			key, label = "field", it.Field
+		}
+		row, err := inner.LowerTemplate(label)
+		if err != nil {
+			return fmt.Errorf("%s.%s: %w", path, key, err)
+		}
+		g.rows = append(g.rows, row)
+		defer func() { g.rows = g.rows[:len(g.rows)-1] }()
 	}
 
 	var conds []string
@@ -223,7 +236,9 @@ func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string)
 	if err != nil {
 		return err
 	}
-	g.b.Line("%s.append(.field(%s, { %s in %s }))", into, placeholder, q, action)
+	// q is this field's alone, so it says which one this is.
+	id := strings.Join(append([]string{celswift.SwiftString(q)}, g.rows...), ", ")
+	g.b.Line("%s.append(.field(%s, id: [%s], { %s in %s }))", into, placeholder, id, q, action)
 	return nil
 }
 
