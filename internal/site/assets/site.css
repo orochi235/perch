@@ -387,7 +387,8 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   z-index: 5;
 }
 
-.row.sub:hover > .submenu, .row.sub:focus > .submenu, .row.sub:focus-within > .submenu { display: block; }
+/* .is-closed is a submenu Escape closed, until the next hover or focus. */
+.row.sub:not(.is-closed):is(:hover, :focus-within) > .submenu { display: block; }
 
 figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-align: center; }
 

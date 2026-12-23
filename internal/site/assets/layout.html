@@ -66,6 +66,22 @@ for (const preview of document.querySelectorAll(".preview")) {
     for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
   });
 }
+
+// Escape closes a preview's open submenu, the innermost first. Hovering or
+// focusing its row afresh opens it again.
+const subs = [...document.querySelectorAll(".row.sub")];
+for (const row of subs) {
+  const reopen = () => row.classList.remove("is-closed");
+  row.addEventListener("mouseenter", reopen);
+  row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || narrow.matches) return; // narrow shows submenus in line
+  const row = subs.findLast((el) => el.matches(":hover, :focus-within") && !el.closest(".is-closed"));
+  if (!row) return;
+  if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
+  row.classList.add("is-closed");
+});
 </script>
 </body>
 </html>
