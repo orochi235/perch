@@ -256,17 +256,18 @@ public struct Tint {
     /// A tinted image is color, not a template, so a symbol's own strokes are
     /// drawn in the label color to keep following the bar's appearance. glyph
     /// and accent recolor a symbol's layers; an image with none is left plain.
+    /// `plain` is the app's own, so it is never changed.
     func apply(to plain: NSImage, badge: String = "") -> NSImage {
         switch style {
         case .glyph:
-            return Tint.untemplated(plain.withSymbolConfiguration(.init(hierarchicalColor: color))) ?? plain
+            return Tint.recolored(plain, .init(hierarchicalColor: color)) ?? plain
         case .accent:
-            return Tint.untemplated(plain.withSymbolConfiguration(.init(paletteColors: [.labelColor, color]))) ?? plain
+            return Tint.recolored(plain, .init(paletteColors: [.labelColor, color])) ?? plain
         case .dot:
-            return dot(plain.withSymbolConfiguration(.init(hierarchicalColor: .labelColor)) ?? plain)
+            return dot(Tint.inked(plain, .labelColor) ?? plain)
         case .chip:
-            let symbol = Tint.recolored(plain, .init(hierarchicalColor: ink))
-            return chip(symbol ?? plain, symbol: symbol != nil, badge: wrap == .all ? badge : "")
+            let inked = Tint.inked(plain, ink)
+            return chip(inked ?? plain, artwork: inked == nil, badge: wrap == .all ? badge : "")
         }
     }
 
@@ -284,7 +285,25 @@ public struct Tint {
     /// AppKit hands back as it was.
     static func recolored(_ plain: NSImage, _ colors: NSImage.SymbolConfiguration) -> NSImage? {
         guard let image = plain.withSymbolConfiguration(colors), image !== plain else { return nil }
-        return image
+        return untemplated(image)
+    }
+
+    /// A symbol, or a template that is only a mask, drawn in one color. Nil for
+    /// artwork, which has colors of its own.
+    static func inked(_ plain: NSImage, _ ink: NSColor) -> NSImage? {
+        if let symbol = recolored(plain, .init(hierarchicalColor: ink)) { return symbol }
+        guard plain.isTemplate else { return nil }
+        return untemplated(NSImage(size: plain.size, flipped: false) { rect in
+            // In a layer of its own, so the ink lands on the mask and not on
+            // whatever this is drawn over.
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.beginTransparencyLayer(in: rect, auxiliaryInfo: nil)
+            plain.draw(in: rect)
+            ink.setFill()
+            rect.fill(using: .sourceIn)
+            context.endTransparencyLayer()
+            return true
+        })
     }
 
     static func untemplated(_ image: NSImage?) -> NSImage? {
@@ -318,7 +337,7 @@ public struct Tint {
 
     /// The icon on a rounded patch of the color, and the badge beside it on the
     /// same patch when there is one.
-    func chip(_ icon: NSImage, symbol: Bool, badge: String = "") -> NSImage {
+    func chip(_ icon: NSImage, artwork: Bool, badge: String = "") -> NSImage {
         let pad = NSSize(width: 4, height: 2), gap: CGFloat = 3, color = color
         let font = NSFont.menuBarFont(ofSize: 0)
         let label = NSAttributedString(string: badge, attributes: [.font: font, .foregroundColor: ink])
@@ -329,9 +348,9 @@ public struct Tint {
             color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
             let art = NSRect(origin: NSPoint(x: pad.width, y: pad.height), size: icon.size)
-            // Artwork picks its variant by the patch it is on. A symbol's ink
-            // goes by the patch already, in the appearance the patch is drawn in.
-            if !symbol, let cover = cover(over: .currentDrawing()) {
+            // Artwork picks its variant by the patch it is on. An ink goes by
+            // the patch already, in the appearance the patch is drawn in.
+            if artwork, let cover = cover(over: .currentDrawing()) {
                 cover.performAsCurrentDrawingAppearance { icon.draw(in: art) }
             } else {
                 icon.draw(in: art)

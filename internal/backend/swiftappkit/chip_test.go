@@ -325,6 +325,65 @@ func TestASystemColorsInkFollowsTheShadeDrawn(t *testing.T) {
 	}
 }
 
+const maskProbe = `
+import AppKit
+
+/// What is drawn in the middle of an image, and over the whole of its left edge.
+func drawn(_ image: NSImage, in name: NSAppearance.Name) -> String {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    func at(_ x: Int) -> String {
+        let c = rep.colorAt(x: x, y: rep.pixelsHigh / 2)!.usingColorSpace(.sRGB)!
+        return c.alphaComponent < 0.5 ? "clear" : c.redComponent > 0.8 ? "white" : c.redComponent < 0.2 ? "black" : "other"
+    }
+    return "\(at(rep.pixelsWide / 2)) on \(at(2))"
+}
+// A black square in a clear margin, as a custom template icon is.
+let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
+                           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+NSColor.black.setFill()
+NSRect(x: 8, y: 8, width: 16, height: 16).fill()
+NSGraphicsContext.restoreGraphicsState()
+let mask = NSImage(size: NSSize(width: 16, height: 16))
+mask.addRepresentation(rep)
+mask.isTemplate = true
+for (style, color, alpha) in [(Tint.Style.dot, "teal", 1), (.chip, "#202020", 1), (.chip, "#ffe066", 1), (.chip, "#202020", 0)] as [(Tint.Style, String, CGFloat)] {
+    let image = Tint(color: color, alpha: alpha, style: style, size: .small, corner: .topRight).apply(to: mask)
+    print(style, color, alpha, drawn(image, in: .aqua), "/", drawn(image, in: .darkAqua))
+}
+for style in [Tint.Style.glyph, .accent] {
+    print(style, Tint(color: "teal", alpha: 1, style: style, size: .small, corner: .topRight).apply(to: mask).isTemplate)
+}
+print("template still", mask.isTemplate)
+`
+
+// A PerchKit app's icon can be a template of its own, which has no symbol layers
+// to color: its strokes still read on what they are drawn on, and where a style
+// cannot color it, macOS goes on tinting it.
+func TestATemplateMaskTakesTheInkASymbolWould(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, maskProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := `dot teal 1.0 black on clear / white on clear
+chip #202020 1.0 white on black / white on black
+chip #ffe066 1.0 black on white / black on white
+chip #202020 0.0 black on clear / white on clear
+glyph true
+accent true
+template still true
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const menuInkProbe = `
 import AppKit
 
