@@ -34,6 +34,12 @@ func (g *menuGen) name(prefix string) string {
 }
 
 func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*celswift.Env, preview bool) (string, error) {
+	// An expression is checked by lowering it, so what is not drawn is lowered
+	// into a buffer nothing reads.
+	unread := &menuGen{b: &swift.Buf{}, spec: s, file: e, scopes: scopes, preview: preview}
+	if err := unread.items(s.Unfilled, "menu", e, ""); err != nil {
+		return "", err
+	}
 	b.Line("func renderMenu(_ results: Results) -> [MenuNode] {")
 	b.In()
 	if len(s.Menu) == 0 {
@@ -145,7 +151,7 @@ func (g *menuGen) body(it spec.Item, into string, e *celswift.Env, path string) 
 		g.b.Line("%s.append(.separator)", into)
 		return nil
 	}
-	if it.Field != "" {
+	if it.IsField {
 		return g.field(it, into, e, path)
 	}
 

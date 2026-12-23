@@ -118,8 +118,9 @@ type Action struct {
 type Item struct {
 	Separator bool
 	Text      string
-	// Field is a search field's placeholder; set, the item is a field.
-	Field string
+	// IsField marks a search field, and Field is its placeholder, which may be "".
+	IsField bool
+	Field   string
 	// Toggle is what a checkmark item reads and flips; set, the item is a toggle.
 	Toggle Toggle
 	Icon   look.Icon
@@ -152,7 +153,7 @@ func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
 type itemFields struct {
 	Text      string    `yaml:"text"`
-	Field     string    `yaml:"field"`
+	Field     yaml.Node `yaml:"field"`
 	Toggle    string    `yaml:"toggle"`
 	Icon      yaml.Node `yaml:"icon"`
 	Badges    yaml.Node `yaml:"badges"`
@@ -161,7 +162,7 @@ type itemFields struct {
 	Indent    yaml.Node `yaml:"indent"`
 	Enabled   string    `yaml:"enabled"`
 	Subtitle  string    `yaml:"subtitle"`
-	Key       string    `yaml:"key"`
+	Key       yaml.Node `yaml:"key"`
 	Header    string    `yaml:"header"`
 	Gutter    *bool     `yaml:"gutter"`
 	Separator string    `yaml:"separator"`
@@ -172,15 +173,15 @@ type itemFields struct {
 	actionFields `yaml:",inline"`
 }
 
-// actionFields are the keys that name an action, on an item or a quit button.
+// actionFields are the keys that name an action. A quit button takes some of them.
 type actionFields struct {
-	Run    []string `yaml:"run"`
-	Open   string   `yaml:"open"`
-	Post   *rawPost `yaml:"post"`
-	Quit   bool     `yaml:"quit"`
-	Agent  string   `yaml:"agent"`
-	Swift  string   `yaml:"swift"`
-	Window string   `yaml:"window"`
+	Run    yaml.Node `yaml:"run"`
+	Open   string    `yaml:"open"`
+	Post   *rawPost  `yaml:"post"`
+	Quit   bool      `yaml:"quit"`
+	Agent  string    `yaml:"agent"`
+	Swift  string    `yaml:"swift"`
+	Window string    `yaml:"window"`
 }
 
 type rawPost struct {
@@ -265,7 +266,12 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if len(sub) > 0 && act.Kind != ActionNone {
 		return Item{}, fmt.Errorf("%s: has a submenu and %s action; opening a submenu supersedes the action, so it would never run", path, node.WithArticle(act.Kind.String()))
 	}
-	if f.Field != "" {
+	isField := f.Field.Kind != 0
+	var placeholder string
+	if isField {
+		if err := node.Strict(&f.Field, &placeholder, path+".field"); err != nil {
+			return Item{}, err
+		}
 		if err := checkField(f, act, sub, icon, badges, path); err != nil {
 			return Item{}, err
 		}
@@ -279,7 +285,7 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
+	return Item{Text: f.Text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a
@@ -310,7 +316,7 @@ func checkToggle(f itemFields, act Action, sub []Item, path string) error {
 		return fmt.Errorf("%s: a toggle: item flips what it names when clicked, so it takes no %s action", path, act.Kind)
 	case len(sub) > 0:
 		return fmt.Errorf("%s: a toggle: item takes no submenu; clicking it is the flip", path)
-	case f.Field != "":
+	case f.Field.Kind != 0:
 		return fmt.Errorf("%s: an item is a toggle: or a field:, not both", path)
 	}
 	return nil
@@ -328,7 +334,7 @@ func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges loo
 		return fmt.Errorf("%s: a field: item takes no icon:; the search field draws its own", path)
 	case !badges.IsZero():
 		return fmt.Errorf("%s: a field: item takes no badges:; it has no label to set them beside", path)
-	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key != "" || f.Header != "" || f.Enabled != "":
+	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key.Kind != 0 || f.Header != "" || f.Enabled != "":
 		return fmt.Errorf("%s: a field: item takes no size:, weight:, indent:, subtitle:, key:, header: or enabled:; the search field draws itself", path)
 	}
 	switch act.Kind {
@@ -361,10 +367,14 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 	if err := checkClickTargets(n, path); err != nil {
 		return a, err
 	}
+	run, err := node.Strings(&f.Run, path+".run")
+	if err != nil {
+		return a, err
+	}
 	var verbs []string
-	if f.Run != nil {
+	if run != nil {
 		verbs = append(verbs, "run")
-		a.Kind, a.Run = ActionRun, f.Run
+		a.Kind, a.Run = ActionRun, run
 	}
 	if f.Open != "" {
 		verbs = append(verbs, "open")

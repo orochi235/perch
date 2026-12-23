@@ -22,8 +22,11 @@ type Spec struct {
 	States  []template.State
 	Status  []look.StatusRule
 	Menu    []menu.Item
-	Window  *Window
-	Uses    []template.Use
+	// Unfilled is the submenus of Menu left out because no use filled their
+	// outlets. A backend draws none of them, but checks them as it does Menu.
+	Unfilled []menu.Item
+	Window   *Window
+	Uses     []template.Use
 }
 
 // App is the identity and cadence of the generated status-bar app.
@@ -62,13 +65,13 @@ type rawApp struct {
 	Interval string    `yaml:"interval"`
 	Sign     yaml.Node `yaml:"sign"`
 	Quit     yaml.Node `yaml:"quit"`
-	Hotkey   string    `yaml:"hotkey"`
+	Hotkey   yaml.Node `yaml:"hotkey"`
 	Gutter   *bool     `yaml:"gutter"`
 }
 
 // Parse reads a menubar.yaml document into a Spec, with perch's shipped
 // templates and no repo's.
-func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("")) }
+func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("", "")) }
 
 // ParseIdentity reads only app.name and app.id, which say where an install
 // went. Removing an app must not depend on artwork, templates or anything else
@@ -157,7 +160,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	}
 	s.App.Quit = quit
 	s.App.NoGutter = raw.App.Gutter != nil && !*raw.App.Gutter
-	if s.App.Hotkey, err = menu.ParseHotkey(raw.App.Hotkey, "app.hotkey"); err != nil {
+	if s.App.Hotkey, err = menu.ParseHotkey(&raw.App.Hotkey, "app.hotkey"); err != nil {
 		return nil, err
 	}
 	win, err := parseWindow(&raw.Window, s.App.Name)
@@ -186,7 +189,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.Menu, err = template.PlaceMenu(items, uses); err != nil {
+	if s.Menu, s.Unfilled, err = template.PlaceMenu(items, uses); err != nil {
 		return nil, err
 	}
 	s.Uses = uses

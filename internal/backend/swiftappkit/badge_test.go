@@ -90,3 +90,18 @@ func TestBadgesRefuseAListOfTheWrongThing(t *testing.T) {
 		}
 	}
 }
+
+func TestABadgesSideAndPlainLowerTheirHoles(t *testing.T) {
+	const head = "app: {name: p, id: a.b, icon: circle, interval: 3s}\nwatch: {w: {run: [echo], json: true, shape: {side: string, compact: bool}}}\n"
+	r := emit(t, head+"menu: [{text: a, badges: [{text: b, bg: teal, at: '{{w.data.side}}', plain: '{{w.data.compact}}'}]}]\n")["Render.swift"]
+	if want := `bg: "teal", at: "\(results.w.data.side)", plain: results.w.data.compact)`; !strings.Contains(r, want) {
+		t.Errorf("Render.swift lacks %s\n%s", want, r)
+	}
+	s, err := spec.Parse([]byte(head + "menu: [{text: a, badges: [{text: b, plain: '{{w.data.side}}'}]}]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New().Emit(s); err == nil || !strings.Contains(err.Error(), "menu[0].badges: [0].plain") {
+		t.Errorf("a string for plain: err = %v", err)
+	}
+}

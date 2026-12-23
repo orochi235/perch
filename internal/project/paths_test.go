@@ -51,7 +51,7 @@ func TestBundleAndPlistPathsSitUnderTheHomeDirectory(t *testing.T) {
 func TestPathsCannotEscapeTheirDirectories(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	for _, name := range []string{"../evil", "a/b", `a\b`, ".", "..", ".hidden"} {
+	for _, name := range []string{"../evil", "a/b", ".", "..", ".hidden"} {
 		root := t.TempDir()
 		doc := "app: {name: " + quote(name) + ", id: dev.a.menubar, icon: circle, interval: 1s}\n" +
 			"menu: [{text: Quit, quit: true}]\n"

@@ -6,9 +6,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// aliasBudget bounds the tree an expansion may produce. Nested anchors that
-// each refer to the one above double at every level, so a short document can
-// name a tree too large to hold.
+// aliasBudget bounds the nodes aliases may add to a document; what it writes out
+// itself does not count. Nested anchors that each refer to the one above double
+// at every level, so a short document can name a tree too large to hold.
 const aliasBudget = 100000
 
 // ResolveAliases returns a copy of the document with every alias replaced by
@@ -26,15 +26,17 @@ func ResolveAliases(n *yaml.Node) (*yaml.Node, error) {
 
 type aliasResolver struct {
 	path map[*yaml.Node]bool // anchors being expanded, so a cycle is not followed twice
-	left int
+	left int                 // nodes aliases may still add
 }
 
 func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 	if n == nil {
 		return nil, nil
 	}
-	if r.left--; r.left < 0 {
-		return nil, fmt.Errorf("this document's aliases expand to more than %d nodes", aliasBudget)
+	if len(r.path) > 0 {
+		if r.left--; r.left < 0 {
+			return nil, fmt.Errorf("this document's aliases expand to more than %d nodes", aliasBudget)
+		}
 	}
 	if n.Kind == yaml.AliasNode {
 		if n.Alias == nil {
@@ -55,17 +57,25 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 	// Re-encoded in flow style, a blank value comes back as "" rather than null.
 	out.Style &^= yaml.FlowStyle
 	out.Content = make([]*yaml.Node, len(n.Content))
-	lines := map[string]int{}
+	// Keys compare by text, since 200 and "200" are one key in JSON. Only a <<
+	// that merges is apart from a "<<" that is a key like any other.
+	type key struct {
+		text  string
+		merge bool
+	}
+	lines := map[key]int{}
 	for i, c := range n.Content {
 		sub, err := r.resolve(c, childPath(n, i, at, out.Content))
 		if err != nil {
 			return nil, err
 		}
 		if n.Kind == yaml.MappingNode && i%2 == 0 && sub.Kind == yaml.ScalarNode {
-			if first, ok := lines[sub.Value]; ok {
-				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, sub.Line)
+			k := key{sub.Value, isMerge(sub)}
+			if first, ok := lines[k]; ok {
+				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, c.Line)
 			}
-			lines[sub.Value] = sub.Line
+			// Where the key is written, which for an alias is not its anchor.
+			lines[k] = c.Line
 		}
 		out.Content[i] = sub
 	}

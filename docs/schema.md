@@ -41,7 +41,7 @@ The first four keys are required.
 
 | Key | Takes |
 |---|---|
-| `name` | A string, one path component: no `/`, no leading dot, not `.` or `..`. It names the `.app` under `~/Applications` and the executable inside it. |
+| `name` | A string, one path component: no `/`, no NUL, no leading dot, not `.` or `..`. It names the `.app` under `~/Applications` and the executable inside it. |
 | `id` | A string of letters, digits, dots, dashes and underscores, starting with a letter or digit — `dev.example.menubar`. launchd takes it as a label and `install` as a plist filename. |
 | `icon` | An [SF Symbol](#sf-symbols) name, or `{asset: <name>}` where `<name>` is letters, digits, dashes and underscores. Shown when no `status:` rule overrides it. See [Icons](#icons). |
 | `tint` | Optional. A color, or a mapping that picks how it is drawn, to tell this app's status item from others. See [Tint](#tint). |
@@ -286,6 +286,8 @@ of their own, so naming one is not a constant.
 A mapping of names to templates. A template is a set of watches, states, status
 rules and menu items written once and used under any number of names. perch
 ships [`service`](#service); a repo's own go in `menubar/templates/<name>.yaml`.
+A link out of the repo is refused there: to share a template between repos, copy
+the file.
 
 ```yaml
 app: {name: wall, id: dev.example.wall.menubar, icon: rectangle.stack, interval: 5s}
@@ -659,11 +661,11 @@ menu:
 
 ### `field`
 
-`field:` draws a search field, with its value as the placeholder. It takes the
-keyboard when the menu opens. Enter fires the item's action with what was typed
-bound as `query`, then closes the menu and re-polls like any other action.
-Enter on an empty field does nothing, and the text is gone the next time the
-menu opens.
+`field:` draws a search field, with its value as the placeholder, or none for
+`field: ""`. It takes the keyboard when the menu opens. Enter fires the item's
+action with what was typed bound as `query`, then closes the menu and re-polls
+like any other action. Enter on an empty field does nothing, and the text is
+gone the next time the menu opens.
 An [`app.hotkey`](#hotkey) opens the menu straight into the field.
 
 ```yaml
@@ -916,8 +918,9 @@ gray macOS gives secondary text, with digits of one width so a changing number
 does not shift its row. A plain badge has no pill, so it takes no `bg`.
 
 Written as a list, each field takes `{{ }}` holes. An `at` that gives neither
-`start` nor `end` is `end`. `plain` takes one hole holding a condition, and may
-then sit beside a `bg`, which is not drawn while the condition holds:
+`start` nor `end` is `end`. `plain` is `true`, `false`, or one hole holding a
+condition, `plain: "{{it.compact}}"`, and may then sit beside a `bg`, which is
+not drawn while the condition holds:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}

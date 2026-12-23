@@ -2,6 +2,7 @@ package look
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -26,14 +27,15 @@ type Badge struct {
 	Symbol string
 	FG     string
 	BG     string
-	// At is which side of the label the badge sits on: BadgeStart, BadgeEnd, or
-	// text with holes, where anything but start is the end.
+	// At is BadgeStart, BadgeEnd, or a string whose holes resolve to one; what
+	// resolves to neither is BadgeEnd.
 	At string
 	// Plain is a condition, "" for never: while it holds, the text is drawn as
 	// a run of the label, in FG, with no pill and so no BG.
 	Plain string
 }
 
+// The sides of the label a badge can sit on.
 const (
 	BadgeEnd   = "end"
 	BadgeStart = "start"
@@ -131,10 +133,12 @@ func parsePlain(n *yaml.Node, path string) (string, error) {
 		}
 		return "", nil
 	}
+	got := "a list or mapping"
 	if n.Kind == yaml.ScalarNode {
+		got = strconv.Quote(n.Value)
 		if expr, ok := node.SoleHole(n.Value); ok {
 			return expr, nil
 		}
 	}
-	return "", fmt.Errorf("%s: want true, false, or a condition in one {{ }} hole", path)
+	return "", fmt.Errorf("%s: want true, false, or a condition in one {{ }} hole, got %s", path, got)
 }

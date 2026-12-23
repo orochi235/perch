@@ -29,6 +29,7 @@ var sections = map[string]string{
 	"rawStatusRule": "properties.status.items.oneOf.0.properties",
 	"rawWindow":     "properties.window.properties",
 	"rawQuitRule":   "properties.app.properties.quit.items.properties",
+	"rawQuitButton": "properties.app.properties.quit.items.properties.buttons.items.properties",
 	"rawZoom":       "properties.window.properties.zoom.properties",
 	"itemFields":    "definitions.menu.items.oneOf.1.properties",
 	"rawPost":       "definitions.menu.items.oneOf.1.properties.post.properties",

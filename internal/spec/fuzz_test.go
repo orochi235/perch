@@ -40,8 +40,8 @@ func FuzzParse(f *testing.F) {
 		if s.App.Name == "" || s.App.ID == "" || s.App.Icon.IsZero() || s.App.Interval <= 0 {
 			t.Fatalf("%q parsed into an incomplete app: %+v", doc, s.App)
 		}
-		if strings.ContainsAny(s.App.Name, `/\`) {
-			t.Fatalf("%q accepted an app.name that walks out of ~/Applications: %q", doc, s.App.Name)
+		if strings.ContainsAny(s.App.Name, "/\x00") {
+			t.Fatalf("%q accepted an app.name that is not one file in ~/Applications: %q", doc, s.App.Name)
 		}
 		seen := map[string]bool{}
 		for _, w := range s.Watches {

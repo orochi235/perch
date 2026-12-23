@@ -62,7 +62,7 @@ func nameRule(t *testing.T, path ...string) func(string) bool {
 // two drift, because each states the rule in its own notation.
 func TestSchemaPatternsAgreeWithTheParser(t *testing.T) {
 	appName := nameRule(t, "properties", "app", "properties", "name")
-	for _, name := range []string{"onto", "my app", "../x", ".hidden", "a/b"} {
+	for _, name := range []string{"onto", "my app", "../x", ".hidden", "a/b", `Team\Ops`, "a\x00b"} {
 		agree(t, name, appName, `
 app: {name: `+strconv.Quote(name)+`, id: dev.a, icon: circle, interval: 1s}
 menu: [{text: Q, quit: true}]
@@ -79,7 +79,7 @@ menu: [{text: Q, quit: true}]
 
 	hotkey := nameRule(t, "properties", "app", "properties", "hotkey")
 	itemKey := nameRule(t, "definitions", "menu", "items", "oneOf", "1", "properties", "key")
-	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter", "cmd+cmd+r", "shift+cmd+shift+r", "opt+shift+opt+f5", "ctrl+opt+shift+cmd+k"} {
+	for _, key := range []string{"cmd+shift+space", "ctrl+opt+k", "cmd+`", "cmd+\\", "cmd+]", "f13", "shift+f20", "f21", "f", "k", "shift+k", "cmd+shift", "Cmd+K", "cmd+enter", "cmd+cmd+r", "shift+cmd+shift+r", "opt+shift+opt+f5", "ctrl+opt+shift+cmd+k", "", " "} {
 		agree(t, key, hotkey, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(key)+`}
 menu: [{text: Q, quit: true}]
@@ -186,6 +186,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
 		`{text: a, badges: [{text: b, plain: true, fg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: false, bg: teal}]}`,
+		`{text: a, badges: [{text: b, at: "{{worker.ok ? 'start' : 'end'}}", plain: "{{worker.ok}}", bg: teal}]}`,
+		`{text: a, badges: [{text: b, at: middle}]}`,
+		`{text: a, badges: [{text: b, plain: yes please}]}`,
+		`{text: a, badges: [{text: b, plain: "is {{worker.ok}}"}]}`,
 		`{text: a, badges: [{text: ""}]}`,
 		`{text: a, badges: [{text: "", symbol: bolt}]}`,
 		`{text: a, badges: [{symbol: ""}]}`,
@@ -218,6 +222,7 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: []}`,
 		`{text: a, run: ["", --refresh]}`,
 		`{text: a, run: [x, ""]}`,
+		`{text: a, run: [x, ~]}`,
 		`{text: a, post: {url: "localhost:4747/refresh"}}`,
 		`{text: a, post: {url: "localhost:{{worker.pid}}/refresh"}}`,
 		`{text: a, post: {url: "/{{worker.pid}}"}}`,
@@ -282,6 +287,9 @@ func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 	}
 	for _, item := range []string{
 		`{field: Search}`,
+		`{field: ""}`,
+		`{field: "", run: [x]}`,
+		`{field: "", text: a, run: [x]}`,
 		`{field: "", text: a}`,
 		`{field: "", text: a, icon: circle, agent: worker.stop}`,
 	} {
@@ -307,6 +315,8 @@ func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
 		`{text: a, key: cmd+r, menu: [{text: b}]}`,
 		`{text: a, key: cmd+r, menu: [], run: [x]}`,
 		`{text: a, key: cmd+r, each: worker.rows, run: [x]}`,
+		`{text: a, key: "", run: [x]}`,
+		`{text: a, key: ~, run: [x]}`,
 		`{text: a, key: cmd+r, each: "", run: [x]}`,
 		`{text: a, key: cmd+r, header: false, run: [x]}`,
 		`{text: a, key: cmd+r, header: "", run: [x]}`,
@@ -421,7 +431,8 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, key: cmd+r}]`:                                       false,
 		`[{field: Search, run: [x], subtitle: "${note}"}]`:              true,
 		`[{field: Search, subtitle: "${note}"}]`:                        false,
-		`[{field: "${hint}", text: a}]`:                                 true,
+		`[{field: "${hint}", run: [x]}]`:                                true,
+		`[{field: "${hint}", text: a}]`:                                 false,
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 	})
 }
@@ -568,10 +579,28 @@ func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
 			buttons = append(buttons, `{text: b, `+one+`, `+other+`}`)
 		}
 	}
+	for _, beside := range []string{`enabled: false`, `icon: circle`, `badges: []`, `size: 15`, `key: cmd+r`, `header: false`, `toggle: worker.enabled`, `quit: false`, `each: ""`} {
+		buttons = append(buttons, `{text: b, `+beside+`}`)
+	}
 	for _, button := range buttons {
 		agreeOnFile(t, button, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: [{confirm: Quit now, buttons: [`+button+`]}]}
 watch: {worker: {launchagent: dev.a.worker}}
+`)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnZoom(t *testing.T) {
+	for _, zoom := range []string{
+		`{min: 0.5, max: 2, step: 0.1}`,
+		`{min: 1, max: 2, step: 0.1}`,
+		`{min: 0.5, max: 1, step: 0.1}`,
+		`{min: 1.25, max: 2, step: 0.1}`,
+		`{min: 0.5, max: 0.9, step: 0.1}`,
+	} {
+		agreeOnFile(t, zoom, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: "http://localhost:4747", zoom: `+zoom+`}
 `)
 	}
 }

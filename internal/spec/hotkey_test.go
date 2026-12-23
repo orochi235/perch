@@ -55,6 +55,7 @@ func TestNoHotkeyIsUnset(t *testing.T) {
 
 func TestHotkeyRefuses(t *testing.T) {
 	for src, want := range map[string]string{
+		"":                 "blank",
 		"cmd+":             "empty part",
 		"cmd+shift":        "ends in a modifier",
 		"alt+space":        `write "alt" as opt`,

@@ -61,4 +61,4 @@ var SystemColors = look.SystemColors
 func HotkeyKeys() []string { return menu.HotkeyKeys() }
 
 // TemplatesIn is template.In.
-func TemplatesIn(dir string) TemplateSource { return template.In(dir) }
+func TemplatesIn(root, dir string) TemplateSource { return template.In(root, dir) }

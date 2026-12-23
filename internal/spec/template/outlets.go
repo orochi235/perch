@@ -114,7 +114,7 @@ func group[T any](marks []mark, uses []Use, fragments func(Use) []fragment[T], s
 	var offered []string
 	for _, u := range uses {
 		for _, f := range fragments(u) {
-			if name := cmp.Or(f.outlet, "default"); !slices.Contains(offered, name) {
+			if name := cmp.Or(f.outlet, "default"); len(f.entries) > 0 && !slices.Contains(offered, name) {
 				offered = append(offered, name)
 			}
 			at := f.outlet
@@ -140,21 +140,23 @@ func group[T any](marks []mark, uses []Use, fragments func(Use) []fragment[T], s
 }
 
 // PlaceMenu puts every use's menu fragments at the outlets the file declares.
-// With no default declared, the default is the end of the menu.
-func PlaceMenu(items []menu.Item, uses []Use) ([]menu.Item, error) {
+// With no default declared, the default is the end of the menu. A submenu of
+// outlets nothing filled would open onto nothing, so it is left out of placed
+// and returned, emptied, in unfilled: what it says still has to be checked.
+func PlaceMenu(items []menu.Item, uses []Use) (placed, unfilled []menu.Item, err error) {
 	marks, err := menuMarks(items, nil, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	groups, err := group(marks, uses, func(u Use) []fragment[menu.Item] { return u.menu }, scopeItems)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	placed := expandMenuOutlets(items, groups)
+	placed = expandMenuOutlets(items, groups, &unfilled)
 	if !declaresDefault(marks) {
 		placed = append(placed, groups[""]...)
 	}
-	return placed, nil
+	return placed, unfilled, nil
 }
 
 func menuMarks(items []menu.Item, marks []mark, underEach bool) ([]mark, error) {
@@ -176,7 +178,7 @@ func menuMarks(items []menu.Item, marks []mark, underEach bool) ([]mark, error) 
 	return marks, nil
 }
 
-func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item) []menu.Item {
+func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item, unfilled *[]menu.Item) []menu.Item {
 	if items == nil {
 		return nil
 	}
@@ -187,9 +189,9 @@ func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item) []menu.
 			continue
 		}
 		if len(it.Menu) > 0 {
-			it.Menu = expandMenuOutlets(it.Menu, groups)
-			// A submenu of outlets nothing filled would open onto nothing.
+			it.Menu = expandMenuOutlets(it.Menu, groups, unfilled)
 			if len(it.Menu) == 0 {
+				*unfilled = append(*unfilled, it)
 				continue
 			}
 		}

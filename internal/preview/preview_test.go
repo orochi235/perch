@@ -132,6 +132,13 @@ func TestParseStateWritesStructuredOutAsJSON(t *testing.T) {
 	}
 }
 
+func TestParseStateKeepsDatesAndNumericKeysInStructuredOut(t *testing.T) {
+	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out: {200: ok, date: 2026-12-18}\n")
+	if got := st.Watches["fleet"].Out; got == nil || *got != `{"200":"ok","date":"2026-12-18"}` {
+		t.Errorf("out = %v", got)
+	}
+}
+
 func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
 	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
 	got := st.Watches["fleet"].Err
@@ -504,7 +511,7 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 	s := parse(t, fieldPreviewDoc)
 	frames := render(t, s, []State{state(t, s, "any", "")})
 	n := frames[0].Menu[0]
-	if n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
+	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
 		t.Errorf("got %+v", n)
 	}
 }

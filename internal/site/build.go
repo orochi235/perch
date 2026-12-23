@@ -123,7 +123,7 @@ func (s *Site) render(root string) error {
 // It finds templates where a menubar.yaml at root would.
 func buildable(root, src string) (*spec.Spec, error) {
 	p := project.Project{Root: root}
-	s, err := spec.ParseWith([]byte(src), spec.TemplatesIn(p.TemplatesDir()))
+	s, err := spec.ParseWith([]byte(src), spec.TemplatesIn(root, p.TemplatesDir()))
 	if err != nil {
 		return nil, err
 	}

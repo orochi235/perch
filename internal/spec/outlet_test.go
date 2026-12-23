@@ -125,6 +125,9 @@ func TestASubmenuOfOnlyEmptyOutletsIsDropped(t *testing.T) {
 	if got := titles(s.Menu); !slices.Equal(got, []string{"Quit"}) {
 		t.Errorf("menu = %q, want only Quit", got)
 	}
+	if got := titles(s.Unfilled); !slices.Equal(got, []string{"More"}) {
+		t.Errorf("unfilled = %q, want More kept for checking", got)
+	}
 }
 
 func TestStatusOutletsOrderUsesWithinEachOutlet(t *testing.T) {
@@ -194,10 +197,22 @@ func TestErrorsNameWhereTheAuthorWroteIt(t *testing.T) {
 	}
 }
 
+func TestAnOutletMayBeNamedFalseInQuotes(t *testing.T) {
+	src := fakeTemplates{"named": "watch:\n  w: {exists: /tmp}\nmenu:\n  \"false\": [{text: placed}]\nstatus:\n  \"false\": [{when: self.w.ok, dim: true}]\n"}
+	s, err := ParseWith([]byte(useHead+"use: {a: {named: }}\nmenu: [outlet: \"false\", {text: after}]\nstatus: [outlet: \"false\"]\n"), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(s.Menu); !slices.Equal(got[:2], []string{"placed", "after"}) || len(s.Status) != 1 {
+		t.Errorf("menu = %v, status = %v", got, s.Status)
+	}
+}
+
 func TestOutletRefusals(t *testing.T) {
 	src := fakeTemplates{
 		"frag":      fragTemplate,
 		"warn":      warnTemplate,
+		"empty":     "menu:\n  controls: []\n",
 		"marks":     "menu:\n  default:\n    - outlet\n",
 		"submarks":  "menu:\n  default:\n    - {text: x, menu: [outlet]}\n",
 		"catchall":  "status:\n  default:\n    - {dim: true}\n",
@@ -209,6 +224,10 @@ func TestOutletRefusals(t *testing.T) {
 		"an outlet no use fills": {
 			"use:\n  a:\n    frag:\nmenu:\n  - {text: Quit, quit: true}\n  - outlet: nope\n",
 			`menu[1]: no use fills the outlet "nope"; the uses fill default, controls`,
+		},
+		"an outlet a use names but puts nothing in": {
+			"use:\n  a:\n    empty:\nmenu:\n  - outlet: controls\n",
+			`menu[0]: no use fills the outlet "controls"; the uses fill no outlets`,
 		},
 		"an outlet in a file with no use: block": {
 			"menu:\n  - outlet: nope\n",
@@ -281,6 +300,18 @@ func TestOutletRefusals(t *testing.T) {
 		"a file outlet with an invalid name": {
 			"menu:\n  - outlet: a-b\n",
 			`menu[0]: "a-b" is not an outlet name`,
+		},
+		"a file outlet named by a bare boolean": {
+			"menu:\n  - outlet: false\n",
+			`menu[0].outlet: want a string, got true or false; quote it: "false"`,
+		},
+		"a status outlet named by a bare boolean": {
+			"status:\n  - outlet: true\n",
+			`status[0].outlet: want a string, got true or false; quote it: "true"`,
+		},
+		"a file outlet with an empty name": {
+			"menu:\n  - outlet: \"\"\n",
+			`menu[0]: "" is not an outlet name`,
 		},
 		"an outlet with another key": {
 			"menu:\n  - {outlet: x, text: y}\n",

@@ -87,6 +87,27 @@ func TestQuitIsOptional(t *testing.T) {
 	}
 }
 
+// A button is a label and an action. A look or a condition on one would be
+// dropped, and enabled: false would still offer a live button.
+func TestQuitButtonRefusesWhatOnlyAnItemTakes(t *testing.T) {
+	for beside, want := range map[string]string{
+		"enabled: false":       "a button is always offered, so it takes no enabled:",
+		"icon: circle":         `unknown key "icon"`,
+		"toggle: svc.enabled":  `unknown key "toggle"`,
+		"quit: true":           "every button quits",
+		"window: open":         "there is no window to open",
+		"when: svc.loaded":     "when, each, menu and field have no meaning",
+		"menu: [{text: a}]":    "when, each, menu and field have no meaning",
+		`each: ""`:             "when, each, menu and field have no meaning",
+		"run: [x], open: /tmp": "at most one of run, open",
+	} {
+		got := parseErr(t, "app: {name: w, id: a.b, icon: gear, interval: 5s, quit: [{confirm: A, buttons: [{text: X, "+beside+"}]}]}\n")
+		if !strings.HasPrefix(got, "app.quit[0].buttons[0]") || !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want %q", beside, got, want)
+		}
+	}
+}
+
 func TestQuitButtonRefusesAField(t *testing.T) {
 	_, err := Parse([]byte(`
 app:

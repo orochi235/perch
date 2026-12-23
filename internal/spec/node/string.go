@@ -27,3 +27,23 @@ func String(n *yaml.Node, path string) (string, error) {
 	}
 	return s, nil
 }
+
+// Strings reads a list of strings, or nil for one left out. yaml.v3 drops a null
+// on the way into a []string, which would run a command short of an argument.
+func Strings(n *yaml.Node, path string) ([]string, error) {
+	if n.Kind == 0 || IsNull(n) {
+		return nil, nil
+	}
+	if n.Kind == yaml.SequenceNode {
+		for i, c := range n.Content {
+			if IsNull(c) {
+				return nil, fmt.Errorf("%s[%d]: want a string, got nothing; write \"\" for an empty one", path, i)
+			}
+		}
+	}
+	var out []string
+	if err := n.Decode(&out); err != nil {
+		return nil, fmt.Errorf("%s: %s", path, readable(err))
+	}
+	return out, nil
+}

@@ -98,7 +98,7 @@ func TestDocumentedExamplesBuild(t *testing.T) {
 					t.Fatal(err)
 				}
 				stub := templateStub(t, b)
-				s, err := spec.ParseWith([]byte(stub), spec.TemplatesIn(dir))
+				s, err := spec.ParseWith([]byte(stub), spec.TemplatesIn(dir, dir))
 				if err != nil {
 					t.Fatalf("%s:%d does not parse as a template used by\n%s\n%v", b.file, b.line, stub, err)
 				}
@@ -201,7 +201,7 @@ func TestDocumentedSymbolsResolve(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "example.yaml"), []byte(b.body), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if s, err := spec.ParseWith([]byte(templateStub(t, b)), spec.TemplatesIn(dir)); err == nil {
+			if s, err := spec.ParseWith([]byte(templateStub(t, b)), spec.TemplatesIn(dir, dir)); err == nil {
 				note(b, s)
 			}
 		}

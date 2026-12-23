@@ -18,6 +18,7 @@ func (s *Spec) Icons() map[string]look.Icon {
 		}
 	}
 	menuIcons(s.Menu, out)
+	menuIcons(s.Unfilled, out)
 	return out
 }
 
