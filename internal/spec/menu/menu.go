@@ -161,7 +161,7 @@ type itemFields struct {
 	Indent    yaml.Node `yaml:"indent"`
 	Enabled   string    `yaml:"enabled"`
 	Subtitle  string    `yaml:"subtitle"`
-	Key       string    `yaml:"key"`
+	Key       yaml.Node `yaml:"key"`
 	Header    string    `yaml:"header"`
 	Gutter    *bool     `yaml:"gutter"`
 	Separator string    `yaml:"separator"`
@@ -322,7 +322,7 @@ func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges loo
 		return fmt.Errorf("%s: a field: item takes no icon:; the search field draws its own", path)
 	case !badges.IsZero():
 		return fmt.Errorf("%s: a field: item takes no badges:; it has no label to set them beside", path)
-	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key != "" || f.Header != "" || f.Enabled != "":
+	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key.Kind != 0 || f.Header != "" || f.Enabled != "":
 		return fmt.Errorf("%s: a field: item takes no size:, weight:, indent:, subtitle:, key:, header: or enabled:; the search field draws itself", path)
 	}
 	switch act.Kind {

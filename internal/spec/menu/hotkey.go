@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Hotkey is a system-wide shortcut that opens the menu. The zero value is none.
@@ -75,10 +79,19 @@ var keyHints = map[string]string{
 	"spacebar": "space", "pgup": "pageup", "pgdn": "pagedown",
 }
 
-func ParseHotkey(src, path string) (Hotkey, error) {
+// ParseHotkey reads a shortcut, or none for one left out. One written with
+// nothing in it is refused rather than read as left out.
+func ParseHotkey(n *yaml.Node, path string) (Hotkey, error) {
 	var h Hotkey
-	if src == "" {
+	if n.Kind == 0 {
 		return h, nil
+	}
+	if node.IsBlank(n) {
+		return h, fmt.Errorf("%s: blank; write modifiers and a key joined by +, like cmd+shift+space, or leave it out for no shortcut", path)
+	}
+	src, err := node.String(n, path)
+	if err != nil {
+		return h, err
 	}
 	if lower := strings.ToLower(src); lower != src {
 		return h, fmt.Errorf("%s: write %q in lowercase, as %s", path, src, lower)

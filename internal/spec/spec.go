@@ -62,7 +62,7 @@ type rawApp struct {
 	Interval string    `yaml:"interval"`
 	Sign     yaml.Node `yaml:"sign"`
 	Quit     yaml.Node `yaml:"quit"`
-	Hotkey   string    `yaml:"hotkey"`
+	Hotkey   yaml.Node `yaml:"hotkey"`
 	Gutter   *bool     `yaml:"gutter"`
 }
 
@@ -157,7 +157,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	}
 	s.App.Quit = quit
 	s.App.NoGutter = raw.App.Gutter != nil && !*raw.App.Gutter
-	if s.App.Hotkey, err = menu.ParseHotkey(raw.App.Hotkey, "app.hotkey"); err != nil {
+	if s.App.Hotkey, err = menu.ParseHotkey(&raw.App.Hotkey, "app.hotkey"); err != nil {
 		return nil, err
 	}
 	win, err := parseWindow(&raw.Window, s.App.Name)
