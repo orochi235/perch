@@ -84,10 +84,6 @@ and stops at whether to extend in `menubar/Sources/`. Scaffolding stays in
 escaped. Holes are lowered with `LowerJSON` (`internal/celswift/template.go`);
 the fix is to cut holes out before marshaling, or unescape each hole's text.
 
-**A `field:` inside a submenu is untested for focus.** The gated test covers a
-top-level field (it passed on teitou); AppKit has no supported call to open a
-submenu from code, so that case needs a hand check with `perch run`.
-
 **Embed mode is designed, not built**: [design](specs/2026-10-07-embed-design.md).
 Asked for by the brent session; brent is its first consumer.
 

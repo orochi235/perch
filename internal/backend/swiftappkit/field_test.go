@@ -279,6 +279,60 @@ func TestFieldTakesFocusWhenTheMenuOpens(t *testing.T) {
 	}
 }
 
+// submenuFocusProbe opens a submenu of an open menu with the arrow keys, posted to
+// the app itself, after a poll put a field in it ahead of the one it had.
+const submenuFocusProbe = `
+import AppKit
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+status.button?.title = "probe"
+let menu = NSMenu()
+func field(_ name: String, _ n: Int) -> MenuNode { .field(name, { _ in .swift({}) }, origin: .once(n)) }
+func more(_ inner: [MenuNode]) -> [MenuNode] { [.submenu("More", inner, origin: .once(1))] }
+Draw.menu(more([field("Old", 2)]), into: menu, repoll: {})
+status.menu = menu
+
+func after(_ seconds: Double, _ body: @escaping () -> Void) {
+    RunLoop.main.add(Timer(timeInterval: seconds, repeats: false) { _ in body() }, forMode: .common)
+}
+func press(_ code: UInt16, _ key: Int) {
+    let text = String(UnicodeScalar(key)!)
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+        app.postEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: text,
+            charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!, atStart: false)
+    }
+}
+func state() -> String {
+    menu.items[0].submenu!.items.map { item in
+        let f = (item as! FieldItem).field
+        return "\(item.title):\(f.window != nil):\(f.currentEditor() != nil)"
+    }.joined(separator: " ")
+}
+after(0.5) { Draw.refresh(more([field("New", 3), field("Old", 2)]), into: menu, repoll: {}) }
+after(1) { press(125, NSDownArrowFunctionKey) }
+after(1.5) { print("lit=\(menu.highlightedItem?.title ?? "none")"); press(124, NSRightArrowFunctionKey) }
+after(2.5) {
+    print(state())
+    let sub = menu.items[0].submenu!
+    Draw.refresh(more([field("Newer", 4), field("New", 3), field("Old", 2)]) + [.item("x", nil)], into: menu, repoll: {})
+    after(0.5) { print(state(), menu.items[0].submenu === sub); exit(0) }
+}
+after(10) { print("timeout"); exit(1) }
+DispatchQueue.main.async { status.button?.performClick(nil) }
+app.run()
+`
+
+func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
+	requireScreen(t)
+	out, _ := exec.Command(buildProbe(t, submenuFocusProbe)).CombinedOutput()
+	if want := "lit=More\nNew:true:true Old:true:false\nNewer:true:false New:true:true Old:true:false true\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const fieldDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: cmd+shift+space}
 watch:
