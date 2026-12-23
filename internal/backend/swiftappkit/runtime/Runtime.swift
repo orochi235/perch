@@ -384,17 +384,17 @@ enum Watcher {
             return pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         }
         var captured = [Capture(), Capture()]
-        let started = Date()
+        let started = Elapsed.now
         var status: Int32 = 0
-        var exitedAt: Date?
-        var termAt: Date?
+        var exitedAt: TimeInterval?
+        var termAt: TimeInterval?
         var killed = false
         while true {
             let open = fds.contains { $0.fd >= 0 }
             // Once a timeout has begun, the group is stopped whether or not the
             // child itself is still there to reap.
             let stopping = termAt != nil && !killed && killpg(pid, 0) == 0
-            if let exitedAt, !stopping, !open || Date().timeIntervalSince(exitedAt) > 1 { break }
+            if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
             if open {
                 _ = poll(&fds, nfds_t(fds.count), 50)
             } else {
@@ -406,12 +406,12 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
-            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Date() }
+            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
             guard let timeout else { continue }
-            if termAt == nil, exitedAt == nil, Date().timeIntervalSince(started) >= timeout {
+            if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
                 killpg(pid, SIGTERM)
-                termAt = Date()
-            } else if let termAt, !killed, Date().timeIntervalSince(termAt) >= 2 {
+                termAt = Elapsed.now
+            } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
                 killpg(pid, SIGKILL)
                 killed = true
             }
