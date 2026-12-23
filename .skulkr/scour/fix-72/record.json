@@ -1,0 +1,301 @@
+{
+ "run": 72,
+ "areas": [
+  {
+   "area": "spec.menu",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0b9715839ff2e706ad68236f40bdb921f61409f6",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go",
+        "internal/backend/swiftappkit/render/look.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema.go",
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": true,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/alias.go",
+        "internal/spec/menu/quit.go",
+        "internal/spec/node/strict.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/look.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- `[D14]` gutter accepted beside an empty `menu:` (scour): fixed c0872aa",
+       "sha": "c0872aa"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- `[D24]` blank `enabled:` turns an action back on (scour): fixed 9e670c9",
+       "sha": "9e670c9"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- `[D15]` `header: '(true)'` drops its action (scour): fixed 08ac8b6. This recurs D8: the text comparison is gone, and one parsed-literal check (`node.LiteralBool`) decides. The editor schema only approximates it, so a commented `true` is caught at build.",
+       "sha": "08ac8b6"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- `[D12]` blank or null `each:` draws one row (scour): fixed 9e670c9",
+       "sha": "9e670c9"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- `[D13]` `field:` takes numbers, booleans and null (scour): fixed 9e670c9. `field: \"\"` stays valid; an existing test that accepted `field: ~` now covers only `\"\"`, as the ruling says.",
+       "sha": "9e670c9"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- `[D23]` numeric `open:` taken as a path (scour): fixed 9e670c9",
+       "sha": "9e670c9"
+      },
+      {
+       "id": "D18",
+       "verdict": "not a defect",
+       "line": "- `[D18]` `quit: \"yes\"` becomes a Quit action (scour): not a defect (no longer applies). f0c8645 already reads `quit:` through `node.Bool`, which refuses it.",
+       "sha": null
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- `[D16]` whitespace-only quit button label (scour): fixed b2d64d3. `confirm:` gets the same check.",
+       "sha": "b2d64d3"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- `[D21]` custom button named Cancel quits the app (scour): fixed b2d64d3",
+       "sha": "b2d64d3"
+      },
+      {
+       "id": "D17",
+       "verdict": "not a defect",
+       "line": "- `[D17]` empty action merged in with `<<` escapes the click check (scour): not a defect (no longer applies). 59b9dde expands merges before anything reads them, and `merge_test.go` already covers `<<: {run: null}`. 9e670c9 also removes the raw key scan.",
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- `[D20]` non-string quit button labels accepted (scour): fixed 9e670c9",
+       "sha": "9e670c9"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- `[D19]` `TRUE` fails in menu conditions (scour): fixed 9e670c9",
+       "sha": "9e670c9"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour72-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.997587066666667,
+     "minutes": 10.558911111111112
+    }
+   ]
+  },
+  {
+   "area": "spec.watch",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0b9715839ff2e706ad68236f40bdb921f61409f6",
+     "defects": [
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/shape.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "internal/spec/node/argv.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go",
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go",
+        "internal/spec/watch/validate.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D16",
+       "verdict": "not a defect",
+       "line": "- `[D16]` merge keys fail in shapes (scour): not a defect (no longer applies). 59b9dde expands `<<` in `ResolveAliases`, and `merge_test.go` covers shapes, the `watch:` mapping and icons.",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- `[D12]` `run:` command names read as env syntax (scour): fixed 47b44e1, but not by the ruled `posix_spawnp`.",
+       "sha": "47b44e1"
+      },
+      {
+       "id": "D15",
+       "verdict": "not a defect",
+       "line": "- `[D15]` HTTP port outside the TCP range (scour): not a defect (no longer applies). 3c6f2e3 refuses it for `http`, `window.url` and `post.url`, in the parser and the schema, and holes in a port still build.",
+       "sha": null
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- `[D17]` shape field `rawValue` breaks the Swift enum (scour): fixed 98c8456. `RawValue` failed the same way and is fixed too. The other names the ruling listed compile and decode as they are.",
+       "sha": "98c8456"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- `[D13]` holes in watch argv passed literally (scour): fixed 8b9e8a6. This is a docs fix as ruled, plus a test that `{{json .}}` is emitted unchanged.",
+       "sha": "8b9e8a6"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- `[D14]` NUL in a watch path (scour): fixed 01718d0. A menu item's or quit button's `open:` broke the same rule and is fixed too.",
+       "sha": "01718d0"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour72-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9987935333333335,
+     "minutes": 5.279455555555556
+    }
+   ]
+  }
+ ],
+ "commit": "0b9715839ff2e706ad68236f40bdb921f61409f6",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T23:27:29.554Z"
+}

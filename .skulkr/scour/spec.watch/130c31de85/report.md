@@ -4,8 +4,8 @@ Repeated blind reviews of the area `spec.watch` (3 files, 350 lines) at the froz
 `130c31de85`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.06. `skulkr scour report spec.watch` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
+Stopped: the next defect would cost about $0.23, over the limit of $0.22 (4× the $0.05 going rate). The next defect should cost about $0.23. `skulkr scour report spec.watch` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |        7 |   7 |        7 |   7 |   0 |          – |      – |        – | $0.16 |    $0.02 |     1.1 |
 |   2 | codex  |        8 |   4 |       11 |   6 |   5 |       12.8 |    1.8 |    14.1% | $0.19 |    $0.03 |     2.5 |
 |   3 | codex  |        7 |   0 |       11 |   3 |   3 |       12.0 |    1.0 |     6.3% | $0.21 |    $0.05 |     2.1 |
+|   4 | codex  |        4 |   4 |       15 |   7 |   3 |       21.1 |    6.1 |    19.4% | $0.21 |    $0.05 |     1.1 |
+|   5 | codex  |        5 |   1 |       16 |   4 |   7 |       16.9 |    0.9 |     6.5% | $0.21 |    $0.06 |     1.0 |
+|   6 | codex  |        4 |   1 |       17 |   5 |   4 |       19.6 |    2.6 |    10.2% | $0.23 |    $0.07 |     1.1 |
+|   7 | codex  |        3 |   0 |       17 |   4 |   5 |       18.4 |    1.4 |     7.1% | $0.21 |    $0.08 |     0.9 |
 
 ## Estimates
 
@@ -26,8 +30,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       11 |       12.0 |    1.0 |     6.3% |       – |
-| all sources | Chao2     |         3 |       11 |        3.0 |    1.0 |     6.3% |       – |
+| codex       | Chao2     |         4 |        6 |        6.2 |    0.2 |     2.7% |       – |
+| all sources | Chao2     |         7 |       17 |        7.0 |    1.4 |     7.1% |       – |
 
 ## Defects
 
@@ -46,3 +50,9 @@ Each source's column counts the occasions that found the defect.
 | D9  | Duplicate shape fields are accepted and reach Swift as duplicate properties and coding keys   | internal/spec/watch/shape.go:85 (parseType)         |     2 |     1 | medium   |
 | D10 | Watch names beginning with an underscore and digit pass validation but generate invalid Swift | internal/spec/watch/validate.go:43 (Validate)       |     2 |     2 | medium   |
 | D11 | YAML scalar coercion turns invalid watch inputs into argv and paths instead of rejecting them | internal/spec/watch/watch.go:57 (rawWatch)          |     2 |     2 | medium   |
+| D12 | Run watches accept command names that the runtime consumes as env syntax                      | internal/spec/watch/validate.go:49 (Watch.Validate) |     4 |     3 | medium   |
+| D13 | Watch argv holes are passed literally to the command                                          | internal/spec/watch/watch.go:134 (watchFromRaw)     |     4 |     2 | medium   |
+| D14 | A watch can build with a path containing a NUL                                                | internal/spec/watch/watch.go:141 (watchFromRaw)     |     4 |     4 | low      |
+| D15 | An HTTP watch accepts a port outside the TCP port range                                       | internal/spec/watch/validate.go:54 (Watch.Validate) |     4 |     4 | medium   |
+| D16 | YAML merge keys work in watch options but fail in shapes                                      | internal/spec/watch/shape.go:85 (parseType)         |     5 |     1 | low      |
+| D17 | A shape field named rawValue passes validation but generates an invalid Swift raw-value enum  | internal/spec/watch/validate.go:83 (validateType)   |     6 |     2 | medium   |

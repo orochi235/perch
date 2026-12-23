@@ -38,6 +38,50 @@
    "at": "2026-12-18T21:29:51.544Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.210733,
+   "minutes": 1.0658833333333333,
+   "at": "2026-12-23T14:05:57.970Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2081267,
+   "minutes": 0.9579000000000001,
+   "at": "2026-12-23T14:06:55.921Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2281904,
+   "minutes": 1.0846666666666667,
+   "at": "2026-12-23T14:08:02.014Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.20698870000000003,
+   "minutes": 0.9438,
+   "at": "2026-12-23T14:08:59.240Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -310,7 +354,178 @@
      3
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "Run watches accept command names that the runtime consumes as env syntax",
+   "where": "internal/spec/watch/validate.go:49 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "With a PATH executable named `report=latest`, `run: [report=latest]` builds. Watcher.run prepends `/usr/bin/env`, which treats the command as an environment assignment and prints the environment instead of starting the executable. The declared command should run, or the build should reject a command the launcher cannot dispatch.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/spec/node/argv.go"
+   ],
+   "size": "function",
+   "cause": "argv forwarded through env's command parser",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Watch argv holes are passed literally to the command",
+   "where": "internal/spec/watch/watch.go:134 (watchFromRaw)",
+   "severity": "medium",
+   "scenario": "Following the watch section's argv-hole description, write `run: [echo, \"{{invalid.field}}\"]`. The watch accepts the hole without checking its expression, and the Swift emitter passes the braces and expression as literal argument text to echo. A bad expression should fail the build, and a supported hole should produce one evaluated argument.",
+   "fix": [
+    "internal/backend/swiftappkit/main.go",
+    "docs/schema.md",
+    "internal/celswift"
+   ],
+   "size": "design",
+   "cause": "watch arguments bypass CEL lowering",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A watch can build with a path containing a NUL",
+   "where": "internal/spec/watch/watch.go:141 (watchFromRaw)",
+   "severity": "low",
+   "scenario": "With `exists: \"/tmp/report\\0.json\"` or a LaunchAgent override `plist: \"/tmp/worker\\0.plist\"`, the build accepts a path that cannot name a filesystem entry. The Swift runtime forwards it to FileManager and the LaunchAgent bootstrap argv rejects it outright if invoked. The build should reject both path values at their keys, as it does a NUL in run argv.",
+   "fix": [
+    "internal/spec/watch/watch.go",
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "function",
+   "cause": "path parsing checks blankness and type but omits NUL validation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "An HTTP watch accepts a port outside the TCP port range",
+   "where": "internal/spec/watch/validate.go:54 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "`http: http://localhost:65536/health` passes Go URL parsing and the scheme and hostname checks. The emitted watch cannot contact the specified endpoint, so it only reports failure. A statically invalid port should be a build error.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "URL validation accepts any decimal port",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "YAML merge keys work in watch options but fail in shapes",
+   "where": "internal/spec/watch/shape.go:85 (parseType)",
+   "severity": "low",
+   "scenario": "With `run: [tool]`, `json: true` and `shape: {<<: {id: string}, name: string}`, the parser creates a field literally named `<<` and validation rejects it. The same merge syntax in the enclosing watch mapping is applied by the strict YAML decoder. Applying the merge inside the shape would declare `id` and `name`, so CEL and Swift could consume both fields.",
+   "size": "function",
+   "cause": "shape traversal treats YAML merge keys as field names",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A shape field named rawValue passes validation but generates an invalid Swift raw-value enum",
+   "where": "internal/spec/watch/validate.go:83 (validateType)",
+   "severity": "medium",
+   "scenario": "Declare `shape: {rawValue: string}` on a JSON watch. The field passes validation, then the emitter writes `case rawValue` in a `String`-backed CodingKey enum, where Swift reserves that name for the synthesized raw-value property. The app fails to compile even though the field is an ordinary JSON key permitted by the schema. Generate a safe case identifier and preserve `rawValue` as its serialized spelling.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ],
+   "size": "function",
+   "cause": "JSON field names reused as raw enum cases",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
   }
  ],
- "lines": 350
+ "lines": 350,
+ "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+ "fixMoves": [
+  {
+   "run": 32,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "80882698b3f741302727baa08e6af3386db7c490",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "80882698b3f741302727baa08e6af3386db7c490",
+   "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "kept": 1
+  }
+ ]
 }

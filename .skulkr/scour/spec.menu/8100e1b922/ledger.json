@@ -41,6 +41,61 @@
    "at": "2026-12-18T21:16:10.909Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3378538,
+   "minutes": 1.6427500000000002,
+   "at": "2026-12-23T14:07:20.990Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.26667379999999996,
+   "minutes": 1.3643333333333332,
+   "at": "2026-12-23T14:08:43.238Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2678091,
+   "minutes": 1.2290833333333333,
+   "at": "2026-12-23T14:09:57.289Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2311516,
+   "minutes": 1.0044499999999998,
+   "at": "2026-12-23T14:10:57.913Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2818776,
+   "minutes": 1.3983833333333333,
+   "at": "2026-12-23T14:12:22.452Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -315,10 +370,381 @@
      3
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "A null or empty `each` is accepted and silently draws one row",
+   "where": "internal/spec/menu/menu.go:239 (parseItem)",
+   "severity": "medium",
+   "scenario": "A user leaves `each:` blank while writing a repeated menu row such as `{text: Refresh, each: \"\", run: [refresh]}`. The empty value becomes indistinguishable from an omitted key, so render/menu.go skips LowerList and emits one live Refresh item. A written list expression with no value should fail the build, like a blank when.",
+   "size": "function",
+   "cause": "expression presence lost during decoding",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/spec/menu/menu.go"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A search field accepts numbers, booleans and null as placeholders",
+   "where": "internal/spec/menu/menu.go:271 (parseItem)",
+   "severity": "low",
+   "scenario": "`{field: true, run: [find, \"{{query}}\"]}` builds and draws a field with the placeholder \"true\". A bare `field:` also builds and draws a field with no placeholder. The schema requires a string and documents the explicit empty string for a placeholder-free field.",
+   "size": "function",
+   "cause": "YAML coercion into a Go string",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/spec/menu/menu.go"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "A gutter setting is accepted on an item that can never open a submenu",
+   "where": "internal/spec/menu/look.go:45 (parseLook)",
+   "severity": "low",
+   "scenario": "`{text: Reload, menu: [], gutter: false, run: [refresh]}` passes the gutter check because the menu key exists, then passes the action check because the parsed list is empty. The renderer emits a normal action item and the runtime never uses its gutter setting. The submenu-only setting should be rejected.",
+   "size": "function",
+   "cause": "checks key presence instead of submenu contents",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "A parenthesized true header bypasses the action restriction and silently discards its action",
+   "where": "internal/spec/menu/look.go:71 (checkLook)",
+   "severity": "medium",
+   "scenario": "Changing `{text: Reload, header: true, run: [refresh]}` to `header: '(true)'` turns a build error into a permanent header with no Reload action. CEL parses the parenthesized literal as the same boolean, and the Swift menu drops the action every time. Literal true should be rejected consistently.",
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/backend/swiftappkit/render/look.go"
+   ],
+   "size": "function",
+   "cause": "textual comparison for a CEL boolean literal",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A whitespace-only quit button is accepted and can run an action with no visible label",
+   "where": "internal/spec/menu/quit.go:104 (parseQuitButton)",
+   "severity": "medium",
+   "scenario": "`app.quit: [{confirm: Quit now?, buttons: [{text: \" \", run: [stop-worker]}]}]` builds. Validation only checks for the empty string, and the runtime passes the space verbatim to NSAlert as the first and default button. Enter can run the stop command without a visible label identifying the choice. A blank button label should fail the build.",
+   "fix": [
+    "internal/spec/validate.go"
+   ],
+   "size": "line",
+   "cause": "required-label check does not trim whitespace",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "An empty action brought in through a YAML merge escapes the click-target check",
+   "where": "internal/spec/menu/menu.go:354 (checkClickTargets)",
+   "severity": "medium",
+   "scenario": "`menu: [{text: Reload, <<: {run: null}}]` builds a disabled Reload label. YAML decoding applies the merge, but checkClickTargets only scans the outer map and sees the merge key. The merged null becomes a nil argv and disappears. The direct spelling `run: null` fails the build as documented. Quit buttons share this path.",
+   "fix": [
+    "internal/spec/node/alias.go",
+    "internal/spec/menu/quit.go",
+    "internal/spec/node/strict.go"
+   ],
+   "size": "function",
+   "cause": "scans raw keys after decoding merged fields",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Legacy YAML strings can turn a label into a Quit action",
+   "where": "internal/spec/menu/menu.go:391 (actionFrom)",
+   "severity": "medium",
+   "scenario": "`{text: Exit, quit: \"yes\"}` fails the editor schema's boolean check but builds an app whose Exit item calls terminate. yaml.v3 coerces the string to true when decoding into the Go bool. Require a YAML boolean before interpreting it as Quit.",
+   "size": "function",
+   "cause": "YAML 1.1 compatibility coercion",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Standard YAML boolean spellings fail in menu conditions",
+   "where": "internal/spec/menu/menu.go:162 (itemFields)",
+   "severity": "low",
+   "scenario": "`{text: Reload, enabled: TRUE, run: [refresh]}` contains a valid YAML boolean and passes the editor schema. Decoding it into a Go string preserves the spelling TRUE. The Swift emitter passes it to CEL as an identifier and the build fails instead of producing an enabled row. The same conversion affects header and separator.",
+   "fix": [
+    "internal/spec/menu/look.go"
+   ],
+   "size": "function",
+   "cause": "YAML booleans lowered from raw spelling",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Quit button labels have weaker type checks than prompt text, so non-string labels are accepted",
+   "where": "internal/spec/menu/quit.go:89 (parseQuitButton)",
+   "severity": "low",
+   "scenario": "In a quit rule, `buttons: [{text: true}]` emits a button labeled \"true\" because the decoder coerces the boolean into a Go string. The prompt's `confirm: true` is refused by node.String. The button label is also a string and should require quoting.",
+   "fix": [
+    "internal/spec/menu/quit.go"
+   ],
+   "size": "function",
+   "cause": "quit labels bypass strict string parsing",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A custom button labelled Cancel is accepted and quits the app beside the real Cancel button",
+   "where": "internal/spec/menu/quit.go:104 (parseQuitButton)",
+   "severity": "medium",
+   "scenario": "Add `buttons: [{text: Cancel}, {text: Quit Helper}]` to a quit prompt expecting the usual confirmation choices. The runtime appends its own Cancel, so the dialog shows two identically labeled buttons. The first is the default and choosing it terminates the app, while the last cancels. Reject the reserved label at build time so the implicit Cancel is unambiguous.",
+   "fix": [
+    "internal/spec/validate.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "custom choice labels can duplicate the implicit cancel action",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A false Quit action is accepted and silently turns the item into a label",
+   "where": "internal/spec/menu/menu.go:391 (actionFrom)",
+   "severity": "medium",
+   "scenario": "A row written as `{text: Quit, quit: false}` builds successfully as an inert row and perch adds a second Quit row. The schema requires the written quit action to be true, so this should fail the build.",
+   "size": "function",
+   "cause": "action presence inferred from a decoded boolean",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "A numeric open target is accepted as a path",
+   "where": "internal/spec/menu/menu.go:379 (actionFrom)",
+   "severity": "low",
+   "scenario": "`{text: Open report, open: 2026}` passes validation and generates an open action for the string “2026”. The documented open target is a string. The decoder coerces the number and validateAction has no Open case to reject it.",
+   "size": "function",
+   "cause": "scalar coercion in typed YAML decoding",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A blank enabled condition is accepted and turns an action back on",
+   "where": "internal/spec/menu/look.go:48 (parseLook)",
+   "severity": "medium",
+   "scenario": "A row with a run action and `enabled: \"\"` builds as a live action. The same happens with a cleared `enabled:` value. The backend sees an empty string and omits the override, and Draw.enable then defaults to live for an action. A written enabled condition that cannot be evaluated should fail the build.",
+   "fix": [
+    "internal/spec/menu/menu.go"
+   ],
+   "size": "function",
+   "cause": "empty condition and absent override share a zero value",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A menu item can supply a POST URL without a JSON body and is accepted",
+   "where": "internal/spec/menu/menu.go:383 (actionFrom)",
+   "severity": "medium",
+   "scenario": "Write `{text: Refresh, post: {url: \"https://example.com/refresh\"}}`. Validation checks only the URL, node.JSON returns an empty string for the absent body, and Actions.swift sends empty bytes marked application/json. The documented action takes a URL and a YAML body, so a missing body should fail the build. Explicit `body: null` can express a JSON null.",
+   "fix": [
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "missing body and serialized body share the same unchecked path",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An always-disabled Quit item suppresses the only working Quit for an accessory app",
+   "where": "internal/spec/menu/quit_item.go:17 (quits)",
+   "severity": "medium",
+   "scenario": "In a widget with no window, leave `{text: Quit, quit: true, enabled: false}` as its only quit row. AddQuit counts the action, then Draw.enable disables it on every open. The widget has no Dock tile or main-menu quit route. The build should refuse an explicitly unusable quit item or supply a usable fallback.",
+   "fix": [
+    "internal/spec/menu/look.go"
+   ],
+   "size": "function",
+   "cause": "fallback suppression counts an action that cannot be activated",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 799,
- "reviewAt": "a5a534136f31587f505edded418aff07f1724f69",
+ "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
  "fixMoves": [
   {
    "run": 12,
@@ -326,6 +752,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "a5a534136f31587f505edded418aff07f1724f69",
    "changed": true
+  },
+  {
+   "run": 30,
+   "after": 3,
+   "from": "a5a534136f31587f505edded418aff07f1724f69",
+   "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "kept": 1
   }
  ]
 }
