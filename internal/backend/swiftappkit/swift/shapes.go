@@ -156,10 +156,16 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 	b.Line("init() {}")
 	b.Line("")
-	// Swift refuses a raw type on an enum with no cases, so an empty object
-	// decodes from nothing.
+	// Swift refuses a raw type on an enum with no cases. The container is still
+	// asked for, since that is what refuses a value that is not an object.
 	if len(t.Fields) == 0 {
-		b.Line("init(from decoder: Decoder) throws {}")
+		b.Line("private enum CodingKeys: CodingKey {}")
+		b.Line("")
+		b.Line("init(from decoder: Decoder) throws {")
+		b.In()
+		b.Line("_ = try decoder.container(keyedBy: CodingKeys.self)")
+		b.Out()
+		b.Line("}")
 		b.Out()
 		b.Line("}")
 		b.Line("")

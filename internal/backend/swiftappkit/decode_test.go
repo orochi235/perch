@@ -1,0 +1,61 @@
+package swiftappkit
+
+import (
+	"os/exec"
+	"testing"
+
+	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/spec"
+)
+
+const decodeDoc = `
+app: {name: decode, id: dev.decode.menubar, icon: circle, interval: 3s}
+watch:
+  w: {run: [echo, "{}"], json: true, shape: {workers: [{}]}}
+menu: [{text: Quit, quit: true}]
+`
+
+const decodeProbe = `
+import Foundation
+
+func ran(_ out: String, code: Int = 0) -> RunOutcome {
+    RunOutcome(ok: code == 0, code: code, out: out, err: "")
+}
+
+for out in [#"{"workers":[false]}"#, #"{"workers":[[]]}"#, #"{"workers":[{},{"a":1}]}"#] {
+    print("\(out) \(WResult(ran(out)).data.workers.count)")
+}
+`
+
+// A result is built by the emitted init, so this compiles the emitted files
+// around a main of its own and hands that init what a command could print.
+func TestEmittedResultsDecode(t *testing.T) {
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	s, err := spec.Parse([]byte(decodeDoc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := New().Emit(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, f := range files {
+		if f.Name == "main.swift" {
+			files[i] = backend.File{Name: f.Name, Body: []byte(decodeProbe)}
+		}
+	}
+	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `{"workers":[false]} 0
+{"workers":[[]]} 0
+{"workers":[{},{"a":1}]} 2
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
