@@ -133,23 +133,54 @@ func checkPNG(file string) error {
 }
 
 // WriteGenerated replaces the generated directory outright, so a file the spec
-// no longer produces cannot linger. It touches nothing else, and refuses a
-// menubar/ that is a link out of the project.
-func (p *Project) WriteGenerated(files []backend.File) error {
+// no longer produces cannot linger. The new files are all written before the old
+// ones move, so a write that fails leaves the last build's in place. It touches
+// nothing else, and refuses a menubar/ that is a link out of the project.
+func (p *Project) WriteGenerated(files []backend.File) (err error) {
 	dir := p.GeneratedDir()
-	if err := p.checkInside(filepath.Dir(dir)); err != nil {
+	menubar := filepath.Dir(dir)
+	if err := p.checkInside(menubar); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
+	if err := os.MkdirAll(menubar, 0o755); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// Beside dir, so that moving between the two is a rename on one volume.
+	tmp, err := os.MkdirTemp(menubar, ".perch-build-")
+	if err != nil {
+		return err
+	}
+	stranded := false
+	defer func() {
+		if !stranded {
+			err = errors.Join(err, os.RemoveAll(tmp))
+		}
+	}()
+
+	// MkdirTemp's own directory is private to this user; the one kept is not.
+	next, last := filepath.Join(tmp, "next"), filepath.Join(tmp, "last")
+	if err := os.Mkdir(next, 0o755); err != nil {
 		return err
 	}
 	for _, f := range files {
-		if err := os.WriteFile(filepath.Join(dir, f.Name), f.Body, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(next, f.Name), f.Body, 0o644); err != nil {
 			return err
 		}
+	}
+
+	moved := os.Rename(dir, last)
+	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
+		return moved
+	}
+	if err := os.Rename(next, dir); err != nil {
+		if moved != nil {
+			return err
+		}
+		if back := os.Rename(last, dir); back != nil {
+			stranded = true
+			return fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)
+		}
+		return err
 	}
 	return nil
 }
