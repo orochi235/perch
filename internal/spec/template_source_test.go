@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -171,6 +172,52 @@ func TestATemplateLinkedFromOutsideTheRepoIsRefused(t *testing.T) {
 		if names := src.Names(); slices.Contains(names, "health") {
 			t.Errorf("%s linked: Names() = %v, want no health", name, names)
 		}
+	}
+}
+
+// What a link out of the repo leads to is not looked at, so it cannot decide
+// whether the link stands in the shipped template's way.
+func TestALinkOutOfTheRepoBlocksAShippedNameWhateverItsTarget(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(outside, "dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for target, want := range map[string]string{"file": "outside the project", "dir": "outside the project", "missing": "no such file"} {
+		for _, link := range []string{"service.yaml", "Service.yaml"} {
+			dir := t.TempDir()
+			path := filepath.Join(dir, link)
+			if err := os.Symlink(filepath.Join(outside, target), path); err != nil {
+				t.Fatal(err)
+			}
+			src := TemplatesIn(dir, dir)
+			if _, _, ok, err := src.Template("service"); ok || err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), path) {
+				t.Errorf("%s linked to a %s: ok = %v, err = %v, want %s refused", link, target, ok, err, path)
+			}
+			if names := src.Names(); len(names) != 0 {
+				t.Errorf("%s linked to a %s: Names() = %v, want none", link, target, names)
+			}
+		}
+	}
+}
+
+// Opening a pipe nobody writes to would hold the build forever.
+func TestATemplateThatIsAPipeIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	if err := syscall.Mkfifo(filepath.Join(dir, "health.yaml"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := TemplatesIn(dir, dir)
+	if _, _, ok, err := src.Template("health"); ok || err == nil || !strings.Contains(err.Error(), "health.yaml is not a regular file") {
+		t.Errorf("ok = %v, err = %v, want the pipe refused", ok, err)
+	}
+	if _, _, ok, err := src.Template("service"); !ok || err != nil {
+		t.Errorf("service beside it: ok = %v, err = %v", ok, err)
+	}
+	if names := src.Names(); !slices.Equal(names, []string{"service"}) {
+		t.Errorf("Names() = %v, want only service", names)
 	}
 }
 
