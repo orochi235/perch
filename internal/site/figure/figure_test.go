@@ -82,6 +82,25 @@ func TestADisabledSubmenuDoesNotOpen(t *testing.T) {
 	}
 }
 
+func TestAMenuKeepsACheckmarkColumnUnlessItsGutterIsOff(t *testing.T) {
+	off := false
+	inner := []preview.Node{{Title: "Logs"}}
+	for _, c := range []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"a menu", menuHTML(Art{}, inner, nil), `<div class="menu gutter">`},
+		{"a menu with gutter: false", menuHTML(Art{}, inner, &off), `<div class="menu">`},
+		{"a submenu", nodeHTML(Art{}, preview.Node{Items: inner}), `<div class="menu submenu gutter">`},
+		{"a submenu with gutter: false", nodeHTML(Art{}, preview.Node{Items: inner, Gutter: &off}), `<div class="menu submenu">`},
+	} {
+		if !strings.Contains(c.got, c.want) {
+			t.Errorf("%s: missing %s in %s", c.name, c.want, c.got)
+		}
+	}
+}
+
 func TestStateButtonsSayWhichIsShown(t *testing.T) {
 	got := HTML(Art{}, "", []preview.Frame{{State: "up"}, {State: "down"}})
 	for _, want := range []string{`aria-pressed="true" data-frame="0">up<`, `aria-pressed="false" data-frame="1">down<`} {
