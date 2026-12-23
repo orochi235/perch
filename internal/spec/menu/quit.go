@@ -36,6 +36,15 @@ type rawQuitRule struct {
 	Buttons []yaml.Node `yaml:"buttons"`
 }
 
+type rawQuitButton struct {
+	Text  string    `yaml:"text"`
+	Run   yaml.Node `yaml:"run"`
+	Open  string    `yaml:"open"`
+	Post  *rawPost  `yaml:"post"`
+	Agent string    `yaml:"agent"`
+	Swift string    `yaml:"swift"`
+}
+
 func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 	if n == nil || n.Kind == 0 {
 		return nil, nil
@@ -76,22 +85,35 @@ func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 }
 
 func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
-	var f itemFields
-	if err := node.Strict(n, &f, path); err != nil {
+	if err := checkClickTargets(n, path); err != nil {
 		return QuitButton{}, err
 	}
-	if f.When.Kind != 0 || f.Each != "" || f.Menu.Kind != 0 || f.Field.Kind != 0 {
-		return QuitButton{}, fmt.Errorf("%s: a button takes a label and at most one action; when, each, menu and field have no meaning on one", path)
+	if err := refuseItemKeys(n, path); err != nil {
+		return QuitButton{}, err
 	}
-	act, err := actionFrom(n, f, path)
+	var raw rawQuitButton
+	if err := node.Strict(n, &raw, path); err != nil {
+		return QuitButton{}, err
+	}
+	act, err := actionFrom(n, itemFields{Run: raw.Run, Open: raw.Open, Post: raw.Post, Agent: raw.Agent, Swift: raw.Swift}, path)
 	if err != nil {
 		return QuitButton{}, err
 	}
-	switch act.Kind {
-	case ActionQuit:
-		return QuitButton{}, fmt.Errorf("%s: every button quits, so quit: on one says nothing", path)
-	case ActionWindow:
-		return QuitButton{}, fmt.Errorf("%s: the app is already terminating, so there is no window to %s", path, act.Window)
+	return QuitButton{Text: raw.Text, Action: act}, nil
+}
+
+// refuseItemKeys says why a button takes none of the menu item keys an author
+// is likeliest to try on one. Strict refuses the rest as unknown.
+func refuseItemKeys(n *yaml.Node, path string) error {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		switch n.Content[i].Value {
+		case "when", "each", "menu", "field":
+			return fmt.Errorf("%s: a button takes a label and at most one action; when, each, menu and field have no meaning on one", path)
+		case "quit":
+			return fmt.Errorf("%s: every button quits, so quit: on one says nothing", path)
+		case "window":
+			return fmt.Errorf("%s: the app is already terminating, so there is no window to %s", path, n.Content[i+1].Value)
+		}
 	}
-	return QuitButton{Text: f.Text, Action: act}, nil
+	return nil
 }

@@ -569,6 +569,9 @@ func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
 			buttons = append(buttons, `{text: b, `+one+`, `+other+`}`)
 		}
 	}
+	for _, beside := range []string{`enabled: false`, `icon: circle`, `badges: []`, `size: 15`, `key: cmd+r`, `header: false`, `toggle: worker.enabled`, `quit: false`, `each: ""`} {
+		buttons = append(buttons, `{text: b, `+beside+`}`)
+	}
 	for _, button := range buttons {
 		agreeOnFile(t, button, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: [{confirm: Quit now, buttons: [`+button+`]}]}
