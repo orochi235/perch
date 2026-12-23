@@ -1,0 +1,171 @@
+{
+ "area": "swift.code",
+ "commit": "130c31de8590e030bdcb060701ca555df657e319",
+ "files": [
+  "internal/backend/swiftappkit/swift/code.go",
+  "internal/backend/swiftappkit/swift/literal.go",
+  "internal/backend/swiftappkit/swift/shapes.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1707785,
+   "minutes": 1.29905,
+   "at": "2026-12-18T21:31:11.455Z",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.20375180000000004,
+   "minutes": 1.1293333333333333,
+   "at": "2026-12-18T21:32:19.390Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.20742939999999999,
+   "minutes": 2.3919333333333332,
+   "at": "2026-12-18T21:34:44.570Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Watch names beginning with an underscore and digit emit invalid Swift type names",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:28 (NameStructs)",
+   "severity": "medium",
+   "scenario": "A user names a watch `_1password`, which passes the documented identifier check. Exported strips the leading underscore and NameStructs emits a declaration beginning `struct 1passwordResult`. Swift rejects the generated app. The generated type name must retain a legal leading character. The same failure applies to a use named `_1password`.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/code.go"
+   ],
+   "size": "function",
+   "cause": "the type-name conversion drops the legal leading underscore",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "An underscore-only watch can shadow Foundation.Data throughout the app",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:31 (NameStructs)",
+   "severity": "medium",
+   "scenario": "A JSON watch named `__` with `shape: {status: string}` passes CheckName, which rejects only a single underscore. Exported returns the empty string, so Shapes.swift declares `struct Data`. Render.swift then tries `Data(o.out.utf8)` on the generated shape type, and the runtime also uses unqualified Data for captured process output. The generated app fails to compile.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/code.go",
+    "internal/backend/swiftappkit/render/results.go",
+    "internal/backend/swiftappkit/main.go"
+   ],
+   "size": "design",
+   "cause": "an empty PascalCase stem can generate a framework type name",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Shape properties can shadow the metatypes used by their decoder",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:168 (emitObjects)",
+   "severity": "medium",
+   "scenario": "A watch declares `shape: {String: string}` for an upstream payload such as `{\"String\":\"ready\"}`. The generated initializer passes `String.self` to decode, where the instance property named String shadows the type in expression context. The app fails to compile instead of displaying the field. The same problem applies to other referenced types, including generated object types.",
+   "size": "function",
+   "cause": "unqualified type expressions share scope with user-named properties",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "Localized app names lose their first character in the window autosave key",
+   "where": "internal/backend/swiftappkit/swift/code.go:65 (Exported)",
+   "severity": "medium",
+   "scenario": "For a window app named `État`, Exported uppercases only the first byte of É and copies the remaining continuation byte unchanged. The Swift literal writer preserves those invalid UTF-8 bytes in main.swift. The documented app name is a valid path component and should produce valid Swift and a window autosave key that preserves the name.",
+   "size": "line",
+   "cause": "capitalization slices a UTF-8 string by byte",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/window.go",
+    "internal/backend/swiftappkit/swift/code.go"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "An empty object shape decodes scalars and arrays as valid objects",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:146 (emitObjects)",
+   "severity": "low",
+   "scenario": "Declare `shape: {workers: [{}]}` and repeat a menu row over `w.data.workers` to show one row per worker. A command response such as `{\"workers\":[false]}` renders a phantom worker. The empty initializer never asks for a keyed container, so it accepts a boolean as an object. A nonempty object shape rejects the same boolean and the workers field falls back to an empty list.",
+   "size": "function",
+   "cause": "empty object decoder skips container validation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ]
+  }
+ ],
+ "lines": 309
+}

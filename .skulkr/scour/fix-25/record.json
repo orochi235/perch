@@ -1,0 +1,329 @@
+{
+ "run": 25,
+ "areas": [
+  {
+   "area": "swift.render",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/badge.go",
+        "internal/backend/swiftappkit/render/badge.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Look.swift"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/results.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/states.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a list badge's `at:` and `plain:` reject holes (scour): fixed 0f9a1a7",
+       "sha": "0f9a1a7"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] a computed size below 6 is drawn as is (scour): fixed de6f5ac",
+       "sha": "de6f5ac"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] quit buttons drop unsupported menu-item keys (scour): fixed d43c7b9",
+       "sha": "d43c7b9"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] watch `_24h` emits an invalid Swift type (scour): fixed 4d20d42",
+       "sha": "4d20d42"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a failed watch still decodes its body into `.data` (scour): fixed da457fb",
+       "sha": "da457fb"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] reading a fallback state recomputes earlier states exponentially (scour): fixed 4c92140",
+       "sha": "4c92140"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour25-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 62,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.2956082666666668,
+     "minutes": 7.9714166666666655
+    }
+   ]
+  },
+  {
+   "area": "swift",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go",
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go",
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/emit.go",
+        "internal/backend/swiftappkit/render/render.go",
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/preview.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a poll replaces the search field in an open menu (scour): fixed a4c3bb1. Fields match by order and placeholder, so if rows holding fields change order, a field that moved up can still lose its text.",
+       "sha": "a4c3bb1"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] a window can start outside its zoom range (scour): fixed 68d6835. The matching editor limit is schema D16, which I left to its own area.",
+       "sha": "68d6835"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] mirrored status shortcuts work outside the menu (scour): fixed da1e5e7",
+       "sha": "da1e5e7"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] Actual Size can move the zoom away from 100 percent (scour): fixed 68d6835, the same change as swift D10",
+       "sha": "68d6835"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] a minimized window still counts as open after it is closed (scour): fixed 664391a",
+       "sha": "664391a"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] a preview does not compile when the spec has a `swift:` action (scour): fixed 3e63e1c",
+       "sha": "3e63e1c"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] a synchronous quit button replies before `terminateLater` (scour): fixed f118d51. This departs from the ruling: the reply goes through `RunLoop.main.perform`, not `DispatchQueue.main.async`. With the latter, a throwaway app hung when `terminate` was called from a main-queue block. In that app `swift:` succeeding and `open:` failing both replied correctly; a successful `open:` was not run. The new headless test covers this, so I removed the `docs/TODO.md` entry on the untested quit prompt.",
+       "sha": "f118d51"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour25-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 62,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5115429777777782,
+     "minutes": 9.299986111111112
+    }
+   ]
+  },
+  {
+   "area": "swift.code",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/window.go",
+        "internal/backend/swiftappkit/swift/code.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/code.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/code.go",
+        "internal/backend/swiftappkit/render/results.go",
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a localized app name loses its first character in the autosave key (scour): fixed 00da7d0",
+       "sha": "00da7d0"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a name starting with an underscore and digit emits an invalid type (scour): fixed 4d20d42",
+       "sha": "4d20d42"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] a watch named `__` shadows Foundation's `Data` (scour): fixed 1a3ece1",
+       "sha": "1a3ece1"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] an empty object shape decodes scalars and arrays (scour): fixed 397147c",
+       "sha": "397147c"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] shape properties shadow the types their decoder uses (scour): fixed 76bcde8. It also covers state conditions, where a watch named `String` hid the type in the same way.",
+       "sha": "76bcde8"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour25-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 62,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0796735555555559,
+     "minutes": 6.642847222222223
+    }
+   ]
+  }
+ ],
+ "commit": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T03:10:34.793Z"
+}

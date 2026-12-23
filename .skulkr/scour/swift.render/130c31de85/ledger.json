@@ -1,0 +1,224 @@
+{
+ "area": "swift.render",
+ "commit": "130c31de8590e030bdcb060701ca555df657e319",
+ "files": [
+  "internal/backend/swiftappkit/render/badge.go",
+  "internal/backend/swiftappkit/render/face.go",
+  "internal/backend/swiftappkit/render/look.go",
+  "internal/backend/swiftappkit/render/menu.go",
+  "internal/backend/swiftappkit/render/quit.go",
+  "internal/backend/swiftappkit/render/render.go",
+  "internal/backend/swiftappkit/render/results.go",
+  "internal/backend/swiftappkit/render/states.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2217821,
+   "minutes": 1.9201,
+   "at": "2026-12-18T21:34:29.858Z",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2453347,
+   "minutes": 1.9002000000000001,
+   "at": "2026-12-18T21:36:36.427Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2433373,
+   "minutes": 2.0271666666666666,
+   "at": "2026-12-18T21:38:39.053Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Failed watches expose JSON from their failed responses",
+   "where": "internal/backend/swiftappkit/render/results.go:124 (emitDecode)",
+   "severity": "medium",
+   "scenario": "A JSON run watch prints a cached jobs list and exits 1, or a JSON HTTP watch returns a JSON response with status 503. The result sets ok false but still decodes the body, so an each over those jobs can render failed-response data. The schema says a failed watch leaves data null, which means leaving the declared shape at its zero value when typed.",
+   "size": "line",
+   "cause": "decoding ignores outcome success",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/results.go"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Reading a fallback state recomputes earlier states exponentially",
+   "where": "internal/backend/swiftappkit/render/states.go:49 (emitStateList)",
+   "severity": "medium",
+   "scenario": "A widget with 25 ordered guarded states for different service or deployment phases and a fallback reads that fallback in status and menu. When all guards are false, each computed property evaluates every earlier computed property again. One fallback read performs over 16 million evaluations of the first guard alone, delaying redraw on the main thread. Evaluating the ordered guards once would take linear time.",
+   "size": "design",
+   "cause": "recursively recomputed state prefixes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/states.go"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "A field's indent is accepted and then discarded",
+   "where": "internal/backend/swiftappkit/render/menu.go:146 (menuGen.body)",
+   "severity": "medium",
+   "scenario": "Adding indent: 2 to a search field passes parseLook and checkField, but the field path bypasses itemLook and the emitted field has no indent. Even indent: misspelledWatch.size passes the build because that expression is never lowered. The field should either honor indent or reject it at build time like the other unsupported presentation keys.",
+   "fix": [
+    "internal/spec/menu/menu.go"
+   ],
+   "size": "line",
+   "cause": "field validation omits indent",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Literal badge lists reject documented placement interpolation",
+   "where": "internal/backend/swiftappkit/render/badge.go:29 (itemBadges)",
+   "severity": "medium",
+   "scenario": "An each row uses a literal badge list with text: New and at: \"{{it.position}}\", where position is a declared string that holds start or end. The schema says list fields take holes, but parseBadge rejects the placement and the emitter only supports a static Swift string there. The row should place the badge according to its element.",
+   "fix": [
+    "internal/spec/look/badge.go",
+    "internal/backend/swiftappkit/render/badge.go"
+   ],
+   "size": "function",
+   "cause": "badge placement is treated as a static enum",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Quit buttons silently discard unsupported menu-item keys",
+   "where": "internal/backend/swiftappkit/render/quit.go:49 (emitQuit)",
+   "severity": "medium",
+   "scenario": "A button on a stop-and-quit prompt says text: Stop Server, agent: svc.stop, enabled: svc.loaded. parseQuitButton accepts enabled because it decodes the full menu item mapping, but only passes the text and action through. The generated prompt offers the button even when svc.loaded is false. The schema permits only text and an action on a button, so the build should flag enabled and direct the author to the rule's when.",
+   "fix": [
+    "internal/spec/menu/quit.go"
+   ],
+   "size": "function",
+   "cause": "quit buttons decode menu fields they cannot represent",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Computed positive font sizes can render below the supported minimum",
+   "where": "internal/backend/swiftappkit/render/look.go:35 (itemLook)",
+   "severity": "low",
+   "scenario": "An each feed supplies integer font sizes and one row's size is 4. The equivalent literal size is rejected for being below 6, but size: it.fontSize forwards 4 to Look.font, which caps only the upper end and draws the row at 4 points. Positive result sizes should stay in the documented 6–32 point range.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Look.swift"
+   ],
+   "size": "line",
+   "cause": "dynamic font sizes have an upper bound only",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A documented digit-bearing watch name emits an invalid Swift type",
+   "where": "internal/backend/swiftappkit/render/results.go:10 (emitResultTypes)",
+   "severity": "medium",
+   "scenario": "A watch named `_24h` passes CheckName and can be referenced as `_24h.ok`. Exported strips the leading underscore, and the result emitter declares `struct 24hResult`, which Swift rejects. Generated type names need a valid leading character while preserving the watch's expression name.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ],
+   "size": "function",
+   "cause": "type name derivation drops the identifier's leading underscore",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 944
+}
