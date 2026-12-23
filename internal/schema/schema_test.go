@@ -270,6 +270,27 @@ func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
+	for _, action := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`}, actions...) {
+		agreeOnItem(t, `{field: Search, `+action+`}`)
+	}
+	for _, item := range []string{
+		`{field: Search}`,
+		`{field: "", text: a}`,
+		`{field: "", text: a, icon: circle, agent: worker.stop}`,
+	} {
+		agreeOnItem(t, item)
+	}
+	for _, beside := range []string{
+		`text: a`, `text: ""`, `icon: circle`, `badges: [{text: b}]`, `badges: []`, `badges: worker.badges`,
+		`size: 0`, `indent: 0`, `weight: bold`, `subtitle: b`, `subtitle: ""`, `key: cmd+r`,
+		`header: false`, `header: ""`, `enabled: true`, `enabled: ""`, `menu: [{text: b}]`, `menu: []`,
+		`when: worker.ok`, `each: worker.rows`, `separator: true`, `quit: false`,
+	} {
+		agreeOnItem(t, `{field: Search, run: [x], `+beside+`}`)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -358,6 +379,9 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
 		`[{text: a, header: true, run: [x]}]`:                           false,
 		`[{text: a, quit: "${quits}", run: [x]}]`:                       true,
+		`[{field: Search, run: [x], subtitle: "${note}"}]`:              true,
+		`[{field: Search, subtitle: "${note}"}]`:                        false,
+		`[{field: "${hint}", text: a}]`:                                 true,
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 	})
 }
