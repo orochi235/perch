@@ -40,6 +40,61 @@
    "at": "2026-12-18T20:58:29.420Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2684786,
+   "minutes": 1.7429333333333334,
+   "at": "2026-12-23T14:23:18.528Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 15
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2031963,
+   "minutes": 1.17455,
+   "at": "2026-12-23T14:24:29.458Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.19948539999999998,
+   "minutes": 0.9848666666666666,
+   "at": "2026-12-23T14:25:28.774Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2364984,
+   "minutes": 1.3578166666666667,
+   "at": "2026-12-23T14:26:50.596Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 14
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.220099,
+   "minutes": 1.0307166666666667,
+   "at": "2026-12-23T14:27:52.653Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
   }
  ],
  "defects": [
@@ -508,10 +563,567 @@
      3
     ]
    }
+  },
+  {
+   "id": "D20",
+   "claim": "Empty YAML examples bypass spec validation",
+   "where": "internal/site/build.go:113 (Site.render)",
+   "severity": "medium",
+   "scenario": "An empty `yaml` fence in the reference sets block.yaml to the empty string. The renderer takes the generic code path, emits an empty code block, and ignores any attached states. An empty menubar.yaml should fail the build as an invalid spec.",
+   "fix": [
+    "internal/site/fences.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "empty body doubles as the absence of a YAML fence",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "YAML fences inside Markdown lists can evade example validation",
+   "where": "internal/site/fences.go:135 (fenceRun)",
+   "severity": "medium",
+   "scenario": "A guide puts a YAML example inside a numbered step with four spaces before each fence. Goldmark recognizes the fences within the list, but the scanner rejects their indentation. As a result even an invalid menubar example goes straight to ordinary Markdown rendering and the site build succeeds.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/load.go"
+   ],
+   "size": "design",
+   "cause": "fence detection uses absolute indentation without Markdown container context",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Fence diagnostics point one line past the opening fence",
+   "where": "internal/site/fences.go:53 (extractFences)",
+   "severity": "low",
+   "scenario": "A bad example beginning on source line 10 is reported at line 11. The same offset affects invalid state fences, including on split reference pages, because both callers already supply a one-based starting line.",
+   "size": "line",
+   "cause": "an extra one is added to the one-based source base",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/site_test.go"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "Duplicate section slugs silently drop reference content",
+   "where": "internal/site/load.go:156 (Site.checkSchemaIsPublished)",
+   "severity": "medium",
+   "scenario": "An editor adds another top-level `## Icons` section while reorganizing the schema. The coverage check treats both sections as published because they share a slug, while schemaSection returns only the first. The second section should be published or cause a build error.",
+   "size": "function",
+   "cause": "section coverage checks slug membership without checking uniqueness",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Rewritten links to local pages lose their query string",
+   "where": "internal/site/render.go:103 (Site.rewrite)",
+   "severity": "low",
+   "scenario": "A guide link to `install.md?from=overview#signing-and-why-a-rebuild-can-lose-a-permission` is rewritten to the right page and heading with the query removed. The same loss happens for whole-page links. Rewriting the path should preserve the query.",
+   "size": "function",
+   "cause": "local rewrite branches reconstruct only the path and fragment",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Artwork vanishes when the checkout path contains brackets",
+   "where": "internal/site/build.go:412 (Site.writeAssets)",
+   "severity": "medium",
+   "scenario": "Build with `-C '/tmp/perch [work]'`. CheckIcons finds the recipe PNGs through files.WithExt, but writeAssets interprets the checkout's brackets as a glob character class and can find no PNGs. The resulting artwork URLs fail link checking. darkArt uses the same pattern and loses the dark variants.",
+   "size": "function",
+   "cause": "filesystem directory names are interpolated into glob patterns",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The output check accepts and deletes hand-written sites",
+   "where": "internal/site/build.go:88 (checkReplaceable)",
+   "severity": "high",
+   "scenario": "A developer tries the site generator with `-o` pointing to a directory containing their hand-written index.html, site.css and other pages. The two common filenames pass the check. A successful build moves the whole directory into temporary storage and deletes it, despite the promise to replace only previous builds.",
+   "size": "design",
+   "cause": "generic web filenames are treated as a build ownership marker",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Rebuilding a served site briefly removes its output directory",
+   "where": "internal/site/build.go:66 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Leave `go run ./cmd/site -serve :8080` running and rebuild into the same output directory in another terminal. A request arriving after the old directory is renamed and before the new one is installed gets a 404. If the rebuild process is interrupted between those renames, the output path stays absent.",
+   "size": "design",
+   "cause": "publication removes the live name before installing its replacement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Failed rollback can delete the previous site's only copy",
+   "where": "internal/site/build.go:69 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Two rebuilds target the same served directory. A moves the live site aside and B installs its staged site into the vacant path. A's install and rollback both fail because B's output directory is nonempty. A ignores the rollback failure and deletes its temporary directory containing the original site.",
+   "size": "design",
+   "cause": "publishers can interleave and cleanup proceeds after a failed restore",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Link checking misses ordinary HTML attribute syntax",
+   "where": "internal/site/build.go:432 (checkLinks)",
+   "severity": "medium",
+   "scenario": "A guide includes raw HTML such as `<a href='missing.html'>Details</a>`. The Markdown renderer preserves it and the browser follows it, but the checker only scans double-quoted attributes, so the broken link ships. Conversely, the pattern matches `data-src=\"placeholder.png\"` as a real URL and can reject an otherwise valid page.",
+   "size": "function",
+   "cause": "raw-text attribute patterns do not follow HTML parsing",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Markdown reference definitions stop working across schema sections",
+   "where": "internal/site/load.go:100 (schemaSection)",
+   "severity": "medium",
+   "scenario": "A schema editor uses `[Install][install-guide]` in App and puts `[install-guide]: guide/install.md` at the bottom of the reference, as is common for Markdown reference links. GitHub resolves the link in the complete document. The published App page shows literal bracketed text because the parser only receives the App slice, and the link checker sees no link to validate.",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "size": "design",
+   "cause": "splitting the source before parsing drops document-wide link definitions",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Valid tab-separated schema headings bypass section coverage",
+   "where": "internal/site/load.go:113 (sectionStarts)",
+   "severity": "medium",
+   "scenario": "An editor changes the space after the hashes of a new second-level heading to a tab. Goldmark and GitHub still render it as a level-two heading, but the site folds its content into the previous page and never requires a nav entry for it.",
+   "size": "function",
+   "cause": "section discovery tests a literal space instead of Markdown heading syntax",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Relative SVG image URLs lose their view fragment",
+   "where": "internal/site/render.go:138 (Site.publishImage)",
+   "severity": "low",
+   "scenario": "A guide includes `![Menu](assets/diagram.svg#menu)` to show a named SVG view. The asset is copied correctly, but the emitted URL drops the fragment, so the browser shows the SVG's default view.",
+   "size": "line",
+   "cause": "image publication rebuilds the URL from its path alone",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A missing dynamic asset breaks the site even though the app omits the icon",
+   "where": "internal/site/build.go:217 (previewJob.run)",
+   "severity": "medium",
+   "scenario": "A recipe uses `icon: {asset: \"{{it.icon}}\"}` and a state supplies a valid asset name for which there is no PNG. The schema explicitly says a dynamic name without a file draws no icon, and the runtime returns no image when bundle lookup fails. The preview instead emits an image URL for the absent PNG and checkLinks rejects the site.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "preview rendering assumes a resolved asset name has a corresponding file",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Commented-out YAML examples still run through validation",
+   "where": "internal/site/fences.go:47 (extractFences)",
+   "severity": "medium",
+   "scenario": "A documentation author wraps an unfinished YAML example in a multiline HTML comment. The fence scanner runs before Markdown identifies the comment, extracts the hidden example and tries to build it. An invalid example that should be invisible blocks publication.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/load.go"
+   ],
+   "size": "design",
+   "cause": "fence detection ignores Markdown HTML block context",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "The link check mistakes data attributes for links",
+   "where": "internal/site/build.go:432 (checkLinks)",
+   "severity": "low",
+   "scenario": "A raw HTML example uses a data-src=\"placeholder.png\" attribute as metadata with no browser request for that path. The regex matches the src suffix and refuses the site when the file is absent.",
+   "size": "function",
+   "cause": "attribute matching has no name boundary",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "The link check resolves root-relative browser links as page-relative paths",
+   "where": "internal/site/build.go:496 (resolve)",
+   "severity": "medium",
+   "scenario": "When using -serve, raw HTML on the App page links to /guide/install/. The browser visits the site's Install page, while Go's path join checks menubar/app/guide/install/index.html and fails the build.",
+   "size": "function",
+   "cause": "leading slash ignored when selecting the resolution base",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A later placeholder can be substituted into an earlier code example",
+   "where": "internal/site/render.go:59 (renderMarkdown)",
+   "severity": "low",
+   "scenario": "A raw HTML example or an earlier fence's generated HTML contains the literal comment matching a later placeholder before the later fence's position. Sequential replacement searches all generated HTML from the beginning, can consume that earlier occurrence, and leaves the real later fence as an invisible comment.",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "size": "function",
+   "cause": "placeholder substitution has no collision protection",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "HTML blocks can hide real schema sections from publication",
+   "where": "internal/site/load.go:110 (sectionStarts)",
+   "severity": "low",
+   "scenario": "A docs maintainer puts a literal line of Markdown beginning with a fence marker in a multiline HTML comment before the Watch section. Goldmark treats it as comment text, but the section scanner treats it as a real opener and can hide Watch up to the next compatible closing marker, making Load fail to find that section.",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "size": "design",
+   "cause": "section scanning ignores Markdown HTML block context",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "An output directory changed during rendering is deleted without being checked again",
+   "where": "internal/site/build.go:62 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Start a site build with an absent or empty output directory, then place files there while Swift previews compile. Publish renames the newly populated directory into its scratch directory and deletes it on exit. The replaceability decision needs to apply to the directory actually displaced.",
+   "size": "function",
+   "cause": "replaceability checked only before expensive rendering",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Links to extensionless published images fail link validation",
+   "where": "internal/site/build.go:496 (resolve)",
+   "severity": "low",
+   "scenario": "Embed a valid PNG stored as docs/guide/art in a guide using Markdown image syntax. publishImage copies the file at that exact path, but link validation checks docs/guide/art/index.html and aborts the build even though the browser can request the copied file.",
+   "size": "function",
+   "cause": "inferring directory targets from filename extensions",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Link checking reads text inside raw HTML as if it were a link attribute",
+   "where": "internal/site/build.go:432 (href)",
+   "severity": "low",
+   "scenario": "Put href=\"missing.html\" in an HTML comment while drafting a guide. Rendering preserves the comment, then the checker searches the entire output without regard for element boundaries and rejects the page for a URL the browser never follows.",
+   "size": "function",
+   "cause": "attribute regex scans the entire serialized document",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Link checking can accept a file outside the published tree as a valid local target",
+   "where": "internal/site/build.go:466 (checkLinks)",
+   "severity": "medium",
+   "scenario": "Add a raw relative HTML link that climbs out of the staged site and names an existing file alongside the build output, such as ../../README.md in the front page when building _site beside README.md. The checker stats the checkout file and passes the build, but the built site contains no such file for its file server to serve.",
+   "size": "function",
+   "cause": "resolved paths are checked for existence without checking the publication boundary",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Markdown headings indented by up to three spaces evade schema section coverage",
+   "where": "internal/site/load.go:113 (sectionStarts)",
+   "severity": "low",
+   "scenario": "Add a valid Markdown level-two section written with two leading spaces. Goldmark recognizes the heading, but schema splitting and coverage both ignore it. Its content is attached to the preceding page and its heading is left unpromoted.",
+   "size": "function",
+   "cause": "column-zero prefix scan differs from Markdown parsing",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 850,
- "reviewAt": "e7b66792201c08c3a03d56aec086a12d4780b768",
+ "reviewAt": "a890ee43981f4c4094f7b836c1d9c4b1a6f39875",
  "fixMoves": [
   {
    "run": 2,
@@ -519,6 +1131,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "e7b66792201c08c3a03d56aec086a12d4780b768",
    "changed": true
+  },
+  {
+   "run": 38,
+   "after": 3,
+   "from": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "to": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "to": "a890ee43981f4c4094f7b836c1d9c4b1a6f39875",
+   "kept": 1
   }
  ]
 }

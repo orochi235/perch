@@ -1,0 +1,353 @@
+{
+ "run": 67,
+ "areas": [
+  {
+   "area": "site",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+     "defects": [
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": true,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "internal/site/fences.go",
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": true,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] an output directory filled during rendering is deleted unchecked (scour): fixed 6bb419e",
+       "sha": "6bb419e"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] rebuilding briefly removes the served directory (scour): fixed 6bb419e. The swap is atomic on macOS. Other systems, and volumes that cannot swap, still use two renames with a brief gap, as the ruling allows.",
+       "sha": "6bb419e"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] a failed rollback deletes the old site's only copy (scour): fixed 6bb419e",
+       "sha": "6bb419e"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] the output check accepts hand-written sites (scour): fixed e91c399. A `_site` built before this change is refused once and must be removed by hand.",
+       "sha": "e91c399"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] empty yaml examples bypass validation (scour): fixed d6e68a0",
+       "sha": "d6e68a0"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] artwork vanishes when the checkout path has brackets (scour): fixed 6a4325b",
+       "sha": "6a4325b"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] the link check misses ordinary attribute syntax (scour): fixed b62777f. It now reads `srcset` too.",
+       "sha": "b62777f"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] the link check takes data attributes for links (scour): fixed b62777f",
+       "sha": "b62777f"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] the link check reads comments and text as links (scour): fixed b62777f",
+       "sha": "b62777f"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] the link check accepts a file outside the published tree (scour): fixed 9432a9a",
+       "sha": "9432a9a"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] root-relative links are resolved from the page's directory (scour): fixed 9432a9a. Every root-relative link is now reported as broken, with a message to write it relative to the page.",
+       "sha": "9432a9a"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] links to extensionless published images fail (scour): fixed 9432a9a. Names come from a listing of the built tree, not a stat, so a link whose case is wrong now fails on macOS too.",
+       "sha": "9432a9a"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] HTML blocks can hide schema sections (scour): fixed b01be43",
+       "sha": "b01be43"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] a placeholder can be substituted into an earlier example (scour): fixed b01be43. The scrolling box now goes only on markdown tables. A raw HTML `<table>` in a guide no longer gets one, and no current doc has one.",
+       "sha": "b01be43"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] a missing dynamic asset breaks the site (scour): fixed 6c8219d",
+       "sha": "6c8219d"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour67-site-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.8027984000000006,
+     "minutes": 9.336616666666666
+    },
+    {
+     "n": 2,
+     "on": "ea6cf973f7ae5eac18af98c7f65c467ffeaa6bd5",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go",
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go",
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": true,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": true,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "not a defect",
+       "line": "[D34] commented-out YAML examples still validated (scour): not a defect (no longer applies). 998d3e7 takes fences from goldmark's tree. A throwaway test with an invalid yaml fence inside a multi-line comment found no block, and the page rendered.",
+       "sha": null
+      },
+      {
+       "id": "D21",
+       "verdict": "not a defect",
+       "line": "[D21] YAML fences in lists evade validation (scour): not a defect (no longer applies). Fixed by 998d3e7. An invalid example indented four spaces in a numbered step now fails the build, naming `docs/guide/page.md:4: unknown key \"bogus\"`; one inside a blockquote fails too.",
+       "sha": null
+      },
+      {
+       "id": "D30",
+       "verdict": "not a defect",
+       "line": "[D30] reference definitions lost across schema sections (scour): not a defect (no longer applies). 998d3e7 seeds each section's parse with the whole document's definitions, and `TestASectionUsesALinkDefinedInAnother` pins it.",
+       "sha": null
+      },
+      {
+       "id": "D31",
+       "verdict": "not a defect",
+       "line": "[D31] tab-separated headings bypass coverage (scour): not a defect (no longer applies). Sections are now level-2 heading nodes in the parsed tree. A throwaway test with `##<tab>watch` found the section, and its heading was promoted.",
+       "sha": null
+      },
+      {
+       "id": "D43",
+       "verdict": "not a defect",
+       "line": "[D43] indented headings evade coverage (scour): not a defect (no longer applies). Same cause as D31. Headings indented two and three spaces were found and promoted in the same throwaway test.",
+       "sha": null
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] duplicate section slugs silently drop content (scour): fixed 0e49a57. The build now refuses two `schema.md` sections with one slug and names both lines; `TestEverySchemaSectionIsPublishedOnce` failed before the fix.",
+       "sha": "0e49a57"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] rewritten local links lose their query (scour): fixed 73fbdcd. One helper, `moved`, changes only the path, for same-page, other-page, whole-page, GitHub and image URLs; `TestAMovedLinkKeepsItsQueryAndFragment` failed before the fix.",
+       "sha": "73fbdcd"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] SVG image URLs lose their fragment (scour): fixed 73fbdcd. Same helper and test as D24; an image's query is kept too.",
+       "sha": "73fbdcd"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour67-site-b2",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.417051,
+     "minutes": 2.1985333333333332
+    }
+   ]
+  }
+ ],
+ "commit": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+ "on": "main",
+ "started": "2026-12-23T22:53:14.057Z"
+}
