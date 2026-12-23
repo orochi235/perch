@@ -346,6 +346,33 @@ func TestCheckLinksFollowsALinkToItsHeading(t *testing.T) {
 	}
 }
 
+// A page's raw HTML reaches the reader as written, so the check reads it as a
+// browser does.
+func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
+	for name, c := range map[string]struct{ page, broken string }{
+		"single quotes":            {`<a href='gone.html'>`, "gone.html"},
+		"no quotes":                {`<a href=gone.html>`, "gone.html"},
+		"capitals":                 {`<A HREF="gone.html">`, "gone.html"},
+		"a dark variant":           {`<picture><source srcset="gone~dark.png"></picture>`, "gone~dark.png"},
+		"the last of several":      {`<img srcset="a.png 1x, gone.png 2x">`, "gone.png"},
+		"an id in single quotes":   {`<h1 id='here'><a href="#here">`, ""},
+		"an escaped id":            {`<h1 id="a&amp;b"><a href="#a%26b">`, ""},
+		"an id that is data":       {`<h1 data-id="here"><a href="#here">`, "#here"},
+		"a data attribute":         {`<img data-src="gone.png">`, ""},
+		"a comment":                {`<!-- <a href="gone.html"> -->`, ""},
+		"text":                     {`<p>href="gone.html"</p>`, ""},
+		"another attribute's text": {`<p title='see href="gone.html"'>`, ""},
+	} {
+		out := t.TempDir()
+		putFile(t, filepath.Join(out, "a.png"), "")
+		putFile(t, filepath.Join(out, "index.html"), c.page)
+		err := checkLinks(out)
+		if c.broken == "" && err != nil || c.broken != "" && (err == nil || !strings.Contains(err.Error(), "index.html → "+c.broken)) {
+			t.Errorf("%s: checkLinks = %v, want broken: %q", name, err, c.broken)
+		}
+	}
+}
+
 func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(checkout, "docs", "art"), 0o755); err != nil {

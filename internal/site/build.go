@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -435,76 +434,4 @@ func (s *Site) writeAssets(root, out string) error {
 		}
 	}
 	return nil
-}
-
-var (
-	href   = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
-	idAttr = regexp.MustCompile(`\sid="([^"]+)"`)
-)
-
-// checkLinks reads the built site back and follows every link that stays on it,
-// to the heading it names as well as the file. A page moved in the nav, or a
-// heading renamed, otherwise leaves a link that only a reader finds.
-func checkLinks(out string) error {
-	type page struct {
-		path  string
-		links [][]string
-	}
-	var pages []page
-	ids := map[string]map[string]bool{} // by the path of the page holding them
-	err := filepath.Walk(out, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || filepath.Ext(path) != ".html" {
-			return err
-		}
-		body, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		pages = append(pages, page{path, href.FindAllStringSubmatch(string(body), -1)})
-		ids[path] = map[string]bool{}
-		for _, m := range idAttr.FindAllStringSubmatch(string(body), -1) {
-			ids[path][html.UnescapeString(m[1])] = true
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	var broken []string
-	for _, p := range pages {
-		for _, m := range p.links {
-			target, frag, ok := resolve(p.path, m[1])
-			if !ok {
-				continue
-			}
-			_, err := os.Stat(target)
-			// A browser takes #top to the top of any page.
-			if held, isPage := ids[target]; err != nil || isPage && frag != "" && frag != "top" && !held[frag] {
-				rel, _ := filepath.Rel(out, p.path)
-				broken = append(broken, fmt.Sprintf("%s → %s", rel, m[1]))
-			}
-		}
-	}
-	if len(broken) > 0 {
-		return fmt.Errorf("the built site has links to nothing:\n  %s", strings.Join(broken, "\n  "))
-	}
-	return nil
-}
-
-// resolve turns one link into the file it wants and the id in it, or reports
-// that it leaves the site.
-func resolve(from, link string) (target, frag string, ok bool) {
-	u, ok := relativeLink(html.UnescapeString(link))
-	if !ok {
-		return "", "", false
-	}
-	if u.Path == "" {
-		return from, u.Fragment, true
-	}
-	target = filepath.Join(filepath.Dir(from), filepath.FromSlash(u.Path))
-	if strings.HasSuffix(u.Path, "/") || filepath.Ext(u.Path) == "" {
-		target = filepath.Join(target, "index.html")
-	}
-	return target, u.Fragment, true
 }
