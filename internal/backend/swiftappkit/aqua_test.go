@@ -136,6 +136,25 @@ print("closed=\(policy())")
 print("closedPresented=\(window.isPresented)")
 window.show()
 print("reopen=\(policy())")
+
+func settle(_ seconds: TimeInterval) {
+    let until = Date().addingTimeInterval(seconds)
+    while Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+}
+settle(0.5)
+NSApp.windows.first { $0.title == "probe" }!.miniaturize(nil)
+settle(1.5)
+print("minimized=\(window.isPresented)")
+window.hide()
+print("minimizedClosed=\(policy()) \(window.isPresented)")
+window.show()
+settle(1)
+print("minimizedReopened=\(policy()) \(window.isPresented)")
+NSApp.hide(nil)
+settle(1)
+print("hidden=\(window.isPresented)")
+window.hide()
+print("hiddenClosed=\(policy()) \(window.isPresented)")
 `
 
 func TestDockTileFollowsTheWindow(t *testing.T) {
@@ -153,6 +172,11 @@ func TestDockTileFollowsTheWindow(t *testing.T) {
 		"closed=accessory",
 		"closedPresented=false",
 		"reopen=regular",
+		"minimized=true",
+		"minimizedClosed=accessory false",
+		"minimizedReopened=regular true",
+		"hidden=true",
+		"hiddenClosed=accessory false",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {

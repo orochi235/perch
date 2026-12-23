@@ -103,3 +103,29 @@ menu: [{text: a}]
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A button has a label and an action. Any other key of a menu item would be
+// dropped, and the button drawn as if it had not been written.
+func TestQuitButtonRefusesWhatItCannotShow(t *testing.T) {
+	for key, want := range map[string]string{
+		"enabled: svc.loaded": "a rule whose when: says it can work",
+		"icon: gear":          `unknown key "icon"`,
+		"toggle: svc.enabled": `unknown key "toggle"`,
+		"badges: [{text: x}]": `unknown key "badges"`,
+		"when: svc.loaded":    "have no meaning on one",
+	} {
+		_, err := Parse([]byte(`
+app:
+  name: a
+  id: dev.a
+  icon: circle
+  interval: 1s
+  quit: [{confirm: Q, buttons: [{text: Stop, agent: svc.stop, ` + key + `}]}]
+watch: {svc: {launchagent: dev.a.svc}}
+menu: [{text: Quit, quit: true}]
+`))
+		if err == nil || !strings.Contains(err.Error(), "app.quit[0].buttons[0]: ") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", key, err, want)
+		}
+	}
+}

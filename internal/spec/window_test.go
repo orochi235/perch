@@ -73,6 +73,8 @@ func TestWindowRefusals(t *testing.T) {
 		"fractional size":   `window: {url: "http://x/", size: [1280.5, 860]}`,
 		"zero size":         `window: {url: "http://x/", size: [0, 600]}`,
 		"zoom min over max": `window: {url: "http://x/", zoom: {min: 2.0, max: 0.5, step: 0.1}}`,
+		"zoom min over 1":   `window: {url: "http://x/", zoom: {min: 1.25, max: 2.0, step: 0.1}}`,
+		"zoom max under 1":  `window: {url: "http://x/", zoom: {min: 0.5, max: 0.9, step: 0.1}}`,
 		"zoom step zero":    `window: {url: "http://x/", zoom: {min: 0.5, max: 2.0, step: 0}}`,
 		"unknown key":       `window: {url: "http://x/", widht: 10}`,
 		"zoom min nan":      `window: {url: "http://x/", zoom: {min: .nan, max: 2.0, step: 0.1}}`,
@@ -110,5 +112,13 @@ menu:
 `))
 	if err == nil {
 		t.Fatal("accepted an unknown window verb")
+	}
+}
+
+func TestZoomMayStopAtActualSize(t *testing.T) {
+	for _, zoom := range []string{"{min: 1, max: 2, step: 0.1}", "{min: 0.5, max: 1, step: 0.1}"} {
+		if _, err := Parse([]byte("app: {name: w, id: dev.example.w, icon: gear, interval: 5s}\nwindow: {url: \"http://x/\", zoom: " + zoom + "}\n")); err != nil {
+			t.Errorf("%s: %v", zoom, err)
+		}
 	}
 }

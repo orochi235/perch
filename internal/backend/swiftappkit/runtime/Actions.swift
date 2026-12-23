@@ -226,9 +226,6 @@ enum Quit {
         return !unattended.contains(reason.enumCodeValue)
     }
 
-    /// Shows the prompt. A variable so a headless probe can answer it.
-    static var ask: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
-
     /// Asks, and reports what to do. A helper that cancels someone's logout is
     /// worse than one that exits without asking, and a modal raised during
     /// shutdown is a dialog nobody is there to dismiss — so an unattended quit
@@ -247,21 +244,29 @@ enum Quit {
         }
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
 
-        // The status item does not activate the app, so an unactivated modal can
-        // sit behind another app with nothing to click while runModal blocks.
-        NSApp.activate(ignoringOtherApps: true)
-
         let picked = ask(alert).rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         guard picked >= 0, picked < choices.count else { return .terminateCancel }
         guard let action = choices[picked].action else { return .terminateNow }
 
         // Captured strongly on purpose: every path out of this has to reply
         // exactly once, and a dropped reply hangs termination forever. A failed
-        // action has been alerted, and cancels the quit.
-        // Queued because an open: or swift: action completes before perform
-        // returns, and AppKit takes a reply only once it has .terminateLater.
-        Act.perform(action) { ok in DispatchQueue.main.async { finish(ok) } }
+        // action has been alerted, and cancels the quit. Always a turn later:
+        // some actions finish before perform returns, and AppKit takes a reply
+        // only once it has been told to wait for one. On the run loop and not the
+        // main queue, which stands still if terminate was called from a block on it.
+        Act.perform(action) { ok in
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) { finish(ok) }
+        }
         return .terminateLater
+    }
+
+    /// How the prompt is put up. A variable, like Act.alert, so a headless probe
+    /// can answer it.
+    static var ask: (NSAlert) -> NSApplication.ModalResponse = { alert in
+        // The status item does not activate the app, so an unactivated modal can
+        // sit behind another app with nothing to click while runModal blocks.
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
     }
 }
 

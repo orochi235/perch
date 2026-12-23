@@ -70,6 +70,7 @@ func yamlTags(t *testing.T) map[string][]string {
 		t.Fatalf("reading internal/spec: %v", err)
 	}
 	out := map[string][]string{}
+	inlined := map[string][]string{} // struct -> the structs whose keys it takes as its own
 	for _, file := range files {
 		ast.Inspect(file, func(n ast.Node) bool {
 			ts, ok := n.(*ast.TypeSpec)
@@ -89,7 +90,10 @@ func yamlTags(t *testing.T) map[string][]string {
 				if err != nil {
 					continue
 				}
-				if key := reflect.StructTag(tag).Get("yaml"); key != "" {
+				key := reflect.StructTag(tag).Get("yaml")
+				if id, ok := f.Type.(*ast.Ident); ok && key == ",inline" {
+					inlined[ts.Name.Name] = append(inlined[ts.Name.Name], id.Name)
+				} else if key != "" {
 					keys = append(keys, strings.Split(key, ",")[0])
 				}
 			}
@@ -99,6 +103,12 @@ func yamlTags(t *testing.T) map[string][]string {
 			}
 			return true
 		})
+	}
+	for name, from := range inlined {
+		for _, f := range from {
+			out[name] = append(out[name], out[f]...)
+		}
+		sort.Strings(out[name])
 	}
 	return out
 }

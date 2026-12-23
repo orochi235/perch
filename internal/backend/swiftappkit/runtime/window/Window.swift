@@ -36,13 +36,11 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
         self.autosaveName = autosaveName
     }
 
-    /// A miniaturized window still counts as present: isVisible is false while
-    /// it sits in the Dock, but its tile is the way back to it, so the menu
-    /// items that act on it have to stay live.
-    var isPresented: Bool {
-        guard let window else { return false }
-        return window.isVisible || window.isMiniaturized
-    }
+    /// Whether the window was shown and not closed since. Kept here because
+    /// AppKit's flags say something else: isVisible is false for a window in the
+    /// Dock or a hidden app, both of which the user can come back to, and
+    /// isMiniaturized stays true for one closed while in the Dock.
+    private(set) var isPresented = false
 
     var canZoom: Bool { zoom != nil }
 
@@ -86,6 +84,7 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
 
     func hide() {
         guard let window, isPresented else { return }
+        isPresented = false
         window.orderOut(nil)
         onVisibilityChange?(false)
     }
@@ -102,6 +101,7 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     }
 
     private func present(_ window: NSWindow) {
+        isPresented = true
         // Announced before activating: the app has to be .regular already, or
         // the activation lands on an app with no Dock tile.
         onVisibilityChange?(true)
@@ -136,7 +136,9 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
 }
 
 /// Rebuilds the mirrored menu from the last poll every time it opens, so the
-/// menu bar and the status item cannot disagree about what is possible.
+/// menu bar and the status item cannot disagree about what is possible. It
+/// leaves shortcuts out: AppKit matches the main menu's all the time, so one
+/// here would work with no menu open, and over the window's own.
 final class MenuMirror: NSObject, NSMenuDelegate {
     private let nodes: () -> [MenuNode]
     private let gutter: Bool
@@ -149,7 +151,7 @@ final class MenuMirror: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        Draw.menu(nodes(), into: menu, gutter: gutter, repoll: repoll)
+        Draw.menu(nodes(), into: menu, gutter: gutter, shortcuts: false, repoll: repoll)
     }
 }
 

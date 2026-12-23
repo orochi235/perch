@@ -36,9 +36,18 @@ extension PlistResult {
 }
 
 extension Results {
-    var state_uninstalled: Bool { (!(self.plist.ok)) }
-    var state_stopped: Bool { !self.state_uninstalled && (!(self.agent.ok)) }
-    var state_running: Bool { !self.state_uninstalled && !self.state_stopped }
+    var state_uninstalled: Bool {
+        return (!(self.plist.ok))
+    }
+    var state_stopped: Bool {
+        if (!(self.plist.ok)) { return false }
+        return (!(self.agent.ok))
+    }
+    var state_running: Bool {
+        if (!(self.plist.ok)) { return false }
+        if (!(self.agent.ok)) { return false }
+        return true
+    }
 }
 
 func renderFace(_ results: Results) -> Face {

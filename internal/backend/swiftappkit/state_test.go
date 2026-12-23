@@ -66,9 +66,9 @@ func TestStatesAreEmittedAsPropertiesOfResults(t *testing.T) {
 		t.Fatalf("Render.swift does not extend Results:\n%s", render)
 	}
 	for _, want := range []string{
-		"var state_uninstalled: Bool",
-		"var state_stopped: Bool { !self.state_uninstalled &&",
-		"var state_running: Bool { !self.state_uninstalled && !self.state_stopped }",
+		"var state_uninstalled: Bool {",
+		"var state_stopped: Bool {",
+		"var state_running: Bool {",
 	} {
 		if !strings.Contains(render, want) {
 			t.Errorf("Render.swift is missing %q", want)
@@ -76,11 +76,10 @@ func TestStatesAreEmittedAsPropertiesOfResults(t *testing.T) {
 	}
 }
 
-// A condition is wrapped before the leading negations are prepended. Without
-// that, a state whose condition is a disjunction comes apart under them and
-// still compiles, which is the whole failure this schema avoids. The lowering
-// happens to bracket its own output too; this does not lean on that.
-func TestAStateConditionIsParenthesized(t *testing.T) {
+// A state tests the conditions before its own, in order. Reading the
+// properties of earlier states instead would run the first condition of a list
+// of n states 2^n times to reach the last.
+func TestAStateTestsEachEarlierConditionOnce(t *testing.T) {
 	files := emit(t, stateRefHead+`
 state:
   - first: "agent.ok"
@@ -88,9 +87,14 @@ state:
   - rest:
 menu: [{text: Quit, quit: true}]
 `)
-	want := "var state_loose: Bool { !self.state_first && (((self.agent.code == 1) || (self.agent.code == 2))) }"
+	want := `    var state_rest: Bool {
+        if (self.agent.ok) { return false }
+        if (((self.agent.code == 1) || (self.agent.code == 2))) { return false }
+        return true
+    }
+`
 	if got := files["Render.swift"]; !strings.Contains(got, want) {
-		t.Errorf("Render.swift is missing %q", want)
+		t.Errorf("Render.swift is missing\n%s\n%s", want, got)
 	}
 }
 

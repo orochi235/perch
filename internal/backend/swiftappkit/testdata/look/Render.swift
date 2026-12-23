@@ -21,7 +21,9 @@ extension MResult {
         code = o.code
         out = o.out
         err = o.err
-        data = (try? JSONDecoder().decode(MData.self, from: Data(o.out.utf8))) ?? MData()
+        if o.ok {
+            data = (try? JSONDecoder().decode(MData.self, from: Data(o.out.utf8))) ?? MData()
+        }
     }
 }
 

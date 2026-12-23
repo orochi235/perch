@@ -21,6 +21,7 @@ struct MDataRows: Decodable, Equatable, Blank {
     var text: String = ""
     var state: String = ""
     var port: String = ""
+    var position: String = ""
     var badges: [MDataRowsBadges] = []
 
     init() {}
@@ -29,6 +30,7 @@ struct MDataRows: Decodable, Equatable, Blank {
         case text
         case state
         case port
+        case position
         case badges
     }
 
@@ -37,6 +39,7 @@ struct MDataRows: Decodable, Equatable, Blank {
         self.text = (try? c.decode(String.self, forKey: .text)) ?? ""
         self.state = (try? c.decode(String.self, forKey: .state)) ?? ""
         self.port = (try? c.decode(String.self, forKey: .port)) ?? ""
+        self.position = (try? c.decode(String.self, forKey: .position)) ?? ""
         self.badges = (try? c.decode([MDataRowsBadges].self, forKey: .badges)) ?? []
     }
 }

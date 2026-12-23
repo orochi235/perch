@@ -57,6 +57,35 @@ enum Dash {
 `)
 }
 
+// A preview draws the menu and never clicks it, and a docs page has no Sources/
+// to compile, so its Swift must not name the author's.
+func TestAPreviewCompilesWithoutHandWrittenSources(t *testing.T) {
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	s, err := spec.Parse([]byte(`
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: Dash.save}]}]
+menu:
+  - {field: Find, swift: Dash.find}
+  - {text: Prefs, swift: Dash.showPreferences}
+  - {text: Quit, quit: true}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := New().EmitPreview(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	typecheck(t, swiftc, files)
+}
+
 // compileWithHand typechecks what doc emits beside hand, as Dash.swift.
 func compileWithHand(t *testing.T, doc, hand string) {
 	t.Helper()

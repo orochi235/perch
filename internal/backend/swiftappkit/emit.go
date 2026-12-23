@@ -68,21 +68,21 @@ func (*Backend) Emit(s *spec.Spec) ([]backend.File, error) {
 	if s.App.Hotkey.IsSet() {
 		fixed = append(fixed, backend.File{Name: "Hotkey.swift", Body: hotkeySwift})
 	}
-	return emitFiles(s, fixed, emitMain)
+	return emitFiles(s, fixed, render.Emit, emitMain)
 }
 
-// emitFiles renders the fixed files, the shapes, Render.swift, and whichever
-// main goes on top of them: the app's, or the preview driver's.
-func emitFiles(s *spec.Spec, fixed []backend.File, main func(*spec.Spec, swift.Names) string) ([]backend.File, error) {
+// emitFiles renders the fixed files, the shapes, and Render.swift and the main
+// on top of it, each the app's or the preview's.
+func emitFiles(s *spec.Spec, fixed []backend.File, renderer func(*spec.Spec, swift.Names) (string, error), main func(*spec.Spec, swift.Names) string) ([]backend.File, error) {
 	files := fixed
 	n := swift.NameStructs(s)
 	if shapes := swift.EmitShapes(s, n); shapes != "" {
 		files = append(files, backend.File{Name: "Shapes.swift", Body: []byte(shapes)})
 	}
-	render, err := render.Emit(s, n)
+	rendered, err := renderer(s, n)
 	if err != nil {
 		return nil, err
 	}
-	files = append(files, backend.File{Name: "Render.swift", Body: []byte(render)})
+	files = append(files, backend.File{Name: "Render.swift", Body: []byte(rendered)})
 	return append(files, backend.File{Name: "main.swift", Body: []byte(main(s, n))}), nil
 }

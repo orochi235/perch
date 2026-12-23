@@ -131,7 +131,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	watchName := nameRule(t, "properties", "watch", "propertyNames")
-	for _, name := range []string{"fleet", "my_fleet", "_", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
+	for _, name := range []string{"fleet", "my_fleet", "_", "__", "_24h", "__x", "my-fleet", "9x", "it", "self", "package", "size", "init", "Type", "Protocol"} {
 		agree(t, name, watchName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {`+strconv.Quote(name)+`: {run: [x]}}
@@ -140,7 +140,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	useName := nameRule(t, "properties", "use", "propertyNames")
-	for _, name := range []string{"daemon", "my-daemon", "_", "it", "self", "package", "init", "Type", "Protocol"} {
+	for _, name := range []string{"daemon", "my-daemon", "_", "__", "_24h", "it", "self", "package", "init", "Type", "Protocol"} {
 		agree(t, name, useName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 use: {`+strconv.Quote(name)+`: {service: {label: dev.a.x}}}
@@ -149,7 +149,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	stateName := nameRule(t, "properties", "state", "items", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_", "__", "_24h"} {
 		agree(t, name, stateName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 state: [{`+strconv.Quote(name)+`: null}]
@@ -158,7 +158,7 @@ menu: [{text: Q, quit: true}]
 	}
 
 	fieldName := nameRule(t, "definitions", "shape", "oneOf", "2", "propertyNames")
-	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count", "_"} {
+	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "it", "count", "_", "__", "_24h"} {
 		agree(t, name, fieldName, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {w: {run: [x], json: true, shape: {`+strconv.Quote(name)+`: string}}}
@@ -190,6 +190,12 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: "", symbol: bolt}]}`,
 		`{text: a, badges: [{symbol: ""}]}`,
 		`{text: a, badges: [{text: b, at: ""}]}`,
+		`{text: a, badges: [{text: b, at: middle}]}`,
+		`{text: a, badges: [{text: b, at: "{{worker.ok ? 'start' : 'end'}}"}]}`,
+		`{text: a, badges: [{text: b, plain: "{{worker.ok}}", bg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: worker.ok}]}`,
+		`{text: a, badges: [{text: b, plain: "{{worker.ok}} x"}]}`,
+		`{text: a, badges: [{text: b, plain: "{{worker.ok}}{{worker.ok}}"}]}`,
 		`{text: a, badges: ""}`,
 		`{text: a, badges: "{{it.badges}}"}`,
 		`{text: a, badges: "it.ok ? 'a' : {{it.badges}}"}`,

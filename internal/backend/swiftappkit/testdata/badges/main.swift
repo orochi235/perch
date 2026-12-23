@@ -59,7 +59,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.results = sync.sync { next }
             self.refresh()
-            if let menu = self.statusItem.menu, menu.numberOfItems > 0 { self.menuNeedsUpdate(menu) }
+            if let menu = self.statusItem.menu, menu.numberOfItems > 0 {
+                Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
+            }
             self.polling = false
             if self.pollQueued {
                 self.pollQueued = false

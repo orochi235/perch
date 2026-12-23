@@ -2,6 +2,7 @@ package swift
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -14,24 +15,95 @@ type Names struct {
 	shape  map[*spec.Type]string
 	result map[string]string // Watch.Key() -> its result struct
 	use    map[string]string // use name -> its struct
+	alias  map[string]string // a type perch does not name -> its alias here
 }
 
+// fixedTypes are the types emitted code names in an expression, by names perch
+// does not choose.
+var fixedTypes = []string{"String", "Int", "Double", "Bool", "JSONValue"}
+
 func NameStructs(s *spec.Spec) Names {
-	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}}
-	taken := map[string]bool{}
+	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}, alias: map[string]string{}}
+	// Each declared name becomes a property, and inside its struct it hides a
+	// type of the same name from every expression.
+	taken := declaredNames(s)
+	for _, t := range fixedTypes {
+		if taken[t] {
+			n.alias[t] = unique("Plain"+t, taken)
+		}
+	}
 	for _, u := range s.Uses {
-		n.use[u.Name] = unique(Exported(u.Name)+"Use", taken)
+		n.use[u.Name] = unique(typeStem(u.Name)+"Use", taken)
 	}
 	// Result names are claimed before shapes, so a shape never takes one out
 	// from under the watch it belongs to. Watch names differ but Exported() can
 	// flatten two of them together: a_b and aB both read as AB.
 	for _, w := range s.AllWatches() {
-		n.result[w.Key()] = unique(Exported(w.Scope)+Exported(w.Name)+"Result", taken)
+		n.result[w.Key()] = unique(watchStem(w)+"Result", taken)
 	}
 	for _, w := range s.AllWatches() {
-		n.assign(w.Shape, Exported(w.Scope)+Exported(w.Name)+"Data", taken)
+		n.assign(w.Shape, watchStem(w)+"Data", taken)
 	}
 	return n
+}
+
+// declaredNames is every name of the author's that becomes a property.
+func declaredNames(s *spec.Spec) map[string]bool {
+	names := map[string]bool{}
+	var fields func(t *spec.Type)
+	fields = func(t *spec.Type) {
+		if t == nil {
+			return
+		}
+		fields(t.Elem)
+		for _, f := range t.Fields {
+			names[f.Name] = true
+			fields(f.Type)
+		}
+	}
+	for _, w := range s.AllWatches() {
+		names[w.Name] = true
+		fields(w.Shape)
+	}
+	for _, u := range s.Uses {
+		names[u.Name] = true
+		for _, st := range u.States {
+			names[st.Name] = true
+		}
+	}
+	return names
+}
+
+// fixed is how emitted code spells one of fixedTypes.
+func (n Names) fixed(name string) string {
+	if alias, ok := n.alias[name]; ok {
+		return alias
+	}
+	return name
+}
+
+// Unhide starts a body inside a struct of the author's names, where a lowered
+// expression names fixedTypes as they are: it aliases back any that are hidden.
+func (n Names) Unhide(b *Buf) {
+	for _, t := range fixedTypes {
+		if alias, ok := n.alias[t]; ok {
+			b.Line("typealias %s = %s", t, alias)
+		}
+	}
+}
+
+// typeStem is what a declared name's type names start with: Exported, behind
+// the name's own leading underscores. Dropping those would leave _24h starting
+// with a digit, which no Swift type can.
+func typeStem(name string) string {
+	return name[:len(name)-len(strings.TrimLeft(name, "_"))] + Exported(name)
+}
+
+func watchStem(w spec.Watch) string {
+	if w.Scope == "" {
+		return typeStem(w.Name)
+	}
+	return typeStem(w.Scope) + Exported(w.Name)
 }
 
 func unique(base string, taken map[string]bool) string {
@@ -65,19 +137,19 @@ func (n Names) assign(t *spec.Type, base string, taken map[string]bool) {
 func (n Names) swiftType(t *spec.Type) string {
 	switch t.Kind {
 	case spec.TypeString:
-		return "String"
+		return n.fixed("String")
 	case spec.TypeInt:
-		return "Int"
+		return n.fixed("Int")
 	case spec.TypeDouble:
-		return "Double"
+		return n.fixed("Double")
 	case spec.TypeBool:
-		return "Bool"
+		return n.fixed("Bool")
 	case spec.TypeList:
 		return "[" + n.swiftType(t.Elem) + "]"
 	case spec.TypeObject:
 		return n.shape[t]
 	}
-	return "JSONValue"
+	return n.fixed("JSONValue")
 }
 
 func (n Names) swiftZero(t *spec.Type) string {
@@ -93,7 +165,7 @@ func (n Names) swiftZero(t *spec.Type) string {
 	case spec.TypeObject:
 		return n.shape[t] + "()"
 	}
-	return "JSONValue.null"
+	return n.fixed("JSONValue") + ".null"
 }
 
 // EmitShapes writes one Decodable struct per object in every declared shape.
@@ -101,23 +173,23 @@ func (n Names) swiftZero(t *spec.Type) string {
 // document still opens a menu.
 func EmitShapes(s *spec.Spec, n Names) string {
 	b := &Buf{}
-	var any bool
-	for _, w := range s.AllWatches() {
-		if w.Shape == nil {
-			continue
+	for _, t := range fixedTypes {
+		if alias, ok := n.alias[t]; ok {
+			b.Line("typealias %s = %s", alias, t)
 		}
-		if !any {
-			b.Line("%s", Header)
-			b.Line("import Foundation")
-			b.Line("")
-			any = true
-		}
-		emitObjects(b, w.Shape, n)
 	}
-	if !any {
+	if len(n.alias) > 0 {
+		b.Line("")
+	}
+	for _, w := range s.AllWatches() {
+		if w.Shape != nil {
+			emitObjects(b, w.Shape, n)
+		}
+	}
+	if b.String() == "" {
 		return ""
 	}
-	return b.String()
+	return Header + "\nimport Foundation\n\n" + b.String()
 }
 
 // emitObjects writes t's struct and every struct nested inside it, deepest last.
@@ -141,10 +213,16 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 	b.Line("init() {}")
 	b.Line("")
-	// Swift refuses a raw type on an enum with no cases, so an empty object
-	// decodes from nothing.
+	// Swift refuses a raw type on an enum with no cases. The container is still
+	// asked for, since that is what refuses a value that is not an object.
 	if len(t.Fields) == 0 {
-		b.Line("init(from decoder: Decoder) throws {}")
+		b.Line("private enum CodingKeys: CodingKey {}")
+		b.Line("")
+		b.Line("init(from decoder: Decoder) throws {")
+		b.In()
+		b.Line("_ = try decoder.container(keyedBy: CodingKeys.self)")
+		b.Out()
+		b.Line("}")
 		b.Out()
 		b.Line("}")
 		b.Line("")

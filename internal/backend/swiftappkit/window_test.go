@@ -113,3 +113,31 @@ func TestWindowAppCompiles(t *testing.T) {
 		t.Errorf("the emitted window app compiles with warnings:\n%s", out)
 	}
 }
+
+const mirrorProbe = `
+import AppKit
+
+let nodes: [MenuNode] = [
+    .item("Refresh", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
+    .submenu("More", [.item("Quit", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+]
+func keys(_ menu: NSMenu) -> [String] {
+    menu.items.flatMap { [$0.keyEquivalent] + ($0.submenu.map(keys) ?? []) }
+}
+let own = NSMenu(), mirrored = NSMenu()
+Draw.menu(nodes, into: own, repoll: {})
+MenuMirror(nodes: { nodes }, repoll: {}).menuNeedsUpdate(mirrored)
+print(keys(own), keys(mirrored))
+`
+
+// key: works while the status item's menu is open. AppKit matches the main
+// menu's shortcuts all the time, so the copy there carries none.
+func TestTheMirroredMenuHasNoShortcuts(t *testing.T) {
+	out, err := exec.Command(buildWindowProbe(t, mirrorProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	if want := `["r", "", "q"] ["", "", ""]` + "\n"; string(out) != want {
+		t.Errorf("got %s, want %s", out, want)
+	}
+}

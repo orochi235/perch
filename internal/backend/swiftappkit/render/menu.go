@@ -17,6 +17,8 @@ type menuGen struct {
 	spec   *spec.Spec
 	file   *celswift.Env
 	scopes map[string]*celswift.Env
+	// preview empties swift: actions, whose methods a preview is built without.
+	preview bool
 }
 
 func (g *menuGen) envFor(scope string) *celswift.Env {
@@ -31,7 +33,7 @@ func (g *menuGen) name(prefix string) string {
 	return fmt.Sprintf("%s%d", prefix, g.n)
 }
 
-func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*celswift.Env) (string, error) {
+func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*celswift.Env, preview bool) (string, error) {
 	b.Line("func renderMenu(_ results: Results) -> [MenuNode] {")
 	b.In()
 	if len(s.Menu) == 0 {
@@ -41,7 +43,7 @@ func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*ce
 		return b.String(), nil
 	}
 	b.Line("var menu: [MenuNode] = []")
-	g := &menuGen{b: b, spec: s, file: e, scopes: scopes}
+	g := &menuGen{b: b, spec: s, file: e, scopes: scopes, preview: preview}
 	if err := g.items(s.Menu, "menu", e, ""); err != nil {
 		return "", err
 	}
@@ -249,6 +251,9 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 			celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist), a.Verb), nil
 
 	case spec.ActionSwift:
+		if g.preview {
+			return ".swift({})", nil
+		}
 		// Emitted verbatim: a method reference, which is a () -> Void, or in a
 		// field a call taking the text. perch cannot check the target exists;
 		// swiftc does, in the same module.

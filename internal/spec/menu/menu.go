@@ -168,13 +168,19 @@ type itemFields struct {
 	When      yaml.Node `yaml:"when"`
 	Each      string    `yaml:"each"`
 	Menu      yaml.Node `yaml:"menu"`
-	Run       []string  `yaml:"run"`
-	Open      string    `yaml:"open"`
-	Post      *rawPost  `yaml:"post"`
-	Quit      bool      `yaml:"quit"`
-	Agent     string    `yaml:"agent"`
-	Swift     string    `yaml:"swift"`
-	Window    string    `yaml:"window"`
+
+	actionFields `yaml:",inline"`
+}
+
+// actionFields are the keys that name an action, on an item or a quit button.
+type actionFields struct {
+	Run    []string `yaml:"run"`
+	Open   string   `yaml:"open"`
+	Post   *rawPost `yaml:"post"`
+	Quit   bool     `yaml:"quit"`
+	Agent  string   `yaml:"agent"`
+	Swift  string   `yaml:"swift"`
+	Window string   `yaml:"window"`
 }
 
 type rawPost struct {
@@ -236,7 +242,7 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	act, err := actionFrom(n, f, path)
+	act, err := actionFrom(n, f.actionFields, path)
 	if err != nil {
 		return Item{}, err
 	}
@@ -349,8 +355,8 @@ func checkClickTargets(n *yaml.Node, path string) error {
 	return nil
 }
 
-// actionFrom reads the action of the item n, which f was decoded from.
-func actionFrom(n *yaml.Node, f itemFields, path string) (Action, error) {
+// actionFrom reads the action of the item or button n, which f was decoded from.
+func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 	var a Action
 	if err := checkClickTargets(n, path); err != nil {
 		return a, err

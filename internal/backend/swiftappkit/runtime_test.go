@@ -383,6 +383,54 @@ cancel cancel early=0 replies=[]
 	}
 }
 
+// quitReplyProbe answers the prompt with its nth button and prints, in order,
+// what AppKit would see.
+const quitReplyProbe = `
+import AppKit
+
+_ = NSApplication.shared
+Act.alert = { _, _ in print("alerted") }
+
+func quit(_ label: String, pick: Int, _ action: MenuAction?) {
+    Quit.ask = { _ in NSApplication.ModalResponse(rawValue: 1000 + pick) }
+    let prompt = QuitPrompt(message: "Quit?", detail: "", buttons: [QuitChoice(text: "Go", action: action)])
+    print(label)
+    let reply = Quit.should(prompt, event: nil) { print("reply \($0)") }
+    print(["cancel", "now", "later"][Int(reply.rawValue)])
+    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+}
+
+quit("swift", pick: 0, .swift({ print("ran") }))
+quit("bad url", pick: 0, .post(url: "", body: ""))
+quit("no action", pick: 0, nil)
+quit("canceled", pick: 1, .swift({ print("ran") }))
+`
+
+// AppKit takes a reply only after it is told to wait for one, and a quit that
+// is never replied to hangs, so each deferred quit replies once, afterwards.
+func TestAQuitButtonRepliesAfterTheAppIsToldToWait(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, quitReplyProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `swift
+ran
+later
+reply true
+bad url
+alerted
+later
+reply false
+no action
+now
+canceled
+cancel
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 // drawProbe hands Draw.menu one of each node that can carry an icon, and says
 // what AppKit was left holding.
 const drawProbe = `

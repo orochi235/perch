@@ -84,7 +84,7 @@ func emitResultInits(b *swift.Buf, s *spec.Spec, n swift.Names) {
 			b.Line("ok = o.ok")
 			b.Line("status = o.status")
 			b.Line("out = o.out")
-			emitDecode(b, w, n, "o.out")
+			emitDecode(b, w, n)
 		case spec.WatchExists:
 			b.Line("init(exists: Bool) {")
 			b.In()
@@ -111,7 +111,7 @@ func emitResultInits(b *swift.Buf, s *spec.Spec, n swift.Names) {
 			b.Line("code = o.code")
 			b.Line("out = o.out")
 			b.Line("err = o.err")
-			emitDecode(b, w, n, "o.out")
+			emitDecode(b, w, n)
 		}
 		b.Out()
 		b.Line("}")
@@ -121,14 +121,20 @@ func emitResultInits(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	}
 }
 
-func emitDecode(b *swift.Buf, w spec.Watch, n swift.Names, from string) {
+// emitDecode reads data only from a watch that succeeded: a failed one leaves it
+// at its zero value, whatever the failure printed.
+func emitDecode(b *swift.Buf, w spec.Watch, n swift.Names) {
 	if !w.JSON {
 		return
 	}
+	b.Line("if o.ok {")
+	b.In()
 	if w.Shape == nil {
-		b.Line("data = JSONValue.parse(%s)", from)
-		return
+		b.Line("data = JSONValue.parse(o.out)")
+	} else {
+		t, zero, _ := n.DataTypeAndZero(w)
+		b.Line("data = (try? JSONDecoder().decode(%s.self, from: Data(o.out.utf8))) ?? %s", t, zero)
 	}
-	t, zero, _ := n.DataTypeAndZero(w)
-	b.Line("data = (try? JSONDecoder().decode(%s.self, from: Data(%s.utf8))) ?? %s", t, from, zero)
+	b.Out()
+	b.Line("}")
 }

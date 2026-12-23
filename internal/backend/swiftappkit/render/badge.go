@@ -19,16 +19,19 @@ func itemBadges(b spec.Badges, e *celswift.Env, name func(string) string) (strin
 	parts := make([]string, 0, len(b.List))
 	for i, badge := range b.List {
 		var fields []string
-		for _, f := range []struct{ key, src string }{{"text", badge.Text}, {"symbol", badge.Symbol}, {"fg", badge.FG}, {"bg", badge.BG}} {
+		for _, f := range []struct{ key, src string }{{"text", badge.Text}, {"symbol", badge.Symbol}, {"fg", badge.FG}, {"bg", badge.BG}, {"at", badge.At}} {
 			lowered, err := e.LowerTemplate(f.src)
 			if err != nil {
 				return "", fmt.Errorf("[%d].%s: %w", i, f.key, err)
 			}
 			fields = append(fields, f.key+": "+lowered)
 		}
-		fields = append(fields, "at: "+celswift.SwiftString(string(badge.At)))
-		if badge.Plain {
-			fields = append(fields, "plain: true")
+		if badge.Plain != "" {
+			plain, err := e.LowerCondition(badge.Plain)
+			if err != nil {
+				return "", fmt.Errorf("[%d].plain: %w", i, err)
+			}
+			fields = append(fields, "plain: "+plain)
 		}
 		parts = append(parts, "MenuBadge("+strings.Join(fields, ", ")+")")
 	}

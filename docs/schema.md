@@ -84,7 +84,7 @@ menu:
 | `when` | A string: the condition. Omit it to match always. The last rule must omit it, and no other may. |
 | `confirm` | A string: the question. Required. |
 | `detail` | A string: the smaller text under it. |
-| `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. |
+| `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. A button's action runs before the app terminates; if it fails,
@@ -141,7 +141,7 @@ re-poll on the [`interval`](#app) the `app:` block sets. Their results are what
 every expression in the document reads.
 
 A name is letters, digits and underscores, starting with a letter or
-underscore. It cannot be `it`, `self` or `query`, which perch binds itself (`it`
+underscore, and not underscores alone. It cannot be `it`, `self` or `query`, which perch binds itself (`it`
 in an [`each:`](#each), `self` in a [template](#use), `query` in a
 [`field:`](#field)); a CEL reserved word; or `init`, `Type` or `Protocol`, which
 Swift reserves after a dot. A [shape](#shape) field follows the same rule, except
@@ -269,8 +269,8 @@ two differ, because a state also excludes every state declared before it.
 says an agent that is not installed is not also stopped.
 
 The block is optional, and a name follows the rule a watch name follows:
-letters, digits and underscores, starting with a letter or underscore, and not
-one of the [reserved names](#watch). States, watches and uses are named
+letters, digits and underscores, starting with a letter or underscore, not
+underscores alone, and not one of the [reserved names](#watch). States, watches and uses are named
 the same way in an expression, so a state may not take a watch's or a use's
 name.
 
@@ -534,7 +534,9 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
-Only `url` is required. It is an `http://` or `https://` URL.
+Only `url` is required. It is an `http://` or `https://` URL. The window opens
+at a zoom of 1.0 and Actual Size returns to it, so `min` is at most 1 and `max`
+at least 1.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an
@@ -544,7 +546,9 @@ moves to ⌥⌘Q, because for a menu-bar-first app ⌘Q otherwise costs the stat
 item and its polling.
 
 The mirrored menu is rebuilt from the last poll every time it opens, the same
-way the status menu is, so the two cannot disagree about what is possible.
+way the status menu is, so the two cannot disagree about what is possible. It
+leaves out each item's [`key:`](#indent-subtitle-and-key), which works only
+while the status item's own menu is open.
 
 What the window does is fixed, because each one is a trap:
 
@@ -911,7 +915,9 @@ pill: at the label's size and on its baseline, in `fg` or, without one, the
 gray macOS gives secondary text, with digits of one width so a changing number
 does not shift its row. A plain badge has no pill, so it takes no `bg`.
 
-Written as a list, each field takes `{{ }}` holes:
+Written as a list, each field takes `{{ }}` holes. An `at` that gives neither
+`start` nor `end` is `end`. `plain` takes one hole holding a condition, and may
+then sit beside a `bg`, which is not drawn while the condition holds:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}
@@ -975,10 +981,10 @@ opens its submenu and takes the keyboard like any other. An item may leave out
 
 `size:` sets an item's font size in points, from 6 to 32; the menu's own is
 13. Its badges grow with it. It takes a number, or an expression giving one,
-where 0 or less leaves the item at the menu's size. `weight:` takes
-`ultralight`, `thin`, `light`, `regular`, `medium`, `semibold`, `bold`,
-`heavy` or `black`, with `{{ }}` holes; a name that resolves to nothing is
-regular.
+where 0 or less leaves the item at the menu's size and any other result outside
+the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
+`light`, `regular`, `medium`, `semibold`, `bold`, `heavy` or `black`, with
+`{{ }}` holes; a name that resolves to nothing is regular.
 
 ### Indent, subtitle and key
 

@@ -34,10 +34,24 @@ extension WorkerResult {
 }
 
 extension Results {
-    var state_uninstalled: Bool { (!(self.worker.installed)) }
-    var state_stopped: Bool { !self.state_uninstalled && (!(self.worker.loaded)) }
-    var state_idle: Bool { !self.state_uninstalled && !self.state_stopped && (!(self.worker.running)) }
-    var state_running: Bool { !self.state_uninstalled && !self.state_stopped && !self.state_idle }
+    var state_uninstalled: Bool {
+        return (!(self.worker.installed))
+    }
+    var state_stopped: Bool {
+        if (!(self.worker.installed)) { return false }
+        return (!(self.worker.loaded))
+    }
+    var state_idle: Bool {
+        if (!(self.worker.installed)) { return false }
+        if (!(self.worker.loaded)) { return false }
+        return (!(self.worker.running))
+    }
+    var state_running: Bool {
+        if (!(self.worker.installed)) { return false }
+        if (!(self.worker.loaded)) { return false }
+        if (!(self.worker.running)) { return false }
+        return true
+    }
 }
 
 func renderFace(_ results: Results) -> Face {

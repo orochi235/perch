@@ -43,6 +43,63 @@ func TestFieldItemHandsOnTextAndEncodesIt(t *testing.T) {
 	}
 }
 
+// refreshProbe redraws a menu as a poll does while it is open, with text typed
+// into a field at the top and one in a submenu whose title counts something.
+const refreshProbe = `
+import AppKit
+
+var ran: [String] = []
+func nodes(_ poll: Int) -> [MenuNode] {
+    let find = { (name: String) in
+        MenuNode.field("Find", { q in .swift({ ran.append("\(name)\(poll):\(q)") }) })
+    }
+    var out: [MenuNode] = [.item("poll \(poll)", nil), .field("Search", { q in .swift({ ran.append("top\(poll):\(q)") }) })]
+    if poll == 1 { out.append(.submenu("web", [find("web")])) }
+    out.append(.submenu("docs", [.item("row \(poll)", nil), find("docs")]))
+    out.append(.submenu("Jobs (\(poll))", [.field("Grep", { q in .swift({ ran.append("jobs\(poll):\(q)") }) })]))
+    out.append(.item("last \(poll)", nil))
+    if poll == 2 { out.insert(.separator, at: 1) }
+    return out
+}
+func item(_ title: String, _ menu: NSMenu) -> NSMenuItem { menu.items.first { $0.title == title }! }
+func field(_ item: NSMenuItem) -> FieldItem { item.submenu!.items.compactMap { $0 as? FieldItem }[0] }
+
+let menu = NSMenu()
+Draw.menu(nodes(1), into: menu, repoll: {})
+let top = item("Search", menu) as! FieldItem
+let web = field(item("web", menu)), docs = field(item("docs", menu)), jobs = field(item("Jobs (1)", menu))
+top.field.stringValue = "a"
+web.field.stringValue = "b"
+docs.field.stringValue = "c"
+jobs.field.stringValue = "d"
+
+Draw.refresh(nodes(2), into: menu, repoll: {})
+print(menu.items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: ", "))
+print(item("docs", menu).submenu!.items.map { $0.title }.joined(separator: ", "))
+print("kept=\(item("Search", menu) === top) \(field(item("docs", menu)) === docs) \(field(item("Jobs (2)", menu)) === jobs)")
+for f in [top, docs, jobs] { f.enter() }
+print(ran.joined(separator: " "))
+
+Draw.menu(nodes(2), into: menu, repoll: {})
+print("reopened=[\((item("Search", menu) as! FieldItem).field.stringValue)]")
+`
+
+func TestAPollLeavesTypedTextInAnOpenMenu(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, refreshProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `poll 2, -, Search, docs, Jobs (2), last 2
+row 2, Find
+kept=true true true
+top2:a docs2:c jobs2:d
+reopened=[]
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 // fieldFocusProbe opens a real status item menu and checks the field took the
 // keyboard: a field you must click first is not a search bar. A long label
 // widens the menu past the field's own width, which the field should fill.
