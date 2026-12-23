@@ -86,23 +86,60 @@ extension ClientAgentResult {
 }
 
 extension DaemonUse {
-    var uninstalled: Bool { (!(self.agent.installed)) }
-    var stopped: Bool { !self.uninstalled && (!(self.agent.loaded)) }
-    var idle: Bool { !self.uninstalled && !self.stopped && (!(self.agent.running)) }
-    var running: Bool { !self.uninstalled && !self.stopped && !self.idle }
+    var uninstalled: Bool {
+        return (!(self.agent.installed))
+    }
+    var stopped: Bool {
+        if (!(self.agent.installed)) { return false }
+        return (!(self.agent.loaded))
+    }
+    var idle: Bool {
+        if (!(self.agent.installed)) { return false }
+        if (!(self.agent.loaded)) { return false }
+        return (!(self.agent.running))
+    }
+    var running: Bool {
+        if (!(self.agent.installed)) { return false }
+        if (!(self.agent.loaded)) { return false }
+        if (!(self.agent.running)) { return false }
+        return true
+    }
 }
 
 extension ClientUse {
-    var uninstalled: Bool { (!(self.agent.installed)) }
-    var stopped: Bool { !self.uninstalled && (!(self.agent.loaded)) }
-    var idle: Bool { !self.uninstalled && !self.stopped && (!(self.agent.running)) }
-    var running: Bool { !self.uninstalled && !self.stopped && !self.idle }
+    var uninstalled: Bool {
+        return (!(self.agent.installed))
+    }
+    var stopped: Bool {
+        if (!(self.agent.installed)) { return false }
+        return (!(self.agent.loaded))
+    }
+    var idle: Bool {
+        if (!(self.agent.installed)) { return false }
+        if (!(self.agent.loaded)) { return false }
+        return (!(self.agent.running))
+    }
+    var running: Bool {
+        if (!(self.agent.installed)) { return false }
+        if (!(self.agent.loaded)) { return false }
+        if (!(self.agent.running)) { return false }
+        return true
+    }
 }
 
 extension Results {
-    var state_down: Bool { (!(self.daemon.running)) }
-    var state_wedged: Bool { !self.state_down && (!(self.health.ok)) }
-    var state_up: Bool { !self.state_down && !self.state_wedged }
+    var state_down: Bool {
+        return (!(self.daemon.running))
+    }
+    var state_wedged: Bool {
+        if (!(self.daemon.running)) { return false }
+        return (!(self.health.ok))
+    }
+    var state_up: Bool {
+        if (!(self.daemon.running)) { return false }
+        if (!(self.health.ok)) { return false }
+        return true
+    }
 }
 
 func renderFace(_ results: Results) -> Face {

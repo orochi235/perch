@@ -2,7 +2,6 @@ package render
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
@@ -36,33 +35,35 @@ func emitUseStates(b *swift.Buf, s *spec.Spec, n swift.Names) error {
 }
 
 // emitStateList writes one ordered list as properties of typeName, each
-// excluding every state before it. prop names a state's property, and where
-// prefixes an error.
+// testing in turn the conditions of the states before it. It tests those and
+// not their properties, which would each test every state before them again.
+// prop names a state's property, and where prefixes an error.
 func emitStateList(b *swift.Buf, typeName string, states []spec.State, e *celswift.Env, prop func(string) string, where string) error {
 	if len(states) == 0 {
 		return nil
 	}
 	b.Line("extension %s {", typeName)
 	b.In()
+	var earlier []string
 	for i, st := range states {
-		parts := make([]string, 0, i+1)
-		for _, earlier := range states[:i] {
-			parts = append(parts, "!self."+prop(earlier.Name))
-		}
-		if st.Cond == "" {
-			if len(parts) == 0 {
-				parts = append(parts, "true")
-			}
-		} else {
+		holds := "true"
+		if st.Cond != "" {
 			cond, err := e.LowerCondition(st.Cond)
 			if err != nil {
 				return fmt.Errorf("%sstate[%d].%s: %w", where, i, st.Name, err)
 			}
-			// Parenthesized: a condition of a && b would otherwise come apart
-			// under the leading negations, and still compile.
-			parts = append(parts, "("+cond+")")
+			holds = "(" + cond + ")"
 		}
-		b.Line("var %s: Bool { %s }", swift.Decl(prop(st.Name)), strings.Join(parts, " && "))
+		b.Line("var %s: Bool {", swift.Decl(prop(st.Name)))
+		b.In()
+		// A statement each: one long && is slow for swiftc to type-check.
+		for _, cond := range earlier {
+			b.Line("if %s { return false }", cond)
+		}
+		b.Line("return %s", holds)
+		b.Out()
+		b.Line("}")
+		earlier = append(earlier, holds)
 	}
 	b.Out()
 	b.Line("}")

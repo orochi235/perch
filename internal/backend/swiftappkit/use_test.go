@@ -44,9 +44,9 @@ func TestAUseIsAStructInsideResults(t *testing.T) {
 			"var daemon = DaemonUse()",
 			"var client = ClientUse()",
 			"extension DaemonUse {",
-			"var uninstalled: Bool { (!(self.agent.installed)) }",
-			"var stopped: Bool { !self.uninstalled && (!(self.agent.loaded)) }",
-			"var state_down: Bool { (!(self.daemon.running)) }",
+			"var uninstalled: Bool {\n        return (!(self.agent.installed))\n",
+			"var stopped: Bool {\n        if (!(self.agent.installed)) { return false }\n        return (!(self.agent.loaded))\n",
+			"var state_down: Bool {\n        return (!(self.daemon.running))\n",
 			"results.daemon.agent.pid",
 			`label: "dev.example.wall.client"`,
 		},
@@ -217,8 +217,8 @@ func TestItemsCrossBetweenATemplatesScopeAndTheFiles(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"var `case`: Bool { (!(self.default.installed)) }",
-		"var `repeat`: Bool { !self.case && (!(self.default.loaded)) }",
+		"var `case`: Bool {\n        return (!(self.default.installed))\n",
+		"var `repeat`: Bool {\n        if (!(self.default.installed)) { return false }\n        return (!(self.default.loaded))\n",
 	} {
 		if !strings.Contains(render, want) {
 			t.Errorf("Render.swift is missing %q:\n%s", want, render)
