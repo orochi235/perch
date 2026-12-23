@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/render"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -19,7 +20,7 @@ var previewSwift []byte
 // disagree with the app about what a menubar.yaml builds.
 func (*Backend) EmitPreview(s *spec.Spec) ([]backend.File, error) {
 	fixed := append(runtimeFiles(), backend.File{Name: "Preview.swift", Body: previewSwift})
-	return emitFiles(s, fixed, emitDriver)
+	return emitFiles(s, fixed, render.EmitPreview, emitDriver)
 }
 
 func emitDriver(s *spec.Spec, n swift.Names) string {

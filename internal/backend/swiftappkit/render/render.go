@@ -11,7 +11,13 @@ import (
 // Emit writes Render.swift: what one poll returned, and the two functions
 // deciding from it what the status item and its menu show. Nothing here draws
 // anything, which is what lets the docs site run it without a menu bar.
-func Emit(s *spec.Spec, n swift.Names) (string, error) {
+func Emit(s *spec.Spec, n swift.Names) (string, error) { return emit(s, n, false) }
+
+// EmitPreview is Emit for a program that shows the menu and never acts on it: a
+// swift: action does nothing, so it compiles without the author's Sources/.
+func EmitPreview(s *spec.Spec, n swift.Names) (string, error) { return emit(s, n, true) }
+
+func emit(s *spec.Spec, n swift.Names, preview bool) (string, error) {
 	b := &swift.Buf{}
 	e := renderEnv(s)
 	scopes := scopeEnvs(s)
@@ -31,7 +37,7 @@ func Emit(s *spec.Spec, n swift.Names) (string, error) {
 	if err := emitFace(b, s, e, scopes); err != nil {
 		return "", err
 	}
-	return emitMenu(b, s, e, scopes)
+	return emitMenu(b, s, e, scopes, preview)
 }
 
 // renderEnv is the lowering environment for the file's own rules and items:

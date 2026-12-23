@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/render"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -80,7 +81,7 @@ func TestFaceDrawsBeforeTheFirstPoll(t *testing.T) {
 			"print(\"badge=\\(renderFace(Results()).badge)|\")\n" +
 			"print(\"nodes=\\(renderMenu(Results()).count)\")\n"
 	}
-	files, err := emitFiles(s, runtimeFiles(), probe)
+	files, err := emitFiles(s, runtimeFiles(), render.Emit, probe)
 	if err != nil {
 		t.Fatalf("emit: %v", err)
 	}
