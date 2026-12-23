@@ -15,8 +15,8 @@ func Condition(n *yaml.Node, path string) (string, error) {
 		return "", nil
 	case n.Kind != yaml.ScalarNode:
 		return "", fmt.Errorf("%s: want a condition as a string", path)
-	case IsNull(n) || n.Value == "":
+	case IsBlank(n):
 		return "", fmt.Errorf("%s: empty; write a condition, or leave the key out to match always", path)
 	}
-	return n.Value, nil
+	return String(n, path)
 }

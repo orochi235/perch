@@ -72,3 +72,22 @@ func TestParseRefusesABlankStatusExpression(t *testing.T) {
 		t.Errorf("badge = %q, want the empty CEL string", got)
 	}
 }
+
+func TestAConditionIsAString(t *testing.T) {
+	for at, doc := range map[string]string{
+		"status[0].when":   badgeHead + "status: [{when: %s, dim: true}]\n" + tail,
+		"menu[0].when":     badgeHead + "menu: [{text: a, when: %s}]\n",
+		"app.quit[0].when": "app: {name: a, id: b, icon: circle, interval: 1s, quit: [{when: %s, confirm: 'Quit?', buttons: [{text: Quit}]}]}\n" + tail,
+	} {
+		for value, want := range map[string]string{
+			"true": `want a string, got true or false; quote it: "true"`,
+			"1":    `want a string, got a number; quote it: "1"`,
+			`" "`:  "empty; write a condition",
+		} {
+			_, err := Parse([]byte(strings.Replace(doc, "%s", value, 1)))
+			if err == nil || !strings.Contains(err.Error(), at+": "+want) {
+				t.Errorf("%s: %s: err = %v, want %q", at, value, err, want)
+			}
+		}
+	}
+}
