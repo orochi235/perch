@@ -587,6 +587,32 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 	}
 }
 
+// -C is git's: the command works as if it had been started there.
+func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("widget/sample.json", `{"a": 1}`)
+	h.write("widget/from.json", `{"b": 1}`)
+	t.Chdir(h.dir)
+	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", "cat from.json"}, h.env); got != 0 {
+		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
+	}
+	for _, field := range []string{"a: int", "b: int"} {
+		if !strings.Contains(h.stdout(), field) {
+			t.Errorf("stdout = %q, want it to include %q", h.stdout(), field)
+		}
+	}
+	if got := run([]string{"schema", "-C", "widget", "-o", "out.json"}, h.env); got != 0 {
+		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if _, err := os.Stat(filepath.Join(h.dir, "widget", "out.json")); err != nil {
+		t.Errorf("no schema in the directory given: %v", err)
+	}
+	// An absolute path is itself wherever the command starts.
+	if got := run([]string{"shape", "-C", "widget", "-sample", filepath.Join(h.dir, "widget", "sample.json")}, h.env); got != 0 {
+		t.Errorf("absolute sample: status = %d, want 0\n%s", got, h.stderr())
+	}
+}
+
 // The block is meant to be pasted under a watch, so it comes out indented by
 // the two spaces that puts it at.
 func TestShapeIndentsForPasting(t *testing.T) {

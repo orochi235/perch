@@ -1,7 +1,9 @@
 # Commands
 
 Every command takes `-C <dir>` to work somewhere other than the current
-directory. All of them read the `menubar.yaml` at the root of that directory.
+directory. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
+the root of that directory, and `init` writes it. `shape` and `schema` need no
+`menubar.yaml`: they run commands and take relative paths from there.
 
 ## `perch init`
 
