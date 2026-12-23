@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <a class="brand" href="{{.Root}}"><span class="dot"></span>perch</a>
-  <nav class="top-nav">
+  <nav class="top-nav" aria-label="Site">
     <a href="{{.Root}}">Guide</a>
     <a href="{{.Root}}menubar/">menubar.yaml</a>
     <a href="{{.Root}}recipes/launchagent/">Recipes</a>
@@ -33,7 +33,7 @@
   <main>
     <p class="crumb">{{plain .Section}} / {{plain .Title}}</p>
     {{.Content}}
-    <nav class="pager">
+    <nav class="pager" aria-label="Previous and next pages">
       {{if .Prev}}<a class="prev" href="{{.Prev.Href}}">← {{title .Prev.Title}}</a>{{end}}
       {{if .Next}}<a class="next" href="{{.Next.Href}}">{{title .Next.Title}} →</a>{{end}}
     </nav>
