@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{plain .Title}} · perch</title>
+<script>document.documentElement.classList.add("js")</script>
 <link rel="stylesheet" href="{{.Root}}site.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="{{.Root}}"><span class="dot"></span>perch</a>
-  <nav class="top-nav">
+  <nav class="top-nav" aria-label="Site">
     <a href="{{.Root}}">Guide</a>
     <a href="{{.Root}}menubar/">menubar.yaml</a>
     <a href="{{.Root}}recipes/launchagent/">Recipes</a>
@@ -33,7 +34,7 @@
   <main>
     <p class="crumb">{{plain .Section}} / {{plain .Title}}</p>
     {{.Content}}
-    <nav class="pager">
+    <nav class="pager" aria-label="Previous and next pages">
       {{if .Prev}}<a class="prev" href="{{.Prev.Href}}">← {{title .Prev.Title}}</a>{{end}}
       {{if .Next}}<a class="next" href="{{.Next.Href}}">{{title .Next.Title}} →</a>{{end}}
     </nav>
@@ -48,8 +49,10 @@
 const narrow = matchMedia("(max-width: 940px)");
 const placeSidebar = () => {
   const main = document.querySelector("main"), sidebar = document.querySelector(".sidebar");
+  const focused = sidebar.contains(document.activeElement) && document.activeElement;
   if (narrow.matches) main.after(sidebar);
   else main.before(sidebar);
+  if (focused) focused.focus({ preventScroll: true }); // moving it dropped the focus
 };
 narrow.addEventListener("change", placeSidebar);
 placeSidebar();
@@ -63,6 +66,22 @@ for (const preview of document.querySelectorAll(".preview")) {
     for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
   });
 }
+
+// Escape closes a preview's open submenu, the innermost first. Hovering or
+// focusing its row afresh opens it again.
+const subs = [...document.querySelectorAll(".row.sub")];
+for (const row of subs) {
+  const reopen = () => row.classList.remove("is-closed");
+  row.addEventListener("mouseenter", reopen);
+  row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || narrow.matches) return; // narrow shows submenus in line
+  const row = subs.findLast((el) => el.matches(":hover, :focus-within") && !el.closest(".is-closed"));
+  if (!row) return;
+  if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
+  row.classList.add("is-closed");
+});
 </script>
 </body>
 </html>

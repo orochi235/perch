@@ -132,6 +132,18 @@ func TestStateButtonsSayWhichIsShown(t *testing.T) {
 	}
 }
 
+func TestEachOfSeveralFramesNamesItsState(t *testing.T) {
+	got := HTML(Art{}, "", []preview.Frame{{State: "up"}, {State: "down"}})
+	for _, want := range []string{`data-frame="0"><p class="frame-state">up</p>`, `data-frame="1"><p class="frame-state">down</p>`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in:\n%s", want, got)
+		}
+	}
+	if one := HTML(Art{}, "", []preview.Frame{{State: "up"}}); strings.Contains(one, "frame-state") {
+		t.Errorf("a lone frame is named twice, by its caption too:\n%s", one)
+	}
+}
+
 func TestADotIsDrawnOnArtwork(t *testing.T) {
 	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {
@@ -169,6 +181,20 @@ func TestAPlainBadgeHasNoPatch(t *testing.T) {
 	want := `<span class="run">3</span>`
 	if got := withBadges("", []preview.Badge{{Text: "3", BG: "red", Plain: true}}); got != want {
 		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestBadgesAndTheLabelHaveOneSpaceBetweenThem(t *testing.T) {
+	badges := []preview.Badge{{Text: "a", At: "start", Plain: true}, {Text: "b", At: "start"}, {Text: "c"}, {Text: "d", Plain: true}}
+	before := `<span class="run">a</span> <span class="pill outline">b</span>`
+	after := `<span class="pill outline">c</span> <span class="run">d</span>`
+	for title, want := range map[string]string{
+		"Deploy": before + " Deploy " + after,
+		"":       before + " " + after,
+	} {
+		if got := withBadges(title, badges); got != want {
+			t.Errorf("title %q: got %s, want %s", title, got, want)
+		}
 	}
 }
 

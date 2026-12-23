@@ -43,6 +43,10 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
+		if len(frames) > 1 {
+			// Its button names it, but a page whose script is blocked has no buttons.
+			b.WriteString(`<p class="frame-state">` + html.EscapeString(f.State) + `</p>`)
+		}
 		b.WriteString(barHTML(art, f))
 		b.WriteString(menuHTML(art, f.Menu, f.Gutter))
 		b.WriteString(`</div>`)
@@ -130,9 +134,10 @@ func colorStyle(fg, bg string) string {
 	return ` style="` + html.EscapeString(strings.Join(decls, "; ")) + `"`
 }
 
-// withBadges sets the pills beside an escaped title, on the side each names.
+// withBadges sets the pills beside an escaped title, on the side each names,
+// with one space between parts and none around them, as the app does.
 func withBadges(title string, badges []preview.Badge) string {
-	var before, after strings.Builder
+	var before, after []string
 	for _, b := range badges {
 		class, bg := "pill", b.BG
 		switch {
@@ -147,12 +152,16 @@ func withBadges(title string, badges []preview.Badge) string {
 		}
 		pill := `<span class="` + class + `"` + colorStyle(b.FG, bg) + `>` + glyph + html.EscapeString(b.Text) + `</span>`
 		if b.At == "start" {
-			before.WriteString(pill)
+			before = append(before, pill)
 		} else {
-			after.WriteString(pill)
+			after = append(after, pill)
 		}
 	}
-	return before.String() + title + after.String()
+	parts := before
+	if title != "" {
+		parts = append(parts, title)
+	}
+	return strings.Join(append(parts, after...), " ")
 }
 
 func menuHTML(art Art, nodes []preview.Node, gutter *bool) string {
