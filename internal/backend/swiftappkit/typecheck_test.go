@@ -220,6 +220,22 @@ menu:
   - {text: Quit, quit: true}
 `
 
+// underscoredNames puts a digit where a type name would start if the leading
+// underscore were dropped from it.
+const underscoredNames = `
+app: {name: under, id: dev.under.menubar, icon: circle, interval: 5s}
+use:
+  _1password:
+    service: {label: dev.under.agent}
+watch:
+  _24h: {run: [echo, "{}"], json: true, shape: {rows: [{n: int}]}}
+  _7d: {run: [echo, x]}
+menu:
+  - {text: "{{_24h.data.rows.size()}}", when: "_24h.ok && _7d.ok && _1password.running"}
+  - outlet
+  - {text: Quit, quit: true}
+`
+
 // TestEmittedSwiftTypechecks is the check a golden test alone cannot make: a
 // golden stays green while emitting Swift that does not compile.
 func TestEmittedSwiftTypechecks(t *testing.T) {
@@ -243,6 +259,7 @@ func TestEmittedSwiftTypechecks(t *testing.T) {
 		"field":               fieldDoc,
 		"badges":              badgesDoc,
 		"look":                lookDoc,
+		"underscoredNames":    underscoredNames,
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, err := spec.Parse([]byte(doc))

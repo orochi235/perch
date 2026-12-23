@@ -2,6 +2,7 @@ package swift
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/orochi235/perch/v2/internal/spec"
 )
@@ -20,18 +21,32 @@ func NameStructs(s *spec.Spec) Names {
 	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}}
 	taken := map[string]bool{}
 	for _, u := range s.Uses {
-		n.use[u.Name] = unique(Exported(u.Name)+"Use", taken)
+		n.use[u.Name] = unique(typeStem(u.Name)+"Use", taken)
 	}
 	// Result names are claimed before shapes, so a shape never takes one out
 	// from under the watch it belongs to. Watch names differ but Exported() can
 	// flatten two of them together: a_b and aB both read as AB.
 	for _, w := range s.AllWatches() {
-		n.result[w.Key()] = unique(Exported(w.Scope)+Exported(w.Name)+"Result", taken)
+		n.result[w.Key()] = unique(watchStem(w)+"Result", taken)
 	}
 	for _, w := range s.AllWatches() {
-		n.assign(w.Shape, Exported(w.Scope)+Exported(w.Name)+"Data", taken)
+		n.assign(w.Shape, watchStem(w)+"Data", taken)
 	}
 	return n
+}
+
+// typeStem is what a declared name's type names start with: Exported, behind
+// the name's own leading underscores. Dropping those would leave _24h starting
+// with a digit, which no Swift type can.
+func typeStem(name string) string {
+	return name[:len(name)-len(strings.TrimLeft(name, "_"))] + Exported(name)
+}
+
+func watchStem(w spec.Watch) string {
+	if w.Scope == "" {
+		return typeStem(w.Name)
+	}
+	return typeStem(w.Scope) + Exported(w.Name)
 }
 
 func unique(base string, taken map[string]bool) string {
