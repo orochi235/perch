@@ -39,6 +39,7 @@ func FuzzLower(f *testing.F) {
 		"fleet.ok ? 1 : 0", "has(raw.data.x)", "raw.data.a.b.c.d",
 		"((((((((((", "fleet.", "1e309", "0x", `b"\x00"`, "null",
 		"fleet.data.jobs.map(x, x)", "{'a': 1}", "[1,2]", "\x00",
+		"!!fleet.ok", "- -3", "[!!a, --b[0]]", "a.b{c: !!-1}",
 	} {
 		f.Add(seed)
 	}
