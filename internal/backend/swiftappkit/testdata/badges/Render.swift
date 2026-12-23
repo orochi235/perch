@@ -30,7 +30,9 @@ extension MResult {
         code = o.code
         out = o.out
         err = o.err
-        data = (try? JSONDecoder().decode(MData.self, from: Data(o.out.utf8))) ?? MData()
+        if o.ok {
+            data = (try? JSONDecoder().decode(MData.self, from: Data(o.out.utf8))) ?? MData()
+        }
     }
 }
 
@@ -41,7 +43,9 @@ extension LooseResult {
         code = o.code
         out = o.out
         err = o.err
-        data = JSONValue.parse(o.out)
+        if o.ok {
+            data = JSONValue.parse(o.out)
+        }
     }
 }
 

@@ -32,7 +32,9 @@ extension ServerResult {
         ok = o.ok
         status = o.status
         out = o.out
-        data = JSONValue.parse(o.out)
+        if o.ok {
+            data = JSONValue.parse(o.out)
+        }
     }
 }
 

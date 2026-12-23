@@ -21,7 +21,9 @@ extension FleetResult {
         code = o.code
         out = o.out
         err = o.err
-        data = (try? JSONDecoder().decode(FleetData.self, from: Data(o.out.utf8))) ?? FleetData()
+        if o.ok {
+            data = (try? JSONDecoder().decode(FleetData.self, from: Data(o.out.utf8))) ?? FleetData()
+        }
     }
 }
 
