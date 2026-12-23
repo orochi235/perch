@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -512,12 +513,9 @@ func publish(bin, entry string) error {
 	return err
 }
 
-// stagingInfix sets the name of an entry still being copied into the cache
-// apart from the entry's own.
-const stagingInfix = ".staging-"
-
-// prune deletes the compiled previews nothing has used for keepUnused. One it
-// cannot delete stays: a full cache is no reason to fail a build.
+// prune deletes the compiled previews nothing has used for keepUnused, and no
+// file the cache did not name. One it cannot delete stays: a full cache is no
+// reason to fail a build.
 func (r Renderer) prune() {
 	entries, err := os.ReadDir(r.CacheDir)
 	if err != nil {
@@ -525,6 +523,9 @@ func (r Renderer) prune() {
 	}
 	cutoff := time.Now().Add(-keepUnused)
 	for _, e := range entries {
+		if !cacheName.MatchString(e.Name()) {
+			continue
+		}
 		info, err := e.Info()
 		if err == nil && info.Mode().IsRegular() && info.ModTime().Before(cutoff) {
 			_ = os.Remove(filepath.Join(r.CacheDir, e.Name()))
@@ -532,6 +533,15 @@ func (r Renderer) prune() {
 	}
 }
 
+// stagingInfix sets the name of an entry still being copied into the cache
+// apart from the entry's own.
+const stagingInfix = ".staging-"
+
+// cacheName matches what the cache names its files: a sourceHash, or the staging
+// copy of one, which a build that was killed leaves behind.
+var cacheName = regexp.MustCompile(`^[0-9a-f]{32}(` + regexp.QuoteMeta(stagingInfix) + `[0-9]+)?$`)
+
+// sourceHash names the cache entry for a preview's Swift.
 func sourceHash(files []backend.File) string {
 	h := sha256.New()
 	for _, f := range files {

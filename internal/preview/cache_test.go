@@ -127,19 +127,23 @@ func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 		return path
 	}
 	used := aged(entryName(t, s), 2*keepUnused)
-	recent := aged("recent", keepUnused/2)
-	unused := aged("unused", 2*keepUnused)
+	recent := aged(strings.Repeat("a", 32), keepUnused/2)
+	foreign := aged("build.log", 2*keepUnused)
+	unused := aged(strings.Repeat("b", 32), 2*keepUnused)
+	abandoned := aged(strings.Repeat("c", 32)+stagingInfix+"123", 2*keepUnused)
 
 	if got := renderCached(t, r, s); got != "cached" {
 		t.Fatalf("shows %q, want the cached preview", got)
 	}
 	r.prune()
-	for _, kept := range []string{used, recent} {
+	for _, kept := range []string{used, recent, foreign} {
 		if _, err := os.Stat(kept); err != nil {
 			t.Errorf("%s was deleted: %v", filepath.Base(kept), err)
 		}
 	}
-	if _, err := os.Stat(unused); !os.IsNotExist(err) {
-		t.Errorf("an entry unused for %v is still there: %v", 2*keepUnused, err)
+	for _, stale := range []string{unused, abandoned} {
+		if _, err := os.Stat(stale); !os.IsNotExist(err) {
+			t.Errorf("%s, unused for %v, is still there: %v", filepath.Base(stale), 2*keepUnused, err)
+		}
 	}
 }
