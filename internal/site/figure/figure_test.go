@@ -172,6 +172,20 @@ func TestAPlainBadgeHasNoPatch(t *testing.T) {
 	}
 }
 
+func TestBadgesAndTheLabelHaveOneSpaceBetweenThem(t *testing.T) {
+	badges := []preview.Badge{{Text: "a", At: "start", Plain: true}, {Text: "b", At: "start"}, {Text: "c"}, {Text: "d", Plain: true}}
+	before := `<span class="run">a</span> <span class="pill outline">b</span>`
+	after := `<span class="pill outline">c</span> <span class="run">d</span>`
+	for title, want := range map[string]string{
+		"Deploy": before + " Deploy " + after,
+		"":       before + " " + after,
+	} {
+		if got := withBadges(title, badges); got != want {
+			t.Errorf("title %q: got %s, want %s", title, got, want)
+		}
+	}
+}
+
 func TestAWindowItemSaysWhatItDoes(t *testing.T) {
 	if got := actionText(preview.Action{Window: "open"}); got != "opens the window" {
 		t.Errorf("window: open says %q", got)
