@@ -56,6 +56,18 @@ func TestAnUnquotedParamCanFillDim(t *testing.T) {
 	}
 }
 
+func TestAParamFillsAConditionOnlyAsAString(t *testing.T) {
+	const body = "params: {cond: ~}\nmenu:\n  default:\n    - text: a\n      when: "
+	doc := useHead + "use: {u: {d: {cond: true}}}\n"
+	s := parseWith(t, doc, fakeTemplates{"d": body + "\"${cond}\"\n"})
+	if got := s.Menu[0].When; got != "true" {
+		t.Errorf("when = %q, want true", got)
+	}
+	if _, err := ParseWith([]byte(doc), fakeTemplates{"d": body + "${cond}\n"}); err == nil || !strings.Contains(err.Error(), "want a string, got true or false") {
+		t.Errorf("unquoted: err = %v, want it refused as a boolean", err)
+	}
+}
+
 func TestAUseGetsItsOwnWatchesAndStates(t *testing.T) {
 	s := parseWith(t, useHead+`
 use:

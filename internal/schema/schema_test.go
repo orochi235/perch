@@ -514,6 +514,29 @@ watch: {w: `+watch+`}
 	}
 }
 
+// A condition is a string, so that one written false is not read as an
+// expression that never holds.
+func TestSchemaAgreesWithTheParserOnConditions(t *testing.T) {
+	for _, cond := range []string{`w.ok`, `false`, `"false"`, `1`, `"1"`, `""`, `" "`, `[w.ok]`} {
+		for _, at := range []string{
+			"menu: [{text: a, when: " + cond + "}]",
+			"status: [{when: " + cond + ", dim: true}]",
+			"state: [{up: " + cond + "}, {down: }]",
+		} {
+			agreeOnFile(t, at, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: {run: [x]}}
+`+at+`
+`)
+		}
+		quit := `[{when: ` + cond + `, confirm: Stop it}, {confirm: Quit now}]`
+		agreeOnFile(t, quit, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: `+quit+`}
+watch: {w: {run: [x]}}
+`)
+	}
+}
+
 // yaml.v3 reads a null, and YAML 1.1's yes and off, into a Go bool.
 func TestSchemaAgreesWithTheParserOnBooleans(t *testing.T) {
 	for _, v := range []string{`true`, `false`, `null`, `yes`, `"yes"`, `off`, `"true"`} {

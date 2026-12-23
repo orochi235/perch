@@ -42,7 +42,7 @@ const body = `{
             "required": ["confirm"],
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit on the last rule."},
+              "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit on the last rule."},
               "confirm": {"type": "string", "description": "The question."},
               "detail": {"type": "string", "description": "The smaller text under it."},
               "buttons": {
@@ -113,7 +113,7 @@ const body = `{
         "type": "object",
         "minProperties": 1,
         "maxProperties": 1,
-        "additionalProperties": {"type": ["string", "null"], "minLength": 1, "description": "CEL condition reaching this state; omit on the last one."},
+        "additionalProperties": {"type": ["string", "null"], "pattern": "\\S", "description": "CEL condition reaching this state; omit on the last one."},
         "propertyNames": {"pattern": "^([A-Za-z]|_+[A-Za-z0-9])[A-Za-z0-9_]*$", "not": {"enum": ["it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
       }
     },
@@ -268,7 +268,7 @@ const body = `{
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens. Needs menu; a toggle: item in it then has nowhere to draw and is refused."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
-              "when": {"type": "string", "minLength": 1, "description": "CEL condition deciding whether the item appears."},
+              "when": {"type": "string", "pattern": "\\S", "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
               "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
