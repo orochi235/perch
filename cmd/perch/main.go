@@ -304,7 +304,11 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	if err := e.launchctl().Bootout(p.Spec.App.ID); err != nil {
+	was, err := install.Unload(e.launchctl(), p.Spec.App.ID)
+	if err != nil {
+		return fmt.Errorf("nothing was removed: %w", err)
+	}
+	if !was {
 		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
 	}
 	installed := []string{plistPath, bundle}

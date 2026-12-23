@@ -135,6 +135,26 @@ func TestReloadReportsWhyItsProbesFailed(t *testing.T) {
 	}
 }
 
+func TestUnloadTakesOnlyLaunchdsWordThatNothingWasLoaded(t *testing.T) {
+	for _, tc := range []struct {
+		name, script string
+		was, wantErr bool
+	}{
+		{"unloaded", "exit 0", true, false},
+		{"was not loaded", `[ "$1" = bootout ] && exit 3; exit 113`, false, false},
+		{"still loaded", `[ "$1" = bootout ] && exit 5; exit 0`, true, true},
+		{"no answer", "exit 1", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stubLaunchctl(t, tc.script)
+			was, err := Unload(NewCLI(), "dev.x")
+			if was != tc.was || (err != nil) != tc.wantErr {
+				t.Errorf("Unload = %v, %v; want %v, error %v", was, err, tc.was, tc.wantErr)
+			}
+		})
+	}
+}
+
 // stubLaunchctl puts a shell script on PATH as launchctl.
 func stubLaunchctl(t *testing.T, script string) {
 	t.Helper()

@@ -455,6 +455,32 @@ func TestUninstallSucceedsWhenNothingWasLoaded(t *testing.T) {
 	}
 }
 
+// Without an answer from launchd the agent may still be running, so its files
+// stay for another try.
+func TestUninstallRemovesNothingWhenLaunchctlCannotRun(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.out.Reset()
+	h.env.launchd = nil
+	t.Setenv("PATH", t.TempDir())
+	if got := h.run("uninstall"); got != 1 {
+		t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+	}
+	for _, path := range []string{
+		filepath.Join(h.home, "Applications", "onto.app"),
+		filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist"),
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+	if h.stdout() != "" {
+		t.Errorf("stdout = %q, want nothing claimed", h.stdout())
+	}
+}
+
 // Removing an app needs only where it went, so source artwork that has moved
 // since the install does not keep it on the machine.
 func TestUninstallSurvivesMissingSourceArtwork(t *testing.T) {
