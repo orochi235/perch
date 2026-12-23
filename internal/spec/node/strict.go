@@ -5,6 +5,7 @@ package node
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -13,12 +14,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// JSON writes n, whose aliases are resolved, as the JSON it reads as.
 func JSON(n *yaml.Node) (string, error) {
 	if n == nil || n.Kind == 0 {
 		return "", nil
 	}
-	var v any
-	if err := n.Decode(&v); err != nil {
+	v, err := jsonValue(n)
+	if err != nil {
 		return "", err
 	}
 	// No HTML escaping: the docs site shows the body, and \u003c is not what
@@ -31,6 +33,75 @@ func JSON(n *yaml.Node) (string, error) {
 	}
 	return strings.TrimSuffix(b.String(), "\n"), nil
 }
+
+// jsonValue is n as encoding/json takes it. Decoding the whole tree into an any
+// would lose what was written: a date becomes a time, and a mapping with a key
+// like 200 one that JSON has no form for.
+func jsonValue(n *yaml.Node) (any, error) {
+	switch {
+	case n.Kind == yaml.MappingNode:
+		return jsonObject(n)
+	case n.Kind == yaml.SequenceNode:
+		out := make([]any, len(n.Content))
+		for i, c := range n.Content {
+			v, err := jsonValue(c)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = v
+		}
+		return out, nil
+	case n.ShortTag() == "!!timestamp":
+		return n.Value, nil
+	}
+	var v any
+	err := n.Decode(&v)
+	return v, err
+}
+
+// jsonObject keys a mapping by each key's written text. A key written in it
+// beats one merged in with <<, and an earlier merge source beats a later one.
+func jsonObject(n *yaml.Node) (map[string]any, error) {
+	out := make(map[string]any, len(n.Content)/2)
+	var merged []*yaml.Node
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+		if k.Kind != yaml.ScalarNode {
+			return nil, errors.New("a key is itself a list or a mapping, and a JSON key is a string")
+		}
+		if isMerge(k) {
+			// ResolveAliases has refused a second one.
+			merged = []*yaml.Node{v}
+			if v.Kind == yaml.SequenceNode {
+				merged = v.Content
+			}
+			continue
+		}
+		val, err := jsonValue(v)
+		if err != nil {
+			return nil, err
+		}
+		out[k.Value] = val
+	}
+	for _, m := range merged {
+		if m.Kind != yaml.MappingNode {
+			return nil, errors.New("<< merges a mapping or a list of mappings, and nothing else")
+		}
+		from, err := jsonObject(m)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range from {
+			if _, ok := out[k]; !ok {
+				out[k] = v
+			}
+		}
+	}
+	return out, nil
+}
+
+// isMerge reports a << that merges, which a quoted "<<" does not.
+func isMerge(k *yaml.Node) bool { return k.ShortTag() == "!!merge" }
 
 // Strict rejects keys the target struct does not declare, so a typo is a
 // build error rather than a silently missing menu item. yaml.Node.Decode has no

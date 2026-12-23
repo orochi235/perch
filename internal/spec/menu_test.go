@@ -82,6 +82,23 @@ func TestParseActionVerbs(t *testing.T) {
 	}
 }
 
+// The body goes through the parser's own re-encoding on its way to JSON, so
+// what was written has to survive that too.
+func TestAPostBodyIsSentAsWritten(t *testing.T) {
+	for body, want := range map[string]string{
+		`{200: ok, date: 2026-12-18}`: `{"200":"ok","date":"2026-12-18"}`,
+	} {
+		items := menuOf(t, "  - {text: P, post: {url: 'http://x/y', body: "+body+"}}\n")
+		if got := items[0].Action.PostBody; got != want {
+			t.Errorf("%s was sent as %s, want %s", body, got, want)
+		}
+	}
+	got := parseErr(t, badgeHead+"menu: [{text: P, post: {url: 'http://x/y', body: {? [a] : b}}}]\n")
+	if !strings.HasPrefix(got, "menu[0].post.body: a key is itself a list") {
+		t.Errorf("error = %q", got)
+	}
+}
+
 func TestParseItemWithNoActionIsInert(t *testing.T) {
 	items := menuOf(t, `  - {text: Just a label}`)
 	if items[0].Action.Kind != ActionNone {

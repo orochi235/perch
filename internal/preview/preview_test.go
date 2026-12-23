@@ -132,6 +132,13 @@ func TestParseStateWritesStructuredOutAsJSON(t *testing.T) {
 	}
 }
 
+func TestParseStateKeepsDatesAndNumericKeysInStructuredOut(t *testing.T) {
+	st := state(t, parse(t, jobs), "healthy", "fleet:\n  out: {200: ok, date: 2026-12-18}\n")
+	if got := st.Watches["fleet"].Out; got == nil || *got != `{"200":"ok","date":"2026-12-18"}` {
+		t.Errorf("out = %v", got)
+	}
+}
+
 func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
 	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
 	got := st.Watches["fleet"].Err
