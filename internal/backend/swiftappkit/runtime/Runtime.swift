@@ -472,7 +472,7 @@ enum Watcher {
         }
     }
 
-    static func http(_ urlString: String) -> HTTPOutcome {
+    static func http(_ urlString: String, timeout: TimeInterval = 10) -> HTTPOutcome {
         guard let url = URL(string: urlString) else { return HTTPOutcome() }
         // Boxed because the wait below can time out while the request is still
         // in flight, leaving the handler to write after this call has returned.
@@ -480,7 +480,7 @@ enum Watcher {
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
@@ -489,8 +489,11 @@ enum Watcher {
                 if let data { outcome.out = String(data: data, encoding: .utf8) ?? "" }
             }
             done.signal()
-        }.resume()
-        _ = done.wait(timeout: .now() + 10)
+        }
+        task.resume()
+        // The request's own timeout is for silence, so a body that trickles in
+        // outlasts it. Cancelling ends it instead of leaving it to later polls.
+        if done.wait(timeout: .now() + timeout) == .timedOut { task.cancel() }
         return box.current
     }
 

@@ -76,6 +76,10 @@ let slow = Watcher.http(base + "/slow")
 let elapsed = Date().timeIntervalSince(started)
 print("slow ok=\(slow.ok) status=\(slow.status) under9=\(elapsed < 9)")
 
+// A body that keeps trickling in never trips the request's own timeout. The
+// poll gives up on it, and has to end it or the next poll adds another.
+_ = Watcher.http(base + "/trickle", timeout: 1)
+
 var posted = false
 Act.post(base + "/post", body: "{\"source\":\"probe\"}") { _ in posted = true }
 let deadline = Date().addingTimeInterval(20)
@@ -107,7 +111,28 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		case <-r.Context().Done():
 		}
 	})
+	abandoned := make(chan struct{})
+	mux.HandleFunc("/trickle", func(w http.ResponseWriter, r *http.Request) {
+		for range 100 {
+			_, _ = w.Write([]byte("."))
+			w.(http.Flusher).Flush()
+			select {
+			case <-time.After(100 * time.Millisecond):
+			case <-r.Context().Done():
+				close(abandoned)
+				return
+			}
+		}
+	})
+	posted := make(chan bool, 1)
 	mux.HandleFunc("/post", func(w http.ResponseWriter, r *http.Request) {
+		// The post follows the trickle, so by now it should have been ended.
+		select {
+		case <-abandoned:
+			posted <- true
+		case <-time.After(2 * time.Second):
+			posted <- false
+		}
 		body := make([]byte, r.ContentLength)
 		_, _ = r.Body.Read(body)
 		mu.Lock()
@@ -147,6 +172,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("line %d:\n got %q\nwant %q", i+1, got[i], want[i])
 		}
+	}
+
+	if !<-posted {
+		t.Error("a poll that timed out left its request running")
 	}
 
 	mu.Lock()
