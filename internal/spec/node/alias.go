@@ -63,9 +63,10 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 		}
 		if n.Kind == yaml.MappingNode && i%2 == 0 && sub.Kind == yaml.ScalarNode {
 			if first, ok := lines[sub.Value]; ok {
-				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, sub.Line)
+				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, c.Line)
 			}
-			lines[sub.Value] = sub.Line
+			// Where the key is written, which for an alias is not its anchor.
+			lines[sub.Value] = c.Line
 		}
 		out.Content[i] = sub
 	}

@@ -47,6 +47,14 @@ func TestAKeyWrittenTwiceInOneMappingIsRefused(t *testing.T) {
 			"watch:\n  w: {exists: /tmp}\n  w: {exists: /tmp}\n",
 			`watch: "w" is written twice in one mapping, on lines 4 and 5`,
 		},
+		"a key written through an alias": {
+			"menu:\n  - &label text: First\n    *label : Second\n",
+			`menu[0]: "text" is written twice in one mapping, on lines 4 and 5`,
+		},
+		"two merges": {
+			"use:\n  d: {<<: {a: b}, <<: {c: d}}\n",
+			`use.d: "<<" is written twice in one mapping`,
+		},
 		"a use": {
 			"use:\n  d:\n    svc: {label: dev.example.a}\n  d:\n    svc: {label: dev.example.b}\n",
 			`use: "d" is written twice in one mapping`,
