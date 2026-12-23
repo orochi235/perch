@@ -37,6 +37,61 @@
    "at": "2026-12-18T20:57:38.853Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.1722263,
+   "minutes": 0.8434666666666667,
+   "at": "2026-12-23T14:28:44.443Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.13900089999999998,
+   "minutes": 0.5123,
+   "at": "2026-12-23T14:29:15.414Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1898658,
+   "minutes": 0.9835166666666667,
+   "at": "2026-12-23T14:30:14.638Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.1794723,
+   "minutes": 0.9597666666666667,
+   "at": "2026-12-23T14:31:12.385Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.19487500000000002,
+   "minutes": 1.0849833333333334,
+   "at": "2026-12-23T14:32:17.711Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -338,7 +393,322 @@
      3
     ]
    }
+  },
+  {
+   "id": "D14",
+   "claim": "Resizing across the mobile breakpoint moves the sidebar and drops keyboard focus from it",
+   "where": "internal/site/assets/layout.html:49 (placeSidebar)",
+   "severity": "medium",
+   "scenario": "Tab to a sidebar link and resize across 940px, for example by rotating a tablet → moving the containing aside with before()/after() removes and reinserts the focused element, so the next Tab no longer continues from that link. The focused link should survive the layout change.",
+   "size": "function",
+   "cause": "DOM reparenting without focus preservation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/assets/layout.html"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "The active preview state button is hard to read in light mode",
+   "where": "internal/site/assets/site.css:245 (.state[aria-pressed=\"true\"])",
+   "severity": "medium",
+   "scenario": "Open the Jobs recipe in light mode → the selected 12px state label uses #faf7f2 on #c0653a, giving 3.81:1 contrast where normal-sized text needs 4.5:1. Selecting a state makes its label harder to read.",
+   "size": "line",
+   "cause": "accent reused as a small-text background",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/assets/site.css"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "Dark-mode preview row highlights wash out their white text",
+   "where": "internal/site/assets/site.css:358 (.row.action:hover, .row.sub:hover, .row.sub:focus)",
+   "severity": "medium",
+   "scenario": "In dark mode, Tab to the first job in the Jobs recipe or hover its Logs action → the highlighted label is white on #e79a6c, giving 2.27:1 contrast. The same palette hides the status count on the busy state's untinted item at line 271. The highlighted row and status count should remain readable.",
+   "size": "line",
+   "cause": "light foreground fixed across color schemes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/assets/site.css"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "Light-mode documentation links fall below the normal-text contrast minimum",
+   "where": "internal/site/assets/site.css:62 (a)",
+   "severity": "medium",
+   "scenario": "In light mode, read an inline reference link in the schema or the current page link in the sidebar → the accent gives 3.81:1 against the page and 3.46:1 against the current link's background at line 137. Both are below 4.5:1 for normal text.",
+   "size": "line",
+   "cause": "low-contrast link accent on light surfaces",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/assets/site.css"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "A leading plain badge runs into the menu label with no separation",
+   "where": "internal/site/assets/site.css:289 (.run)",
+   "severity": "low",
+   "scenario": "Preview a menu item labeled Deploy with a plain badge {text: Ready, at: start, plain: true} → withBadges writes the badge span immediately before the title, and .run only adds left margin. The result reads ReadyDeploy, with the spacing on the row's outer edge. The badge and label should have space between them.",
+   "fix": [
+    "internal/site/figure/figure.go",
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "badge spacing assumes trailing placement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Submenu arrows can overlap their row labels",
+   "where": "internal/site/assets/site.css:348 (.row)",
+   "severity": "medium",
+   "scenario": "Open the Jobs recipe's busy state and narrow the preview, or enlarge its text until a job label fills the row → the label can occupy the same right-hand strip as the absolutely positioned chevron. The row reserves 12px on the right while the chevron begins 10px from the right plus its own glyph width. The label should wrap before that strip.",
+   "fix": [
+    "internal/site/assets/site.css",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "submenu indicator is outside the text flow with no reserved width",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The top navigation and page pager landmarks have indistinguishable names for assistive technology",
+   "where": "internal/site/assets/layout.html:12 (top navigation), internal/site/assets/layout.html:36 (pager)",
+   "severity": "low",
+   "scenario": "Open the landmarks list in a screen reader on a recipe page → the top-level site links and the previous/next links both appear as unnamed navigation landmarks. Each should identify its different destination set so users can select it from the landmark list.",
+   "size": "line",
+   "cause": "separate navigation landmarks have no accessible labels",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Status text wraps inside the fixed-height status item",
+   "where": "internal/site/assets/site.css:274 (.statusitem), internal/site/assets/site.css:323 (.badge)",
+   "severity": "low",
+   "scenario": "Adapt the schema's inbox example so the command returns a multiword badge such as “12 items waiting for a reply” and view it in the 260px preview column → the status flex item can shrink and its text can wrap, while the item is still only 18px tall. The badge should stay on one line and handle excess width without drawing into the menu.",
+   "size": "function",
+   "cause": "wrapping flex content inside fixed-height chrome",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A submenu row's subtitle can push the chevron below the row",
+   "where": "internal/site/assets/site.css:360 (.chev)",
+   "severity": "medium",
+   "scenario": "Add a documented subtitle to a submenu row in the Jobs recipe. nodeHTML emits its chevron after the subtitle, which is a block. The chevron's automatic static vertical position is after that block, and its absolute positioning adds no height, so it can intrude into the following row instead of appearing alongside the submenu label.",
+   "size": "line",
+   "cause": "missing vertical inset on an out-of-flow indicator",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/assets/site.css"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "Desktop preview submenus opened by hover or focus cover the example with no way to dismiss them in place",
+   "where": "internal/site/assets/site.css:375 (.row.sub:hover, .row.sub:focus, .row.sub:focus-within)",
+   "severity": "low",
+   "scenario": "On the Jobs recipe at desktop width, hover over a busy job or Tab to it. The submenu opens over the adjacent YAML, and pressing Escape leaves it there because its visibility depends only on hover or focus. The reader should be able to dismiss the overlay without moving the pointer or keyboard focus.",
+   "fix": [
+    "internal/site/assets/layout.html"
+   ],
+   "size": "function",
+   "cause": "hover and focus visibility have no dismissal state",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Previews hide every state after the first when scripting is blocked",
+   "where": "internal/site/assets/layout.html:46 (inline preview script)",
+   "severity": "low",
+   "scenario": "Open the Jobs recipe in a browser with JavaScript disabled or inline scripts blocked. The busy, quiet, and unreachable buttons are visible, but only busy can be read. The other frames are hidden by CSS and the only control that reveals them is the blocked click handler. Readers should still be able to inspect all documented states.",
+   "fix": [
+    "internal/site/assets/layout.html",
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "preview states are hidden before their controls are available",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A preview pill can wrap its text onto a second line",
+   "where": "internal/site/assets/site.css:283 (.pill)",
+   "severity": "low",
+   "scenario": "Preview a row with a badge such as `Awaiting approval from the production release team` in the 260px preview column. The inline-block pill shrinks to the available width and wraps between words because it inherits normal whitespace handling. The schema specifies that a pill is one line.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "normal whitespace wrapping inside a badge pill",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 440
+ "lines": 440,
+ "reviewAt": "145cd8cb5c717bb88a5e1aaec66cdb0d58d18889",
+ "fixMoves": [
+  {
+   "run": 4,
+   "after": 3,
+   "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "to": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+   "to": "145cd8cb5c717bb88a5e1aaec66cdb0d58d18889",
+   "kept": 0.952
+  }
+ ]
 }

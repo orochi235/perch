@@ -1,0 +1,192 @@
+{
+ "run": 64,
+ "areas": [
+  {
+   "area": "site.assets",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] fixed cca0560: the top nav and pager landmarks have no distinct names (scour)",
+       "sha": "cca0560"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] fixed bb68bb2: previews hide every state after the first when scripting is blocked (scour). With scripts blocked, each state now shows stacked under its name. The new markup has a test.",
+       "sha": "bb68bb2"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] fixed c61a979: moving the sidebar across the breakpoint drops keyboard focus (scour)",
+       "sha": "c61a979"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] fixed 53d4064: light-mode links are below the contrast minimum (scour). Light `--accent` is now `#a15531`, which gives 5.09:1 on `--bg`, 5.36:1 on `--panel` and 4.63:1 on `--bg-sunk`.",
+       "sha": "53d4064"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] fixed 53d4064: the active state button is hard to read in light mode (scour). The new `--on-accent` ink gives 5.36:1 on the light accent.",
+       "sha": "53d4064"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] fixed 0bbc8bc: status text wraps inside the fixed-height item (scour)",
+       "sha": "0bbc8bc"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] fixed 0bbc8bc: a preview pill wraps onto a second line (scour)",
+       "sha": "0bbc8bc"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] fixed e4e7afd: a leading plain badge runs into the label (scour). The spacing has a test for start and end badges, plain and pill, with and without a label.",
+       "sha": "e4e7afd"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] fixed a431032: submenu arrows overlap long labels (scour). The arrow's reserved strip also makes inline submenus about 11px narrower per level below 940px.",
+       "sha": "a431032"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] fixed 53d4064: dark-mode row highlights wash out their text (scour). The dark ink gives 8.18:1 on the dark accent. A highlighted row's key, subtitle and plain badge take the same ink, and an outline pill drops its fade there.",
+       "sha": "53d4064"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] fixed a431032: a subtitle pushes the chevron below the row (scour)",
+       "sha": "a431032"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] fixed e2595a4: preview submenus cannot be dismissed in place (scour)",
+       "sha": "e2595a4"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour64-site.assets-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7229706,
+     "minutes": 4.245033333333334
+    }
+   ]
+  }
+ ],
+ "commit": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+ "on": "main",
+ "started": "2026-12-23T22:48:53.645Z"
+}
