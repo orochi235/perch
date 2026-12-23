@@ -120,7 +120,7 @@ enum MenuIcon {
 
 // MARK: - Tint
 
-/// A color on the status item. Render.swift decides it as data; this draws it.
+/// A color on the status item. PerchRender.swift decides it as data; this draws it.
 public struct Tint {
     public enum Style: String { case glyph, accent, dot, chip }
     public enum Size: String { case small, medium, large }

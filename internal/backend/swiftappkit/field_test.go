@@ -165,7 +165,7 @@ menu:
   - each: w.data.jobs
     text: "{{it.name}}"
     menu: [{text: "Files ({{w.data.n}})", menu: [{field: "Search {{w.data.n}}", run: [x, "{{query}}"]}]}]
-`)["Render.swift"]
+`)["PerchRender.swift"]
 	if want := `id: ["query4", "\(it1.name)"], {`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
@@ -262,7 +262,7 @@ menu:
 `
 
 func TestFieldLowersToAClosureOverTheText(t *testing.T) {
-	r := emit(t, fieldDoc)["Render.swift"]
+	r := emit(t, fieldDoc)["PerchRender.swift"]
 	for _, want := range []string{
 		`.field("Search GitHub", id: ["query1"], { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") })`,
 		`.field("Find job", id: ["query2"], { query2 in .run(["onto", "find", "\(query2)"]) })`,
@@ -278,7 +278,7 @@ func TestAFieldWithNoPlaceholderIsStillAField(t *testing.T) {
 	r := emit(t, `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
 menu: [{field: "", run: [onto, find, "{{query}}"]}]
-`)["Render.swift"]
+`)["PerchRender.swift"]
 	if want := `.field("", id: ["query1"], { query1 in .run(["onto", "find", "\(query1)"]) })`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}

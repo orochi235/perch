@@ -9,7 +9,7 @@ import (
 )
 
 // emitMain writes main.swift: the app itself. It polls, hands what came back to
-// Render.swift to decide, and hands that to the runtime to draw.
+// PerchRender.swift to decide, and hands that to the runtime to draw.
 func emitMain(s *spec.Spec, n swift.Names) string {
 	b := &swift.Buf{}
 

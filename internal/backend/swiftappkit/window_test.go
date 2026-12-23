@@ -30,26 +30,26 @@ menu:
 
 func TestWindowRuntimeEmittedOnlyWhenDeclared(t *testing.T) {
 	with := emit(t, windowDoc)
-	if _, ok := with["Window.swift"]; !ok {
+	if _, ok := with["PerchWindow.swift"]; !ok {
 		t.Error("a window: app got no Window.swift")
 	}
 	without := emit(t, noWindowDoc)
-	if _, ok := without["Window.swift"]; ok {
+	if _, ok := without["PerchWindow.swift"]; ok {
 		t.Error("an app with no window: links WebKit anyway")
 	}
 }
 
 func TestWindowRuntimeImportsWebKit(t *testing.T) {
 	files := emit(t, windowDoc)
-	if !strings.Contains(files["Window.swift"], "import WebKit") {
+	if !strings.Contains(files["PerchWindow.swift"], "import WebKit") {
 		t.Error("Window.swift does not import WebKit")
 	}
 }
 
 func TestWindowActionLowers(t *testing.T) {
 	files := emit(t, windowDoc)
-	if !strings.Contains(files["Render.swift"], ".window(.open)") {
-		t.Errorf("Render.swift does not lower the window action:\n%s", files["Render.swift"])
+	if !strings.Contains(files["PerchRender.swift"], ".window(.open)") {
+		t.Errorf("Render.swift does not lower the window action:\n%s", files["PerchRender.swift"])
 	}
 }
 

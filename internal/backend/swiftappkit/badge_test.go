@@ -50,7 +50,7 @@ func TestBadgesLowerToMenuBadges(t *testing.T) {
 	}
 	var render string
 	for _, f := range files {
-		if f.Name == "Render.swift" {
+		if f.Name == "PerchRender.swift" {
 			render = string(f.Body)
 		}
 	}
@@ -93,7 +93,7 @@ func TestBadgesRefuseAListOfTheWrongThing(t *testing.T) {
 
 func TestABadgesSideAndPlainLowerTheirHoles(t *testing.T) {
 	const head = "app: {name: p, id: a.b, icon: circle, interval: 3s}\nwatch: {w: {run: [echo], json: true, shape: {side: string, compact: bool}}}\n"
-	r := emit(t, head+"menu: [{text: a, badges: [{text: b, bg: teal, at: '{{w.data.side}}', plain: '{{w.data.compact}}'}]}]\n")["Render.swift"]
+	r := emit(t, head+"menu: [{text: a, badges: [{text: b, bg: teal, at: '{{w.data.side}}', plain: '{{w.data.compact}}'}]}]\n")["PerchRender.swift"]
 	if want := `bg: "teal", at: "\(results.w.data.side)", plain: results.w.data.compact)`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}

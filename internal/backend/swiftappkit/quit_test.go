@@ -33,7 +33,7 @@ menu:
 `
 
 func TestQuitRulesLowerInOrder(t *testing.T) {
-	render := emit(t, quitDoc)["Render.swift"]
+	render := emit(t, quitDoc)["PerchRender.swift"]
 	if !strings.Contains(render, "func renderQuit(") {
 		t.Fatalf("no renderQuit:\n%s", render)
 	}
@@ -63,7 +63,7 @@ app:
     - confirm: Quit now
 watch: {svc: {launchagent: dev.example.svc}}
 `
-	r := emit(t, doc)["Render.swift"]
+	r := emit(t, doc)["PerchRender.swift"]
 	for _, want := range []string{
 		`message: "Quit \(results.svc.label)?",`,
 		`detail: "Its pid is \(String(results.svc.pid)).",`,
@@ -95,7 +95,7 @@ func TestNoQuitRulesEmitNoPrompt(t *testing.T) {
 	if strings.Contains(main, "applicationShouldTerminate") {
 		t.Error("an app with no quit: rules intercepts termination anyway")
 	}
-	if strings.Contains(emit(t, noWindowDoc)["Render.swift"], "renderQuit") {
+	if strings.Contains(emit(t, noWindowDoc)["PerchRender.swift"], "renderQuit") {
 		t.Error("an app with no quit: rules emits renderQuit anyway")
 	}
 }

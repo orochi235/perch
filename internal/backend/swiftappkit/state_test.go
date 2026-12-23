@@ -61,7 +61,7 @@ menu: [{text: Quit, quit: true}]
 // test treats a warning as a failure.
 func TestStatesAreEmittedAsPropertiesOfResults(t *testing.T) {
 	files := emit(t, states)
-	render := files["Render.swift"]
+	render := files["PerchRender.swift"]
 	if !strings.Contains(render, "extension Results {") {
 		t.Fatalf("Render.swift does not extend Results:\n%s", render)
 	}
@@ -93,7 +93,7 @@ menu: [{text: Quit, quit: true}]
         return true
     }
 `
-	if got := files["Render.swift"]; !strings.Contains(got, want) {
+	if got := files["PerchRender.swift"]; !strings.Contains(got, want) {
 		t.Errorf("Render.swift is missing\n%s\n%s", want, got)
 	}
 }

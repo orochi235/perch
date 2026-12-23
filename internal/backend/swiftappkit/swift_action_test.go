@@ -20,8 +20,8 @@ menu:
 func TestSwiftActionLowersToAMethodReference(t *testing.T) {
 	files := emit(t, swiftActionDoc)
 	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = Dash.showPreferences\n"} {
-		if !strings.Contains(files["Render.swift"], want) {
-			t.Errorf("Render.swift lacks %q:\n%s", want, files["Render.swift"])
+		if !strings.Contains(files["PerchRender.swift"], want) {
+			t.Errorf("Render.swift lacks %q:\n%s", want, files["PerchRender.swift"])
 		}
 	}
 }
@@ -46,7 +46,7 @@ menu:
 `
 
 func TestSwiftActionInAFieldTakesTheText(t *testing.T) {
-	r := emit(t, swiftFieldDoc)["Render.swift"]
+	r := emit(t, swiftFieldDoc)["PerchRender.swift"]
 	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { Dash.find($0) }\n"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, r)
@@ -187,7 +187,7 @@ menu:
 // A negated toggle draws its checkmark inverted but flips the same field, so a
 // click on a checked "Don't Start at Login" enables the job.
 func TestANegatedToggleShowsInvertedAndFlipsTheField(t *testing.T) {
-	r := emit(t, toggleDoc)["Render.swift"]
+	r := emit(t, toggleDoc)["PerchRender.swift"]
 	want := `.toggle("Don't Start at Login", on: !(results.worker.enabled), .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: results.worker.enabled ? .disable : .enable))`
 	if !strings.Contains(r, want) {
 		t.Errorf("Render.swift does not emit\n%s\n%s", want, r)

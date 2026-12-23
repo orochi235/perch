@@ -71,7 +71,7 @@ func (*Backend) Emit(s *spec.Spec) ([]backend.File, error) {
 	return emitFiles(s, fixed, render.Emit, emitMain)
 }
 
-// emitFiles renders the fixed files, the shapes, and Render.swift and the main
+// emitFiles renders the fixed files, the shapes, and PerchRender.swift and the main
 // on top of it, each the app's or the preview's.
 func emitFiles(s *spec.Spec, fixed []backend.File, renderer func(*spec.Spec, swift.Names) (string, error), main func(*spec.Spec, swift.Names) string) ([]backend.File, error) {
 	files := fixed
@@ -84,5 +84,14 @@ func emitFiles(s *spec.Spec, fixed []backend.File, renderer func(*spec.Spec, swi
 		return nil, err
 	}
 	files = append(files, backend.File{Name: "Render.swift", Body: []byte(rendered)})
+	for i := range files {
+		files[i].Name = emittedName(files[i].Name)
+	}
 	return append(files, backend.File{Name: "main.swift", Body: []byte(main(s, n))}), nil
 }
+
+// emittedName is what a file is called in Generated/. swiftc refuses two files
+// of one name, and menubar/Sources/ is compiled with these, so perch keeps to
+// names an author would not pick. Only main.swift goes without: swiftc runs the
+// top-level code of the file with that name.
+func emittedName(name string) string { return "Perch" + name }

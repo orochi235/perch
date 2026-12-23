@@ -1,4 +1,4 @@
-// Package render emits Render.swift, which decides from one poll what the
+// Package render emits PerchRender.swift, which decides from one poll what the
 // status item and its menu show.
 package render
 
@@ -8,7 +8,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
-// Emit writes Render.swift: what one poll returned, and the two functions
+// Emit writes PerchRender.swift: what one poll returned, and the two functions
 // deciding from it what the status item and its menu show. Nothing here draws
 // anything, which is what lets the docs site run it without a menu bar.
 func Emit(s *spec.Spec, n swift.Names) (string, error) { return emit(s, n, false) }

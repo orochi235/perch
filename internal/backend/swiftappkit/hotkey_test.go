@@ -11,13 +11,13 @@ import (
 
 func TestHotkeyRuntimeEmittedOnlyWhenDeclared(t *testing.T) {
 	with := emit(t, fieldDoc)
-	if _, ok := with["Hotkey.swift"]; !ok {
+	if _, ok := with["PerchHotkey.swift"]; !ok {
 		t.Error("an app with app.hotkey got no Hotkey.swift")
 	}
 	if !strings.Contains(with["main.swift"], "Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey)") {
 		t.Errorf("main.swift does not register the hotkey:\n%s", with["main.swift"])
 	}
-	if _, ok := emit(t, noWindowDoc)["Hotkey.swift"]; ok {
+	if _, ok := emit(t, noWindowDoc)["PerchHotkey.swift"]; ok {
 		t.Error("an app with no app.hotkey links Carbon anyway")
 	}
 }
