@@ -96,6 +96,38 @@ func TestInkIsWhateverContrastsMore(t *testing.T) {
 	}
 }
 
+const hexProbe = `
+import AppKit
+
+UserDefaults.standard.setVolatileDomain(["tint": "#+12345"], forName: UserDefaults.argumentDomain)
+print("tint", Prefs.tint(or: "teal"))
+UserDefaults.standard.setVolatileDomain(["tint": "#012345"], forName: UserDefaults.argumentDomain)
+print("tint", Prefs.tint(or: "teal"))
+print("template", MenuIcon.colored("tray", fg: "", bg: "#+12345").menuImage()!.isTemplate)
+print("split", Tint.split("#123456+5"), Tint.split("#12345680"))
+`
+
+// Whoever runs the app types its tint, and a poll gives a menu icon's colors:
+// what is not #rrggbb is ignored, a sign among the digits included.
+func TestASignIsNotAHexDigit(t *testing.T) {
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	files := append(runtimeFiles(),
+		backend.File{Name: "StatusItem.swift", Body: statusItemSwift(t)},
+		backend.File{Name: "main.swift", Body: []byte(hexProbe)})
+	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := "tint teal\ntint #012345\ntemplate true\n" +
+		`split ("#123456+5", nil) ("#123456", Optional(0.5019607843137255))` + "\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const menuInkProbe = `
 import AppKit
 

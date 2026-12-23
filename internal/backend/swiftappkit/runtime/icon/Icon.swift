@@ -171,9 +171,16 @@ public struct Tint {
 
     static let coversBar: CGFloat = 0.6
 
+    /// The number exactly this many hex digits spell. UInt32's own parsing
+    /// takes a leading sign as well.
+    static func hex(_ text: Substring, digits: Int) -> UInt32? {
+        guard text.count == digits, text.allSatisfy(\.isHexDigit) else { return nil }
+        return UInt32(text, radix: 16)
+    }
+
     static func base(_ name: String) -> NSColor? {
         if name.hasPrefix("#") {
-            guard name.count == 7, let v = UInt32(name.dropFirst(), radix: 16) else { return nil }
+            guard let v = hex(name.dropFirst(), digits: 6) else { return nil }
             return NSColor(srgbRed: CGFloat(v >> 16 & 0xff) / 255, green: CGFloat(v >> 8 & 0xff) / 255,
                            blue: CGFloat(v & 0xff) / 255, alpha: 1)
         }

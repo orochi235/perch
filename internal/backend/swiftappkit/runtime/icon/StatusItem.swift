@@ -28,7 +28,7 @@ public extension NSStatusItem {
 extension Tint {
     /// A #rrggbbaa color's #rrggbb and alpha; any other color as given.
     static func split(_ color: String) -> (String, CGFloat?) {
-        guard color.hasPrefix("#"), color.count == 9, let a = UInt8(color.suffix(2), radix: 16) else { return (color, nil) }
+        guard color.hasPrefix("#"), color.count == 9, let a = hex(color.suffix(2), digits: 2) else { return (color, nil) }
         return (String(color.prefix(7)), CGFloat(a) / 255)
     }
 }
