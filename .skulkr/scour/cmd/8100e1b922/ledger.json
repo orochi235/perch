@@ -2,8 +2,11 @@
  "area": "cmd",
  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
  "files": [
+  "cmd/perch/bundle.go",
   "cmd/perch/init.go",
   "cmd/perch/main.go",
+  "cmd/perch/note.go",
+  "cmd/perch/stop.go",
   "cmd/site/main.go"
  ],
  "occasions": [
@@ -451,5 +454,15 @@
    }
   }
  ],
- "lines": 511
+ "lines": 511,
+ "reviewAt": "130c31de8590e030bdcb060701ca555df657e319",
+ "fixMoves": [
+  {
+   "run": 3,
+   "after": 3,
+   "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "to": "130c31de8590e030bdcb060701ca555df657e319",
+   "changed": true
+  }
+ ]
 }

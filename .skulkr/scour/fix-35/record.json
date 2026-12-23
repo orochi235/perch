@@ -1,0 +1,87 @@
+{
+ "run": 35,
+ "areas": [
+  {
+   "area": "cmd",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] install replaces the working bundle before it can write the agent plist (scour): fixed 643e424. The plist is now staged beside its destination before the build and renamed into place after. A plist locked with `uchg` is also refused up front, because it would only have failed at the rename. A plist that is merely mode 0444 is now replaced instead of failing. A LaunchAgents directory that is itself read-only now fails the install, even if the plist in it is writable.",
+       "sha": "643e424"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] uninstall removes files and claims success after a failed bootout (scour): fixed 6e4d15b. The new `install.Unload` uses the same `Loaded` probe as `Reload`, where only exit 113 means the agent was not loaded. Any other outcome is an error, and nothing is deleted.",
+       "sha": "6e4d15b"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] shape and schema reject `-C` (scour): fixed 2943eb0. `--from` runs in the `-C` directory, and a relative `--sample` or `-o` resolves there. The sentence in `docs/guide/commands.md` is corrected.",
+       "sha": "2943eb0"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] shape cannot pass a filename containing spaces as one argument (scour): fixed b2d1604. `--from` is now split by single quotes, double quotes and backslashes with no expansion, and an unclosed quote or trailing backslash is refused. Unquoted JSON such as `--from 'echo {\"a\":1}'` now loses its double quotes, as it would in a shell. Three existing test inputs relied on the old behavior and are now quoted.",
+       "sha": "b2d1604"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour35-cmd-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7422216000000001,
+     "minutes": 4.211433333333333
+    }
+   ]
+  }
+ ],
+ "commit": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+ "on": "main",
+ "started": "2026-12-23T04:22:42.045Z"
+}
