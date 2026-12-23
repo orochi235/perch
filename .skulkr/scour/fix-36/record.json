@@ -1,0 +1,62 @@
+{
+ "run": 36,
+ "areas": [
+  {
+   "area": "shape",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go",
+        "internal/shape/infer_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] An empty sample list erases the element shape learned from populated samples (scour): fixed 4e3aafb. An empty list now leaves its element type unknown until every sample is merged. Any observed element then decides it, in either order and at any depth. A list never seen with an element still prints `[any]`, and elements that conflict, or an observed `null`, still widen to `any`. The kept test, `TestInferEmptyListYieldsToObservedElements`, failed with the old rule put back and passes with the fix.",
+       "sha": "4e3aafb"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour36-shape-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2658124,
+     "minutes": 1.8836166666666667
+    }
+   ]
+  }
+ ],
+ "commit": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+ "on": "main",
+ "started": "2026-12-23T04:34:03.594Z",
+ "landing": "left out: scour36-shape-b1 is not in main; red: batch/2026-12-23-scour36 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-23-scour36; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-36",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 4
+   },
+   "costUsd": 0.3729912,
+   "at": "2026-12-23T04:48:47.206Z"
+  }
+ ]
+}
