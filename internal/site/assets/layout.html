@@ -49,8 +49,10 @@
 const narrow = matchMedia("(max-width: 940px)");
 const placeSidebar = () => {
   const main = document.querySelector("main"), sidebar = document.querySelector(".sidebar");
+  const focused = sidebar.contains(document.activeElement) && document.activeElement;
   if (narrow.matches) main.after(sidebar);
   else main.before(sidebar);
+  if (focused) focused.focus({ preventScroll: true }); // moving it dropped the focus
 };
 narrow.addEventListener("change", placeSidebar);
 placeSidebar();
