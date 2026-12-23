@@ -230,7 +230,9 @@ enum MainMenu {
 
     private static func fileMenuItem(_ target: WindowActions) -> NSMenuItem {
         let menu = NSMenu(title: "File")
-        menu.addItem(item("Close", #selector(WindowActions.closeWindow), "w", target: target))
+        // No target: it closes the window under the keyboard, which can be the
+        // About panel. WebWindow answers it by hiding.
+        menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
         // Cmd-Q is muscle memory. Binding it visibly to "close the window" is
         // safer than leaving it on Quit and kinder than swallowing it.
         menu.addItem(item("Close Window", #selector(WindowActions.closeWindow), "q", target: target))

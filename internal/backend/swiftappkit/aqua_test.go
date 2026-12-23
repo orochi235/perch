@@ -155,6 +155,25 @@ settle(1)
 print("hidden=\(window.isPresented)")
 window.hide()
 print("hiddenClosed=\(policy()) \(window.isPresented)")
+
+// Close goes to whichever window is under the keyboard, which the About panel
+// can be; the dashboard's own answer to it is to hide.
+final class Actions: NSObject, WindowActions {
+    func closeWindow() {}
+    func reloadWindow() {}
+    func zoomIn() {}
+    func zoomOut() {}
+    func actualSize() {}
+    func requestQuit() {}
+}
+let actions = Actions()
+MainMenu.install(appName: "probe", canZoom: false, mirror: MenuMirror(nodes: { [] }, repoll: {}), target: actions)
+let cmdW = app.mainMenu!.items.compactMap(\.submenu).flatMap(\.items).first { $0.keyEquivalent == "w" }!
+print("cmdW=\(cmdW.target == nil) \(NSStringFromSelector(cmdW.action!))")
+window.show()
+settle(1)
+NSApp.windows.first { $0.title == "probe" }!.performClose(nil)
+print("performClosed=\(policy()) \(window.isPresented)")
 `
 
 func TestDockTileFollowsTheWindow(t *testing.T) {
@@ -177,6 +196,8 @@ func TestDockTileFollowsTheWindow(t *testing.T) {
 		"minimizedReopened=regular true",
 		"hidden=true",
 		"hiddenClosed=accessory false",
+		"cmdW=true performClose:",
+		"performClosed=accessory false",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
