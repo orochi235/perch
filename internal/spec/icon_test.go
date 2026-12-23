@@ -202,10 +202,46 @@ func TestASymbolNameIsAString(t *testing.T) {
 		badgeHead + "status: [{icon: true}]\n":                       "status[0].icon",
 		badgeHead + "menu: [{text: a, icon: 42}]\n":                  "menu[0].icon",
 		badgeHead + "menu: [{text: a, icon: {symbol: false}}]\n":     "menu[0].icon.symbol",
+		badgeHead + "menu: [{text: a, icon: {asset: 42}}]\n":         "menu[0].icon.asset",
 		badgeHead + "menu: [{text: a, badges: [{symbol: false}]}]\n": "menu[0].badges[0].symbol",
 	} {
 		if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), at+": want a string, got") {
 			t.Errorf("%s: err = %v, want it refused at %s", doc, err, at)
+		}
+	}
+}
+
+func TestAnIconReadsKeysMergedIn(t *testing.T) {
+	for icon, want := range map[string]Icon{
+		`{<<: {symbol: folder}, fg: teal}`:             {Symbol: "folder", FG: "teal"},
+		`{<<: {symbol: folder, fg: teal}}`:             {Symbol: "folder", FG: "teal"},
+		`{<<: {symbol: folder, fg: teal}, fg: red}`:    {Symbol: "folder", FG: "red"},
+		`{<<: {asset: logo}}`:                          {Asset: "logo"},
+		`{<<: {symbol: folder}, fg: "", bg: "{{it}}"}`: {Symbol: "folder", BG: "{{it}}"},
+	} {
+		if got := parse(t, badgeHead+"menu: [{text: a, icon: "+icon+"}]\n").Menu[0].Icon; got != want {
+			t.Errorf("%s: icon = %+v, want %+v", icon, got, want)
+		}
+	}
+	s := parse(t, badgeHead+"menu:\n  - {text: a, icon: &folder {symbol: folder}}\n  - {text: b, icon: {<<: *folder, bg: teal}}\n")
+	if got := s.Menu[1].Icon; got != (Icon{Symbol: "folder", BG: "teal"}) {
+		t.Errorf("icon merged from an anchor = %+v", got)
+	}
+}
+
+func TestAnIconRefusesWhatAMergeOrANullHides(t *testing.T) {
+	for icon, want := range map[string]string{
+		`{<<: {asset: logo}, symbol: folder}`: "menu[0].icon: takes symbol: or asset:, not both",
+		`{<<: {asset: logo}, bg: teal}`:       "menu[0].icon: fg: and bg: color a symbol",
+		`{<<: {symbol: ""}}`:                  "menu[0].icon: want an SF Symbol name",
+		`{<<: {symbol: false}}`:               "menu[0].icon.symbol: want a string, got true or false",
+		`{symbol: folder, fg: null}`:          "menu[0].icon.fg: want a string, got nothing",
+		`{symbol: folder, bg: }`:              "menu[0].icon.bg: want a string, got nothing",
+		`{symbol: folder, fg: 123456}`:        "menu[0].icon.fg: want a string, got a number",
+	} {
+		_, err := Parse([]byte(badgeHead + "menu: [{text: a, icon: " + icon + "}]\n"))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", icon, err, want)
 		}
 	}
 }
