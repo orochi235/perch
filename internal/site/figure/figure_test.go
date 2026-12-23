@@ -76,6 +76,7 @@ func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 			{Title: "a", Icon: &preview.Icon{Symbol: "no.such.symbol"}},
 			{Title: "b", Icon: &preview.Icon{Symbol: ""}},
 			{Title: "c", Items: []preview.Node{{Title: "d", Icon: &preview.Icon{Symbol: "also.missing"}}}},
+			{Title: "e", Enabled: new(bool), Items: []preview.Node{{Title: "f", Icon: &preview.Icon{Symbol: "never.drawn"}}}},
 		},
 	}}
 	got := MissingSymbols(frames)

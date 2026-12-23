@@ -225,11 +225,7 @@ func nodeHTML(art Art, n preview.Node) string {
 		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
 	}
 	look := lookAttrs(n)
-	if len(n.Items) > 0 && !live(n) {
-		// The app's menu never opens this one, so its items have nowhere to show.
-		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
-	}
-	if len(n.Items) > 0 {
+	if opens(n) {
 		var sub strings.Builder
 		for _, item := range n.Items {
 			sub.WriteString(nodeHTML(art, item))
@@ -237,7 +233,7 @@ func nodeHTML(art Art, n preview.Node) string {
 		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
 			`<div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
 	}
-	if n.Action == nil {
+	if n.Action == nil || len(n.Items) > 0 {
 		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
 	}
 	return `<div class="row` + rowClass(n) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
@@ -251,6 +247,10 @@ func live(n preview.Node) bool {
 	}
 	return n.Action != nil || len(n.Items) > 0
 }
+
+// opens is whether a row has a submenu that shows. The app's menu never opens
+// a disabled one, so its items are not drawn.
+func opens(n preview.Node) bool { return len(n.Items) > 0 && live(n) }
 
 // rowClass is how a row reads: a section header, live, or grayed out.
 func rowClass(n preview.Node) string {
