@@ -151,7 +151,11 @@ func withBadges(title string, badges []preview.Badge) string {
 		}
 		glyph := ""
 		if svg, ok := symbolSVG(b.Symbol); ok {
-			glyph = `<span class="glyph" title="SF Symbol: ` + html.EscapeString(b.Symbol) + `">` + svg + `</span>`
+			class := "glyph"
+			if b.Text != "" {
+				class += " spaced" // CSS cannot see that text follows
+			}
+			glyph = `<span class="` + class + `" title="SF Symbol: ` + html.EscapeString(b.Symbol) + `">` + svg + `</span>`
 		}
 		pill := `<span class="` + class + `"` + colorStyle(b.FG, bg) + `>` + glyph + html.EscapeString(b.Text) + `</span>`
 		if b.At == "start" {

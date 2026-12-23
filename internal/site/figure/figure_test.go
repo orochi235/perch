@@ -242,3 +242,11 @@ func TestASymbolSitsInAPatchOnlyWhereItsBgIsAColor(t *testing.T) {
 		}
 	}
 }
+
+func TestABadgesSymbolIsSpacedOnlyFromText(t *testing.T) {
+	for text, want := range map[string]string{":5173": `class="glyph spaced"`, "": `class="glyph"`} {
+		if got := withBadges("", []preview.Badge{{Symbol: "network", Text: text}}); !strings.Contains(got, want) {
+			t.Errorf("text %q: missing %s in %s", text, want, got)
+		}
+	}
+}
