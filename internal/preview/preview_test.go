@@ -508,3 +508,27 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 		t.Errorf("got %+v", n)
 	}
 }
+
+const lookPreviewDoc = `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s, gutter: false}
+menu:
+  - text: Bare
+    gutter: false
+    menu: [{text: Inside}]
+  - text: Usual
+    menu: [{text: Inside}]
+`
+
+func TestRenderSaysHowTheMenuIsLaidOut(t *testing.T) {
+	s := parse(t, lookPreviewDoc)
+	f := render(t, s, []State{state(t, s, "only", "")})[0]
+	for _, m := range []struct {
+		name   string
+		gutter *bool
+		drawn  bool
+	}{{"the menu", f.Gutter, false}, {"Bare", f.Menu[0].Gutter, false}, {"Usual", f.Menu[1].Gutter, true}} {
+		if drawn := m.gutter == nil || *m.gutter; drawn != m.drawn {
+			t.Errorf("%s has a gutter: %v, want %v", m.name, drawn, m.drawn)
+		}
+	}
+}

@@ -99,13 +99,15 @@ type Node struct {
 	Header    bool    `json:"header,omitempty"`
 	Action    *Action `json:"action,omitempty"`
 	Items     []Node  `json:"items,omitempty"`
+	Gutter    *bool   `json:"gutter,omitempty"` // false on a submenu drawn without its checkmark column
 }
 
 // Frame is what one state shows.
 type Frame struct {
-	State string `json:"state"`
-	Face  Face   `json:"face"`
-	Menu  []Node `json:"menu"`
+	State  string `json:"state"`
+	Face   Face   `json:"face"`
+	Menu   []Node `json:"menu"`
+	Gutter *bool  `json:"gutter,omitempty"` // false where app.gutter drops the menu's checkmark column
 }
 
 // Sample is what one poll of one watch returned.

@@ -67,8 +67,10 @@ func readStates() -> [SampleState] {
     }
 }
 
-func frame(_ state: String, _ face: Face, _ menu: [MenuNode]) -> [String: Any] {
-    ["state": state, "face": encoded(face), "menu": menu.map { encoded($0) }]
+func frame(_ state: String, _ face: Face, _ menu: [MenuNode], gutter: Bool = true) -> [String: Any] {
+    var out: [String: Any] = ["state": state, "face": encoded(face), "menu": menu.map { encoded($0) }]
+    if !gutter { out["gutter"] = false }
+    return out
 }
 
 private func encoded(_ icon: MenuIcon) -> [String: Any] {
@@ -117,6 +119,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         look = l
     case .submenu(let title, let items, let l):
         out = ["title": title, "items": items.map { encoded($0) }]
+        if !l.gutter { out["gutter"] = false }
         look = l
     case .field(let placeholder, let make):
         return ["field": placeholder, "action": encoded(make("query"))]
