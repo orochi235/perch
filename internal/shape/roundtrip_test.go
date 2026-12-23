@@ -70,14 +70,14 @@ func FuzzInfer(f *testing.F) {
 		`{}`, `{"a": 1}`, `{"a": [1, "x", null]}`, `[]`, `null`, `not json`,
 		`{"a": {"b": {"c": [[[1]]]}}}`, `{"": 1}`, `{"_": ""}`, `{"a": 1e999}`,
 		`{"a": 1} {"b": 2}`, `{"a": 1}]`, "\x00", `{"a": "\ud800"}`,
-		`{"a": 1, "a": "x"}`, `{"content-type": [{"a-b": 1}]}`,
+		`{"a": 1, "a": "x"}`, `{"a": [[], {"b": []}]}`, `{"content-type": [{"a-b": 1}]}`,
 		`{"n": 9223372036854775808}`, `{"n": -0.0}`,
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, doc string) {
-		ty, err := parseDocument([]byte(doc))
-		if err != nil || ty.Kind != spec.TypeObject {
+		ty, err := inferType([][]byte{[]byte(doc)})
+		if err != nil {
 			return
 		}
 		body := renderObject(ty)

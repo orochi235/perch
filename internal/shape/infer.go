@@ -70,21 +70,48 @@ func Infer(doc []byte) (string, error) { return InferAll([][]byte{doc}) }
 // only appears when something is wrong, which is disproportionately what a
 // widget branches on, so more samples make a better declaration.
 func InferAll(docs [][]byte) (string, error) {
+	t, err := inferType(docs)
+	if err != nil {
+		return "", err
+	}
+	return renderObject(t), nil
+}
+
+func inferType(docs [][]byte) (*spec.Type, error) {
 	if len(docs) == 0 {
-		return "", fmt.Errorf("need at least one sample")
+		return nil, fmt.Errorf("need at least one sample")
 	}
 	var t *spec.Type
 	for _, doc := range docs {
 		one, err := parseDocument(doc)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		t = unify(t, one)
 	}
 	if t.Kind != spec.TypeObject {
-		return "", fmt.Errorf("a shape describes an object; this command printed a %v", t.Kind)
+		return nil, fmt.Errorf("a shape describes an object; this command printed a %v", t.Kind)
 	}
-	return renderObject(t), nil
+	settle(t)
+	return t, nil
+}
+
+// settle declares the elements of a list no sample put anything in as any. It
+// runs after every sample is merged: until then the elements are unknown, which
+// any observed element decides, where any would widen it.
+func settle(t *spec.Type) {
+	switch t.Kind {
+	case spec.TypeObject:
+		for _, f := range t.Fields {
+			settle(f.Type)
+		}
+	case spec.TypeList:
+		if t.Elem == nil {
+			t.Elem = &spec.Type{Kind: spec.TypeAny}
+			return
+		}
+		settle(t.Elem)
+	}
 }
 
 // renderObject writes the YAML body of a shape: block. An object with no fields
@@ -183,6 +210,8 @@ func parseObject(dec *json.Decoder) (*spec.Type, error) {
 	return t, err
 }
 
+// parseArray leaves Elem nil for an empty list, which says nothing about its
+// elements; settle fills in what is still nil once every sample is merged.
 func parseArray(dec *json.Decoder) (*spec.Type, error) {
 	var elem *spec.Type
 	for dec.More() {
@@ -195,13 +224,11 @@ func parseArray(dec *json.Decoder) (*spec.Type, error) {
 	if _, err := dec.Token(); err != nil { // closing ]
 		return nil, err
 	}
-	if elem == nil {
-		elem = &spec.Type{Kind: spec.TypeAny}
-	}
 	return &spec.Type{Kind: spec.TypeList, Elem: elem}, nil
 }
 
-// unify widens two observations of the same position into one declaration.
+// unify widens two observations of the same position into one declaration. A nil
+// type is no observation, and yields to the other.
 // Objects union their fields; anything else that disagrees becomes any.
 func unify(a, b *spec.Type) *spec.Type {
 	switch {

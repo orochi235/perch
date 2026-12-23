@@ -75,6 +75,35 @@ func TestInferEmptyListIsAny(t *testing.T) {
 	}
 }
 
+// An idle sample's empty list says nothing about its elements, so it must not
+// erase what a busy sample showed, in either order or at any depth.
+func TestInferEmptyListYieldsToObservedElements(t *testing.T) {
+	for _, tc := range []struct {
+		docs []string
+		want string
+	}{
+		{[]string{`{"jobs": []}`, `{"jobs": [{"id": "j1"}]}`}, "jobs: [{id: string}]\n"},
+		{[]string{`{"jobs": [{"id": "j1"}]}`, `{"jobs": []}`}, "jobs: [{id: string}]\n"},
+		{[]string{`{"grid": [[], [1]]}`}, "grid: [[int]]\n"},
+		{[]string{`{"xs": [{"tags": []}, {"tags": ["a"]}]}`}, "xs:\n  -\n    tags: [string]\n"},
+		{[]string{`{"xs": []}`, `{"xs": []}`}, "xs: [any]\n"},
+		{[]string{`{"xs": []}`, `{"xs": [1]}`, `{"xs": ["a"]}`}, "xs: [any]\n"},
+		{[]string{`{"xs": [null]}`, `{"xs": [1]}`}, "xs: [any]\n"},
+	} {
+		var docs [][]byte
+		for _, d := range tc.docs {
+			docs = append(docs, []byte(d))
+		}
+		got, err := InferAll(docs)
+		if err != nil {
+			t.Fatalf("InferAll(%q): %v", tc.docs, err)
+		}
+		if got != tc.want {
+			t.Errorf("%q\n got %q\nwant %q", tc.docs, got, tc.want)
+		}
+	}
+}
+
 func TestInferNestedObjectUsesBlockStyle(t *testing.T) {
 	got, err := Infer([]byte(`{"a": {"b": {"c": 1}}}`))
 	if err != nil {
