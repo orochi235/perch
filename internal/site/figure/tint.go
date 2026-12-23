@@ -3,6 +3,7 @@ package figure
 import (
 	"fmt"
 	"html"
+	"math"
 	"strconv"
 
 	"github.com/orochi235/perch/v2/internal/preview"
@@ -69,11 +70,19 @@ func inkColors(fg, bg string) (ink, patch string) {
 	return ink, patch
 }
 
-// inkOn is white or black, whichever reads on a #rrggbb color.
+// inkOn is white or black, whichever has the higher WCAG contrast against a
+// #rrggbb color: Tint.ink(on:) in the app.
 func inkOn(hex string) string {
 	v, _ := strconv.ParseUint(hex[1:], 16, 32)
-	r, g, b := float64(v>>16)/255, float64(v>>8&0xff)/255, float64(v&0xff)/255
-	if 0.299*r+0.587*g+0.114*b < 0.6 {
+	linear := func(c uint64) float64 {
+		s := float64(c&0xff) / 255
+		if s <= 0.04045 {
+			return s / 12.92
+		}
+		return math.Pow((s+0.055)/1.055, 2.4)
+	}
+	luminance := 0.2126*linear(v>>16) + 0.7152*linear(v>>8) + 0.0722*linear(v)
+	if 1.05/(luminance+0.05) > (luminance+0.05)/0.05 {
 		return "#fff"
 	}
 	return "#000"

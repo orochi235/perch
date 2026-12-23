@@ -160,10 +160,13 @@ public struct Tint {
         return Tint.ink(on: c)
     }
 
-    /// White or black, whichever reads on `color`.
+    /// White or black, whichever has the higher WCAG contrast against `color`.
+    /// The site's figures hold the same rule, in internal/site/figure/tint.go.
     static func ink(on color: NSColor) -> NSColor {
         guard let c = color.usingColorSpace(.sRGB) else { return .labelColor }
-        return 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent < 0.6 ? .white : .black
+        func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05 ? .white : .black
     }
 
     static let coversBar: CGFloat = 0.6

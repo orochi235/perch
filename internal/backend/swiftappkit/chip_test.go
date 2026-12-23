@@ -74,6 +74,28 @@ func TestAStrongChipInksForItsOwnColor(t *testing.T) {
 	}
 }
 
+const contrastProbe = `
+import AppKit
+
+for color in ["#888888", "#909090", "#707070", "#a50a22", "#116C80", "#ffe066"] {
+    print(color, Tint.ink(on: Tint.base(color)!) == .white ? "white" : "black")
+}
+`
+
+// White or black, whichever has the higher contrast: a brightness cutoff put
+// white on mid grays that black reads better on. The site's half of this table
+// is the test of the same name in internal/site/figure.
+func TestInkIsWhateverContrastsMore(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, contrastProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := "#888888 black\n#909090 black\n#707070 white\n#a50a22 white\n#116C80 white\n#ffe066 black\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const menuInkProbe = `
 import AppKit
 
