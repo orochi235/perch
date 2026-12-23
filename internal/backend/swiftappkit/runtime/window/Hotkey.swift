@@ -12,6 +12,7 @@ final class Hotkey {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private let fire: () -> Void
+    private static let id = EventHotKeyID(signature: OSType(0x7065_7263), id: 1) // "perc"
 
     /// nil when the system refuses the combination, as it does one another app
     /// already holds.
@@ -19,14 +20,20 @@ final class Hotkey {
         self.fire = fire
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let me = Unmanaged.passUnretained(self).toOpaque()
-        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, me in
-            guard let me else { return OSStatus(eventNotHandledErr) }
+        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
+            // Every shortcut the app registers arrives here, one from its own
+            // Sources/ included.
+            var id = EventHotKeyID()
+            guard let me,
+                  GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+                  id.signature == Hotkey.id.signature, id.id == Hotkey.id.id
+            else { return OSStatus(eventNotHandledErr) }
             Unmanaged<Hotkey>.fromOpaque(me).takeUnretainedValue().press()
             return noErr
         }, 1, &pressed, me, &handler)
-        let id = EventHotKeyID(signature: OSType(0x7065_7263), id: 1) // "perc"
         guard installed == noErr,
-              RegisterEventHotKey(UInt32(key), UInt32(modifiers), id, GetApplicationEventTarget(), 0, &ref) == noErr
+              RegisterEventHotKey(UInt32(key), UInt32(modifiers), Self.id, GetApplicationEventTarget(), 0, &ref) == noErr
         else { return nil }
     }
 
