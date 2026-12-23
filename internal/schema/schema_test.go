@@ -263,6 +263,17 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, toggle: ""}`,
 		`{text: a, quit: ~}`,
 		`{text: a, quit: false}`,
+		`{text: 2026}`,
+		`{text: a, open: 2026}`,
+		`{text: a, enabled: TRUE, run: [x]}`,
+		`{text: a, enabled: "", run: [x]}`,
+		`{text: a, enabled: ~, run: [x]}`,
+		`{text: a, header: " "}`,
+		`{text: a, separator: ""}`,
+		`{text: a, separator: ~}`,
+		`{text: a, each: ""}`,
+		`{text: a, each: ~}`,
+		`{text: a, each: 5}`,
 		`{toggle: "!worker.enabled"}`,
 		`{toggle: "! worker.enabled"}`,
 		`{toggle: " worker.enabled "}`,
@@ -303,6 +314,8 @@ func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 		`{field: Search}`,
 		`{field: ""}`,
 		`{field: "", run: [x]}`,
+		`{field: ~, run: [x]}`,
+		`{field: true, run: [x]}`,
 		`{field: "", text: a, run: [x]}`,
 		`{field: "", text: a}`,
 		`{field: "", text: a, icon: circle, agent: worker.stop}`,
@@ -648,7 +661,7 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
 
 func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
-	buttons := []string{`{text: b}`}
+	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`}
 	for i, one := range actions {
 		buttons = append(buttons, `{text: b, `+one+`}`)
 		for _, other := range actions[i+1:] {

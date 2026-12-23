@@ -175,10 +175,59 @@ func TestParseField(t *testing.T) {
 }
 
 func TestAFieldMayHaveNoPlaceholder(t *testing.T) {
-	for _, field := range []string{`""`, "~"} {
-		items := menuOf(t, "  - {field: "+field+", run: [onto, find, '{{query}}']}\n")
-		if it := items[0]; !it.IsField || it.Field != "" || it.Action.Kind != ActionRun {
-			t.Errorf("field: %s = %+v", field, it)
+	items := menuOf(t, `  - {field: "", run: [onto, find, '{{query}}']}`)
+	if it := items[0]; !it.IsField || it.Field != "" || it.Action.Kind != ActionRun {
+		t.Errorf("got %+v", it)
+	}
+}
+
+// Decoded into a Go string, a key left blank reads as one left out, so enabled:
+// would turn an action back on and each: would draw one row.
+func TestABlankItemKeyIsNotOneLeftOut(t *testing.T) {
+	for _, key := range []string{"each", "enabled", "header", "separator", "open", "agent", "swift", "window", "toggle"} {
+		for _, blank := range []string{"~", `""`, `" "`} {
+			for _, item := range []string{
+				"{text: a, " + key + ": " + blank + "}",
+				"{text: a, <<: {" + key + ": " + blank + "}}",
+			} {
+				got := parseErr(t, badgeHead+"menu: ["+item+"]\n")
+				if !strings.HasPrefix(got, "menu[0]."+key+": empty") {
+					t.Errorf("%s: error = %q", item, got)
+				}
+			}
+		}
+	}
+	if got := parseErr(t, badgeHead+"menu: [{field: ~, run: [x]}]\n"); !strings.HasPrefix(got, "menu[0].field: empty") {
+		t.Errorf("a null field: error = %q", got)
+	}
+}
+
+func TestAnItemStringHasToBeWrittenAsOne(t *testing.T) {
+	for item, at := range map[string]string{
+		"{text: 2026}":                             "text",
+		"{text: a, subtitle: 5}":                   "subtitle",
+		"{text: a, weight: 5}":                     "weight",
+		"{text: a, open: 2026}":                    "open",
+		"{text: a, each: 5}":                       "each",
+		"{text: a, enabled: 1, run: [x]}":          "enabled",
+		"{text: a, post: {url: 5}}":                "post.url",
+		"{field: true, run: [x]}":                  "field",
+		"{text: a, <<: {open: 2026}}":              "open",
+		"{text: a, menu: [{text: b, open: 2026}]}": "menu[0].open",
+	} {
+		if got := parseErr(t, badgeHead+"menu: ["+item+"]\n"); !strings.HasPrefix(got, "menu[0]."+at+": want a string, got ") {
+			t.Errorf("%s: error = %q", item, got)
+		}
+	}
+}
+
+// YAML spells a boolean three ways and CEL one, so TRUE left as written would
+// be a name no expression binds.
+func TestAConditionTakesAnyYAMLBoolean(t *testing.T) {
+	for src, want := range map[string]string{"true": "true", "TRUE": "true", "False": "false", `"w.ok"`: "w.ok"} {
+		it := menuOf(t, "  - {text: a, enabled: "+src+", header: "+src+", separator: "+src+"}")[0]
+		if it.Look.Enabled != want || it.Look.Header != want || it.SeparatorBefore != want {
+			t.Errorf("%s = %q, %q, %q; want %q", src, it.Look.Enabled, it.Look.Header, it.SeparatorBefore, want)
 		}
 	}
 }

@@ -62,6 +62,7 @@ func TestQuitRefusals(t *testing.T) {
 		"no confirm":           "    - {detail: nothing to ask}\n",
 		"button with no text":  "    - {confirm: A, buttons: [{agent: svc.stop}]}\n",
 		"button quits":         "    - {confirm: A, buttons: [{text: X, quit: true}]}\n",
+		"button text a bool":   "    - {confirm: A, buttons: [{text: true}]}\n",
 		"button opens nothing": "    - {confirm: A, buttons: [{text: X, open: \"\"}]}\n",
 		"button opens window":  "    - {confirm: A, buttons: [{text: X, window: open}]}\n",
 		"button has a when":    "    - {confirm: A, buttons: [{text: X, when: svc.loaded}]}\n",
@@ -100,6 +101,8 @@ func TestQuitButtonRefusesWhatOnlyAnItemTakes(t *testing.T) {
 		"menu: [{text: a}]":    "when, each, menu and field have no meaning",
 		`each: ""`:             "when, each, menu and field have no meaning",
 		"run: [x], open: /tmp": "at most one of run, open",
+		"open: 2026":           "open: want a string, got a number",
+		"<<: {agent: ~}":       "agent: empty",
 	} {
 		got := parseErr(t, "app: {name: w, id: a.b, icon: gear, interval: 5s, quit: [{confirm: A, buttons: [{text: X, "+beside+"}]}]}\n")
 		if !strings.HasPrefix(got, "app.quit[0].buttons[0]") || !strings.Contains(got, want) {

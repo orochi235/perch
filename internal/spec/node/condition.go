@@ -2,6 +2,7 @@ package node
 
 import (
 	"fmt"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -14,6 +15,19 @@ func Condition(n *yaml.Node, path string) (string, error) {
 		return "", nil
 	}
 	return condition(n, path, "leave the key out to match always")
+}
+
+// Switch reads a condition that may also be a YAML true or false, or "" for one
+// left out. It gives a boolean in CEL's spelling, whichever YAML's was.
+func Switch(n *yaml.Node, path, orElse string) (string, error) {
+	if n.Kind == 0 {
+		return "", nil
+	}
+	if n.ShortTag() == "!!bool" {
+		b, err := Bool(n, path)
+		return strconv.FormatBool(b), err
+	}
+	return condition(n, path, orElse)
 }
 
 // StateCondition reads the condition that reaches a state, or "" for the

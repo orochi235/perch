@@ -600,6 +600,10 @@ Everything else is a mapping:
 | `each` | A string: an expression naming a list. The item repeats, with `it` bound to each element. |
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
+A key that takes a string takes only a string, so quote a number or a boolean:
+`text: "2026"`. `each`, `header`, `separator` and `enabled` written with no value
+are refused; leave the key out instead.
+
 Then at most one action, which is what activating the item does. An action key
 written with no value is refused; leave the key out for a label:
 
@@ -1014,8 +1018,8 @@ either, a use's items included, unless one has a `when:` or `enabled:`, or is an
 
 ### Headers, separators and enabled
 
-Each is a condition, so one `each:` can make some of its rows headers and
-start a group at each one:
+Each is a condition, or `true` or `false`, so one `each:` can make some of its
+rows headers and start a group at each one:
 
 - `header:` draws the item as a section header, macOS 14's small bold label.
   `header: true` takes no action or submenu. A condition may sit beside

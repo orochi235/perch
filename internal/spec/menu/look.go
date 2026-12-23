@@ -35,8 +35,24 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Weight != "" && !node.HasHole(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
-		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, f.Weight, FontWeights)
+	weight, err := node.String(&f.Weight, path+".weight")
+	if err != nil {
+		return Look{}, err
+	}
+	if weight != "" && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
+		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, weight, FontWeights)
+	}
+	subtitle, err := node.String(&f.Subtitle, path+".subtitle")
+	if err != nil {
+		return Look{}, err
+	}
+	enabled, err := node.Switch(&f.Enabled, path+".enabled", "leave the key out for an item live when it does something")
+	if err != nil {
+		return Look{}, err
+	}
+	header, err := node.Switch(&f.Header, path+".header", "leave the key out for an item that is no header")
+	if err != nil {
+		return Look{}, err
 	}
 	key, err := ParseHotkey(&f.Key, path+".key")
 	if err != nil {
@@ -49,7 +65,7 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if f.Gutter.Kind != 0 && f.Menu.Kind == 0 {
 		return Look{}, fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu:", path)
 	}
-	return Look{Size: size, Weight: f.Weight, Indent: indent, Enabled: f.Enabled, Subtitle: f.Subtitle, Key: key, Header: f.Header,
+	return Look{Size: size, Weight: weight, Indent: indent, Enabled: enabled, Subtitle: subtitle, Key: key, Header: header,
 		NoGutter: !gutter}, nil
 }
 
@@ -63,7 +79,7 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path
 			return fmt.Errorf("%s.key: an each: would give every row the same shortcut", path)
 		case len(sub) > 0:
 			return fmt.Errorf("%s.key: a submenu has nothing for a shortcut to do", path)
-		case act.Kind == ActionNone && f.Toggle == "":
+		case act.Kind == ActionNone && f.Toggle.Kind == 0:
 			return fmt.Errorf("%s.key: the item has no action for a shortcut to run", path)
 		}
 	}
@@ -73,7 +89,7 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path
 	if l.Header != "" {
 		always := strings.TrimSpace(l.Header) == "true"
 		switch {
-		case f.Toggle != "":
+		case f.Toggle.Kind != 0:
 			return fmt.Errorf("%s.header: a section header is a label; it takes no toggle:", path)
 		case l.Key.IsSet():
 			return fmt.Errorf("%s.header: a section header takes no key:", path)
