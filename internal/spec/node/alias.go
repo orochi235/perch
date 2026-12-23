@@ -1,7 +1,9 @@
 package node
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -12,7 +14,8 @@ import (
 const aliasBudget = 100000
 
 // ResolveAliases returns a copy of the document with every alias replaced by
-// what it points at. The parser re-encodes subtrees on their own to reject
+// what it points at, and every << by the keys it merges in, so nothing that
+// walks the copy has to know either. The parser re-encodes subtrees on their own to reject
 // unknown keys, and an anchor defined in a sibling subtree is not in the copy
 // it encodes — which is what an author sharing one shape between two watches
 // writes.
@@ -64,6 +67,7 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 		merge bool
 	}
 	lines := map[key]int{}
+	merge := -1
 	for i, c := range n.Content {
 		sub, err := r.resolve(c, childPath(n, i, at, out.Content))
 		if err != nil {
@@ -76,11 +80,56 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 			}
 			// Where the key is written, which for an alias is not its anchor.
 			lines[k] = c.Line
+			if k.merge {
+				merge = i
+			}
 		}
 		out.Content[i] = sub
 	}
+	if merge >= 0 {
+		var err error
+		if out.Content, err = expandMerge(out.Content, merge); err != nil {
+			return nil, fmt.Errorf("%s%w", prefix(at), err)
+		}
+	}
 	return &out, nil
 }
+
+// expandMerge is a mapping's content with the << at index at replaced by the
+// keys it merges in, which follow the written ones. A key written in the mapping
+// beats a merged one, and an earlier merge source beats a later one.
+func expandMerge(content []*yaml.Node, at int) ([]*yaml.Node, error) {
+	sources := []*yaml.Node{content[at+1]}
+	if sources[0].Kind == yaml.SequenceNode {
+		sources = sources[0].Content
+	}
+	out := slices.Concat(content[:at], content[at+2:])
+	have := map[string]bool{}
+	for i := 0; i < len(out); i += 2 {
+		if out[i].Kind == yaml.ScalarNode {
+			have[out[i].Value] = true
+		}
+	}
+	for _, src := range sources {
+		if src.Kind != yaml.MappingNode {
+			return nil, errors.New("<< merges a mapping or a list of mappings, and nothing else")
+		}
+		for i := 0; i+1 < len(src.Content); i += 2 {
+			k := src.Content[i]
+			if k.Kind == yaml.ScalarNode {
+				if have[k.Value] {
+					continue
+				}
+				have[k.Value] = true
+			}
+			out = append(out, k, src.Content[i+1])
+		}
+	}
+	return out, nil
+}
+
+// isMerge reports a << that merges, which a quoted "<<" does not.
+func isMerge(k *yaml.Node) bool { return k.ShortTag() == "!!merge" }
 
 // childPath is where the i'th node of n sits, in the document's own paths:
 // a mapping value under its key, a sequence element by index.

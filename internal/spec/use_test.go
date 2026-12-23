@@ -48,6 +48,41 @@ func parseWith(t *testing.T, doc string, src fakeTemplates) *Spec {
 	return s
 }
 
+func TestAnUnquotedParamCanFillDim(t *testing.T) {
+	src := fakeTemplates{"d": "params: {faint: ~}\nwatch: {w: {exists: /tmp}}\nstatus:\n  default:\n    - when: self.w.ok\n      dim: ${faint}\n"}
+	s := parseWith(t, useHead+"use: {u: {d: {faint: true}}}\n", src)
+	if len(s.Status) != 1 || !s.Status[0].Dim {
+		t.Errorf("status = %+v, want one dimmed rule", s.Status)
+	}
+}
+
+func TestAParamFillsAConditionOnlyAsAString(t *testing.T) {
+	const body = "params: {cond: ~}\nmenu:\n  default:\n    - text: a\n      when: "
+	doc := useHead + "use: {u: {d: {cond: true}}}\n"
+	s := parseWith(t, doc, fakeTemplates{"d": body + "\"${cond}\"\n"})
+	if got := s.Menu[0].When; got != "true" {
+		t.Errorf("when = %q, want true", got)
+	}
+	if _, err := ParseWith([]byte(doc), fakeTemplates{"d": body + "${cond}\n"}); err == nil || !strings.Contains(err.Error(), "want a string, got true or false") {
+		t.Errorf("unquoted: err = %v, want it refused as a boolean", err)
+	}
+}
+
+// launchd takes a label that YAML would read as a number or a boolean.
+func TestServiceTakesALabelThatLooksLikeAnotherType(t *testing.T) {
+	for _, label := range []string{"123", "true"} {
+		s, err := Parse([]byte(useHead + "use: {d: {service: {label: \"" + label + "\"}}}\n"))
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+		} else if got := s.Uses[0].Watches[0].Label; got != label {
+			t.Errorf("label = %q, want %q", got, label)
+		}
+	}
+	if got := parseErr(t, useHead+"use: {d: {service: {label: \"\"}}}\n"); !strings.Contains(got, "launchagent: empty") {
+		t.Errorf("an empty label: error = %q", got)
+	}
+}
+
 func TestAUseGetsItsOwnWatchesAndStates(t *testing.T) {
 	s := parseWith(t, useHead+`
 use:

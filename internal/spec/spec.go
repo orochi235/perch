@@ -48,7 +48,7 @@ type App struct {
 }
 
 type rawSpec struct {
-	App    rawApp    `yaml:"app"`
+	App    yaml.Node `yaml:"app"`
 	Watch  yaml.Node `yaml:"watch"`
 	State  yaml.Node `yaml:"state"`
 	Status yaml.Node `yaml:"status"`
@@ -66,7 +66,7 @@ type rawApp struct {
 	Sign     yaml.Node `yaml:"sign"`
 	Quit     yaml.Node `yaml:"quit"`
 	Hotkey   yaml.Node `yaml:"hotkey"`
-	Gutter   *bool     `yaml:"gutter"`
+	Gutter   yaml.Node `yaml:"gutter"`
 }
 
 // Parse reads a menubar.yaml document into a Spec, with perch's shipped
@@ -120,23 +120,29 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err := node.Strict(root, &raw, ""); err != nil {
 		return nil, err
 	}
+	var app rawApp
+	if raw.App.Kind != 0 && !node.IsNull(&raw.App) {
+		if err := node.Strict(&raw.App, &app, "app"); err != nil {
+			return nil, err
+		}
+	}
 	uses, err := template.ParseUses(&raw.Use, ts)
 	if err != nil {
 		return nil, err
 	}
-	appIcon, err := look.ParseIcon(&raw.App.Icon, "app.icon", look.HolesRefused)
+	appIcon, err := look.ParseIcon(&app.Icon, "app.icon", look.HolesRefused)
 	if err != nil {
 		return nil, err
 	}
-	appTint, err := look.ParseTint(&raw.App.Tint, "app.tint")
+	appTint, err := look.ParseTint(&app.Tint, "app.tint")
 	if err != nil {
 		return nil, err
 	}
-	name, id, err := parseIdentity(&raw.App.Name, &raw.App.ID)
+	name, id, err := parseIdentity(&app.Name, &app.ID)
 	if err != nil {
 		return nil, err
 	}
-	sign, err := node.String(&raw.App.Sign, "app.sign")
+	sign, err := node.String(&app.Sign, "app.sign")
 	if err != nil {
 		return nil, err
 	}
@@ -147,20 +153,24 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 		Tint: appTint,
 		Sign: sign,
 	}}
-	if raw.App.Interval != "" {
-		d, err := time.ParseDuration(raw.App.Interval)
+	if app.Interval != "" {
+		d, err := time.ParseDuration(app.Interval)
 		if err != nil {
 			return nil, fmt.Errorf("app.interval: %w", err)
 		}
 		s.App.Interval = d
 	}
-	quit, err := menu.ParseQuit(&raw.App.Quit)
+	quit, err := menu.ParseQuit(&app.Quit)
 	if err != nil {
 		return nil, err
 	}
 	s.App.Quit = quit
-	s.App.NoGutter = raw.App.Gutter != nil && !*raw.App.Gutter
-	if s.App.Hotkey, err = menu.ParseHotkey(&raw.App.Hotkey, "app.hotkey"); err != nil {
+	gutter, err := node.BoolOr(&app.Gutter, "app.gutter", true)
+	if err != nil {
+		return nil, err
+	}
+	s.App.NoGutter = !gutter
+	if s.App.Hotkey, err = menu.ParseHotkey(&app.Hotkey, "app.hotkey"); err != nil {
 		return nil, err
 	}
 	win, err := parseWindow(&raw.Window, s.App.Name)

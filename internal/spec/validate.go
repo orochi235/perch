@@ -96,6 +96,9 @@ func (s *Spec) validate() error {
 // A toggle in a menu without a gutter is refused: its checkmark would have
 // nowhere to draw. gutterAt names the key that took the gutter away.
 func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) error {
+	if err := checkSharedKeys(items); err != nil {
+		return err
+	}
 	for _, it := range items {
 		if !gutter && !it.Toggle.IsZero() {
 			return fmt.Errorf("%s: a toggle: draws its checkmark in the menu's gutter, which %s: false takes away", it.Path(), gutterAt)
@@ -111,6 +114,24 @@ func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) er
 		if err := s.validateItems(it.Menu, !it.Look.NoGutter, it.Path()+".gutter"); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkSharedKeys refuses two items of one menu that a shortcut cannot choose
+// between. Items with a condition may be alternatives, like a Start and a Stop,
+// so only two that are always there and live are sure to clash.
+func checkSharedKeys(items []menu.Item) error {
+	holder := map[menu.Hotkey]string{}
+	for _, it := range items {
+		key := it.Look.Key
+		if !key.IsSet() || it.When != "" || it.Guard != "" || it.Look.Enabled != "" {
+			continue
+		}
+		if first, taken := holder[key]; taken {
+			return fmt.Errorf("%s.key: %s is already the shortcut of %s, in the same menu, so it could run only one of them", it.Path(), key, first)
+		}
+		holder[key] = it.Path()
 	}
 	return nil
 }
@@ -144,11 +165,7 @@ func checkPostURL(path, target string) error {
 	if before, _, _ := strings.Cut(target, "{{"); node.HasHole(target) && !strings.ContainsAny(before, ":/?#") {
 		return nil
 	}
-	// A digit can stand for a hole in a host, a port or a path.
-	if node.CheckHTTPURL(path, node.FillHoles(target, "1")) != nil {
-		return node.CheckHTTPURL(path, target)
-	}
-	return nil
+	return node.CheckHTTPURLHoles(path, target)
 }
 
 // AgentWatch finds the launchagent watch an agent: target names, as seen from

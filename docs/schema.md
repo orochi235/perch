@@ -151,7 +151,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, the command first. Never a shell, so no pipes, no globbing, no `~`. |
+| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it. Never a shell, so no pipes, no globbing, no `~`. |
 | `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
@@ -326,7 +326,8 @@ reaches the use's watches and states — `daemon.agent.pid`, `client.stopped`.
 An outlet is a place in the file where a use's status rules and menu items go.
 `- outlet` in `menu:` or `status:` is the default outlet, and so is
 `- outlet: default`; `- outlet: controls` is a named one. In `menu:`, an outlet
-may sit inside a submenu.
+may sit inside a submenu, but not one under an `each:` item, at any depth: every
+use's items would repeat once per element.
 
 Each use's status rules and menu items land at the outlet the template names
 them under, in `use:` order. Those under an outlet the file does not declare go
@@ -604,7 +605,7 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it. |
 | `open` | A string: a URL, or a path with `~` expanded. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and `body` (any YAML, sent as JSON). |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
@@ -1007,7 +1008,9 @@ outside the range is brought to its nearest end. `subtitle:` is a smaller second
 line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
-where every row would share it.
+where every row would share it. Two items of one menu cannot share a shortcut
+either, a use's items included, unless one has a `when:` or `enabled:`, or is an
+`agent:` or `toggle:` item, which perch shows only when it can work.
 
 ### Headers, separators and enabled
 

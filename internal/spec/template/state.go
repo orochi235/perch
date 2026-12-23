@@ -34,14 +34,9 @@ func ParseStates(n *yaml.Node) ([]State, error) {
 			return nil, fmt.Errorf("%s: names %d states; each entry takes exactly one", path, len(c.Content)/2)
 		}
 		st := State{Name: c.Content[0].Value}
-		switch cond := c.Content[1]; {
-		case cond.Kind == yaml.ScalarNode && cond.Tag == "!!null":
-		case cond.Kind == yaml.ScalarNode && cond.Value == "":
-			return nil, fmt.Errorf("state.%s: empty; write a condition, or nothing at all to make it the fallback", st.Name)
-		case cond.Kind == yaml.ScalarNode:
-			st.Cond = cond.Value
-		default:
-			return nil, fmt.Errorf("state.%s: want a condition as a string, or nothing at all to make it the fallback", st.Name)
+		var err error
+		if st.Cond, err = node.StateCondition(c.Content[1], "state."+st.Name); err != nil {
+			return nil, err
 		}
 		out = append(out, st)
 	}

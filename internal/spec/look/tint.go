@@ -80,12 +80,12 @@ const ChipAlpha = 0.35
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
 
 type rawTint struct {
-	Color  string `yaml:"color"`
-	Style  string `yaml:"style"`
-	Size   string `yaml:"size"`
-	Corner string `yaml:"corner"`
-	Wrap   string `yaml:"wrap"`
-	Menu   bool   `yaml:"menu"`
+	Color  string    `yaml:"color"`
+	Style  string    `yaml:"style"`
+	Size   string    `yaml:"size"`
+	Corner string    `yaml:"corner"`
+	Wrap   string    `yaml:"wrap"`
+	Menu   yaml.Node `yaml:"menu"`
 	// Opacity is a number or a CEL expression, so it is read as either.
 	Opacity yaml.Node `yaml:"opacity"`
 }
@@ -114,7 +114,11 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 		return Tint{}, fmt.Errorf("%s: want a color, or {color: <color>, style: <style>}", path)
 	}
 
-	t := Tint{Color: raw.Color, Alpha: 1, Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: raw.Menu}
+	tintMenu, err := node.Bool(&raw.Menu, path+".menu")
+	if err != nil {
+		return Tint{}, err
+	}
+	t := Tint{Color: raw.Color, Alpha: 1, Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: tintMenu}
 	if raw.Style != "" {
 		t.Style = TintStyle(raw.Style)
 	}
@@ -160,7 +164,7 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 			return Tint{}, fmt.Errorf("%s.opacity: want a number from 0 to 1, or a CEL expression giving one", path)
 		}
 		t.Opacity = raw.Opacity.Value
-		if f, ok := node.LiteralNumber(t.Opacity); ok {
+		if f, ok := node.LiteralNumber(&raw.Opacity); ok {
 			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}

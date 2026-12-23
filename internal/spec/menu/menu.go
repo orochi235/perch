@@ -164,7 +164,7 @@ type itemFields struct {
 	Subtitle  string    `yaml:"subtitle"`
 	Key       yaml.Node `yaml:"key"`
 	Header    string    `yaml:"header"`
-	Gutter    *bool     `yaml:"gutter"`
+	Gutter    yaml.Node `yaml:"gutter"`
 	Separator string    `yaml:"separator"`
 	When      yaml.Node `yaml:"when"`
 	Each      string    `yaml:"each"`
@@ -177,8 +177,8 @@ type itemFields struct {
 type actionFields struct {
 	Run    yaml.Node `yaml:"run"`
 	Open   string    `yaml:"open"`
-	Post   *rawPost  `yaml:"post"`
-	Quit   bool      `yaml:"quit"`
+	Post   yaml.Node `yaml:"post"`
+	Quit   yaml.Node `yaml:"quit"`
 	Agent  string    `yaml:"agent"`
 	Swift  string    `yaml:"swift"`
 	Window string    `yaml:"window"`
@@ -380,15 +380,23 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 		verbs = append(verbs, "open")
 		a.Kind, a.Open = ActionOpen, f.Open
 	}
-	if f.Post != nil {
+	if f.Post.Kind != 0 {
 		verbs = append(verbs, "post")
-		body, err := node.JSON(&f.Post.Body)
+		var post rawPost
+		if err := node.Strict(&f.Post, &post, path+".post"); err != nil {
+			return a, err
+		}
+		body, err := node.JSON(&post.Body)
 		if err != nil {
 			return a, fmt.Errorf("%s.post.body: %w", path, err)
 		}
-		a.Kind, a.PostURL, a.PostBody = ActionPost, f.Post.URL, body
+		a.Kind, a.PostURL, a.PostBody = ActionPost, post.URL, body
 	}
-	if f.Quit {
+	quit, err := node.Bool(&f.Quit, path+".quit")
+	if err != nil {
+		return a, err
+	}
+	if quit {
 		verbs = append(verbs, "quit")
 		a.Kind = ActionQuit
 	}

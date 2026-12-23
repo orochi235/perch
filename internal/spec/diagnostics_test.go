@@ -30,6 +30,17 @@ menu: [{text: Quit, quit: yes please}]
 app: {name: a, id: b, icon: c, interval: 1s}
 menu: [{text: Quit, post: "http://x"}]
 `, "want a mapping, got a string"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s}
+window: {url: "http://x", zoom: {min: 0.5, max: 2, step: [0.1]}}
+`, "window.zoom: want a number, got a list"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s}
+window: {url: "http://x", zoom: {min: abc, max: 2, step: 0.1}}
+`, "window.zoom: want a number, got a string"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s, quit: [{confirm: Quit now, buttons: Quit}]}
+`, "app.quit[0]: want a list, got a string"},
 	}
 	for _, c := range cases {
 		got := parseErr(t, c.doc)
@@ -261,6 +272,67 @@ func TestParseRefusesAliasesThatDoNotTerminate(t *testing.T) {
 			}
 		case <-time.After(20 * time.Second):
 			t.Fatal("Parse did not return; an alias expansion ran away")
+		}
+	}
+}
+
+// yaml.v3 drops a null key on the way into a struct, so nothing downstream
+// would say it means nothing.
+func TestANullKeyIsAnUnknownKey(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		head + "menu: [{text: a, null: true}]":                                                     "menu[0]: unknown key null",
+		head + "menu: [{text: a, ~: true}]":                                                        "menu[0]: unknown key null",
+		head + "menu: [{text: a, post: {url: 'http://x', null: 1}}]":                               "menu[0].post: unknown key null",
+		head + "window: {url: 'http://x', zoom: {min: 0.5, max: 2, step: 0.1, null: 1}}\nmenu: []": "window.zoom: unknown key null",
+		"app: {name: a, id: b, icon: c, interval: 1s, null: 1}\nmenu: []":                          "app: unknown key null",
+	} {
+		if got := parseErr(t, doc+"\n"); got != want {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
+		}
+	}
+	s, err := Parse([]byte(head + "menu: [{text: a, post: {url: 'http://x', body: {null: 1}}}]\n"))
+	if err != nil {
+		t.Fatalf("a null key in a post body: %v", err)
+	}
+	if got := s.Menu[0].Action.PostBody; got != `{"null":1}` {
+		t.Errorf("body = %s, want the key's text kept", got)
+	}
+}
+
+// A hole can add digits to a port but take none away.
+func TestAPortNothingListensOnIsRefused(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for port, refused := range map[string]bool{
+		"65535": false, "65536": true, "0": true,
+		"{{w.ok}}": false, "65535{{w.ok}}": false, "{{w.ok}}65535": false, "0{{w.ok}}": false,
+		"65536{{w.ok}}": true, "655{{w.ok}}36": true,
+	} {
+		docs := []string{"menu: [{text: a, post: {url: 'http://{{w.ok}}h:" + port + "/{{w.ok}}'}}]\n"}
+		if !strings.Contains(port, "{") {
+			docs = append(docs, "watch: {w: {http: 'http://h:"+port+"'}}\n", "window: {url: 'http://h:"+port+"/'}\n")
+		}
+		for _, doc := range docs {
+			_, err := Parse([]byte(head + doc))
+			if (err != nil) != refused || refused && !strings.Contains(err.Error(), "a port is 1 to 65535") {
+				t.Errorf("%s: err = %v, want refused = %v", doc, err, refused)
+			}
+		}
+	}
+}
+
+// env, which the app runs argv through, prints its environment and exits 0
+// when it is given variables and no command.
+func TestARunThatOnlySetsVariablesNamesNoCommand(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		"watch: {w: {run: [LANG=C]}}":                  "watch.w.run: sets variables but names no command",
+		"menu: [{text: a, run: [LANG=C, TZ=UTC]}]":     "menu[0].run: sets variables but names no command",
+		"menu: [{text: a, run: [LANG=C, '', --now]}]":  "menu[0].run[1]: empty",
+		"menu: [{text: a, run: ['TZ={{ \"UTC\" }}']}]": "menu[0].run: sets variables but names no command",
+	} {
+		if got := parseErr(t, head+doc+"\n"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
 		}
 	}
 }

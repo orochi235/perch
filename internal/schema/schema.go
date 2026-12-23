@@ -42,7 +42,7 @@ const body = `{
             "required": ["confirm"],
             "additionalProperties": false,
             "properties": {
-              "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit on the last rule."},
+              "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit on the last rule."},
               "confirm": {"type": "string", "description": "The question."},
               "detail": {"type": "string", "description": "The smaller text under it."},
               "buttons": {
@@ -113,7 +113,7 @@ const body = `{
         "type": "object",
         "minProperties": 1,
         "maxProperties": 1,
-        "additionalProperties": {"type": ["string", "null"], "minLength": 1, "description": "CEL condition reaching this state; omit on the last one."},
+        "additionalProperties": {"type": ["string", "null"], "pattern": "\\S", "description": "CEL condition reaching this state; omit on the last one."},
         "propertyNames": {"pattern": "^([A-Za-z]|_+[A-Za-z0-9])[A-Za-z0-9_]*$", "not": {"enum": ["it", "self", "query", "init", "Type", "Protocol", "as", "break", "const", "continue", "else", "false", "for", "function", "if", "import", "in", "let", "loop", "namespace", "null", "package", "return", "true", "var", "void", "while"]}}
       }
     },
@@ -176,9 +176,9 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
-    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "pattern": "\\S"}], "additionalItems": {"type": "string"}, "description": "argv, never a shell."},
-    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?[^/?#@:\\s]", "description": "An http or https URL with a host."},
-    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "pattern": "\\S"}], "additionalItems": {"type": "string"}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^([^={]|\\{[^={]|\\{\\{([^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})*\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it."},
+    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?(\\[[^/?#@\\]]+\\]|[^/?#@:\\s\\[][^/?#@:]*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
+    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#{])*@)?(\\[[^/?#@\\]]+\\]|(\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#@:\\s\\[{])(\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#@:{])*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])|[0-9]*\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}([0-9]|\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
@@ -268,7 +268,7 @@ const body = `{
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
               "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens. Needs menu; a toggle: item in it then has nowhere to draw and is refused."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
-              "when": {"type": "string", "minLength": 1, "description": "CEL condition deciding whether the item appears."},
+              "when": {"type": "string", "pattern": "\\S", "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
               "menu": {"$ref": "#/definitions/menu"},
               "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},

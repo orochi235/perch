@@ -37,7 +37,7 @@ type rawWindow struct {
 	URL   yaml.Node `yaml:"url"`
 	Title yaml.Node `yaml:"title"`
 	Size  yaml.Node `yaml:"size"`
-	Zoom  *rawZoom  `yaml:"zoom"`
+	Zoom  yaml.Node `yaml:"zoom"`
 }
 
 type rawZoom struct {
@@ -72,8 +72,15 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if w.Title == "" {
 		w.Title = appName
 	}
-	if raw.Zoom != nil {
-		w.Zoom = &Zoom{Min: raw.Zoom.Min, Max: raw.Zoom.Max, Step: raw.Zoom.Step}
+	if raw.Zoom.Kind != 0 {
+		if node.IsNull(&raw.Zoom) {
+			return nil, fmt.Errorf("window.zoom: want a mapping with min, max and step")
+		}
+		var zoom rawZoom
+		if err := node.Strict(&raw.Zoom, &zoom, "window.zoom"); err != nil {
+			return nil, err
+		}
+		w.Zoom = &Zoom{Min: zoom.Min, Max: zoom.Max, Step: zoom.Step}
 	}
 	return w, nil
 }

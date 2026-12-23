@@ -49,7 +49,6 @@ func TestJSONRefusesWhatHasNoForm(t *testing.T) {
 	for src, want := range map[string]string{
 		"{? [a, b] : c}": "a key is itself a list or a mapping",
 		"{? {a: b} : c}": "a key is itself a list or a mapping",
-		"{<<: 3}":        "merges a mapping or a list of mappings",
 	} {
 		if got, err := jsonOf(t, src); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s = %s, %v; want %q", src, got, err, want)

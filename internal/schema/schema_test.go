@@ -92,7 +92,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", ""} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -223,6 +223,13 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: ["", --refresh]}`,
 		`{text: a, run: [x, ""]}`,
 		`{text: a, run: [x, ~]}`,
+		`{text: a, run: [LANG=C]}`,
+		`{text: a, run: [LANG=C, TZ=UTC]}`,
+		`{text: a, run: [LANG=C, ""]}`,
+		`{text: a, run: [LANG=C, x]}`,
+		`{text: a, run: ["LANG={{worker.label}}"]}`,
+		`{text: a, run: ["{{worker.ok == true ? 'x' : 'y'}}"]}`,
+		`{text: a, run: ["{{worker.ok == true ? 'x' : 'y'}}", a=b]}`,
 		`{text: a, post: {url: "localhost:4747/refresh"}}`,
 		`{text: a, post: {url: "localhost:{{worker.pid}}/refresh"}}`,
 		`{text: a, post: {url: "/{{worker.pid}}"}}`,
@@ -230,6 +237,13 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://{{worker.label}}/{{worker.pid}}"}}`,
 		`{text: a, post: {url: "{{worker.label}}/refresh"}}`,
 		`{text: a, post: {url: "http{{worker.ok ? 's' : ''}}://localhost/"}}`,
+		`{text: a, post: {url: "http://localhost:65535/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:65536/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:0"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:65536/"}}`,
+		`{text: a, post: {url: "http://{{worker.ok ? 'a:1' : 'b/2'}}:4747/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:4747/"}}`,
+		`{text: a, post: {url: "http://localhost:80{{worker.pid}}"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
@@ -494,6 +508,8 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{run: null, exists: /tmp/x}`,
 		`{run: null}`,
 		`{run: [x, null, y]}`,
+		`{run: [LANG=C]}`,
+		`{run: [LANG=C, x]}`,
 		`{http: ""}`,
 		`{run: [x], shape: {n: int}}`,
 		`{run: [x], json: false, shape: {n: int}}`,
@@ -502,6 +518,49 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 watch: {w: `+watch+`}
 `)
+	}
+}
+
+// A condition is a string, so that one written false is not read as an
+// expression that never holds.
+func TestSchemaAgreesWithTheParserOnConditions(t *testing.T) {
+	for _, cond := range []string{`w.ok`, `false`, `"false"`, `1`, `"1"`, `""`, `" "`, `[w.ok]`} {
+		for _, at := range []string{
+			"menu: [{text: a, when: " + cond + "}]",
+			"status: [{when: " + cond + ", dim: true}]",
+			"state: [{up: " + cond + "}, {down: }]",
+		} {
+			agreeOnFile(t, at, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: {run: [x]}}
+`+at+`
+`)
+		}
+		quit := `[{when: ` + cond + `, confirm: Stop it}, {confirm: Quit now}]`
+		agreeOnFile(t, quit, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: `+quit+`}
+watch: {w: {run: [x]}}
+`)
+	}
+}
+
+// yaml.v3 reads a null, and YAML 1.1's yes and off, into a Go bool.
+func TestSchemaAgreesWithTheParserOnBooleans(t *testing.T) {
+	for _, v := range []string{`true`, `false`, `null`, `yes`, `"yes"`, `off`, `"true"`} {
+		for _, item := range []string{
+			`{text: a, quit: ` + v + `}`,
+			`{text: a, gutter: ` + v + `, menu: [{text: b}]}`,
+			`{text: a, badges: [{text: b, plain: ` + v + `}]}`,
+		} {
+			agreeOnItem(t, item)
+		}
+		for _, file := range []string{
+			`{name: a, id: dev.a, icon: circle, interval: 1s, gutter: ` + v + `}`,
+			`{name: a, id: dev.a, icon: circle, interval: 1s, tint: {color: teal, menu: ` + v + `}}`,
+			"{name: a, id: dev.a, icon: circle, interval: 1s}\nstatus: [{icon: circle, dim: " + v + `}]`,
+		} {
+			agreeOnFile(t, file, "app: "+file+"\n")
+		}
 	}
 }
 

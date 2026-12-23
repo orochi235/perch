@@ -42,11 +42,15 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Gutter != nil && f.Menu.Kind == 0 {
+	gutter, err := node.BoolOr(&f.Gutter, path+".gutter", true)
+	if err != nil {
+		return Look{}, err
+	}
+	if f.Gutter.Kind != 0 && f.Menu.Kind == 0 {
 		return Look{}, fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu:", path)
 	}
 	return Look{Size: size, Weight: f.Weight, Indent: indent, Enabled: f.Enabled, Subtitle: f.Subtitle, Key: key, Header: f.Header,
-		NoGutter: f.Gutter != nil && !*f.Gutter}, nil
+		NoGutter: !gutter}, nil
 }
 
 // checkLook refuses a look the item cannot wear: a shortcut on what has

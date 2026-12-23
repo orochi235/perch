@@ -82,6 +82,14 @@ func TestStatesRefused(t *testing.T) {
 			doc:  "state:\n  - a: [1, 2]\n  - b:\n",
 			want: "want a condition as a string",
 		},
+		"a condition is an unquoted boolean": {
+			doc:  "state:\n  - a: false\n  - b:\n",
+			want: `state.a: want a string, got true or false; quote it: "false"`,
+		},
+		"a condition is blank": {
+			doc:  "state:\n  - a: \" \"\n  - b:\n",
+			want: "state.a: empty; write a condition, or nothing at all to make it the fallback",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := parseErr(t, stateHead+tc.doc+"menu: [{text: Quit, quit: true}]\n")

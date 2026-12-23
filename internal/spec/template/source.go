@@ -44,13 +44,16 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 	for _, f := range found {
 		// Compared ignoring case: on macOS use: service would read Service.yaml.
 		if f.shadows != "" && strings.EqualFold(f.name, name) {
+			if f.refused != nil {
+				return nil, f.path, false, f.refused
+			}
 			return nil, f.path, false, fmt.Errorf("%s has the name of a template perch ships (perch's %s.yaml); a reader could not tell which one runs, so give it another name", f.path, f.shadows)
 		}
 		if f.name != name || isShipped {
 			continue
 		}
-		if err := r.checkInside(f.path, "the file"); err != nil {
-			return nil, f.path, false, err
+		if f.refused != nil {
+			return nil, f.path, false, f.refused
 		}
 		src, err := os.ReadFile(f.path)
 		if err != nil {
@@ -76,7 +79,7 @@ func (r repoTemplates) Names() []string {
 		switch {
 		case f.shadows != "":
 			names = slices.DeleteFunc(names, func(n string) bool { return n == f.shadows })
-		case !f.isDir && node.CheckTemplateName("", f.name) == nil && r.checkInside(f.path, "") == nil:
+		case !f.isDir && f.refused == nil && node.CheckTemplateName("", f.name) == nil:
 			names = append(names, f.name)
 		}
 	}
@@ -89,7 +92,7 @@ func (r repoTemplates) Names() []string {
 func (r repoTemplates) checkInside(path, what string) error {
 	target, outside, err := files.Outside(r.root, path)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", path, err)
 	}
 	if outside {
 		return fmt.Errorf("%s links to %s, outside the project, where another checkout would find something else or nothing; copy %s into the project instead", path, target, what)
@@ -101,6 +104,9 @@ func (r repoTemplates) checkInside(path, what string) error {
 type repoFile struct {
 	name, path string
 	isDir      bool
+	// refused is why the entry cannot be read as a template, or nil. Only a use:
+	// that names it reports it.
+	refused error
 	// shadows is the shipped template the name matches ignoring case, or "". A
 	// directory is no template, so it shadows none.
 	shadows string
@@ -128,16 +134,30 @@ func (r repoTemplates) files() ([]repoFile, error) {
 			continue
 		}
 		f := repoFile{name: name, path: filepath.Join(r.dir, e.Name())}
-		// Stat, not the entry's own type, so that a link counts as what it is to.
-		if info, err := os.Stat(f.path); err == nil {
-			f.isDir = info.IsDir()
-		}
+		f.isDir, f.refused = r.classify(f.path)
 		if !f.isDir {
 			f.shadows = shippedName(name)
 		}
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+// classify says whether the entry at path is a directory, or why it can be
+// neither that nor a template. Only a target inside the repo is looked at, and a
+// link counts as what it is to.
+func (r repoTemplates) classify(path string) (isDir bool, refused error) {
+	if err := r.checkInside(path, "the file"); err != nil {
+		return false, err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, err
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return false, fmt.Errorf("%s is not a regular file, and reading a template from a pipe or a device could wait forever", path)
+	}
+	return info.IsDir(), nil
 }
 
 // shippedName is the shipped template that name matches ignoring case, or "".

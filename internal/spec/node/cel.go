@@ -9,6 +9,7 @@ import (
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/parser/gen"
 	"github.com/antlr4-go/antlr/v4"
+	"gopkg.in/yaml.v3"
 )
 
 var celParser = newCELParser()
@@ -123,10 +124,23 @@ func memberEnd(toks []antlr.Token, i int) int {
 	return i
 }
 
-// LiteralNumber is the number src writes out, in any spelling YAML or CEL has
-// for one: 2, " 2 ", 0x2, 2u, (2). It is false for an expression that has to be
-// evaluated.
-func LiteralNumber(src string) (float64, bool) {
+// LiteralNumber is the number n writes out, in any spelling YAML or CEL has for
+// one: 2, " 2 ", +2, 0x2, 0o2, 1_2, 2u, (2). It is false for an expression that
+// has to be evaluated.
+func LiteralNumber(n *yaml.Node) (float64, bool) {
+	if f, ok := literalNumber(n.Value); ok {
+		return f, true
+	}
+	// Quoted, a spelling only YAML has is not a number.
+	if tag := n.ShortTag(); tag != "!!int" && tag != "!!float" {
+		return 0, false
+	}
+	var f float64
+	err := n.Decode(&f)
+	return f, err == nil
+}
+
+func literalNumber(src string) (float64, bool) {
 	if f, err := strconv.ParseFloat(strings.TrimSpace(src), 64); err == nil {
 		return f, true
 	}

@@ -14,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// JSON writes n, whose aliases are resolved, as the JSON it reads as.
+// JSON writes n, which ResolveAliases has been over, as the JSON it reads as.
 func JSON(n *yaml.Node) (string, error) {
 	if n == nil || n.Kind == 0 {
 		return "", nil
@@ -59,65 +59,50 @@ func jsonValue(n *yaml.Node) (any, error) {
 	return v, err
 }
 
-// jsonObject keys a mapping by each key's written text. A key written in it
-// beats one merged in with <<, and an earlier merge source beats a later one.
+// jsonObject keys a mapping by each key's written text.
 func jsonObject(n *yaml.Node) (map[string]any, error) {
 	out := make(map[string]any, len(n.Content)/2)
-	var merged []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		k, v := n.Content[i], n.Content[i+1]
+		k := n.Content[i]
 		if k.Kind != yaml.ScalarNode {
 			return nil, errors.New("a key is itself a list or a mapping, and a JSON key is a string")
 		}
-		if isMerge(k) {
-			// ResolveAliases has refused a second one.
-			merged = []*yaml.Node{v}
-			if v.Kind == yaml.SequenceNode {
-				merged = v.Content
-			}
-			continue
-		}
-		val, err := jsonValue(v)
+		val, err := jsonValue(n.Content[i+1])
 		if err != nil {
 			return nil, err
 		}
 		out[k.Value] = val
 	}
-	for _, m := range merged {
-		if m.Kind != yaml.MappingNode {
-			return nil, errors.New("<< merges a mapping or a list of mappings, and nothing else")
-		}
-		from, err := jsonObject(m)
-		if err != nil {
-			return nil, err
-		}
-		for k, v := range from {
-			if _, ok := out[k]; !ok {
-				out[k] = v
-			}
-		}
-	}
 	return out, nil
 }
-
-// isMerge reports a << that merges, which a quoted "<<" does not.
-func isMerge(k *yaml.Node) bool { return k.ShortTag() == "!!merge" }
 
 // Strict rejects keys the target struct does not declare, so a typo is a
 // build error rather than a silently missing menu item. yaml.Node.Decode has no
 // strict mode, hence the round trip through a Decoder.
+//
+// It checks one mapping: a struct field of into that is itself a struct is
+// decoded from a yaml.Node by a Strict of its own.
 func Strict(n *yaml.Node, into any, path string) error {
+	at := ""
+	if path != "" {
+		at = path + ": "
+	}
+	// The decoder skips a null key rather than report it.
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i < len(n.Content); i += 2 {
+			if IsNull(n.Content[i]) {
+				return fmt.Errorf("%sunknown key null", at)
+			}
+		}
+	}
 	var buf bytes.Buffer
 	if err := yaml.NewEncoder(&buf).Encode(n); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s%w", at, err)
 	}
 	dec := yaml.NewDecoder(&buf)
 	dec.KnownFields(true)
 	if err := dec.Decode(into); err != nil {
-		if path == "" {
-			return fmt.Errorf("%s", readable(err))
-		}
-		return fmt.Errorf("%s: %s", path, readable(err))
+		return fmt.Errorf("%s%s", at, readable(err))
 	}
 	return nil
 }
@@ -129,12 +114,6 @@ var (
 	unknownField = regexp.MustCompile("field (\\S+) not found in type \\S+")
 	wrongType    = regexp.MustCompile("cannot unmarshal !!(\\w+)(?: `[^`]*`)? into (\\S+)")
 )
-
-var goTypes = map[string]string{
-	"string": "a string",
-	"bool":   "true or false",
-	"int":    "a number",
-}
 
 var yamlTags = map[string]string{
 	"seq": "a list", "map": "a mapping", "str": "a string",
@@ -164,11 +143,19 @@ func readable(err error) string {
 	return msg
 }
 
-// want names what one of the parser's own structs takes. Everything not in
-// goTypes is a struct, so it takes a mapping of keys.
+// want names what a field of the Go type takes. A type that is neither a scalar
+// nor a slice is a struct or a map, so it takes a mapping of keys.
 func want(goType string) string {
-	if s, ok := goTypes[goType]; ok {
-		return s
+	if strings.HasPrefix(goType, "[]") {
+		return "a list"
+	}
+	switch strings.TrimRight(goType, "0123456789") {
+	case "string":
+		return "a string"
+	case "bool":
+		return "true or false"
+	case "int", "uint", "float":
+		return "a number"
 	}
 	return "a mapping"
 }
