@@ -75,7 +75,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Quit.should(
             renderQuit(results),
             event: NSAppleEventManager.shared().currentAppleEvent,
-            then: { ok in NSApp.reply(toApplicationShouldTerminate: ok) })
+            then: { [weak self] ok in
+                NSApp.reply(toApplicationShouldTerminate: ok)
+                if !ok { self?.poll() }
+            })
     }
 
 }

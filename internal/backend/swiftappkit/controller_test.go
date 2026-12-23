@@ -88,3 +88,45 @@ polled [["Quit"], ["Quit"]]
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// Quit.ask picks the first button, whose command fails, and terminate returns
+// once the quit is canceled.
+const failedQuitProbe = `
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let controller = Controller()
+app.delegate = controller
+
+Act.alert = { command, _ in print("alert", command) }
+Quit.ask = { _ in .alertFirstButtonReturn }
+func polls(reach n: Int) -> Int {
+    let count = { (try? String(contentsOfFile: "LOG", encoding: .utf8))?.count ?? 0 }
+    let deadline = Date().addingTimeInterval(10)
+    while count() < n, Date() < deadline {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return count()
+}
+print("launched", polls(reach: 1))
+app.terminate(nil)
+print("canceled", polls(reach: 2))
+`
+
+// The app stays up when a quit button's action fails, so it re-polls as it does
+// after any action, long before the interval would.
+func TestAFailedQuitButtonPolls(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "log")
+	doc := `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 1h
+  quit: [{confirm: Quit now, buttons: [{text: Stop and quit, run: ["false"]}]}]
+watch: {w: {run: [sh, -c, "printf x >> ` + log + `"]}}
+`
+	want := "launched 1\nalert false\ncanceled 2\n"
+	if got := runController(t, doc, strings.ReplaceAll(failedQuitProbe, "LOG", log)); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
