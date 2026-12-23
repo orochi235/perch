@@ -451,10 +451,12 @@ enum Watcher {
         var data = Data()
         var dropped = 0
 
-        /// Reads what the pipe holds now. False once it reaches EOF.
+        /// Reads what the pipe holds now, up to a bound: a child can refill it as
+        /// fast as it empties, and the other pipe and the timeout wait on this.
+        /// False once it reaches EOF.
         mutating func drain(_ fd: Int32) -> Bool {
             var chunk = [UInt8](repeating: 0, count: 1 << 16)
-            while true {
+            for _ in 0..<64 {
                 let n = read(fd, &chunk, chunk.count)
                 if n > 0 {
                     let room = max(0, Watcher.outputCap - data.count)
@@ -466,6 +468,7 @@ enum Watcher {
                     return n < 0 && errno == EAGAIN
                 }
             }
+            return true
         }
     }
 
