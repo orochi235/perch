@@ -130,8 +130,8 @@ func (s *Site) rewriteLinks(p *Page) error {
 // several other pages have is an error, since the link could mean any of them.
 func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	u, ok := relativeLink(dest)
-	if !ok {
-		return dest, nil
+	if !ok || strings.HasPrefix(u.Path, "/") {
+		return dest, nil // off the site, or for checkLinks to name
 	}
 	source, frag := p.Source, u.Fragment
 	if u.Path != "" {
@@ -165,8 +165,8 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 // path in the repo, and returns where the page finds it.
 func (s *Site) publishImage(p *Page, dest string) string {
 	u, ok := relativeLink(dest)
-	if !ok {
-		return dest
+	if !ok || strings.HasPrefix(u.Path, "/") {
+		return dest // off the site, or for checkLinks to name
 	}
 	source := filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	if !filepath.IsLocal(source) {

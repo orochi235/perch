@@ -373,6 +373,51 @@ func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
 	}
 }
 
+// Which file a link names is the server's to say, from what is published.
+func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
+	parent := t.TempDir()
+	out := filepath.Join(parent, "_site")
+	putFile(t, filepath.Join(parent, "README.md"), "")
+	putFile(t, filepath.Join(out, "docs", "art"), "")
+	putFile(t, filepath.Join(out, "docs", "v1.2", "index.html"), "")
+	putFile(t, filepath.Join(out, "guide", "install", "index.html"), "")
+	front, app := filepath.Join(out, "index.html"), filepath.Join(out, "menubar", "app", "index.html")
+	for _, c := range []struct{ page, link, why string }{
+		{front, "docs/art", ""},
+		{front, "docs/v1.2", ""},
+		{front, "docs/v1.2/", ""},
+		{front, "guide/install", ""},
+		{app, "../../guide/install/", ""},
+		{app, "../..", ""},
+		{front, "docs/art/", "no such file"},
+		{front, "docs/", "no such file"},
+		{front, "docs/Art", "no such file"},
+		{front, "../README.md", "outside the site"},
+		{front, "../_site/docs/art", "outside the site"},
+		{app, "../../../README.md", "outside the site"},
+		{front, "/guide/install/", "write it relative to the page"},
+		{app, "/guide/install/", "write it relative to the page"},
+	} {
+		putFile(t, front, "")
+		putFile(t, app, "")
+		putFile(t, c.page, `<a href="`+c.link+`">`)
+		err := checkLinks(out)
+		if c.why == "" && err != nil || c.why != "" && (err == nil || !strings.Contains(err.Error(), "→ "+c.link+" ("+c.why+")")) {
+			t.Errorf("%s: checkLinks = %v, want %q", c.link, err, c.why)
+		}
+	}
+}
+
+// Neither is a path from the page's own directory, on GitHub or on the site.
+func TestARootRelativeLinkIsLeftForTheLinkCheck(t *testing.T) {
+	html := rendered(t, pageOf("[install](/guide/install/) ![bar](/docs/art/bar.png)\n"))
+	for _, want := range []string{`href="/guide/install/"`, `src="/docs/art/bar.png"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}
+
 func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(checkout, "docs", "art"), 0o755); err != nil {

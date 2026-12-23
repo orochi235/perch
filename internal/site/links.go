@@ -2,8 +2,11 @@ package site
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -15,21 +18,31 @@ import (
 // heading renamed, otherwise leaves a link that only a reader finds.
 func checkLinks(out string) error {
 	type page struct {
-		path  string
+		name  string
 		links []string
 	}
 	var pages []page
-	ids := map[string]map[string]bool{} // by the path of the page holding them
-	err := filepath.Walk(out, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || filepath.Ext(path) != ".html" {
-			return err
-		}
-		body, err := os.ReadFile(path)
+	ids := map[string]map[string]bool{} // by the name of the page holding them
+	site := tree{}
+	err := filepath.WalkDir(out, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		p := page{path: path}
-		p.links, ids[path] = readPage(body)
+		rel, err := filepath.Rel(out, file)
+		if err != nil {
+			return err
+		}
+		name := filepath.ToSlash(rel)
+		site[name] = entry.IsDir()
+		if entry.IsDir() || path.Ext(name) != ".html" {
+			return nil
+		}
+		body, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		p := page{name: name}
+		p.links, ids[name] = readPage(body)
 		pages = append(pages, p)
 		return nil
 	})
@@ -40,15 +53,17 @@ func checkLinks(out string) error {
 	var broken []string
 	for _, p := range pages {
 		for _, link := range p.links {
-			target, frag, ok := resolve(p.path, link)
+			u, ok := relativeLink(link)
 			if !ok {
-				continue
+				continue // it leaves the site
 			}
-			_, err := os.Stat(target)
+			target, err := site.serves(p.name, u.Path)
 			// A browser takes #top to the top of any page.
-			if held, isPage := ids[target]; err != nil || isPage && frag != "" && frag != "top" && !held[frag] {
-				rel, _ := filepath.Rel(out, p.path)
-				broken = append(broken, fmt.Sprintf("%s → %s", rel, link))
+			if held, isPage := ids[target]; err == nil && isPage && u.Fragment != "" && u.Fragment != "top" && !held[u.Fragment] {
+				err = errors.New("no such heading")
+			}
+			if err != nil {
+				broken = append(broken, fmt.Sprintf("%s → %s (%v)", p.name, link, err))
 			}
 		}
 	}
@@ -109,19 +124,35 @@ func srcsetURLs(srcset string) []string {
 	}
 }
 
-// resolve turns one link into the file it wants and the id in it, or reports
-// that it leaves the site.
-func resolve(from, link string) (target, frag string, ok bool) {
-	u, ok := relativeLink(link)
+// tree is what a built site holds, by its slash-separated path from the site's
+// root, and whether each is a directory. It has the names as they are written,
+// which a server minds even where the volume built on ignores case.
+type tree map[string]bool
+
+// serves is the file a server answers with for the path of a link on the page
+// named from.
+func (t tree) serves(from, link string) (string, error) {
+	if link == "" {
+		return from, nil
+	}
+	if strings.HasPrefix(link, "/") {
+		// The site is published under /perch/ and served locally at the root,
+		// so no such link works in both.
+		return "", errors.New("write it relative to the page")
+	}
+	name := path.Join(path.Dir(from), link)
+	if name == ".." || strings.HasPrefix(name, "../") {
+		return "", errors.New("outside the site")
+	}
+	isDir, ok := t[name]
+	if isDir {
+		name = path.Join(name, "index.html")
+		_, ok = t[name]
+	} else if strings.HasSuffix(link, "/") {
+		ok = false // a file is not a directory to look in
+	}
 	if !ok {
-		return "", "", false
+		return "", errors.New("no such file")
 	}
-	if u.Path == "" {
-		return from, u.Fragment, true
-	}
-	target = filepath.Join(filepath.Dir(from), filepath.FromSlash(u.Path))
-	if strings.HasSuffix(u.Path, "/") || filepath.Ext(u.Path) == "" {
-		target = filepath.Join(target, "index.html")
-	}
-	return target, u.Fragment, true
+	return name, nil
 }
