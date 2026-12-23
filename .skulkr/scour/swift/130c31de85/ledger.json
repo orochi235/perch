@@ -51,6 +51,61 @@
    "at": "2026-12-18T21:32:32.175Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.26942160000000004,
+   "minutes": 1.2520833333333334,
+   "at": "2026-12-23T14:19:02.698Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.222878,
+   "minutes": 1.0719166666666666,
+   "at": "2026-12-23T14:20:07.242Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2301706,
+   "minutes": 1.2227000000000001,
+   "at": "2026-12-23T14:21:20.796Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.245604,
+   "minutes": 1.1687833333333335,
+   "at": "2026-12-23T14:22:31.199Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2537072,
+   "minutes": 1.3060666666666665,
+   "at": "2026-12-23T14:23:49.749Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -298,7 +353,276 @@
      4
     ]
    }
+  },
+  {
+   "id": "D11",
+   "claim": "The Status mirror keeps stale actions when a poll finishes while it is open",
+   "where": "internal/backend/swiftappkit/main.go:134 (emitPoll)",
+   "severity": "medium",
+   "scenario": "Open the window's Status menu while a launchagent watch says the job is loaded, and leave the menu open while an in-flight poll observes that the job stopped. The emitted poll completion updates the status item's menu only. The open Status mirror still offers Stop, which can now fail, until reopened.",
+   "fix": [
+    "internal/backend/swiftappkit/window.go",
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+   ],
+   "size": "design",
+   "cause": "poll completion refreshes only one of the two menus",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "An open status menu can suspend periodic polling",
+   "where": "internal/backend/swiftappkit/main.go:58 (emitMain)",
+   "severity": "medium",
+   "scenario": "With a 5s interval, open the status menu and leave it open while a watched service changes state. The scheduled timer is in the default run-loop mode, so new ticks do not run during AppKit menu tracking. An already-running poll may finish, but subsequent changes wait until tracking ends.",
+   "size": "function",
+   "cause": "timer registered in default run-loop mode only",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/main.go"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A window reload offered before the first open silently succeeds without loading",
+   "where": "internal/backend/swiftappkit/window.go:68 (emitWindowActions)",
+   "severity": "medium",
+   "scenario": "Declare a window and two menu items for Reload and Open. Select Reload immediately after launching the app. The emitted action calls WebWindow.load(), whose optional web view is still nil, and Windows.perform reports success. The offered action should either load the page or be unavailable until a page can be loaded.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "the emitted action assumes the lazily created web view exists",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A failed quit-button action leaves the watches stale until the next scheduled poll",
+   "where": "internal/backend/swiftappkit/window.go:138 (emitQuitDelegate)",
+   "severity": "medium",
+   "scenario": "With a long poll interval, have a quit button stop a LaunchAgent and let the agent stop externally after the last poll. Choosing the button uses the stale loaded state, bootout fails, and the emitted callback cancels termination without polling. Reopening the menu still shows the agent as loaded even though the schema promises a re-poll after an action finishes.",
+   "size": "function",
+   "cause": "the failed-termination callback only replies to AppKit",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "A status menu opened empty cannot gain items when a poll finishes",
+   "where": "internal/backend/swiftappkit/main.go:133 (emitPoll)",
+   "severity": "low",
+   "scenario": "Declare only a Quit item guarded by an exists watch. Open the menu before a poll has found the path. The explicit Quit suppresses the automatic one and the rendered menu has zero items. A subsequent poll that finds the path skips the refresh because the old item count is zero, leaving the menu without the now-available item until it is rebuilt.",
+   "size": "line",
+   "cause": "item count used as a proxy for menu tracking",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The global shortcut can consume the window's Close Window shortcut",
+   "where": "internal/backend/swiftappkit/hotkey.go:59 (emitHotkey)",
+   "severity": "medium",
+   "scenario": "Declare a window and set the valid app.hotkey cmd+q. If Carbon accepts the registration, pressing Command-Q while the window is active takes the global hotkey path and opens the status menu. The window's Command-Q Close Window item cannot receive that keystroke, despite the fixed window shortcut in the schema.",
+   "fix": [
+    "internal/spec/validate.go"
+   ],
+   "size": "function",
+   "cause": "global shortcut registration ignores reserved window shortcuts",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Adding a window or hotkey can break an existing app through a Swift filename collision",
+   "where": "internal/backend/swiftappkit/emit.go:65 (Emit)",
+   "severity": "medium",
+   "scenario": "An existing app keeps its own Swift helpers in menubar/Sources/Window.swift. Add a valid window block and run perch build, then perch run. Emit adds Generated/Window.swift, and SwiftSources gives both files to one swiftc invocation. Swift rejects duplicate basenames even when the files declare different types. The same collision occurs with Hotkey.swift when adding app.hotkey. Adding a YAML feature should not require renaming an unrelated source file.",
+   "fix": [
+    "internal/project/project.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "generated and handwritten files share Swift’s basename namespace",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A poll can erase text the user is typing in an open search field",
+   "where": "internal/backend/swiftappkit/main.go:135 (emitPoll)",
+   "severity": "medium",
+   "scenario": "A menu field has placeholder `\"Search ({{jobs.data.count}} jobs)\"`. While a user types, a poll changes the count. The generated controller refreshes the open menu, and Draw.refresh matches fields by their rendered placeholder. It removes the focused view and inserts an empty replacement, losing the draft and focus. The draft should survive until the menu closes or the user submits it.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
+   ],
+   "size": "design",
+   "cause": "rendered placeholder used as field identity",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Build accepts a dashboard URL with an impossible TCP port",
+   "where": "internal/backend/swiftappkit/window.go:26 (emitWindowMembers)",
+   "severity": "low",
+   "scenario": "Set `window.url: http://localhost:74747/`, a typo in a dashboard port. The Go URL check accepts the scheme, hostname and numeric port syntax, and the emitter passes the string straight through. WebKit cannot connect to that port, so Open Dashboard produces a failed load. Build should flag the invalid port at window.url.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "line",
+   "cause": "URL validation omits port range",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "An HTTP preview cannot show a failed transfer after a 200 response",
+   "where": "internal/backend/swiftappkit/preview.go:59 (sampleCall)",
+   "severity": "low",
+   "scenario": "A server sends HTTP 200 headers and then the connection drops before the response body finishes. The live watcher can return status 200 with ok false, selecting an error rule such as `!health.ok`. The preview accepts status and output only, and its HTTPOutcome initializer derives ok solely from status. A preview of the same outcome therefore selects the success rule, and changing the sample status cannot reproduce rules that also inspect the actual status.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "function",
+   "cause": "sample format conflates HTTP status and transport outcome",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
- "lines": 552
+ "lines": 552,
+ "reviewAt": "8fd397c599c769afc21671d195221b8842b4924e",
+ "fixMoves": [
+  {
+   "run": 25,
+   "after": 4,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 4,
+   "from": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "to": "8fd397c599c769afc21671d195221b8842b4924e",
+   "kept": 0.998
+  }
+ ]
 }

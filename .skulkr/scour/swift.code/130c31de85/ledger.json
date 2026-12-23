@@ -38,6 +38,39 @@
    "at": "2026-12-18T21:34:44.570Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.230122,
+   "minutes": 1.29715,
+   "at": "2026-12-23T13:55:13.092Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2671311,
+   "minutes": 1.6755666666666666,
+   "at": "2026-12-23T13:56:54.523Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.22530679999999997,
+   "minutes": 1.4027833333333333,
+   "at": "2026-12-23T13:58:20.476Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -165,7 +198,71 @@
    "fix": [
     "internal/backend/swiftappkit/swift/shapes.go"
    ]
+  },
+  {
+   "id": "D6",
+   "claim": "Adding a watch can generate a Swift type name that redeclares a hand-written Swift action type",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:42 (NameStructs)",
+   "severity": "medium",
+   "scenario": "A repo defines `struct BackupResult { static func open() { … } }` in `menubar/Sources/` and references it with `swift: BackupResult.open`. Adding a valid watch named `backup` emits another top-level `struct BackupResult`. The generated files and Sources compile into the same module, so the new watch breaks the existing app with a redeclaration. The schema says dotted Swift actions keep author names clear of emitted names.",
+   "fix": [
+    "internal/backend/swiftappkit/render/results.go",
+    "internal/backend/swiftappkit/main.go"
+   ],
+   "size": "design",
+   "cause": "generated result types occupy the same top-level namespace as user types",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A declared JSON key named rawValue generates an invalid Swift enum case",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:235 (emitObjects)",
+   "severity": "medium",
+   "scenario": "A JSON watch declares `shape: {rawValue: string}` to display a tool's `{\"rawValue\":\"ready\"}` as `{{w.data.rawValue}}`. Validation permits the field and lowering selects it, but the emitter writes `case rawValue` in the String-backed CodingKeys enum. Swift reserves that case name in raw-value enums, so the generated app cannot compile. The case needs a separate Swift identifier with the original JSON key as its explicit raw value.",
+   "size": "function",
+   "cause": "JSON field names reused as raw-value enum case identifiers",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
   }
  ],
- "lines": 309
+ "lines": 309,
+ "reviewAt": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+ "fixMoves": [
+  {
+   "run": 25,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "to": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "kept": 1
+  }
+ ]
 }

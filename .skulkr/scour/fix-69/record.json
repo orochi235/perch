@@ -1,0 +1,314 @@
+{
+ "run": 69,
+ "areas": [
+  {
+   "area": "swift",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+     "defects": [
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/window.go",
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+        "internal/backend/swiftappkit/runtime/menu/Field.swift"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] an open status menu suspends periodic polling (scour): fixed f33fba7",
+       "sha": "f33fba7"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] a status menu opened empty gains no items from a poll (scour): fixed 25242fd",
+       "sha": "25242fd"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] an open Status mirror keeps stale actions after a poll (scour): fixed 25242fd",
+       "sha": "25242fd"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] a poll erases text typed in an open search field (scour): fixed ef39151. Same rule as the earlier D1, so I replaced what decides it: each written field now has its own id, and matching by placeholder or submenu title is gone. Question: an `each:` row is known by its label. If the label itself changes (`web (3)` to `web (4)`), text typed in that row, or in a field in its submenu, is dropped rather than risk going to another row's action. Submenus with changing titles used to keep it. Is that right?",
+       "sha": "ef39151"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] adding a window or hotkey can clash with an author's Swift filename (scour): fixed 44d170b. Every emitted file but `main.swift` is now named `Perch….swift`.",
+       "sha": "44d170b"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] build accepts a URL with an impossible TCP port (scour): fixed 3d8b81e. The check and the editor schema now cover `window.url`, `http:` watches and `post:` URLs.",
+       "sha": "3d8b81e"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] a failed quit-button action leaves the watches stale (scour): fixed 3a5a699",
+       "sha": "3a5a699"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour69-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 69,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.662208717647059,
+     "minutes": 8.829566666666667
+    }
+   ]
+  },
+  {
+   "area": "swift.code",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/results.go",
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] a new watch can redeclare a hand-written action type (scour): fixed ef5e26e. `docs/schema.md` states the limit: a type no `swift:` action names, or one named like a fixed runtime type, can still clash.",
+       "sha": "ef5e26e"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] a JSON key named `rawValue` generates an invalid enum case (scour): fixed e91884f",
+       "sha": "e91884f"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour69-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 69,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4749167764705882,
+     "minutes": 2.522733333333333
+    }
+   ]
+  },
+  {
+   "area": "swift.render",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+     "defects": [
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/render/quit.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/quit.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/window.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/results.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] empty `enabled:`, `header:` or `separator:` silently takes its default (scour): fixed 7e47374. A `when:` holding only spaces is now refused at parse too.",
+       "sha": "7e47374"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] an empty `each:` turns a repeater into one row (scour): fixed 7e47374",
+       "sha": "7e47374"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] a POST with no body is sent as JSON (scour): fixed 1f7b852",
+       "sha": "1f7b852"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] a generated local can hide a Swift action's type (scour): fixed 45af25c",
+       "sha": "45af25c"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] quit prompt text ignores `{{ }}` holes (scour): fixed 8b6d42d, for `confirm`, `detail` and button text",
+       "sha": "8b6d42d"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] a poll erases typed text or moves it to another field (scour): fixed ef39151",
+       "sha": "ef39151"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] a failed quit-button action leaves watch results stale (scour): fixed 3a5a699",
+       "sha": "3a5a699"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] LaunchAgent identity is blank before the first poll (scour): fixed 0fda561",
+       "sha": "0fda561"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour69-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 69,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8996671058823529,
+     "minutes": 10.090933333333332
+    }
+   ]
+  }
+ ],
+ "commit": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T23:05:17.063Z"
+}
