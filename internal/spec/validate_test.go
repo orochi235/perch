@@ -351,3 +351,21 @@ menu: [{text: Go, run: ["", "--refresh"]}]
 		t.Errorf("error = %q, want it to name the empty command", got)
 	}
 }
+
+// yaml.v3 leaves a null out of a []string, and the command would run without
+// the argument it stands for.
+func TestANullIsNotAnArgument(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		"menu: [{text: a, run: [tool, --profile, null, list]}]\n": "menu[0].run[2]: want a string",
+		"watch: {w: {run: [tool, ~]}}\n":                          "watch.w.run[1]: want a string",
+	} {
+		if got := parseErr(t, app+doc); !strings.HasPrefix(got, want) {
+			t.Errorf("%s error = %q, want it to start %q", doc, got, want)
+		}
+	}
+	s := parse(t, app+"menu: [{text: a, run: [tool, \"\"]}]\n")
+	if got := s.Menu[0].Action.Run; len(got) != 2 {
+		t.Errorf("run = %q, want the empty argument kept", got)
+	}
+}

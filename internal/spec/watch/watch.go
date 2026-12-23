@@ -55,7 +55,7 @@ type Watch struct {
 }
 
 type rawWatch struct {
-	Run         []string  `yaml:"run"`
+	Run         yaml.Node `yaml:"run"`
 	HTTP        string    `yaml:"http"`
 	Exists      string    `yaml:"exists"`
 	LaunchAgent string    `yaml:"launchagent"`
@@ -97,10 +97,14 @@ func Parse(n *yaml.Node) ([]Watch, error) {
 
 func watchFromRaw(name string, raw rawWatch) (Watch, error) {
 	w := Watch{Name: name, JSON: raw.JSON}
+	run, err := node.Strings(&raw.Run, "watch."+name+".run")
+	if err != nil {
+		return w, err
+	}
 	var kinds []string
-	if raw.Run != nil {
+	if run != nil {
 		kinds = append(kinds, "run")
-		w.Kind, w.Run = WatchRun, raw.Run
+		w.Kind, w.Run = WatchRun, run
 	}
 	if raw.HTTP != "" {
 		kinds = append(kinds, "http")
@@ -121,10 +125,10 @@ func watchFromRaw(name string, raw rawWatch) (Watch, error) {
 	if raw.Plist != "" && raw.LaunchAgent == "" {
 		return w, fmt.Errorf("watch.%s: plist says where a launchagent watch reads its file, so it needs launchagent:", name)
 	}
-	if raw.Timeout != "" && raw.Run == nil {
+	if raw.Timeout != "" && run == nil {
 		return w, fmt.Errorf("watch.%s: timeout bounds a run watch, so it needs run:", name)
 	}
-	if raw.Run != nil {
+	if run != nil {
 		w.Timeout = DefaultRunTimeout
 		if raw.Timeout != "" {
 			d, err := time.ParseDuration(raw.Timeout)

@@ -168,7 +168,7 @@ type itemFields struct {
 	When      yaml.Node `yaml:"when"`
 	Each      string    `yaml:"each"`
 	Menu      yaml.Node `yaml:"menu"`
-	Run       []string  `yaml:"run"`
+	Run       yaml.Node `yaml:"run"`
 	Open      string    `yaml:"open"`
 	Post      *rawPost  `yaml:"post"`
 	Quit      bool      `yaml:"quit"`
@@ -355,10 +355,14 @@ func actionFrom(n *yaml.Node, f itemFields, path string) (Action, error) {
 	if err := checkClickTargets(n, path); err != nil {
 		return a, err
 	}
+	run, err := node.Strings(&f.Run, path+".run")
+	if err != nil {
+		return a, err
+	}
 	var verbs []string
-	if f.Run != nil {
+	if run != nil {
 		verbs = append(verbs, "run")
-		a.Kind, a.Run = ActionRun, f.Run
+		a.Kind, a.Run = ActionRun, run
 	}
 	if f.Open != "" {
 		verbs = append(verbs, "open")

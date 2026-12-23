@@ -212,6 +212,7 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: []}`,
 		`{text: a, run: ["", --refresh]}`,
 		`{text: a, run: [x, ""]}`,
+		`{text: a, run: [x, ~]}`,
 		`{text: a, post: {url: "localhost:4747/refresh"}}`,
 		`{text: a, post: {url: "localhost:{{worker.pid}}/refresh"}}`,
 		`{text: a, post: {url: "/{{worker.pid}}"}}`,
