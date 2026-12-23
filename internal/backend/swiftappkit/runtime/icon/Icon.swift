@@ -176,6 +176,23 @@ public struct Tint {
 
     private var strength: CGFloat { min(max(alpha, 0), 1) }
 
+    /// The color a glyph's strokes are drawn in. They are all there is of the
+    /// icon, so a fainter tint is nearer the bar's text color, not nearer clear.
+    var stroke: NSColor {
+        let strength = strength
+        guard strength < 1, let base = Tint.base(name) else { return color }
+        return NSColor(name: nil) { look in
+            var mixed = base
+            look.performAsCurrentDrawingAppearance {
+                guard let from = NSColor.labelColor.usingColorSpace(.sRGB), let to = base.usingColorSpace(.sRGB) else { return }
+                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * strength }
+                mixed = NSColor(srgbRed: mix(from.redComponent, to.redComponent), green: mix(from.greenComponent, to.greenComponent),
+                                blue: mix(from.blueComponent, to.blueComponent), alpha: mix(from.alphaComponent, to.alphaComponent))
+            }
+            return mixed
+        }
+    }
+
     /// What a chip's icon and badge are drawn in. A patch strong enough to hide
     /// the bar takes the ink that reads on its own color; a fainter one lets
     /// the bar through, so its ink follows the bar.
@@ -260,9 +277,9 @@ public struct Tint {
     func apply(to plain: NSImage, badge: String = "") -> NSImage {
         switch style {
         case .glyph:
-            return Tint.recolored(plain, .init(hierarchicalColor: color)) ?? plain
+            return Tint.recolored(plain, .init(hierarchicalColor: stroke)) ?? plain
         case .accent:
-            return Tint.recolored(plain, .init(paletteColors: [.labelColor, color])) ?? plain
+            return Tint.recolored(plain, .init(paletteColors: [.labelColor, stroke])) ?? plain
         case .dot:
             return dot(Tint.inked(plain, .labelColor) ?? plain)
         case .chip:

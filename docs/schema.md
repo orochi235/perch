@@ -1136,7 +1136,7 @@ A mapping picks the style:
 | `corner` | Where a dot sits: `bottom-right` (the default), `bottom-left`, `top-right`, or `top-left`. |
 | `wrap` | What a chip covers: `icon` (the default), or `all` to put the badge on the patch too. |
 | `menu` | `true` tints the dropdown's glass too, submenus included, in the same color and opacity. At 60% or more the menu's text takes the chip's white or black. macOS has no API for this; perch reaches the menu's glass by a private window class name, so a macOS that changes it shows an untinted menu, not a broken one. |
-| `opacity` | The color's opacity, from 0 to 1, or a CEL expression giving one — so how strong the color is can say something, as a chip that fades while nothing is waiting does. Replaces the chip's 35%; a `#rrggbbaa` color and `opacity` cannot both be given. |
+| `opacity` | The color's opacity, from 0 to 1, or a CEL expression giving one — so how strong the color is can say something, as a chip that fades while nothing is waiting does. Replaces the chip's 35%. In a `glyph` or an `accent` it runs from the menu bar's text color at 0 to the color itself at 1, so a faint one still shows the icon. A `#rrggbbaa` color and `opacity` cannot both be given. |
 
 | Style | Draws | On artwork |
 |---|---|---|
@@ -1229,8 +1229,8 @@ that is neither `#rrggbb` nor a system color is ignored.
 A tinted icon is drawn in color rather than as a template, so macOS no longer
 adapts it to the menu bar. The parts of a symbol that are not tinted are drawn
 in the menu bar's text color, so they still read on a light or a dark bar.
-`glyph` keeps nothing in that color, so a pale color in that style can all but
-vanish on a light bar. `glyph` and `accent` recolor a symbol's parts, which
+`glyph` at full opacity keeps nothing in that color, so a pale color in that
+style can all but vanish on a light bar. `glyph` and `accent` recolor a symbol's parts, which
 artwork does not have, so perch refuses either one on an `{asset:}` icon.
 
 An app whose status item is hand-written Swift can draw the same tint with

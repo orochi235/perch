@@ -47,7 +47,8 @@ func tintHex(t *preview.Tint) string {
 
 // tintAttrs are the classes and the colors a tinted status item carries. The
 // colors are data, so they ride in custom properties rather than a class per
-// hue: --tint, and --tint-ink where the tint is opaque enough to need one.
+// hue: --tint, --tint-ink where the tint is opaque enough to need one, and
+// --tint-stroke where a glyph or an accent is less than fully tinted.
 func tintAttrs(t *preview.Tint) (classes, style string) {
 	if t == nil {
 		return "", ""
@@ -61,6 +62,11 @@ func tintAttrs(t *preview.Tint) (classes, style string) {
 	decls := "--tint: " + rgba
 	if ink := tintInk(t); ink != "" {
 		decls += "; --tint-ink: " + ink
+	}
+	if t.Alpha < 1 && (t.Style == "glyph" || t.Style == "accent") {
+		// The strokes are all there is of the icon: Tint.stroke in the app.
+		decls += fmt.Sprintf("; --tint-stroke: color-mix(in srgb, rgb(%d, %d, %d) %s%%, var(--ink))",
+			v>>16, v>>8&0xff, v&0xff, strconv.FormatFloat(t.Alpha*100, 'f', 1, 64))
 	}
 	return classes, ` style="` + html.EscapeString(decls) + `"`
 }

@@ -384,6 +384,53 @@ template still true
 	}
 }
 
+const faintGlyphProbe = `
+import AppKit
+
+/// The strongest red and the strongest alpha anywhere in an image.
+func strongest(_ image: NSImage, in name: NSAppearance.Name) -> (red: CGFloat, alpha: CGFloat) {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    var red: CGFloat = 0, alpha: CGFloat = 0
+    for x in 0..<rep.pixelsWide {
+        for y in 0..<rep.pixelsHigh {
+            guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+            alpha = max(alpha, c.alphaComponent)
+            if c.alphaComponent > 0.4 { red = max(red, c.redComponent - c.blueComponent) }
+        }
+    }
+    return (red, alpha)
+}
+let plain = MenuIcon.symbol("externaldrive.badge.xmark").image()!
+for style in [Tint.Style.glyph, .accent] {
+    for name in [NSAppearance.Name.aqua, .darkAqua] {
+        let drawn = [0, 0.5, 0.99, 1].map { alpha in
+            strongest(Tint(color: "#ff0000", alpha: alpha, style: style, size: .small, corner: .topRight).apply(to: plain), in: name)
+        }
+        print(style, "visible", drawn.allSatisfy { $0.alpha > 0.8 },
+              "red at 0", drawn[0].red > 0.05, "more at 0.5", drawn[1].red > 0.3, "and at 1", drawn[3].red > drawn[1].red + 0.2,
+              "no jump", abs(drawn[3].red - drawn[2].red) < 0.05)
+    }
+}
+`
+
+// Opacity says how strong the color is, and an expression can take it to 0: the
+// icon goes back to the bar's text color rather than going away.
+func TestAFaintGlyphStaysVisible(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, faintGlyphProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	line := " visible true red at 0 false more at 0.5 true and at 1 true no jump true\n"
+	if got, want := string(out), strings.Repeat("glyph"+line, 2)+strings.Repeat("accent"+line, 2); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 const menuInkProbe = `
 import AppKit
 

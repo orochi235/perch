@@ -161,6 +161,22 @@ func TestADotAtNoOpacityLeavesTheIconWhole(t *testing.T) {
 	}
 }
 
+// A glyph's strokes are all there is of its icon, so a faint one is mixed with
+// the bar's text color rather than faded out.
+func TestAFaintGlyphIsMixedWithTheInk(t *testing.T) {
+	const mix = "--tint-stroke: color-mix(in srgb, rgb(255, 0, 0) 25.0%, var(--ink))"
+	for _, c := range []struct {
+		style string
+		alpha float64
+		want  bool
+	}{{"glyph", 0.25, true}, {"accent", 0.25, true}, {"glyph", 1, false}, {"dot", 0.25, false}, {"chip", 0.25, false}} {
+		_, style := tintAttrs(&preview.Tint{Color: "#ff0000", Alpha: c.alpha, Style: c.style})
+		if strings.Contains(style, mix) != c.want || strings.Contains(style, "--tint-stroke") != c.want {
+			t.Errorf("%s at %v: want a mixed stroke = %t in %s", c.style, c.alpha, c.want, style)
+		}
+	}
+}
+
 func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
 	for _, c := range []struct {
 		color string
