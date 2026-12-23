@@ -3,10 +3,18 @@
  "commit": "e7b66792201c08c3a03d56aec086a12d4780b768",
  "files": [
   "internal/spec/node/alias.go",
+  "internal/spec/node/argv.go",
+  "internal/spec/node/cel.go",
+  "internal/spec/node/condition.go",
+  "internal/spec/node/document.go",
+  "internal/spec/node/hole.go",
   "internal/spec/node/name.go",
   "internal/spec/node/number.go",
   "internal/spec/node/outlet.go",
-  "internal/spec/node/strict.go"
+  "internal/spec/node/strict.go",
+  "internal/spec/node/string.go",
+  "internal/spec/node/url.go",
+  "internal/spec/node/value.go"
  ],
  "occasions": [
   {
@@ -51,6 +59,61 @@
    "at": "2026-12-18T21:25:26.009Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.31652460000000004,
+   "minutes": 1.7057333333333333,
+   "at": "2026-12-23T14:18:08.307Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2442029,
+   "minutes": 1.2596666666666665,
+   "at": "2026-12-23T14:19:24.125Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.37175990000000003,
+   "minutes": 2.0864166666666666,
+   "at": "2026-12-23T14:21:29.609Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3367236,
+   "minutes": 2.2044333333333332,
+   "at": "2026-12-23T14:23:42.151Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.26921849999999997,
+   "minutes": 1.3802333333333332,
+   "at": "2026-12-23T14:25:05.403Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -389,7 +452,281 @@
      4
     ]
    }
+  },
+  {
+   "id": "D15",
+   "claim": "A merged icon symbol panics during spec parsing",
+   "where": "internal/spec/node/value.go:11 (ValueAt)",
+   "severity": "medium",
+   "scenario": "Use `icon: {<<: {symbol: folder}}` on a menu item. Strict decoding fills the symbol, but ValueAt returns nil for the inherited key, and parseIconName passes that nil to String, which dereferences it. The merged icon should behave like `icon: {symbol: folder}`.",
+   "fix": [
+    "internal/spec/node/string.go",
+    "internal/spec/look/icon.go",
+    "internal/spec/look/status.go",
+    "internal/spec/node/alias.go"
+   ],
+   "size": "design",
+   "cause": "key lookup ignores YAML merge sources",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A valid YAML number can pass the range check and then fail CEL lowering",
+   "where": "internal/spec/node/number.go:22 (Number)",
+   "severity": "medium",
+   "scenario": "Write `size: +12` on a menu item. YAML recognizes a number and LiteralNumber accepts 12, but Number returns \"+12\" unchanged. LowerNumber then parses it as CEL, which lacks unary plus, so perch refuses an in-range numeric size.",
+   "size": "function",
+   "cause": "literal validation and lowering use different numeric grammars",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/look/tint.go",
+    "internal/spec/node/cel.go",
+    "internal/spec/node/number.go"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "HTTP URL validation accepts literal ports outside the TCP port range",
+   "where": "internal/spec/node/url.go:10 (CheckHTTPURL)",
+   "severity": "medium",
+   "scenario": "Set a local health watch to `http://localhost:65536/health` after mistyping its port. Go's URL parser accepts the numeric port spelling and CheckHTTPURL finds a scheme and hostname. The build succeeds and the emitted watcher can never reach that endpoint. The invalid literal should fail the build.",
+   "size": "function",
+   "cause": "URL parser checks port syntax without checking its range",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/node/url.go",
+    "internal/spec/validate.go"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "A malformed zoom number is diagnosed as needing a mapping",
+   "where": "internal/spec/node/strict.go:169 (want)",
+   "severity": "low",
+   "scenario": "Write `window.zoom.step: [0.1]` as a list inside a window's zoom mapping. Strict decodes the step into a float64 and readable reports \"want a mapping, got a list\". Changing the list to a mapping still fails because the field actually needs a number.",
+   "size": "line",
+   "cause": "missing float64 entry in the diagnostic type table",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An unquoted Boolean when condition passes the string-only schema check",
+   "where": "internal/spec/node/condition.go:12 (Condition)",
+   "severity": "low",
+   "scenario": "Write `when: false` on a menu item. The editor schema requires a string, but Condition accepts the YAML Boolean node and returns its text, which lowers to false and hides the row. The build should require the same string as the schema, for example `when: \"false\"`.",
+   "size": "function",
+   "cause": "condition validation checks scalar kind without checking its YAML tag",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/node/condition.go"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Strict decoding silently skips null mapping keys",
+   "where": "internal/spec/node/strict.go:109 (Strict)",
+   "severity": "low",
+   "scenario": "Add `null: true` to an otherwise valid menu item, for example `{text: Jobs, null: true}`. ResolveAliases keeps the key, and yaml.v3's struct decoder skips it when decoding null into its string key buffer. KnownFields never sees it, so perch emits the label without giving the required unknown-key error.",
+   "size": "function",
+   "cause": "known-field validation runs after conversion to string keys",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "An environment assignment can pass as the entire command",
+   "where": "internal/spec/node/argv.go:11 (CheckArgv)",
+   "severity": "medium",
+   "scenario": "A user writes `run: [LANG=C]` and forgets to add the command while configuring a watch. CheckArgv accepts it, then the runtime prepends /usr/bin/env, which prints its environment and exits successfully when given an assignment without a command. The watch reports success despite having no command to poll.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "the command slot is interpreted as env syntax",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A null badge inherited through a YAML merge silently disappears",
+   "where": "internal/spec/node/value.go:11 (ValueAt)",
+   "severity": "low",
+   "scenario": "Use `status: [{<<: {badge: null}, dim: true}]`. The raw-key check cannot see the merged key and the null decodes to an empty string, so the generated status rule silently lacks its badge. A direct `badge: null` is a build error and merging that same key should produce the same error.",
+   "fix": [
+    "internal/spec/node/alias.go",
+    "internal/spec/look/status.go"
+   ],
+   "size": "design",
+   "cause": "field-presence checks ignore YAML merge keys",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Strict decoding accepts null and legacy boolean spellings for status dimming",
+   "where": "internal/spec/node/strict.go:116 (Strict)",
+   "severity": "low",
+   "scenario": "`status: [{dim: null}]` compiles to an undimmed status item and `status: [{dim: \"yes\"}]` compiles to a dimmed one. yaml.v3 leaves a non-pointer bool at its zero value for null and explicitly coerces YAML 1.1 words when the target is a Go bool, including quoted strings. The schema allows only true and false here, and node.Bool already enforces that distinction for watch.json.",
+   "fix": [
+    "internal/spec/look/status.go"
+   ],
+   "size": "function",
+   "cause": "decoding directly into bool bypasses scalar tag validation",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "An outlet inherited through a YAML merge is rejected as unknown",
+   "where": "internal/spec/node/outlet.go:33 (OutletMark)",
+   "severity": "low",
+   "scenario": "Put `{<<: {outlet: controls}}` in menu with a template that supplies controls. OutletMark misses the inherited outlet, so parseItem hands it to strict decoding for normal items, which rejects the outlet key. The same effective mapping written directly places the template's items.",
+   "fix": [
+    "internal/spec/node/value.go"
+   ],
+   "size": "function",
+   "cause": "outlet detection checks raw mapping pairs before strict decoding",
+   "confidence": "likely",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 417
+ "lines": 417,
+ "reviewAt": "8fd397c599c769afc21671d195221b8842b4924e",
+ "fixMoves": [
+  {
+   "run": 30,
+   "after": 4,
+   "from": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 4,
+   "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "to": "8fd397c599c769afc21671d195221b8842b4924e",
+   "kept": 0.844
+  }
+ ]
 }

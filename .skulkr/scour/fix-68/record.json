@@ -1,0 +1,274 @@
+{
+ "run": 68,
+ "areas": [
+  {
+   "area": "spec.node",
+   "ledgerCommit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/string.go",
+        "internal/spec/look/icon.go",
+        "internal/spec/look/status.go",
+        "internal/spec/node/alias.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/alias.go",
+        "internal/spec/look/status.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/strict.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/strict.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/condition.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "internal/spec/look/tint.go",
+        "internal/spec/node/cel.go",
+        "internal/spec/node/number.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/value.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/url.go",
+        "internal/spec/validate.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- `[D23]` null and yes/no spellings accepted for booleans (scour): fixed 0cebd9e. Covers `dim:`, `quit:`, item `gutter:`, a tint's `menu:` and a badge's `plain:`. It also covers `app.gutter`, which the spec D13 ruling owns, so that part of D13 is done.",
+       "sha": "0cebd9e"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- `[D15]` merged icon symbol panics (scour): fixed bb048a8. Merges are now expanded once, in `ResolveAliases`, which also does what the spec.watch D16 ruling asks for.",
+       "sha": "bb048a8"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- `[D22]` merged null badge disappears (scour): fixed bb048a8",
+       "sha": "bb048a8"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- `[D20]` null mapping keys skipped (scour): fixed 6f03193. `app:` had the same gap as `post:` and `window.zoom:`, so all three now get their own strict read. A null `window.zoom` is now refused too (part 2 of spec D13).",
+       "sha": "6f03193"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- `[D18]` malformed zoom number said to need a mapping (scour): fixed 9aa73b7. The recurrence is real (D10 was the same rule), so the fallback itself now answers for every number and list type.",
+       "sha": "9aa73b7"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- `[D21]` an assignment passes as the whole command (scour): fixed 48510ee. The schema states the rule too, except that it still accepts a blank command between an assignment and a later string, as in `[A=1, \"\", x]`; the build refuses that.",
+       "sha": "48510ee"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- `[D19]` unquoted boolean `when:` accepted (scour): fixed 14a4212. This includes the parser and schema change from the schema D41 ruling: blank conditions are refused in all four places.",
+       "sha": "14a4212"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- `[D16]` valid YAML number fails CEL lowering (scour): fixed c1eb9bf. `tint.opacity` reads the same spellings through the same function.",
+       "sha": "c1eb9bf"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- `[D24]` merged outlet rejected as unknown (scour): fixed bb048a8",
+       "sha": "bb048a8"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- `[D17]` ports outside the TCP range accepted (scour): fixed c3d6700. This is the same change the spec D15/D19, spec.watch D15 and swift D19 rulings ask for. The schema still accepts a port that mixes a hole with written digits above 65535; the build refuses it.",
+       "sha": "c3d6700"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour68-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.659368,
+     "minutes": 7.7343125
+    }
+   ]
+  },
+  {
+   "area": "spec.template",
+   "ledgerCommit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": true,
+       "files": [
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/shipped/service.yaml"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/state.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- `[D13]` a named pipe blocks the build (scour): fixed 5a18be7",
+       "sha": "5a18be7"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- `[D10]` linked files looked at before the containment check (scour): fixed 5a18be7. Related to D6 but a different step: D6 checked before reading, while the entry's type was still taken by following the link. One function now decides both.",
+       "sha": "5a18be7"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- `[D17]` one shortcut on two actions (scour): fixed 08e6d66. Only certain clashes are refused; items with a `when:`, a guard or an `enabled:` still build.",
+       "sha": "08e6d66"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- `[D16]` docs omit the outlet restriction under `each:` (scour): fixed 4f4330c",
+       "sha": "4f4330c"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- `[D12]` service rejects a label like `\"123\"` (scour): fixed abeb8cd",
+       "sha": "abeb8cd"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- `[D14]` unquoted boolean state conditions accepted (scour): fixed 14a4212",
+       "sha": "14a4212"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour68-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9956208,
+     "minutes": 4.6405875000000005
+    }
+   ]
+  }
+ ],
+ "commit": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T22:55:41.180Z"
+}

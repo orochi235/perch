@@ -41,6 +41,61 @@
    "at": "2026-12-18T21:23:52.476Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2644134,
+   "minutes": 1.6868,
+   "at": "2026-12-23T14:10:42.126Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2421468,
+   "minutes": 1.1191166666666665,
+   "at": "2026-12-23T14:11:49.962Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.27235950000000003,
+   "minutes": 1.3376333333333332,
+   "at": "2026-12-23T14:13:10.557Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.25641539999999996,
+   "minutes": 1.3242333333333334,
+   "at": "2026-12-23T14:14:30.282Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3218459,
+   "minutes": 1.5782333333333334,
+   "at": "2026-12-23T14:16:05.289Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -205,12 +260,16 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    4,
+    6
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     4,
+     6
     ]
    }
   },
@@ -235,7 +294,240 @@
      2
     ]
    }
+  },
+  {
+   "id": "D9",
+   "claim": "An empty default outlet after the status fallback rejects a valid rule list",
+   "where": "internal/spec/template/outlets.go:233 (PlaceStatus)",
+   "severity": "low",
+   "scenario": "Leave a final `- outlet` after the unconditional icon rule while temporarily removing the uses that fill it. Expansion would leave the fallback last and every emitted rule reachable, but PlaceStatus rejects the marker before checking whether it contributes any rules.",
+   "fix": [
+    "internal/spec/template/outlets.go"
+   ],
+   "size": "line",
+   "cause": "reachability checked before outlet expansion",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A repo template lookup stats linked files outside the project before checking containment",
+   "where": "internal/spec/template/source.go:132 (repoTemplates.files)",
+   "severity": "medium",
+   "scenario": "Point `menubar/templates/service.yaml` outside the repo. If the target is a directory, `use: {worker: {service: {label: dev.example.worker}}}` uses the shipped template, but if the same target is a file or is missing, the link shadows the shipped template and the build fails. An out-of-repo link should be refused independently of its target's type.",
+   "fix": [
+    "internal/spec/template/source.go"
+   ],
+   "size": "function",
+   "cause": "target classification precedes containment check",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A template directory is omitted from suggestions but still opened as a file",
+   "where": "internal/spec/template/source.go:49 (repoTemplates.Template)",
+   "severity": "low",
+   "scenario": "With a directory named `menubar/templates/health.yaml` and no shipped health template, `use: {server: {health: {}}}` reaches os.ReadFile and fails with a directory error. Names already skips directories and Template should likewise report that no template exists by that name.",
+   "fix": [
+    "internal/spec/template/source.go"
+   ],
+   "size": "line",
+   "cause": "lookup ignores the enumerated directory flag",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "The shipped service rejects a valid quoted label that resembles a YAML boolean or number",
+   "where": "internal/spec/template/params.go:102 (substitute)",
+   "severity": "low",
+   "scenario": "Use `service: {label: \"123\"}` for a LaunchAgent labeled `123`. That label satisfies CheckLabel and works when written directly as `launchagent: \"123\"`. The shipped template substitutes it into unquoted `launchagent: ${label}`, clears its string tag, and watch parsing rejects the result as a number. A label such as `\"true\"` fails the same way.",
+   "fix": [
+    "internal/spec/template/shipped/service.yaml"
+   ],
+   "size": "line",
+   "cause": "shipped template leaves its string placeholder unquoted",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A nonregular template entry can block the build waiting for input",
+   "where": "internal/spec/template/source.go:55 (repoTemplates.Template)",
+   "severity": "low",
+   "scenario": "A local template author creates `menubar/templates/health.yaml` as a named pipe to supply generated YAML and runs perch with `use: {server: {health: {}}}` while no writer is connected. The entry passes discovery and containment and os.ReadFile blocks opening the pipe. The template source should refuse entries that do not resolve to regular files.",
+   "fix": [
+    "internal/spec/template/source.go"
+   ],
+   "size": "function",
+   "cause": "lookup opens any filesystem entry with a matching name",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "State conditions accept unquoted YAML booleans that the schema rejects",
+   "where": "internal/spec/template/state.go:41 (ParseStates)",
+   "severity": "low",
+   "scenario": "A file or template uses state: [{disabled: false}, {running: null}]. The editor schema rejects false because a state condition must be a string, but ParseStates forwards the boolean node's text and emitStateList lowers it to a Swift false condition, accepting a state that can never be selected. Quoting \"false\" should be required to request a literal CEL condition.",
+   "fix": [
+    "internal/spec/template/state.go"
+   ],
+   "size": "function",
+   "cause": "condition scalar kind checked without its YAML type",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Template fragment names accept bare YAML booleans that outlet declarations reject",
+   "where": "internal/spec/template/outlets.go:31 (parseMenuFragments), internal/spec/template/outlets.go:69 (parseStatusFragments)",
+   "severity": "low",
+   "scenario": "A template with a fragment keyed by bare `false:` builds and sends its entries to the fallback location. The corresponding `outlet: false` is rejected as a boolean, so a typo in the fragment silently changes placement. A string outlet name should be validated on both sides, with `\"false\"` available when intended.",
+   "size": "function",
+   "cause": "fragment parsers take raw mapping key text while outlet markers use node.String",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The submenu outlet documentation omits the restriction on repeated submenus",
+   "where": "internal/spec/template/outlets.go:167 (menuMarks)",
+   "severity": "low",
+   "scenario": "Put `- outlet: controls` in the submenu of an item with `each: fleet.data.jobs`, with a service use filling controls. The reference says outlets may sit in submenus and that each repeats the item and its submenu. The build expressly forbids this combination, so the outlet documentation should state the restriction before an author tries this placement.",
+   "fix": [
+    "docs/schema.md"
+   ],
+   "size": "line",
+   "cause": "documented submenu placement omits the ancestor check",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Reusing a template can assign the same shortcut to two different actions",
+   "where": "internal/spec/template/outlets.go:124 (group)",
+   "severity": "medium",
+   "scenario": "A local template declares a default menu row with `key: cmd+r` and `run: [refresh, \"${target}\"]`. Instantiate it for two targets with both rows in the same outlet. Both rows pass the shortcut check when their fragments are parsed and then receive the same AppKit key equivalent in the same menu. The keyboard chord can select only one target. Detect the conflicting shortcuts after placement, where both rows are visible together.",
+   "fix": [
+    "internal/spec/validate.go"
+   ],
+   "size": "function",
+   "cause": "shortcut validation runs before repeated uses are assembled",
+   "confidence": "likely",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 798
+ "lines": 798,
+ "reviewAt": "e65bf95fecd3d36536c431722eead7b64cb029ee",
+ "fixMoves": [
+  {
+   "run": 30,
+   "after": 3,
+   "from": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "to": "e65bf95fecd3d36536c431722eead7b64cb029ee",
+   "kept": 1
+  }
+ ]
 }
