@@ -23,6 +23,7 @@ const body = `{
       "type": "object",
       "required": ["name", "id", "icon", "interval"],
       "additionalProperties": false,
+      "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
       "properties": {
         "name": {"type": "string", "pattern": "^[^./\\\\][^/\\\\]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
@@ -129,6 +130,7 @@ const body = `{
           {
             "type": "object",
             "additionalProperties": false,
+            "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
@@ -196,14 +198,20 @@ const body = `{
           "type": "object",
           "required": ["color"],
           "additionalProperties": false,
+          "not": {"anyOf": [
+            {"required": ["style"], "properties": {"style": {"enum": ["glyph", "accent", "chip"]}}, "anyOf": [{"required": ["size"]}, {"required": ["corner"]}]},
+            {"required": ["wrap"], "not": {"required": ["style"]}},
+            {"required": ["wrap", "style"], "properties": {"style": {"enum": ["dot", "glyph", "accent"]}}},
+            {"required": ["opacity"], "properties": {"color": {"pattern": "^#[0-9a-fA-F]{8}$"}}}
+          ]},
           "properties": {
             "color": {"$ref": "#/definitions/tintColor"},
             "style": {"enum": ["dot", "glyph", "accent", "chip"], "description": "dot: a dot on one corner. glyph: the whole symbol. accent: the symbol's secondary layer. chip: a patch behind the icon. Default dot."},
-            "size": {"enum": ["small", "medium", "large"], "description": "The dot's size. Default small."},
-            "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits. Default bottom-right."},
-            "wrap": {"enum": ["icon", "all"], "description": "What a chip covers: the icon, or the icon and the badge. Default icon."},
+            "size": {"enum": ["small", "medium", "large"], "description": "The dot's size, on style dot only. Default small."},
+            "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits, on style dot only. Default bottom-right."},
+            "wrap": {"enum": ["icon", "all"], "description": "What a chip covers, on style chip only: the icon, or the icon and the badge. Default icon."},
             "menu": {"type": "boolean", "description": "Tint the dropdown's glass too, in the same color and opacity. Default false."},
-            "opacity": {"type": ["number", "string"], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces a #rrggbbaa alpha and the chip's default 0.35."}
+            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S"}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
           }
         }
       ]

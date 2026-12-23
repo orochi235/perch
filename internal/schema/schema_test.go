@@ -418,6 +418,57 @@ watch: {w: {run: [x]}}
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnTints(t *testing.T) {
+	for _, tint := range []string{
+		`teal`,
+		`{color: teal, size: medium, corner: top-left}`,
+		`{color: teal, style: dot, size: medium}`,
+		`{color: teal, style: chip, size: medium}`,
+		`{color: teal, style: glyph, corner: top-left}`,
+		`{color: teal, style: chip, wrap: all}`,
+		`{color: teal, style: accent, wrap: icon}`,
+		`{color: teal, wrap: all}`,
+		`{color: teal, opacity: 0}`,
+		`{color: teal, opacity: 1}`,
+		`{color: teal, opacity: 1.5}`,
+		`{color: teal, opacity: -0.5}`,
+		`{color: teal, opacity: " "}`,
+		`{color: teal, opacity: "w.ok ? 1.0 : 0.5"}`,
+		`{color: "#112233", opacity: 0.5}`,
+		`{color: "#11223344", opacity: 0.5}`,
+		`{color: "#11223344", style: chip}`,
+	} {
+		agreeOnFile(t, tint, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, tint: `+tint+`}
+watch: {w: {run: [x]}}
+`)
+	}
+	for _, look := range []string{
+		`icon: {asset: o}, tint: teal`,
+		`icon: {asset: o}, tint: {color: teal, style: chip}`,
+		`icon: {asset: o}, tint: {color: teal, style: glyph}`,
+		`icon: circle, tint: {color: teal, style: accent}`,
+	} {
+		agreeOnFile(t, "app: "+look, `
+app: {name: a, id: dev.a, interval: 1s, `+look+`}
+`)
+		agreeOnFile(t, "status: "+look, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{`+look+`}]
+`)
+	}
+}
+
+func TestTemplateTintsAllowAParam(t *testing.T) {
+	templateTakes(t, "definitions.tint", map[string]bool{
+		`{color: "${color}", opacity: 0.5}`:               true,
+		`{color: teal, style: "${style}", size: medium}`:  true,
+		`{color: teal, style: "${style}", wrap: all}`:     true,
+		`{color: teal, style: chip, opacity: "${faint}"}`: true,
+		`{color: teal, wrap: "${wrap}"}`:                  false,
+	})
+}
+
 // A qualifier of one kind of watch may be a ${param} filled with nothing, or
 // with the value the kind needs.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {
