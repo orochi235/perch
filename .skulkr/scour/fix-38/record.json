@@ -1,0 +1,140 @@
+{
+ "run": 38,
+ "areas": [
+  {
+   "area": "site",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go",
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go",
+        "internal/site/load.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- `[D4]` a failing link check replaces the working site (scour): fixed 9d61fe0. The site is built in a temporary directory beside `out` and swapped in only once `checkLinks` passes. `checkReplaceable`'s refusal is unchanged. `/_site.tmp-*` is now gitignored, in case a build is killed partway.",
+       "sha": "9d61fe0"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- `[D7]` broken heading links pass the build (scour): fixed d8fa476. `checkLinks` now checks every fragment, fragment-only links included, against the ids in the built pages. The fallback link to another page already kept its fragment. Renaming the Install guide's signing heading now fails the build and names the link.",
+       "sha": "d8fa476"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- `[D12]` the same heading in two sections sends links to the later one (scour): fixed 50658b9. A link resolves to its own page's heading first. A link that could mean several other pages fails the build and names them.",
+       "sha": "50658b9"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- `[D13]` links to Setext headings land at the top of the page (scour): fixed 1abf5f9. Anchors come from the same goldmark tree the page is rendered from, and the second heading parser is gone.",
+       "sha": "1abf5f9"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- `[D16]` state diagnostics point at the app YAML (scour): fixed d9611eb. Each state fence carries its own source line, and its parse errors are reported there. Errors from compiling or running the whole preview still name the YAML block, since they belong to no single state.",
+       "sha": "d9611eb"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour38-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.000268666666667,
+     "minutes": 4.385583333333333
+    }
+   ]
+  },
+  {
+   "area": "site.figure",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/symbols.go",
+        "internal/site/assets/site.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- `[D3]` accent tint recolors the whole glyph (scour): fixed 4ef34e0. I rendered all 26 symbols with AppKit in a two-color palette. The 11 with a secondary layer now have it marked in their stand-ins, and accent colors only that. I checked the result in headless Chrome.",
+       "sha": "4ef34e0"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour38-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2000537333333334,
+     "minutes": 0.8771166666666667
+    }
+   ]
+  }
+ ],
+ "commit": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T04:37:21.810Z"
+}
