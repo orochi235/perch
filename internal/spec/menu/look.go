@@ -38,6 +38,14 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if f.Weight != "" && !node.HasHole(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
 		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, f.Weight, FontWeights)
 	}
+	enabled, err := itemCondition(&f.Enabled, path+".enabled")
+	if err != nil {
+		return Look{}, err
+	}
+	header, err := itemCondition(&f.Header, path+".header")
+	if err != nil {
+		return Look{}, err
+	}
 	key, err := ParseHotkey(&f.Key, path+".key")
 	if err != nil {
 		return Look{}, err
@@ -45,7 +53,7 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if f.Gutter != nil && f.Menu.Kind == 0 {
 		return Look{}, fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu:", path)
 	}
-	return Look{Size: size, Weight: f.Weight, Indent: indent, Enabled: f.Enabled, Subtitle: f.Subtitle, Key: key, Header: f.Header,
+	return Look{Size: size, Weight: f.Weight, Indent: indent, Enabled: enabled, Subtitle: f.Subtitle, Key: key, Header: header,
 		NoGutter: f.Gutter != nil && !*f.Gutter}, nil
 }
 

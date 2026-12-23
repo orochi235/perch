@@ -48,6 +48,23 @@ func TestALookNumberIsCheckedHoweverItIsSpelled(t *testing.T) {
 	}
 }
 
+// Read as left out, an expression cleared while editing it would change what the
+// item does without a word.
+func TestAnItemExpressionWrittenEmptyIsRefused(t *testing.T) {
+	for _, key := range []string{"each", "enabled", "header", "separator", "when"} {
+		for _, blank := range []string{`""`, `"  "`, "~", ""} {
+			got := parseErr(t, badgeHead+"menu:\n  - {text: a, "+key+": "+blank+"}\n")
+			if want := "menu[0]." + key + ": empty; write "; !strings.Contains(got, want) {
+				t.Errorf("%s: %s: error = %q, want %q", key, blank, got, want)
+			}
+		}
+	}
+	it := parse(t, badgeHead+"menu: [{text: a}]\n").Menu[0]
+	if it.Each != "" || it.Look.Enabled != "" || it.Look.Header != "" || it.SeparatorBefore != "" {
+		t.Errorf("keys left out were read as %+v", it)
+	}
+}
+
 func TestLookTakesBareBooleans(t *testing.T) {
 	s := parse(t, badgeHead+"menu:\n  - {text: h, header: true}\n  - {text: e, enabled: false, open: 'https://x'}\n  - {text: Quit, quit: true}\n")
 	if s.Menu[0].Look.Header != "true" || s.Menu[1].Look.Enabled != "false" {

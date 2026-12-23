@@ -599,6 +599,9 @@ Everything else is a mapping:
 | `each` | A string: an expression naming a list. The item repeats, with `it` bound to each element. |
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
+`when`, `each`, `header`, `separator` and `enabled` written with no value are
+refused; leave the key out instead.
+
 Then at most one action, which is what activating the item does. An action key
 written with no value is refused; leave the key out for a label:
 
