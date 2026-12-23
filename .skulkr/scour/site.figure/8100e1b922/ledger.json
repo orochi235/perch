@@ -39,6 +39,61 @@
    "at": "2026-12-18T21:08:29.578Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.24662179999999997,
+   "minutes": 1.3654166666666667,
+   "at": "2026-12-23T14:25:12.852Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.25997,
+   "minutes": 1.43765,
+   "at": "2026-12-23T14:26:39.303Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2511787,
+   "minutes": 1.5118,
+   "at": "2026-12-23T14:28:10.237Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.24230810000000003,
+   "minutes": 1.4767666666666668,
+   "at": "2026-12-23T14:29:39.167Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2699397,
+   "minutes": 1.5290166666666667,
+   "at": "2026-12-23T14:31:11.085Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
   }
  ],
  "defects": [
@@ -402,10 +457,477 @@
      2
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "Hidden submenu icons can block the documentation build",
+   "where": "internal/site/figure/symbols.go:52 (MissingSymbols)",
+   "severity": "medium",
+   "scenario": "A documented submenu with enabled: false contains a valid SF Symbol without a Lucide stand-in → nodeHTML omits the entire child menu, but MissingSymbols still walks it and the site build fails for artwork it would never draw.",
+   "fix": [
+    "internal/site/figure/symbols.go",
+    "internal/site/figure/figure_test.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "symbol collection descends into submenus the renderer prunes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Search field previews omit the magnifier",
+   "where": "internal/site/figure/figure.go:184 (nodeHTML)",
+   "severity": "low",
+   "scenario": "The documented Search GitHub field, or a field with an empty placeholder, renders as a plain outlined box in the preview → the app's search field visibly identifies itself with a magnifier even without placeholder text.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "field markup emits placeholder text alone",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Transparent dots still erase part of the preview icon",
+   "where": "internal/site/figure/figure.go:76 (barHTML)",
+   "severity": "medium",
+   "scenario": "Set a dot tint's opacity to 0, or use a tint color such as \"#ff000000\" → the dot fill becomes transparent, but the preview still draws its opaque outline over the icon. The app skips drawing and cutting out the dot at zero opacity.",
+   "fix": [
+    "internal/site/figure/figure.go",
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "dot markup checks style without checking alpha",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Quoted YAML keys are highlighted as values",
+   "where": "internal/site/figure/highlight.go:100 (highlighter.value)",
+   "severity": "low",
+   "scenario": "A documentation example writes 'text': \"Quit\" or {\"text\":\"Quit\", \"quit\":true} → the parser sees mapping keys, but the highlighter assigns the same string styling to both keys and values. Unquoted spellings of those keys receive key styling.",
+   "fix": [
+    "internal/site/figure/highlight.go",
+    "internal/site/figure/figure_test.go"
+   ],
+   "size": "function",
+   "cause": "quoted scalars are emitted before checking their mapping role",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Trailing spaces break multiline plain-scalar highlighting",
+   "where": "internal/site/figure/highlight.go:149 (highlighter.value)",
+   "severity": "low",
+   "scenario": "In a doc example a text: value ends its first line with a space and continues on an indented line containing just true → YAML folds both lines into one string, but the preview colors true as a separate boolean. Removing the trailing space restores scalar highlighting.",
+   "fix": [
+    "internal/site/figure/highlight.go",
+    "internal/site/figure/figure_test.go"
+   ],
+   "size": "function",
+   "cause": "continuation compares a trimmed token end with the untrimmed line length",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Run tooltips flatten distinct argument lists",
+   "where": "internal/site/figure/figure.go:292 (actionText)",
+   "severity": "low",
+   "scenario": "Compare run: [echo, \"hello world\"] with run: [echo, hello, world] → both tooltips say \"runs echo hello world\" even though the app passes one argument in the first row and two in the second. The same flattening hides empty arguments and affects labels interpolated into a single argument.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "argv is joined without quoting argument boundaries",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Preview artwork ignores the tinted menu's appearance",
+   "where": "internal/site/figure/figure.go:103 (iconHTML)",
+   "severity": "medium",
+   "scenario": "On a light system, use an opaque dark menu tint and put a menu icon with both PNG variants in that menu → the app selects dark Aqua and draws the dark variant, while the preview's picture still selects the light PNG using the reader's system preference. The mismatch also applies inside submenus.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "image selection follows the system media query alone",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Missing dynamic artwork shows a broken image in the preview",
+   "where": "internal/site/figure/figure.go:102 (iconHTML)",
+   "severity": "medium",
+   "scenario": "An each row uses {asset: \"{{it.icon}}\"} and a sample resolves it to a nonempty name without a PNG → the documented runtime behavior is no icon, but the preview emits an image pointing to a nonexistent file. A broken image request and the icon element's spacing replace the app's iconless row.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "renderer receives dark-variant names without an inventory of base assets",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "YAML numeric highlighting mistakes IP addresses for numbers",
+   "where": "internal/site/figure/highlight.go:205 (isNumber)",
+   "severity": "low",
+   "scenario": "A YAML run list includes the unquoted address 192.168.1.1 → the argument is a string but is colored as a number. Conversely, a valid numeric spelling like 1e-1 in an opacity setting has no numeric highlighting.",
+   "fix": [
+    "internal/site/figure/highlight.go",
+    "internal/site/figure/figure_test.go"
+   ],
+   "size": "function",
+   "cause": "character whitelist substitutes for numeric syntax",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "An empty block scalar makes the highlighter swallow the next key",
+   "where": "internal/site/figure/highlight.go:40 (highlighter.line)",
+   "severity": "low",
+   "scenario": "In `menu:\\n  - text: |\\n    open: https://example.com`, the block scalar is empty and open is the next item key. The highlighter sets the scalar's indentation to the key's indentation and renders open as scalar text. Later keys at the same indentation are swallowed too.",
+   "size": "line",
+   "cause": "auto-indent established before checking dedent",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "CRLF line endings hide empty-valued mapping keys from the highlighter",
+   "where": "internal/site/figure/highlight.go:14 (HighlightYAML)",
+   "severity": "low",
+   "scenario": "A recipe fence saved with CRLF has `app:\\r\\n` and other block mapping keys. Fence extraction splits on LF, and the highlighter sees a carriage return after the colon. endsToken rejects it, leaving the entire app line plain, while the YAML parser reads a mapping key.",
+   "size": "line",
+   "cause": "carriage return kept in token input",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   },
+   "fix": [
+    "internal/site/figure/highlight.go"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Numbers in scientific notation are not highlighted as numbers",
+   "where": "internal/site/figure/highlight.go:205 (isNumber)",
+   "severity": "low",
+   "scenario": "The ordinary menu label `text: ...` is colored as a number because the classifier accepts any nonempty run of dots and hyphens. A numeric `size: 1.3e1` is left plain because the classifier rejects exponent markers.",
+   "size": "function",
+   "cause": "character whitelist substituted for numeric syntax",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "internal/site/figure/figure_test.go"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "A subtitle pushes the submenu arrow onto the wrong line",
+   "where": "internal/site/figure/figure.go:205 (nodeHTML)",
+   "severity": "medium",
+   "scenario": "Give a submenu opener a subtitle. The subtitle is a block, and the absolutely positioned arrow has a right offset but no vertical offset. Emitting it after the subtitle places its static vertical position below the subtitle instead of alongside the primary label. Both enabled and disabled submenu paths use that order.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "submenu arrow relies on static vertical positioning",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The chip remains visibly tinted over the open-menu selection",
+   "where": "internal/site/figure/figure.go:66 (barHTML)",
+   "severity": "medium",
+   "scenario": "Preview a chip tint at full opacity while its dropdown is displayed. The figure still paints the tint on the icon or wrapped badge and uses the opaque chip's contrast ink. The real app makes the chip clear while the dropdown is open and switches back to menu-bar ink, with the chip spacing retained.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "the figure uses closed-menu chip styling in an open-menu state",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Colored menu symbols fill the patch instead of sitting inside it",
+   "where": "internal/site/figure/figure.go:109 (iconHTML)",
+   "severity": "low",
+   "scenario": "Use `icon: {symbol: shippingbox, bg: teal}` on a row. The figure sets the background on the same square whose SVG is forced to 100% width and height. The patch is square and the glyph is nearly edge to edge, whereas the app draws a rounded patch and explicitly shrinks and centers the glyph within it.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "colored-symbol markup does not distinguish the patch from an ordinary symbol",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Pill badge symbols touch their text",
+   "where": "internal/site/figure/figure.go:146 (withBadges)",
+   "severity": "low",
+   "scenario": "A pill with `symbol: network` and `text: \":5173\"` places the glyph span immediately before a text node. The CSS gap uses `.glyph:not(:last-child)`, but text nodes do not participate in that selector, so the gap is missing. Swift's pill adds a gap whenever a glyph and text are both present.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "badge spacing relies on an element sibling the renderer does not emit",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A plain scalar starting with a number is colored as two different YAML types",
+   "where": "internal/site/figure/highlight.go:144 (value)",
+   "severity": "low",
+   "scenario": "A menu label written as `text: 123` with an indented continuation `widgets` is the single string `123 widgets`. The highlighter emits number markup for the first line before checking whether the scalar continues.",
+   "fix": [
+    "internal/site/figure/figure_test.go"
+   ],
+   "size": "function",
+   "cause": "scalar classification precedes folding",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Long pill badges can wrap onto multiple lines",
+   "where": "internal/site/figure/figure.go:150 (withBadges)",
+   "severity": "low",
+   "scenario": "A multiword badge such as `Waiting for deployment approval` is shown on a narrow docs viewport. The inline-block pill has no nowrap rule, so its text can wrap when it is wider than the row. The native pill is drawn as a single image with the full text on one line.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "Pill text uses ordinary HTML whitespace and wrapping rules.",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 517,
- "reviewAt": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+ "reviewAt": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
  "fixMoves": [
   {
    "run": 10,
@@ -413,6 +935,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "8c784d267abb9d36399bef6111e5f04fae5653bc",
    "changed": true
+  },
+  {
+   "run": 38,
+   "after": 3,
+   "from": "8c784d267abb9d36399bef6111e5f04fae5653bc",
+   "to": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "dd6b143d89d148056874f667d9aa3616ed6f2822",
+   "to": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
+   "kept": 1
   }
  ]
 }

@@ -1,0 +1,234 @@
+{
+ "run": 65,
+ "areas": [
+  {
+   "area": "site.figure",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/highlight.go",
+        "internal/site/figure/figure_test.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure_test.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/highlight.go",
+        "internal/site/figure/figure_test.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/highlight.go",
+        "internal/site/figure/figure_test.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure_test.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/symbols.go",
+        "internal/site/figure/figure_test.go",
+        "internal/site/figure/figure.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Transparent dots still erase part of the icon (scour): fixed 42f46ca. A faint dot also now shows the bar behind it instead of the icon's strokes, as the app does.",
+       "sha": "42f46ca"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Preview artwork ignores the tinted menu's appearance (scour): fixed 16ad43a",
+       "sha": "16ad43a"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] Colored menu symbols fill the patch (scour): fixed 1e1324f",
+       "sha": "1e1324f"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Pill badge symbols touch their text (scour): fixed ca37d83",
+       "sha": "ca37d83"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Long pill badges can wrap (scour): fixed 6db1025. CSS only, so no test; a multiword pill stayed on one line in a Chrome render, but I didn't try one wider than its row.",
+       "sha": "6db1025"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Search field previews omit the magnifier (scour): fixed b7faa5a. Adds Lucide's `search` icon (lucide-static 1.47.0, the version already used) as `magnifyingglass.svg`.",
+       "sha": "b7faa5a"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] A subtitle pushes the submenu arrow onto the wrong line (scour): fixed 62295ad",
+       "sha": "62295ad"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Run tooltips flatten distinct argument lists (scour): fixed e4e1d3c. Arguments are quoted as a shell would need.",
+       "sha": "e4e1d3c"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] CRLF line endings hide empty-valued mapping keys (scour): fixed 21cb7b0",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Quoted YAML keys are highlighted as values (scour): fixed 21cb7b0. In YAML that does not parse, a quoted key still gets string color; no fence in `docs/` is in that state today.",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] A plain scalar starting with a number is colored as two types (scour): fixed 21cb7b0. In YAML that does not parse, each word is still judged alone.",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Trailing spaces break multiline plain-scalar highlighting (scour): fixed 21cb7b0",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] IP addresses are highlighted as numbers (scour): fixed 21cb7b0",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Scientific notation is not highlighted as a number, and `...` is (scour): fixed 21cb7b0",
+       "sha": "21cb7b0"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] Hidden submenu icons can block the documentation build (scour): fixed 8424b09",
+       "sha": "8424b09"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour65-site.figure-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.2638842,
+     "minutes": 6.1906
+    }
+   ]
+  }
+ ],
+ "commit": "aa6c6cee2061f6567c3866d466619661de2f48d6",
+ "on": "main",
+ "started": "2026-12-23T22:48:59.111Z"
+}
