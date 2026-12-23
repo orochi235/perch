@@ -124,13 +124,23 @@ func TestAParameterFillsBothSidesOfAnAlias(t *testing.T) {
 	}
 }
 
-// Were an empty argument's tag reset, it would resolve as null, and a null
-// json: reads as false instead of being refused.
+// Were an empty argument's tag reset, it would resolve as null, and the
+// error would say nothing was written.
 func TestAnEmptyArgumentStaysAnEmptyString(t *testing.T) {
 	src := fakeTemplates{"j": "params:\n  d: ~\nwatch:\n  w:\n    run: [echo]\n    json: ${d}\n"}
 	_, err := ParseWith([]byte(useHead+"use:\n  e:\n    j: {d: \"\"}\nmenu: [{text: Quit, quit: true}]\n"), src)
 	if err == nil || !strings.Contains(err.Error(), "want true or false, got a string") {
 		t.Errorf("error = %v, want json: to refuse an empty string", err)
+	}
+}
+
+func TestAnEmptyArgumentIsNotAPath(t *testing.T) {
+	src := fakeTemplates{"p": "params:\n  p: ~\nwatch:\n  w: {exists: \"${p}\"}\n", "q": "params:\n  p: ~\nwatch:\n  w:\n    exists: ${p}\n"}
+	for name := range src {
+		_, err := ParseWith([]byte(useHead+"use:\n  e:\n    "+name+": {p: \"\"}\nmenu: [{text: Quit, quit: true}]\n"), src)
+		if err == nil || !strings.Contains(err.Error(), "watch.w.exists: empty") {
+			t.Errorf("%s: error = %v, want exists: to refuse an empty path", name, err)
+		}
 	}
 }
 

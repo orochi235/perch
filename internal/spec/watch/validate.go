@@ -56,13 +56,7 @@ func (w Watch) Validate() error {
 			return err
 		}
 	}
-	if w.Kind == WatchExists && w.JSON {
-		return fmt.Errorf("%s: json has no meaning on an exists watch, which only binds .ok", path)
-	}
 	if w.Kind == WatchLaunchAgent {
-		if w.JSON {
-			return fmt.Errorf("%s: json has no meaning on a launchagent watch; it binds the fields launchd reports, not decoded output", path)
-		}
 		if err := node.CheckLabel(path, w.Label); err != nil {
 			return err
 		}

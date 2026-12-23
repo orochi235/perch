@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -128,4 +129,49 @@ func TestRunNeedsACommandButTakesAnEmptyArgument(t *testing.T) {
 		t.Errorf("error = %q, want it to refuse the NUL in watch.w.run[1]", got)
 	}
 	parse(t, app+`watch: {w: {run: [x, ""]}}`)
+}
+
+func TestRunRefusesANullArgument(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for doc, at := range map[string]string{
+		`watch: {w: {run: [printf, "%s:%s", null, ready]}}`: "watch.w.run[2]: ",
+		"watch:\n  w:\n    run:\n      - echo\n      -\n":   "watch.w.run[1]: ",
+		`menu: [{text: a, run: [echo, ~, ready]}]`:          "menu[0].run[1]: ",
+		`menu: [{text: a, run: [echo, {b: c}]}]`:            "menu[0].run[1]: want a string, got a mapping",
+		`menu: [{text: a, run: echo}]`:                      "menu[0].run: want a list of strings, got a string",
+	} {
+		if got := parseErr(t, app+doc); !strings.Contains(got, at) {
+			t.Errorf("%s: error = %q, want it to mention %q", doc, got, at)
+		}
+	}
+	s := parse(t, app+`watch: {w: {run: [sleep, 5, "", true]}}`)
+	if got := s.Watches[0].Run; !slices.Equal(got, []string{"sleep", "5", "", "true"}) {
+		t.Errorf("run = %q, want each argument as written", got)
+	}
+}
+
+// A key written with nothing in it, or with false, is still a key: read as one
+// left out, it would slip past the rules on which keys go together.
+func TestAWatchKeyCountsWhateverItHolds(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for w, want := range map[string]string{
+		`{run: [uptime], http: ""}`:           "watch.w: has [run http]",
+		`{run: null, exists: /tmp/x}`:         "watch.w: has [run exists]",
+		`{exists: /tmp/x, timeout: ""}`:       "watch.w: timeout bounds a run watch",
+		`{exists: /tmp/x, plist: null}`:       "watch.w: plist says where a launchagent watch",
+		`{exists: /tmp/x, json: false}`:       "watch.w: json has no meaning on an exists watch",
+		`{launchagent: dev.a.x, json: false}`: "watch.w: json has no meaning on a launchagent watch",
+		`{run: [x], timeout: ""}`:             "watch.w.timeout: empty",
+		`{run: [x], json: null}`:              "watch.w.json: want true or false, got nothing",
+		`{launchagent: dev.a.x, plist: ""}`:   "watch.w.plist: empty",
+		`{exists: " "}`:                       "watch.w.exists: empty",
+		`{exists: false}`:                     `watch.w.exists: want a string, got true or false; quote it: "false"`,
+	} {
+		if got := parseErr(t, app+"watch: {w: "+w+"}"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want it to mention %q", w, got, want)
+		}
+	}
+	if w := parse(t, app+`watch: {w: {run: [x], json: false}}`).Watches[0]; w.JSON {
+		t.Error("json: false on a run watch read as true")
+	}
 }

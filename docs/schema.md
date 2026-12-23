@@ -182,6 +182,10 @@ What a watch binds depends on its kind:
 An `exists` watch binds only `.ok`, so `json:` on one is an error rather than a
 no-op.
 
+A key counts as written even when its value is empty, `null` or `false`.
+`json: false` on an `exists` watch is still an error, and `timeout: ""` is an
+empty duration rather than the default. Leave a key out to take its default.
+
 What each `launchagent` field means, and why there is no `.ok`, is in
 [LaunchAgents](#launchagents).
 

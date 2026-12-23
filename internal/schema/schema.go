@@ -87,18 +87,18 @@ const body = `{
           {"required": ["launchagent"]}
         ],
         "not": {"anyOf": [
-          {"required": ["plist"], "properties": {"plist": {"minLength": 1}}, "not": {"required": ["launchagent"]}},
-          {"required": ["timeout"], "properties": {"timeout": {"minLength": 1}}, "not": {"required": ["run"]}},
-          {"required": ["json"], "properties": {"json": {"enum": [true]}}, "anyOf": [{"required": ["exists"]}, {"required": ["launchagent"]}]},
+          {"required": ["plist"], "not": {"required": ["launchagent"]}},
+          {"required": ["timeout"], "not": {"required": ["run"]}},
+          {"required": ["json"], "anyOf": [{"required": ["exists"]}, {"required": ["launchagent"]}]},
           {"required": ["shape"], "not": {"required": ["json"]}},
           {"required": ["shape", "json"], "properties": {"json": {"enum": [false]}}}
         ]},
         "properties": {
           "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
-          "exists": {"type": "string", "minLength": 1, "description": "Path; binds .ok only."},
+          "exists": {"type": "string", "pattern": "\\S", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
-          "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
+          "plist": {"type": "string", "pattern": "\\S", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
           "timeout": {"$ref": "#/definitions/duration", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
           "json": {"type": "boolean", "description": "Decode the output into .data. Needs run or http."},
           "shape": {"$ref": "#/definitions/shape", "description": "What the output looks like: string, int, double, bool, any, objects, and [T]. Needs json: true."}

@@ -54,14 +54,16 @@ type Watch struct {
 	Scope string
 }
 
+// rawWatch keeps each value as its node, since which keys are written decides
+// the kind: decoded, one written empty, null or false reads as one left out.
 type rawWatch struct {
 	Run         yaml.Node `yaml:"run"`
-	HTTP        string    `yaml:"http"`
-	Exists      string    `yaml:"exists"`
-	LaunchAgent string    `yaml:"launchagent"`
-	Plist       string    `yaml:"plist"`
-	Timeout     string    `yaml:"timeout"`
-	JSON        bool      `yaml:"json"`
+	HTTP        yaml.Node `yaml:"http"`
+	Exists      yaml.Node `yaml:"exists"`
+	LaunchAgent yaml.Node `yaml:"launchagent"`
+	Plist       yaml.Node `yaml:"plist"`
+	Timeout     yaml.Node `yaml:"timeout"`
+	JSON        yaml.Node `yaml:"json"`
 	Shape       yaml.Node `yaml:"shape"`
 }
 
@@ -96,59 +98,87 @@ func Parse(n *yaml.Node) ([]Watch, error) {
 }
 
 func watchFromRaw(name string, raw rawWatch) (Watch, error) {
-	w := Watch{Name: name, JSON: raw.JSON}
-	run, err := node.Strings(&raw.Run, "watch."+name+".run")
-	if err != nil {
+	path := "watch." + name
+	w := Watch{Name: name}
+	var kinds []string
+	for _, k := range []struct {
+		kind WatchKind
+		n    *yaml.Node
+	}{{WatchRun, &raw.Run}, {WatchHTTP, &raw.HTTP}, {WatchExists, &raw.Exists}, {WatchLaunchAgent, &raw.LaunchAgent}} {
+		if written(k.n) {
+			kinds = append(kinds, k.kind.String())
+			w.Kind = k.kind
+		}
+	}
+	switch {
+	case written(&raw.Plist) && !written(&raw.LaunchAgent):
+		return w, fmt.Errorf("%s: plist says where a launchagent watch reads its file, so it needs launchagent:", path)
+	case written(&raw.Timeout) && !written(&raw.Run):
+		return w, fmt.Errorf("%s: timeout bounds a run watch, so it needs run:", path)
+	case len(kinds) == 0:
+		return w, fmt.Errorf("%s: needs one of run, http, exists or launchagent", path)
+	case len(kinds) > 1:
+		return w, fmt.Errorf("%s: has %v; a watch takes exactly one of run, http, exists or launchagent", path, kinds)
+	case written(&raw.JSON) && w.Kind == WatchExists:
+		return w, fmt.Errorf("%s: json has no meaning on an exists watch, which only binds .ok", path)
+	case written(&raw.JSON) && w.Kind == WatchLaunchAgent:
+		return w, fmt.Errorf("%s: json has no meaning on a launchagent watch; it binds the fields launchd reports, not decoded output", path)
+	}
+
+	var err error
+	if w.JSON, err = node.Bool(&raw.JSON, path+".json"); err != nil {
 		return w, err
 	}
-	var kinds []string
-	if run != nil {
-		kinds = append(kinds, "run")
-		w.Kind, w.Run = WatchRun, run
-	}
-	if raw.HTTP != "" {
-		kinds = append(kinds, "http")
-		w.Kind, w.HTTP = WatchHTTP, raw.HTTP
-	}
-	if raw.Exists != "" {
-		kinds = append(kinds, "exists")
-		w.Kind, w.Exists = WatchExists, raw.Exists
-	}
-	if raw.LaunchAgent != "" {
-		kinds = append(kinds, "launchagent")
-		w.Kind, w.Label = WatchLaunchAgent, raw.LaunchAgent
-		w.Plist = raw.Plist
-		if w.Plist == "" {
-			w.Plist = "~/Library/LaunchAgents/" + raw.LaunchAgent + ".plist"
+	switch w.Kind {
+	case WatchRun:
+		if w.Run, err = node.Strings(&raw.Run, path+".run"); err != nil {
+			return w, err
+		}
+		w.Timeout, err = runTimeout(&raw.Timeout, path+".timeout")
+	case WatchHTTP:
+		w.HTTP, err = text(&raw.HTTP, path+".http")
+	case WatchExists:
+		w.Exists, err = text(&raw.Exists, path+".exists")
+	case WatchLaunchAgent:
+		if w.Label, err = text(&raw.LaunchAgent, path+".launchagent"); err != nil {
+			return w, err
+		}
+		w.Plist = "~/Library/LaunchAgents/" + w.Label + ".plist"
+		if written(&raw.Plist) {
+			w.Plist, err = text(&raw.Plist, path+".plist")
 		}
 	}
-	if raw.Plist != "" && raw.LaunchAgent == "" {
-		return w, fmt.Errorf("watch.%s: plist says where a launchagent watch reads its file, so it needs launchagent:", name)
+	return w, err
+}
+
+// written reports whether the file has the key n was read from, whatever it holds.
+func written(n *yaml.Node) bool { return n.Kind != 0 }
+
+// text reads a string that has to say something.
+func text(n *yaml.Node, path string) (string, error) {
+	if node.IsBlank(n) {
+		return "", fmt.Errorf("%s: empty; give it a value or leave the key out", path)
 	}
-	if raw.Timeout != "" && run == nil {
-		return w, fmt.Errorf("watch.%s: timeout bounds a run watch, so it needs run:", name)
+	return node.String(n, path)
+}
+
+// runTimeout is the timeout n holds, or the default for one left out.
+func runTimeout(n *yaml.Node, path string) (time.Duration, error) {
+	if !written(n) {
+		return DefaultRunTimeout, nil
 	}
-	if run != nil {
-		w.Timeout = DefaultRunTimeout
-		if raw.Timeout != "" {
-			d, err := time.ParseDuration(raw.Timeout)
-			if err != nil {
-				return w, fmt.Errorf("watch.%s.timeout: %w", name, err)
-			}
-			if d <= 0 {
-				return w, fmt.Errorf("watch.%s.timeout: must be positive, got %v", name, d)
-			}
-			w.Timeout = d
-		}
+	s, err := text(n, path)
+	if err != nil {
+		return 0, err
 	}
-	switch len(kinds) {
-	case 0:
-		return w, fmt.Errorf("watch.%s: needs one of run, http, exists or launchagent", name)
-	case 1:
-		return w, nil
-	default:
-		return w, fmt.Errorf("watch.%s: has %v; a watch takes exactly one of run, http, exists or launchagent", name, kinds)
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", path, err)
 	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%s: must be positive, got %v", path, d)
+	}
+	return d, nil
 }
 
 // Key names a watch across the file and its uses: its name, or use.name. It is
