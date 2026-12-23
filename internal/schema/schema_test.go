@@ -460,13 +460,30 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{launchagent: dev.a.x, timeout: 2m}`,
 		`{exists: /tmp/x}`,
 		`{exists: ""}`,
+		`{exists: " "}`,
+		`{exists: null}`,
+		`{exists: false}`,
+		`{exists: /tmp/x, plist: ""}`,
+		`{exists: /tmp/x, timeout: ""}`,
+		`{exists: /tmp/x, json: null}`,
 		`{exists: /tmp/x, json: true}`,
 		`{exists: /tmp/x, json: false}`,
 		`{launchagent: dev.a.x, json: true}`,
 		`{launchagent: dev.a.x, json: false}`,
 		`{launchagent: dev.a.x, plist: ~/x.plist}`,
 		`{run: [x], plist: ~/x.plist}`,
+		`{launchagent: dev.a.x, plist: ""}`,
+		`{launchagent: dev.a.x, plist: 5}`,
+		`{launchagent: ""}`,
 		`{run: [x], plist: ""}`,
+		`{run: [x], timeout: ""}`,
+		`{run: [x], json: null}`,
+		`{run: [x], json: "yes"}`,
+		`{run: [x], http: ""}`,
+		`{run: null, exists: /tmp/x}`,
+		`{run: null}`,
+		`{run: [x, null, y]}`,
+		`{http: ""}`,
 		`{run: [x], shape: {n: int}}`,
 		`{run: [x], json: false, shape: {n: int}}`,
 	} {
@@ -576,14 +593,16 @@ watch: {worker: {launchagent: dev.a.worker}}
 	}
 }
 
-// A qualifier of one kind of watch may be a ${param} filled with nothing, or
-// with the value the kind needs.
+// A qualifier may be a ${param} where its kind takes one. On any other kind the
+// key is refused whatever the param holds.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {
 	templateTakes(t, "properties.watch.additionalProperties", map[string]bool{
 		`{run: [x], json: "${json}", shape: {n: int}}`:    true,
-		`{exists: /tmp/x, json: "${json}"}`:               true,
-		`{exists: /tmp/x, plist: "${plist}"}`:             true,
-		`{exists: /tmp/x, timeout: "${timeout}"}`:         true,
+		`{exists: /tmp/x, json: "${json}"}`:               false,
+		`{exists: /tmp/x, plist: "${plist}"}`:             false,
+		`{launchagent: dev.a.x, plist: "${plist}"}`:       true,
+		`{exists: /tmp/x, timeout: "${timeout}"}`:         false,
+		`{run: [x], timeout: "${timeout}"}`:               true,
 		`{exists: /tmp/x, json: true}`:                    false,
 		`{run: [x], shape: {n: int}, timeout: "${long}"}`: false,
 	})

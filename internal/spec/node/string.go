@@ -29,6 +29,25 @@ func String(n *yaml.Node, path string) (string, error) {
 	return s, nil
 }
 
+// Bool reads a true or false, or false for one left out. A null is refused:
+// written, the key has to say which.
+func Bool(n *yaml.Node, path string) (bool, error) {
+	if n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	if n.Kind == 0 {
+		return false, nil
+	}
+	if n.ShortTag() != "!!bool" {
+		return false, fmt.Errorf("%s: want true or false, got %s", path, kindOf(n))
+	}
+	var b bool
+	if err := n.Decode(&b); err != nil {
+		return false, fmt.Errorf("%s: %s", path, readable(err))
+	}
+	return b, nil
+}
+
 // Strings reads a list of strings, or nil for one left out or null. Decoding
 // into a []string would drop a null element and move the rest up one. An
 // unquoted number or boolean is taken as written: argv holds text either way.

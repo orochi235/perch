@@ -149,3 +149,29 @@ func TestRunRefusesANullArgument(t *testing.T) {
 		t.Errorf("run = %q, want each argument as written", got)
 	}
 }
+
+// A key written with nothing in it, or with false, is still a key: read as one
+// left out, it would slip past the rules on which keys go together.
+func TestAWatchKeyCountsWhateverItHolds(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for w, want := range map[string]string{
+		`{run: [uptime], http: ""}`:           "watch.w: has [run http]",
+		`{run: null, exists: /tmp/x}`:         "watch.w: has [run exists]",
+		`{exists: /tmp/x, timeout: ""}`:       "watch.w: timeout bounds a run watch",
+		`{exists: /tmp/x, plist: null}`:       "watch.w: plist says where a launchagent watch",
+		`{exists: /tmp/x, json: false}`:       "watch.w: json has no meaning on an exists watch",
+		`{launchagent: dev.a.x, json: false}`: "watch.w: json has no meaning on a launchagent watch",
+		`{run: [x], timeout: ""}`:             "watch.w.timeout: empty",
+		`{run: [x], json: null}`:              "watch.w.json: want true or false, got nothing",
+		`{launchagent: dev.a.x, plist: ""}`:   "watch.w.plist: empty",
+		`{exists: " "}`:                       "watch.w.exists: empty",
+		`{exists: false}`:                     `watch.w.exists: want a string, got true or false; quote it: "false"`,
+	} {
+		if got := parseErr(t, app+"watch: {w: "+w+"}"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want it to mention %q", w, got, want)
+		}
+	}
+	if w := parse(t, app+`watch: {w: {run: [x], json: false}}`).Watches[0]; w.JSON {
+		t.Error("json: false on a run watch read as true")
+	}
+}
