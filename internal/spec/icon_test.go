@@ -245,3 +245,18 @@ func TestAnIconRefusesWhatAMergeOrANullHides(t *testing.T) {
 		}
 	}
 }
+
+// The status item's icon is a bare symbol name or an asset, colors or none.
+func TestASymbolMappingIsRefusedOffTheMenu(t *testing.T) {
+	for _, icon := range []string{`{symbol: folder}`, `{symbol: folder, fg: ""}`, `{symbol: folder, bg: teal}`, `{<<: {symbol: folder}}`} {
+		for at, doc := range map[string]string{
+			"app.icon":       "app: {name: a, id: b, icon: " + icon + ", interval: 1s}\n" + tail,
+			"status[0].icon": badgeHead + "status: [{icon: " + icon + "}]\n" + tail,
+		} {
+			_, err := Parse([]byte(doc))
+			if err == nil || !strings.Contains(err.Error(), at+": {symbol: <name>} is for a menu item's icon; write the bare name") {
+				t.Errorf("%s: %s: err = %v, want the bare name asked for", at, icon, err)
+			}
+		}
+	}
+}

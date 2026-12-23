@@ -92,8 +92,8 @@ func ParseIcon(n *yaml.Node, path string, holes iconHoles) (Icon, error) {
 	if err != nil || holes == HolesAllowed {
 		return icon, err
 	}
-	if icon.Colored() {
-		return Icon{}, fmt.Errorf("%s: fg: and bg: are for a menu item's icon; the status item takes tint:", path)
+	if icon.Symbol != "" && n.Kind == yaml.MappingNode {
+		return Icon{}, fmt.Errorf("%s: {symbol: <name>} is for a menu item's icon; write the bare name here, and use tint: for color", path)
 	}
 	if icon.Templated() {
 		return Icon{}, fmt.Errorf("%s: {{ }} holes are for a menu item's icon; the status item's has to be known at build", path)
