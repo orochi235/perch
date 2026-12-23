@@ -231,3 +231,14 @@ func TestArtworkInAnOpaqueMenuFollowsItsTint(t *testing.T) {
 		}
 	}
 }
+
+// The app shrinks a symbol to sit inside its bg, and a bg that names no color
+// draws no patch to sit in.
+func TestASymbolSitsInAPatchOnlyWhereItsBgIsAColor(t *testing.T) {
+	for bg, want := range map[string]bool{"teal": true, "": false, "#zzzzzz": false} {
+		got := iconHTML(Art{}, preview.Icon{Symbol: "shippingbox", FG: "red", BG: bg})
+		if strings.Contains(got, `class="icon symbol patch"`) != want {
+			t.Errorf("bg %q: want a patch = %t in %s", bg, want, got)
+		}
+	}
+}

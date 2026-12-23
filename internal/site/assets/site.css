@@ -278,6 +278,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 
 .icon { width: 13px; height: 13px; flex: none; display: inline-block; }
 .icon.symbol > svg { display: block; width: 100%; height: 100%; }
+/* A symbol on its own color sits inside a rounded patch of it, as the app draws one. */
+.icon.patch { border-radius: 22%; }
+.icon.patch > svg { width: 72%; height: 72%; margin: 14%; }
 .icon.art { width: auto; height: 13px; border-radius: 2px; }
 .icon.art > img { display: block; height: 100%; border-radius: inherit; }
 .pill { flex: none; display: inline-block; margin: 0 .4em; padding: 0 .5em; border-radius: .4em;

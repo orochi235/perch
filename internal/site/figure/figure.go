@@ -114,12 +114,12 @@ func iconHTML(art Art, icon preview.Icon) string {
 		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
 	}
 	svg, _ := symbolSVG(icon.Symbol)
-	style := ""
-	if icon.FG != "" || icon.BG != "" {
-		style = colorStyle(icon.FG, icon.BG)
+	class := "icon symbol"
+	if cssColor(icon.BG) != "" {
+		class += " patch"
 	}
-	return fmt.Sprintf(`<span class="icon symbol"%s title="SF Symbol: %s">%s</span>`,
-		style, html.EscapeString(icon.Symbol), svg)
+	return fmt.Sprintf(`<span class="%s"%s title="SF Symbol: %s">%s</span>`,
+		class, colorStyle(icon.FG, icon.BG), html.EscapeString(icon.Symbol), svg)
 }
 
 // colorStyle carries a per-item color, which is data, so it cannot be a class.
