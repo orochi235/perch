@@ -1,0 +1,281 @@
+{
+ "area": "swift.runtime.icon",
+ "commit": "130c31de8590e030bdcb060701ca555df657e319",
+ "files": [
+  "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+  "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1144255,
+   "minutes": 0.8427833333333333,
+   "at": "2026-12-18T21:39:31.447Z",
+   "findings": 9
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.1555158,
+   "minutes": 1.1862666666666666,
+   "at": "2026-12-18T21:40:45.455Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1671302,
+   "minutes": 1.4453666666666667,
+   "at": "2026-12-18T21:42:12.340Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Each discarded PerchKit status item leaves notification observers behind",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:75 (TintPainter.paint)",
+   "severity": "medium",
+   "scenario": "A hand-written app removes and recreates a tinted status item as a feature is disabled and enabled → every discarded item leaves three block observers registered, plus a glass observer on macOS 26 with the corresponding SDK. Weak captures release the item but never unregister the callbacks, so memory and notification work grow with each cycle.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift",
+    "internal/backend/swiftappkit/main.go"
+   ],
+   "size": "design",
+   "cause": "observer tokens discarded",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "PerchKit tint painters overwrite each other's menu colors",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:329 (MenuGlass.follow)",
+   "severity": "medium",
+   "scenario": "A hand-written app gives one status item a red menu tint and calls perchTint on a second with the default menu: false → both painters process every popup update, and the second can clear the first item's glass tint and appearance. Two differently tinted items can likewise overwrite one another instead of each tinting its own menu and submenus.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift",
+    "internal/backend/swiftappkit/main.go"
+   ],
+   "size": "design",
+   "cause": "popup updates have no menu ownership check",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Zero-opacity dots still punch a hole in the icon",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:244 (Tint.dot)",
+   "severity": "medium",
+   "scenario": "A status item uses a dot with opacity 0 while healthy and a higher opacity while busy → while healthy the transparent dot still removes a circle from the icon under that corner. Zero opacity should leave the original strokes or artwork visible.",
+   "size": "function",
+   "cause": "unconditional clear compositing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Clearing a PerchKit tint rewrites the app's title",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:72 (TintPainter.paint)",
+   "severity": "low",
+   "scenario": "A caller sets button.title to \"Ready\", applies the documented chip with wrap: .all, then calls perchTint(color: nil) → the title becomes \" Ready\". Titles with intentional leading or trailing whitespace also lose it. Clearing the tint should restore the caller's title verbatim when no explicit badge replaces it.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ],
+   "size": "function",
+   "cause": "original title normalized into a generated badge",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Wrapped PerchKit badges disappear on title-only status items",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:294 (StatusButton.paint)",
+   "severity": "medium",
+   "scenario": "A hand-written status item shows a title or passes badge: \"12\" and calls perchTint(style: .chip, wrap: .all) without an image → the image mapping never constructs the chip, but wrapsBadge still clears the title. The badge should remain visible, either in the chip or as the button title.",
+   "size": "function",
+   "cause": "title suppression assumes a chip was drawn",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Mid-gray backgrounds select the lower-contrast ink",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:164 (Tint.ink)",
+   "severity": "medium",
+   "scenario": "A menu row uses icon: {symbol: tray, bg: \"#888888\"} or a status chip wraps a count on the same opaque background → the brightness cutoff selects white, which has about 3.54:1 contrast; black has about 5.92:1. The documented automatic ink choice should select black.",
+   "size": "function",
+   "cause": "brightness cutoff instead of comparing contrast",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Status artwork is drawn at a different height than the schema promises",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:23 (MenuIcon.image)",
+   "severity": "low",
+   "scenario": "A user supplies a 36px-tall PNG for the documented 18pt status icon → on a bar with 24pt thickness it is drawn at 19pt, and it grows further on taller bars. The schema says it is scaled to 18pt with its aspect kept, so artwork sized to its guidance no longer draws at the stated size.",
+   "fix": [
+    "docs/schema.md"
+   ],
+   "size": "line",
+   "cause": "runtime switched to bar-relative height",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A large dot is clipped on narrow artwork",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:237 (Tint.dot)",
+   "severity": "low",
+   "scenario": "A tall custom asset with a 1:4 aspect ratio uses a large bottom-right dot → on a 24pt bar its image is 4.75pt wide but the dot is 6pt wide. The dot starts at a negative x and the output image clips it. The configured dot should fit in the composed image.",
+   "size": "function",
+   "cause": "composition bounds assume icon is wider than dot",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Invalid hex preferences can replace a valid app tint",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:171 (Tint.base)",
+   "severity": "low",
+   "scenario": "A user mistypes a defaults tint as \"#+12345\" → the seven-character string passes the length check and Swift's unsigned radix initializer accepts the leading plus. Prefs.tint then replaces the configured color even though the schema says invalid defaults are ignored. Dynamic menu icon colors also treat this malformed value as a color.",
+   "size": "line",
+   "cause": "numeric parsing accepts a sign",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Dark artwork is selected using the app appearance instead of the drawing surface's appearance",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:98 (MenuIcon.load)",
+   "severity": "medium",
+   "scenario": "Provide a dark alternate for a menu item asset and open its dropdown with a strong dark menu tint in an otherwise light app → MenuGlass sets darkAqua on the popup window, but asset lookup checks NSApp and loads the light-surface artwork. The same lookup cannot distinguish a status button whose effective appearance differs from the app's.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+   ],
+   "size": "design",
+   "cause": "asset selection is tied to the global appearance and happens before the popup appearance is applied",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 451
+}

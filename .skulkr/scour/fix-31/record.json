@@ -1,0 +1,283 @@
+{
+ "run": 31,
+ "areas": [
+  {
+   "area": "swift.runtime.icon",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift",
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift",
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Mid-gray backgrounds select the lower-contrast ink (scour): fixed 6885c02. As ruled, some saturated colors, system red and blue among them, move from white to black ink.",
+       "sha": "6885c02"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] Invalid hex preferences can replace a valid app tint (scour): fixed 97989a3",
+       "sha": "97989a3"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] A large dot is clipped on narrow artwork (scour): fixed 45dede1, together with D3",
+       "sha": "45dede1"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Zero-opacity dots still punch a hole in the icon (scour): fixed 45dede1",
+       "sha": "45dede1"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Wrapped PerchKit badges disappear on title-only status items (scour): fixed bdb653b",
+       "sha": "bdb653b"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] PerchKit tint painters overwrite each other's menu colors (scour): fixed 9c0beac. The generated `main.swift` now passes its menu to `MenuGlass.follow`, so the every-feature golden changed. Question: `menu: true` no longer tints a window app's main menu, including the mirrored Status menu. That follows from the ruling, but is it wanted for the mirror?",
+       "sha": "9c0beac"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Clearing a PerchKit tint rewrites the app's title (scour): fixed 0532f21",
+       "sha": "0532f21"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Each discarded PerchKit status item leaves notification observers behind (scour): fixed bc26978; its test is in 1783ca2, which carries no trailer",
+       "sha": "bc26978"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Status artwork is drawn at a different height than the schema promises (scour): fixed c5803bc, docs only",
+       "sha": "c5803bc"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Dark artwork is selected using the app appearance instead of the drawing surface's appearance (scour): fixed 0a45b9d. Question: is the cost acceptable? In a light app, each asset load now makes one extra bundle lookup for `~dark`. Where that file exists, it also opens it by reference and draws through a handler. In a dark app, the light file is now read too, because it sets the size. A `~dark` file of a different shape is fitted into the light one's size, and one with no light file beside it is no longer drawn.",
+       "sha": "0a45b9d"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour31-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.127972588235294,
+     "minutes": 11.513999999999998
+    }
+   ]
+  },
+  {
+   "area": "swift.runtime.menu",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Badge.swift"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Look.swift"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Every visible search field schedules itself to take the keyboard (scour): fixed bd68e8f",
+       "sha": "bd68e8f"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] An untyped indent can crash the app when the menu opens (scour): fixed 6e10197. This is the indent half; the size half was already in the tree, and a NaN size is now tested too.",
+       "sha": "6e10197"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] A medium-gray badge chooses low-contrast white text (scour): fixed 6885c02, the same change as icon D6, with `#909090` tested to give black",
+       "sha": "6885c02"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Multiline badge text is drawn inside a single-line image (scour): fixed 68a38ed",
+       "sha": "68a38ed"
+      },
+      {
+       "id": "D2",
+       "verdict": "not a defect",
+       "line": "[D2] Expression-driven font sizes can render below the documented minimum (scour): not a defect (no longer applies). facac83 already holds a computed size to 6 to 32 through `Look.points`, which both the menu and the preview read.",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "not a defect",
+       "line": "[D7] Status menu shortcuts become main-menu shortcuts when a window is open (scour): not a defect (no longer applies). 06b91a4 already draws the mirrored menu with `shortcuts: false`, submenus included, and `window_test.go` covers it.",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "not a defect",
+       "line": "[D4] A poll can replace the search field while the user is typing (scour): not a defect (no longer applies). 499dab2 already gave polls their own `Draw.refresh`, which keeps the field and its text; bd68e8f makes sure a refresh does not move focus either.",
+       "sha": null
+      }
+     ],
+     "commits": 13,
+     "branch": "scour31-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.789580811764706,
+     "minutes": 8.0598
+    }
+   ]
+  }
+ ],
+ "commit": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T03:54:49.963Z"
+}
