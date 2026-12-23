@@ -75,6 +75,36 @@ func TestBadgesLowerToMenuBadges(t *testing.T) {
 	}
 }
 
+// CEL has no unary plus, underscore or octal, and YAML does.
+func TestANumberIsEmittedInAnySpellingYAMLHas(t *testing.T) {
+	for src, want := range map[string]string{
+		"size: +12":     "size: Double(12)",
+		"size: '+12'":   "size: Double(12)",
+		"size: 12.":     "size: Double(12)",
+		"size: 1_2":     "size: Double(12)",
+		"size: 0o14":    "size: Double(12)",
+		"size: 12":      "size: Double(12)",
+		"indent: +2":    "indent: Double(2)",
+		"indent: 0b1_1": "indent: Double(3)",
+	} {
+		s, err := spec.Parse([]byte("app: {name: p, id: a.b, icon: circle, interval: 3s}\nmenu: [{text: a, " + src + "}]\n"))
+		if err != nil {
+			t.Errorf("%s: %v", src, err)
+			continue
+		}
+		files, err := New().Emit(s)
+		if err != nil {
+			t.Errorf("%s: %v", src, err)
+			continue
+		}
+		for _, f := range files {
+			if f.Name == "Render.swift" && !strings.Contains(string(f.Body), want) {
+				t.Errorf("%s: Render.swift lacks %q\n%s", src, want, f.Body)
+			}
+		}
+	}
+}
+
 func TestBadgesRefuseAListOfTheWrongThing(t *testing.T) {
 	for name, doc := range map[string]string{
 		"not a list": "app: {name: p, id: a.b, icon: circle, interval: 3s}\nwatch: {w: {run: [echo], json: true, shape: {n: string}}}\nmenu: [{text: a, badges: w.data.n}]\n",
