@@ -1086,7 +1086,8 @@ Artwork is scaled, its aspect kept, to the menu bar's thickness less 5pt (19pt
 on a 24pt bar, and never under 12pt), or to 16pt beside a menu item. Ship a PNG
 at least twice that tall so it stays sharp on a Retina display. Where an icon
 has to read against both a light and a dark menu bar, add `<name>~dark.png`
-beside `<name>.png` and the app picks per appearance.
+beside `<name>.png` and the app picks by what the icon is drawn on, a dark
+[tinted menu](#tint) included.
 
 ### Tint
 

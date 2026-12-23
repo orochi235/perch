@@ -40,9 +40,7 @@ enum MenuIcon {
             image?.isTemplate = true
             return image
         case .asset(let name):
-            guard let image = MenuIcon.load(name), image.size.height > 0 else { return nil }
-            image.size = NSSize(width: height * (image.size.width / image.size.height), height: height)
-            return image
+            return MenuIcon.asset(name, height: height)
         case .colored(let name, let fg, let bg):
             return MenuIcon.colored(name, fg: Tint.base(fg), bg: Tint.base(bg), side: height)
         }
@@ -87,21 +85,36 @@ enum MenuIcon {
         return screen == active ? 1 : 0.55
     }
 
-    /// `<name>~dark.png` where the bundle carries one. A template gets its two
-    /// appearances from macOS; artwork that keeps its own color does not, so an
-    /// asset whose outline must read against both menu bars ships both.
-    private static func load(_ name: String) -> NSImage? {
+    /// Artwork at a height, its aspect kept, and `<name>~dark.png` in its place
+    /// wherever it is drawn on something dark, if the bundle carries one. A
+    /// template gets its two appearances from macOS; artwork that keeps its own
+    /// color does not, so an asset whose outline must read against both ships
+    /// both. Which one is settled as it draws, since a menu bar or a tinted menu
+    /// can be dark in a light app.
+    private static func asset(_ name: String, height: CGFloat) -> NSImage? {
         // A templated name is only known now, so the check perch makes at
         // build is made again here: one file in the bundle's Resources.
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-        guard !name.isEmpty, name.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        if dark, let path = Bundle.main.path(forResource: name + "~dark", ofType: "png"),
-           let image = NSImage(contentsOfFile: path) {
-            return image
-        }
-        guard let path = Bundle.main.path(forResource: name, ofType: "png") else { return nil }
-        return NSImage(contentsOfFile: path)
+        guard !name.isEmpty, name.unicodeScalars.allSatisfy(allowed.contains),
+              let path = Bundle.main.path(forResource: name, ofType: "png"),
+              let light = NSImage(contentsOfFile: path), light.size.height > 0 else { return nil }
+        light.size = NSSize(width: height * (light.size.width / light.size.height), height: height)
+        // By reference, so the file is read only if something dark needs it.
+        guard let darkPath = Bundle.main.path(forResource: name + "~dark", ofType: "png"),
+              let dark = NSImage(byReferencingFile: darkPath) else { return light }
+        return Tint.untemplated(NSImage(size: light.size, flipped: false) { rect in
+            guard NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                  dark.isValid, dark.size.width > 0, dark.size.height > 0 else {
+                light.draw(in: rect)
+                return true
+            }
+            // The two are meant to match; one of another shape is fitted, not stretched.
+            let scale = min(rect.width / dark.size.width, rect.height / dark.size.height)
+            let size = NSSize(width: dark.size.width * scale, height: dark.size.height * scale)
+            dark.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
+                                 width: size.width, height: size.height))
+            return true
+        })
     }
 }
 

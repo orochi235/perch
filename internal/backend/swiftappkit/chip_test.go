@@ -1,8 +1,14 @@
 package swiftappkit
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -174,6 +180,67 @@ func TestADotFitsItsIconAndLeavesNoHole(t *testing.T) {
 bottomLeft (6.0, 16.0) edges dot dot far icon beside clear
 topRight (6.0, 16.0) edges dot dot far icon beside clear
 clear (6.0, 16.0)
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+const darkArtworkProbe = `
+import AppKit
+
+/// The variant a view shows when its own appearance, not the app's, is this.
+func drawn(_ image: NSImage, in name: NSAppearance.Name) -> String {
+    let view = NSImageView(frame: NSRect(x: 0, y: 0, width: 32, height: 16))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    let c = rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)!
+    return c.alphaComponent < 0.5 ? "nothing" : c.blueComponent > c.redComponent ? "dark" : "light"
+}
+let dot = Tint(color: "teal", alpha: 1, style: .dot, size: .small, corner: .bottomRight)
+let glyph = Tint(color: "teal", alpha: 1, style: .glyph, size: .small, corner: .bottomRight)
+for name in ["both", "one"] {
+    let image = MenuIcon.asset(name).menuImage()!
+    print("\(name) \(image.size) template \(image.isTemplate)")
+    // The same image each time: one drawing must not settle the next.
+    for (what, image) in [("plain", image), ("dot", dot.apply(to: image)), ("glyph", glyph.apply(to: image))] {
+        print(what, drawn(image, in: .aqua), drawn(image, in: .darkAqua), drawn(image, in: .aqua))
+    }
+}
+`
+
+// A strongly tinted menu, or a menu bar over a dark desktop, is dark in a light
+// app, so the ~dark artwork goes by what it is drawn on.
+func TestDarkArtworkFollowsWhatItIsDrawnOn(t *testing.T) {
+	requireAqua(t)
+	bin := buildProbe(t, darkArtworkProbe)
+	red, blue := color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}
+	for name, c := range map[string]color.RGBA{"both": red, "both~dark": blue, "one": red} {
+		img := image.NewRGBA(image.Rect(0, 0, 40, 20))
+		draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+		var body bytes.Buffer
+		if err := png.Encode(&body, img); err != nil {
+			t.Fatal(err)
+		}
+		// A bare binary's bundle is the directory it sits in.
+		if err := os.WriteFile(filepath.Join(filepath.Dir(bin), name+".png"), body.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := exec.Command(bin).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := `both (32.0, 16.0) template false
+plain light dark light
+dot light dark light
+glyph light dark light
+one (32.0, 16.0) template false
+plain light light light
+dot light light light
+glyph light light light
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
