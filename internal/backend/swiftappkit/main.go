@@ -130,11 +130,16 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.Line("guard let self else { return }")
 	b.Line("self.results = sync.sync { next }")
 	b.Line("self.refresh()")
-	b.Line("if let menu = self.statusItem.menu, menu.numberOfItems > 0 {")
+	// Any menu showing the last poll may be open, even one it left empty. A
+	// closed one is rebuilt when it opens, so filling it does no harm.
+	b.Line("if let menu = self.statusItem.menu {")
 	b.In()
 	b.Line("Draw.refresh(renderMenu(self.results), into: menu%s) { [weak self] in self?.poll() }", gutterArg(s))
 	b.Out()
 	b.Line("}")
+	if s.Window != nil {
+		b.Line("self.mirror?.refresh()")
+	}
 	b.Line("self.polling = false")
 	b.Line("if self.pollQueued {")
 	b.In()

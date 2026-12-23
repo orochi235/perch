@@ -141,3 +141,42 @@ func TestTheMirroredMenuHasNoShortcuts(t *testing.T) {
 		t.Errorf("got %s, want %s", out, want)
 	}
 }
+
+const openMirrorProbe = `
+import AppKit
+
+var turn = 1
+func nodes() -> [MenuNode] {
+    [
+        .item(turn == 1 ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
+        .field("Search", { _ in .quit }),
+        .submenu("More", [.field("Find", { _ in .quit }), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+    ]
+}
+func show(_ menu: NSMenu) -> String {
+    menu.items.map { "\($0.title)[\($0.keyEquivalent)]" + ($0.submenu.map { "(" + show($0) + ")" } ?? "") }.joined(separator: " ")
+}
+let menu = NSMenu()
+let mirror = MenuMirror(nodes: nodes, repoll: {})
+mirror.refresh()
+mirror.menuNeedsUpdate(menu)
+let field = menu.items[1] as! FieldItem
+field.field.stringValue = "typed"
+turn = 2
+mirror.refresh()
+print(show(menu))
+print("kept=\(menu.items[1] === field) \(field.field.stringValue)")
+`
+
+// A poll that lands while the mirror is open changes what it offers, and leaves
+// it without shortcuts and with what was typed.
+func TestAnOpenMirrorFollowsAPoll(t *testing.T) {
+	out, err := exec.Command(buildWindowProbe(t, openMirrorProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := "Start[] Search[] More[](Find[] poll 2[])\nkept=true typed\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}

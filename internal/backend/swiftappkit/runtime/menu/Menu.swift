@@ -144,7 +144,9 @@ enum Draw {
     /// typing in stays, never leaving the menu, which would take the focus with
     /// it; so does a submenu that holds one. Everything else is replaced. A field
     /// that is new here does not take the keyboard from whatever has it.
-    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
+    /// shortcuts: is as menu(_:into:) takes it.
+    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, shortcuts: Bool = true,
+                        repoll: @escaping () -> Void) {
         var kept = menu.items.filter { $0 is FieldItem || !fields(in: $0.submenu).isEmpty }
         let titles = kept.isEmpty ? [] : Set(nodes.compactMap { node -> String? in
             if case .submenu(let title, _, _) = node { return title }
@@ -152,7 +154,7 @@ enum Draw {
         })
         let items = nodes.map { node -> NSMenuItem in
             guard !kept.isEmpty, let i = match(node, in: kept, titles: titles) else {
-                return item(node, shortcuts: true, repoll: repoll)
+                return item(node, shortcuts: shortcuts, repoll: repoll)
             }
             let old = kept[i]
             // Only what follows can match next, so the kept items stay in order.
@@ -162,9 +164,9 @@ enum Draw {
                 field.submit = submit(make, repoll)
             } else if let sub = old.submenu, case .submenu(let title, let inner, let look) = node {
                 old.title = title
-                Draw.look(look, on: old, shortcuts: true)
+                Draw.look(look, on: old, shortcuts: shortcuts)
                 Draw.enable(old, acts: true, look: look)
-                refresh(inner, into: sub, gutter: look.gutter, repoll: repoll)
+                refresh(inner, into: sub, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             }
             return old
         }

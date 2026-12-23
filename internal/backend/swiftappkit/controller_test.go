@@ -1,0 +1,91 @@
+package swiftappkit
+
+import (
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/spec"
+)
+
+// runController runs the app doc emits with probe where its launch would be, in
+// the same file, so the probe reaches the Controller's own members.
+func runController(t *testing.T, doc, probe string) string {
+	t.Helper()
+	requireAqua(t)
+	swiftc, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	s, err := spec.Parse([]byte(doc))
+	if err != nil {
+		t.Fatalf("spec.Parse: %v", err)
+	}
+	files, err := New().Emit(s)
+	if err != nil {
+		t.Fatalf("Emit: %v", err)
+	}
+	for i, f := range files {
+		if f.Name != "main.swift" {
+			continue
+		}
+		app, _, ok := strings.Cut(string(f.Body), "let app = NSApplication.shared\n")
+		if !ok {
+			t.Fatalf("main.swift does not launch the app as expected:\n%s", f.Body)
+		}
+		files[i] = backend.File{Name: f.Name, Body: []byte(app + probe)}
+	}
+	out, err := exec.Command(compileProbe(t, swiftc, files)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+// The first poll finds no file, so both menus open empty. The file is made then,
+// and only a poll the app starts itself can find it.
+const openMenuProbe = `
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let controller = Controller()
+app.delegate = controller
+
+extension Controller {
+    var menus: [NSMenu] { [statusItem.menu!, app.mainMenu!.items.first { $0.title == "Status" }!.submenu!] }
+    var idle: Bool { !polling }
+}
+func track(until done: () -> Bool) {
+    let deadline = Date().addingTimeInterval(10)
+    while !done(), Date() < deadline {
+        RunLoop.main.run(mode: MODE, before: Date().addingTimeInterval(0.05))
+    }
+}
+track { controller.idle }
+for menu in controller.menus { menu.delegate?.menuNeedsUpdate?(menu) }
+print("opened", controller.menus.map(\.numberOfItems))
+_ = FileManager.default.createFile(atPath: "FLAG", contents: nil)
+track { controller.menus.allSatisfy { $0.numberOfItems == 1 } }
+print("polled", controller.menus.map { $0.items.map(\.title) })
+`
+
+func openMenus(t *testing.T, mode string) {
+	t.Helper()
+	flag := filepath.Join(t.TempDir(), "flag")
+	doc := `
+app: {name: w, id: dev.example.w, icon: gear, interval: 200ms}
+window: {url: "http://localhost:4747/"}
+watch: {flag: {exists: "` + flag + `"}}
+menu: [{text: Quit, quit: true, when: flag.ok}]
+`
+	probe := strings.NewReplacer("FLAG", flag, "MODE", mode).Replace(openMenuProbe)
+	want := `opened [0, 0]
+polled [["Quit"], ["Quit"]]
+`
+	if got := runController(t, doc, probe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestOpenMenusFollowAPoll(t *testing.T) { openMenus(t, ".default") }
