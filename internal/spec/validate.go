@@ -233,7 +233,7 @@ func (s *Spec) use(name string) (template.Use, bool) {
 func (s *Spec) validateQuit() error {
 	for i, r := range s.App.Quit {
 		path := fmt.Sprintf("app.quit[%d]", i)
-		if r.Confirm == "" {
+		if strings.TrimSpace(r.Confirm) == "" {
 			return fmt.Errorf("%s.confirm: required; a rule with nothing to ask is a rule that quits, which is what leaving the rule out already does", path)
 		}
 		if r.When == "" && i != len(s.App.Quit)-1 {
@@ -244,8 +244,11 @@ func (s *Spec) validateQuit() error {
 		}
 		for j, b := range r.Buttons {
 			bp := fmt.Sprintf("%s.buttons[%d]", path, j)
-			if b.Text == "" {
+			switch label := strings.TrimSpace(b.Text); {
+			case label == "":
 				return fmt.Errorf("%s.text: required; a button with no label cannot be told from Cancel", bp)
+			case strings.EqualFold(label, "Cancel"):
+				return fmt.Errorf("%s.text: perch adds Cancel itself, after the buttons listed here, and every one of those quits; leave it out, or name what it does", bp)
 			}
 			if err := s.validateAction(b.Action, bp, ""); err != nil {
 				return err

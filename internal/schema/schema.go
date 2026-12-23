@@ -43,7 +43,7 @@ const body = `{
             "additionalProperties": false,
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit on the last rule."},
-              "confirm": {"type": "string", "description": "The question."},
+              "confirm": {"type": "string", "pattern": "\\S", "description": "The question."},
               "detail": {"type": "string", "description": "The smaller text under it."},
               "buttons": {
                 "type": "array",
@@ -59,7 +59,7 @@ const body = `{
                     {"required": ["agent", "swift"]}
                   ]},
                   "properties": {
-                    "text": {"type": "string"},
+                    "text": {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*[Cc][Aa][Nn][Cc][Ee][Ll]\\s*$"}, "description": "The label. Cancel is taken: perch adds it itself."},
                     "run": {"$ref": "#/definitions/argv"},
                     "open": {"type": "string", "pattern": "\\S"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},

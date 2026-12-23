@@ -601,6 +601,7 @@ state: `+states+`
 	for _, rules := range []string{
 		`[]`,
 		`[{confirm: Quit now}]`,
+		`[{confirm: " "}]`,
 		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
 		`[{when: w.ok, confirm: Stop it}]`,
 	} {
@@ -666,7 +667,7 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
 
 func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
-	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`}
+	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`, `{text: ""}`, `{text: " "}`, `{text: Cancel}`, `{text: " cancel "}`, `{text: Cancel Jobs}`}
 	for i, one := range actions {
 		buttons = append(buttons, `{text: b, `+one+`}`)
 		for _, other := range actions[i+1:] {

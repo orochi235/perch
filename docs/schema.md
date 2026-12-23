@@ -87,7 +87,8 @@ menu:
 | `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
-and always last. A button's action runs before the app terminates; if it fails,
+and always last. Every button listed quits, so none may be named Cancel, and
+none may be blank. A button's action runs before the app terminates; if it fails,
 the alert names the command and the quit is canceled. With no `buttons:` the
 prompt offers one button named Quit.
 
