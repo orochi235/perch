@@ -200,3 +200,34 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 		}
 	}
 }
+
+// The app gives a menu whose tint hides the glass the appearance its ink reads
+// in, whatever the system's, and leaves the status item to the bar.
+func TestArtworkInAnOpaqueMenuFollowsItsTint(t *testing.T) {
+	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
+	art := Art{Dark: map[string]bool{"wall": true}}
+	wall := preview.Icon{Asset: "wall"}
+	for _, c := range []struct {
+		name string
+		tint preview.Tint
+		want string
+	}{
+		{"white ink", preview.Tint{Color: "#202020", Alpha: 1, Menu: true}, dark},
+		{"black ink", preview.Tint{Color: "yellow", Alpha: 1, Menu: true}, light},
+		{"a faint tint", preview.Tint{Color: "#202020", Alpha: 0.5, Menu: true}, byReader},
+		{"a tint on the status item alone", preview.Tint{Color: "#202020", Alpha: 1}, byReader},
+	} {
+		c.tint.Style = "chip"
+		got := HTML(art, "", []preview.Frame{{
+			Face: preview.Face{Icon: wall, Tint: &c.tint},
+			Menu: []preview.Node{{Title: "row", Icon: &wall, Items: []preview.Node{{Title: "inner", Icon: &wall}}}},
+		}})
+		bar, menu, _ := strings.Cut(got, `<div class="menu gutter">`)
+		if !strings.Contains(bar, byReader) {
+			t.Errorf("%s: the status item's icon does not follow the reader: %s", c.name, bar)
+		}
+		if n := strings.Count(menu, c.want); n != 2 {
+			t.Errorf("%s: %d of the row and its submenu's item draw %s in %s", c.name, n, c.want, menu)
+		}
+	}
+}

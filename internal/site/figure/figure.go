@@ -14,6 +14,10 @@ import (
 type Art struct {
 	Root string          // the page's way back to the site's root, which holds icons/
 	Dark map[string]bool // the assets that ship a <name>~dark.png
+
+	// ink is what a tint that hides the menu behind it has the menu drawn in,
+	// or "" where the menu follows the reader's light or dark.
+	ink string
 }
 
 // HTML draws what the emitted app decided: the status item in a menu
@@ -35,16 +39,17 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 
 	for i, f := range frames {
 		menuTint, menuStyle := "", ""
+		menuArt := art
 		if f.Face.Tint != nil && f.Face.Tint.Menu {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
-			if f.Face.Tint.Alpha >= coversBar {
+			if menuArt.ink = tintInk(f.Face.Tint); menuArt.ink != "" {
 				menuTint += " menu-opaque"
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
 		b.WriteString(barHTML(art, f))
-		b.WriteString(menuHTML(art, f.Menu, f.Gutter))
+		b.WriteString(menuHTML(menuArt, f.Menu, f.Gutter))
 		b.WriteString(`</div>`)
 	}
 
@@ -94,13 +99,16 @@ func dimmed(dim bool) string {
 	return ""
 }
 
-// iconHTML draws artwork as itself, in the variant the app would pick for the
-// reader's light or dark, and an SF Symbol as its look-alike with
-// the real name on hover.
+// iconHTML draws artwork as itself, in the variant the app would pick for what
+// it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
 		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
-		if art.Dark[icon.Asset] {
+		switch {
+		case !art.Dark[icon.Asset] || art.ink == blackInk:
+		case art.ink == whiteInk:
+			src += "~dark"
+		default:
 			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""></picture>`, src, src)
 		}
 		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
