@@ -253,6 +253,22 @@ func TestRenderShowsWhatTheStatusItemAndMenuSay(t *testing.T) {
 	}
 }
 
+// The preview decodes neither as null.
+func TestNilStatesAndWatchesAreWrittenAsEmpty(t *testing.T) {
+	states := []State{{Name: "silent"}}
+	for _, c := range []struct {
+		states []State
+		want   string
+	}{{nil, `[]`}, {states, `[{"name":"silent","watches":{}}]`}} {
+		if got, err := encodeStates(c.states); err != nil || string(got) != c.want {
+			t.Errorf("encodeStates(%+v) = %s, %v; want %s", c.states, got, err, c.want)
+		}
+	}
+	if states[0].Watches != nil {
+		t.Error("encodeStates changed the caller's state")
+	}
+}
+
 func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	s := parse(t, net)
 	frames := render(t, s, []State{

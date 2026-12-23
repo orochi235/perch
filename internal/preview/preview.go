@@ -363,7 +363,7 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 	}
 	defer cleanup()
 
-	in, err := json.Marshal(states)
+	in, err := encodeStates(states)
 	if err != nil {
 		return nil, err
 	}
@@ -379,6 +379,19 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		return nil, fmt.Errorf("the preview printed something other than frames: %w\n%s", err, out.String())
 	}
 	return frames, nil
+}
+
+// encodeStates writes states as the preview decodes them, where neither the list
+// nor a state's watches may be null: nil is none of them, as it is in Go.
+func encodeStates(states []State) ([]byte, error) {
+	in := make([]State, len(states))
+	copy(in, states)
+	for i := range in {
+		if in[i].Watches == nil {
+			in[i].Watches = map[string]Sample{}
+		}
+	}
+	return json.Marshal(in)
 }
 
 func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
