@@ -61,17 +61,34 @@ func jsonValue(n *yaml.Node) (any, error) {
 
 // jsonObject keys a mapping by each key's written text.
 func jsonObject(n *yaml.Node) (map[string]any, error) {
-	out := make(map[string]any, len(n.Content)/2)
+	entries, err := Entries(n)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]any, len(entries))
+	for _, e := range entries {
+		if out[e.Key], err = jsonValue(e.Value); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// Entry is one key of a mapping, as its written text, and the key's value.
+type Entry struct {
+	Key   string
+	Value *yaml.Node
+}
+
+// Entries lists the keys of a mapping ResolveAliases has been over, in order.
+func Entries(n *yaml.Node) ([]Entry, error) {
+	out := make([]Entry, 0, len(n.Content)/2)
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k := n.Content[i]
 		if k.Kind != yaml.ScalarNode {
-			return nil, errors.New("a key is itself a list or a mapping, and a JSON key is a string")
+			return nil, errors.New("a key is itself a list or a mapping, and has to be plain text")
 		}
-		val, err := jsonValue(n.Content[i+1])
-		if err != nil {
-			return nil, err
-		}
-		out[k.Value] = val
+		out = append(out, Entry{Key: k.Value, Value: n.Content[i+1]})
 	}
 	return out, nil
 }

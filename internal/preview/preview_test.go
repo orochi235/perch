@@ -58,6 +58,7 @@ menu:
   - {text: Open, icon: safari, open: "http://127.0.0.1:8765"}
   - {text: Ping, icon: {asset: alarm}, post: {url: "http://127.0.0.1:8765/ping", body: {source: menubar}}}
   - {text: Quit, quit: true}
+  - {text: Reported, open: "{{server.out}}"}
 `
 
 func parse(t *testing.T, doc string) *spec.Spec {
@@ -139,11 +140,71 @@ func TestParseStateKeepsDatesAndNumericKeysInStructuredOut(t *testing.T) {
 	}
 }
 
+// err: is the text a command wrote to stderr, which has no JSON shorthand.
+func TestParseStateRefusesStructuredErr(t *testing.T) {
+	for _, src := range []string{"fleet: {err: {permission: denied}}", "fleet: {err: [denied]}"} {
+		_, err := ParseState("x", []byte(src), parse(t, jobs))
+		if err == nil || !strings.Contains(err.Error(), "fleet: err: want text") {
+			t.Errorf("%s: err = %v, want the structure refused", src, err)
+		}
+	}
+}
+
 func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
 	st := state(t, parse(t, jobs), "healthy", "fleet: {out: &env staging, err: *env}\n")
 	got := st.Watches["fleet"].Err
 	if got == nil || *got != "staging" {
 		t.Errorf("err = %v, want staging", got)
+	}
+}
+
+const mergeDoc = `
+app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
+watch:
+  first: {run: [a]}
+  second: {run: [b]}
+use:
+  daemon:
+    service: {label: dev.example.daemon}
+menu:
+  - outlet
+  - {text: Quit, quit: true}
+`
+
+func TestParseStateMergesAsYAMLDoes(t *testing.T) {
+	s := parse(t, mergeDoc)
+	failed := func(st State, watch string, code int) {
+		t.Helper()
+		got := st.Watches[watch]
+		if got.Code == nil || *got.Code != code || got.Err == nil || *got.Err != "offline" {
+			t.Errorf("%s: %s = %+v, want code %d and err offline", st.Name, watch, got, code)
+		}
+	}
+	running := func(st State) {
+		t.Helper()
+		got := st.Watches["daemon.agent"]
+		if got.Running == nil || !*got.Running || got.Pid == nil || *got.Pid != 42 {
+			t.Errorf("%s: daemon.agent = %+v, want it running with pid 42", st.Name, got)
+		}
+	}
+
+	sample := state(t, s, "sample", "first: &failed {code: 1, err: offline}\nsecond: {<<: *failed, code: 2}\n")
+	failed(sample, "first", 1)
+	failed(sample, "second", 2)
+	running(state(t, s, "use", "daemon: {<<: {agent: {running: true, pid: 42}}}\n"))
+	top := state(t, s, "top", "<<: {first: {code: 1, err: offline}, daemon: {agent: {running: true, pid: 42}}}\nsecond: {code: 2, err: offline}\n")
+	failed(top, "first", 1)
+	failed(top, "second", 2)
+	running(top)
+}
+
+func TestParseStateSaysWhatAMergeTakes(t *testing.T) {
+	s := parse(t, mergeDoc)
+	for _, src := range []string{"<<: 3", "first: {<<: 3}", "daemon: {<<: 3}", "daemon: {agent: {<<: 3}}"} {
+		_, err := ParseState("x", []byte(src), s)
+		if err == nil || !strings.Contains(err.Error(), "<< merges a mapping or a list of mappings") {
+			t.Errorf("%s: err = %v, want it to say what << takes", src, err)
+		}
 	}
 }
 
@@ -192,6 +253,22 @@ func TestRenderShowsWhatTheStatusItemAndMenuSay(t *testing.T) {
 	}
 }
 
+// The preview decodes neither as null.
+func TestNilStatesAndWatchesAreWrittenAsEmpty(t *testing.T) {
+	states := []State{{Name: "silent"}}
+	for _, c := range []struct {
+		states []State
+		want   string
+	}{{nil, `[]`}, {states, `[{"name":"silent","watches":{}}]`}} {
+		if got, err := encodeStates(c.states); err != nil || string(got) != c.want {
+			t.Errorf("encodeStates(%+v) = %s, %v; want %s", c.states, got, err, c.want)
+		}
+	}
+	if states[0].Watches != nil {
+		t.Error("encodeStates changed the caller's state")
+	}
+}
+
 func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	s := parse(t, net)
 	frames := render(t, s, []State{
@@ -204,7 +281,7 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	if up.Face.Badge != "2" || up.Face.Icon.Symbol != "circle" {
 		t.Errorf("up shows %+v", up.Face)
 	}
-	if got := up.Menu[0].Action; got == nil || got.Open != "http://127.0.0.1:8765" {
+	if got := up.Menu[0].Action; got == nil || got.Open == nil || *got.Open != "http://127.0.0.1:8765" {
 		t.Errorf("Open opens %+v", got)
 	}
 	ping := up.Menu[1].Action
@@ -223,6 +300,9 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 
 	if down := frames[1].Face; down.Icon.Asset != "alarm" || !down.Dim {
 		t.Errorf("a 503 shows %+v", down)
+	}
+	if got := frames[1].Menu[3].Action; got == nil || got.Open == nil || *got.Open != "" {
+		t.Errorf("an open: whose target is empty does %+v, want it to open", got)
 	}
 	if gone := frames[2].Face; gone.Icon.Symbol != "circle.dashed" {
 		t.Errorf("a missing plist shows %+v", gone)
@@ -523,7 +603,7 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 	s := parse(t, fieldPreviewDoc)
 	frames := render(t, s, []State{state(t, s, "any", "")})
 	n := frames[0].Menu[0]
-	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
+	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open == nil || *n.Action.Open != "https://github.com/search?q=query" {
 		t.Errorf("got %+v", n)
 	}
 }

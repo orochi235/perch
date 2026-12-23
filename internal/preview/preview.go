@@ -10,10 +10,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -69,7 +72,7 @@ type Post struct {
 // resolved against the state the frame was rendered for.
 type Action struct {
 	Run    []string `json:"run,omitempty"`
-	Open   string   `json:"open,omitempty"`
+	Open   *string  `json:"open,omitempty"` // set on an open: action: its target, which may resolve to ""
 	Post   *Post    `json:"post,omitempty"`
 	Agent  *Agent   `json:"agent,omitempty"`
 	Window string   `json:"window,omitempty"` // the verb: open, close or reload
@@ -136,8 +139,8 @@ type State struct {
 // ParseState reads the YAML of one state fence against the spec it belongs to.
 func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 	st := State{Name: name, Watches: map[string]Sample{}}
-	var doc []entry
-	if err := unmarshal(src, &doc); err != nil {
+	doc, err := unmarshal(src)
+	if err != nil {
 		return st, fmt.Errorf("state %q: %w", name, err)
 	}
 	record := func(key string, w spec.Watch, v value) error {
@@ -150,9 +153,12 @@ func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 	}
 	for _, entry := range doc {
 		if u, ok := useNamed(s, entry.key); ok {
+			if !entry.value.isMapping() {
+				return st, fmt.Errorf("state %q: use %s: want a mapping of its watches (%s)", name, entry.key, joinOr(namesOf(u.Watches), "no watches"))
+			}
 			fields, err := entry.value.fields()
 			if err != nil {
-				return st, fmt.Errorf("state %q: use %s: want a mapping of its watches (%s)", name, entry.key, joinOr(namesOf(u.Watches), "no watches"))
+				return st, fmt.Errorf("state %q: use %s: %w", name, entry.key, err)
 			}
 			for _, f := range fields {
 				w, ok := watchIn(u.Watches, f.key)
@@ -254,9 +260,12 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 		return s, nil
 	}
 	keys := sampleKeys(w)
+	if !v.isMapping() {
+		return s, fmt.Errorf("want a mapping of %s", strings.Join(keys, ", "))
+	}
 	fields, err := v.fields()
 	if err != nil {
-		return s, fmt.Errorf("want a mapping of %s", strings.Join(keys, ", "))
+		return s, err
 	}
 	for _, f := range fields {
 		if !slices.Contains(keys, f.key) {
@@ -265,7 +274,7 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 		}
 		switch f.key {
 		case "out":
-			out, err := f.value.text()
+			out, err := f.value.output()
 			if err != nil {
 				return s, fmt.Errorf("out: %w", err)
 			}
@@ -340,8 +349,9 @@ func sampleKeys(w spec.Watch) []string {
 
 // Renderer runs previews. CacheDir, where set, keeps each compiled preview
 // under the hash of the Swift it came from: a site is rebuilt far more often
-// than its emitted Swift changes, and every compile is a swiftc run. Compiling a
-// new one deletes those unused for keepUnused.
+// than its emitted Swift changes, and every compile is a swiftc run. The cache only
+// saves those runs, so an entry that cannot run is compiled again. Every
+// Render deletes those unused for keepUnused.
 type Renderer struct {
 	CacheDir string
 }
@@ -351,22 +361,52 @@ const keepUnused = 30 * 24 * time.Hour
 
 // Render returns one frame per state, in the order given.
 func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
-	bin, cleanup, err := r.binary(s)
+	files, err := swiftappkit.New().EmitPreview(s)
 	if err != nil {
 		return nil, err
 	}
-	defer cleanup()
+	in, err := encodeStates(states)
+	if err != nil {
+		return nil, err
+	}
+	entry := ""
+	if r.CacheDir != "" {
+		entry = filepath.Join(r.CacheDir, sourceHash(files))
+		found := hit(entry)
+		r.prune()
+		if found {
+			// Another build may have deleted it since, or it may have been built
+			// for another machine, so one that cannot run is compiled again.
+			if frames, err := run(entry, in); !cannotRun(err) {
+				return frames, err
+			}
+		}
+	}
 
-	in, err := json.Marshal(states)
+	dir, err := os.MkdirTemp("", "perch-preview-")
 	if err != nil {
 		return nil, err
 	}
+	defer os.RemoveAll(dir)
+	bin, err := compile(files, dir)
+	if err != nil {
+		return nil, err
+	}
+	// A cache that cannot be written is no reason to fail a build.
+	if entry != "" {
+		_ = publish(bin, entry)
+	}
+	return run(bin, in)
+}
+
+// run gives a compiled preview its states and reads back the frames.
+func run(bin string, in []byte) ([]Frame, error) {
 	cmd := exec.Command(bin)
 	cmd.Stdin = bytes.NewReader(in)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("the preview did not run: %w\n%s", err, stderr.String())
+		return nil, &runError{err, stderr.String()}
 	}
 	var frames []Frame
 	if err := json.Unmarshal(out.Bytes(), &frames); err != nil {
@@ -375,61 +415,109 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 	return frames, nil
 }
 
-func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
-	files, err := swiftappkit.New().EmitPreview(s)
-	if err != nil {
-		return "", func() {}, err
+// runError is a preview that did not start, or did not exit with success.
+type runError struct {
+	err    error
+	stderr string
+}
+
+func (e *runError) Error() string {
+	return fmt.Sprintf("the preview did not run: %v\n%s", e.err, e.stderr)
+}
+
+func (e *runError) Unwrap() error { return e.err }
+
+// cannotRun reports a preview that did not start or that a signal killed, as a
+// missing library does. One that exits with a status has given its answer.
+func cannotRun(err error) bool {
+	var failed *runError
+	if !errors.As(err, &failed) {
+		return false
 	}
-	cached := ""
-	if r.CacheDir != "" {
-		cached = filepath.Join(r.CacheDir, sourceHash(files))
-		if _, err := os.Stat(cached); err == nil {
-			// Its age counts from here; one that cannot be touched still runs.
-			now := time.Now()
-			_ = os.Chtimes(cached, now, now)
-			return cached, func() {}, nil
+	var exit *exec.ExitError
+	return !errors.As(failed.err, &exit) || exit.ExitCode() == -1
+}
+
+// hit reports whether the cache holds entry, whose age counts from here. One
+// that cannot be touched is still a hit.
+func hit(entry string) bool {
+	if _, err := os.Stat(entry); err != nil {
+		return false
+	}
+	now := time.Now()
+	_ = os.Chtimes(entry, now, now)
+	return true
+}
+
+// encodeStates writes states as the preview decodes them, where neither the list
+// nor a state's watches may be null: nil is none of them, as it is in Go.
+func encodeStates(states []State) ([]byte, error) {
+	in := make([]State, len(states))
+	copy(in, states)
+	for i := range in {
+		if in[i].Watches == nil {
+			in[i].Watches = map[string]Sample{}
 		}
 	}
+	return json.Marshal(in)
+}
 
+// compile writes the preview's Swift into dir and builds it there.
+func compile(files []backend.File, dir string) (string, error) {
 	swiftc, err := exec.LookPath("swiftc")
 	if err != nil {
-		return "", func() {}, fmt.Errorf("swiftc is not on PATH: a preview is the Swift perch emits, compiled")
+		return "", fmt.Errorf("swiftc is not on PATH: a preview is the Swift perch emits, compiled")
 	}
-	dir, err := os.MkdirTemp("", "perch-preview-")
-	if err != nil {
-		return "", func() {}, err
-	}
-	clean := func() { os.RemoveAll(dir) }
-	var paths []string
+	bin := filepath.Join(dir, "preview")
+	args := []string{"-o", bin}
 	for _, f := range files {
 		p := filepath.Join(dir, f.Name)
 		if err := os.WriteFile(p, f.Body, 0o644); err != nil {
-			clean()
-			return "", func() {}, err
+			return "", err
 		}
-		paths = append(paths, p)
+		args = append(args, p)
 	}
-	bin := filepath.Join(dir, "preview")
-	if out, err := exec.Command(swiftc, append([]string{"-o", bin}, paths...)...).CombinedOutput(); err != nil {
-		clean()
-		return "", func() {}, fmt.Errorf("compiling the preview: %w\n%s", err, out)
+	if out, err := exec.Command(swiftc, args...).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("compiling the preview: %w\n%s", err, out)
 	}
-	if cached == "" {
-		return bin, clean, nil
-	}
-	if err := os.MkdirAll(r.CacheDir, 0o755); err != nil {
-		return bin, clean, nil
-	}
-	if err := os.Rename(bin, cached); err != nil {
-		return bin, clean, nil
-	}
-	clean()
-	r.prune()
-	return cached, func() {}, nil
+	return bin, nil
 }
 
-// prune deletes the compiled previews nothing has used for keepUnused. One it
-// cannot delete stays: a full cache is no reason to fail a build.
+// publish copies bin to the cache entry. The copy is staged beside the entry,
+// since bin may be on another volume, and renamed whole, so no other build runs
+// half of one.
+func publish(bin, entry string) error {
+	dir, name := filepath.Split(entry)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	src, err := os.Open(bin)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return err
+	}
+	staged, err := os.CreateTemp(dir, name+stagingInfix+"*")
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(staged, src)
+	err = errors.Join(err, staged.Chmod(info.Mode().Perm()), staged.Close())
+	if err == nil {
+		err = os.Rename(staged.Name(), entry)
+	}
+	if err != nil {
+		_ = os.Remove(staged.Name())
+	}
+	return err
+}
+
+// prune deletes the compiled previews nothing has used for keepUnused, and no
+// file the cache did not name. One it cannot delete stays: a full cache is no
+// reason to fail a build.
 func (r Renderer) prune() {
 	entries, err := os.ReadDir(r.CacheDir)
 	if err != nil {
@@ -437,6 +525,9 @@ func (r Renderer) prune() {
 	}
 	cutoff := time.Now().Add(-keepUnused)
 	for _, e := range entries {
+		if !cacheName.MatchString(e.Name()) {
+			continue
+		}
 		info, err := e.Info()
 		if err == nil && info.Mode().IsRegular() && info.ModTime().Before(cutoff) {
 			_ = os.Remove(filepath.Join(r.CacheDir, e.Name()))
@@ -444,6 +535,15 @@ func (r Renderer) prune() {
 	}
 }
 
+// stagingInfix sets the name of an entry still being copied into the cache
+// apart from the entry's own.
+const stagingInfix = ".staging-"
+
+// cacheName matches what the cache names its files: a sourceHash, or the staging
+// copy of one, which a build that was killed leaves behind.
+var cacheName = regexp.MustCompile(`^[0-9a-f]{32}(` + regexp.QuoteMeta(stagingInfix) + `[0-9]+)?$`)
+
+// sourceHash names the cache entry for a preview's Swift.
 func sourceHash(files []backend.File) string {
 	h := sha256.New()
 	for _, f := range files {

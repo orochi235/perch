@@ -87,7 +87,8 @@ func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 
 func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 	placeholder := "Search"
-	got := nodeHTML(Art{}, preview.Node{Field: &placeholder, Action: &preview.Action{Open: "x"}})
+	target := "x"
+	got := nodeHTML(Art{}, preview.Node{Field: &placeholder, Action: &preview.Action{Open: &target}})
 	if !strings.Contains(got, `class="row field" title="opens x"`) || !strings.Contains(got, ">Search<") {
 		t.Errorf("got %s", got)
 	}
@@ -210,6 +211,13 @@ func TestBadgesAndTheLabelHaveOneSpaceBetweenThem(t *testing.T) {
 func TestAWindowItemSaysWhatItDoes(t *testing.T) {
 	if got := actionText(preview.Action{Window: "open"}); got != "opens the window" {
 		t.Errorf("window: open says %q", got)
+	}
+}
+
+func TestAnOpenItemWithAnEmptyTargetStillOpens(t *testing.T) {
+	target := ""
+	if got := actionText(preview.Action{Open: &target}); got != "opens an empty target" {
+		t.Errorf("an open: item with an empty target says %q", got)
 	}
 }
 
