@@ -32,8 +32,8 @@ func TestCLIDrivesTheRealLaunchctl(t *testing.T) {
 	}
 
 	const absent = "dev.perch.test.never-registered"
-	if err := c.Print(absent); err == nil {
-		t.Error("Print reported a label launchd has never seen as loaded")
+	if loaded, err := c.Loaded(absent); loaded || err != nil {
+		t.Errorf("Loaded = %v, %v for a label launchd has never seen, want false", loaded, err)
 	}
 	if err := c.Bootout(absent); err == nil {
 		t.Error("Bootout of an unloaded label reported success")

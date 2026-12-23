@@ -68,7 +68,7 @@ func newHarness(t *testing.T, doc string) *harness {
 
 // The fake launchctl reports the label as gone straight away, so Reload's poll
 // is exercised without any waiting.
-func (h *harness) Print(label string) error { return errors.New("could not find service") }
+func (h *harness) Loaded(label string) (bool, error) { return false, nil }
 func (h *harness) Bootout(label string) error {
 	h.booted = append(h.booted, "bootout:"+label)
 	return nil
@@ -77,6 +77,10 @@ func (h *harness) Bootstrap(plist string) error {
 	h.loaded = append(h.loaded, plist)
 	return nil
 }
+
+func (h *harness) Disabled(string) (bool, error) { return false, nil }
+func (h *harness) Enable(string) error           { return nil }
+func (h *harness) Disable(string) error          { return nil }
 
 func (h *harness) write(name, body string) {
 	h.t.Helper()
@@ -408,9 +412,12 @@ func TestUninstallSurvivesMissingSourceArtwork(t *testing.T) {
 
 type notLoaded struct{}
 
-func (notLoaded) Print(string) error     { return errors.New("could not find service") }
-func (notLoaded) Bootout(string) error   { return errors.New("no such process") }
-func (notLoaded) Bootstrap(string) error { return nil }
+func (notLoaded) Loaded(string) (bool, error)   { return false, nil }
+func (notLoaded) Bootout(string) error          { return errors.New("no such process") }
+func (notLoaded) Bootstrap(string) error        { return nil }
+func (notLoaded) Disabled(string) (bool, error) { return false, nil }
+func (notLoaded) Enable(string) error           { return nil }
+func (notLoaded) Disable(string) error          { return nil }
 
 // uninstall reads the spec for the two paths it removes, so a spec it cannot
 // read has to stop it rather than have it guess.
