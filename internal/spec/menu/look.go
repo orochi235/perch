@@ -62,17 +62,17 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Gutter.Kind != 0 && f.Menu.Kind == 0 {
-		return Look{}, fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu:", path)
-	}
 	return Look{Size: size, Weight: weight, Indent: indent, Enabled: enabled, Subtitle: subtitle, Key: key, Header: header,
 		NoGutter: !gutter}, nil
 }
 
 // checkLook refuses a look the item cannot wear: a shortcut on what has
-// nothing to do, or on an item an each: repeats, its own or one above it, and
-// a header that acts.
+// nothing to do, or on an item an each: repeats, its own or one above it, a
+// gutter with no submenu to take it from, and a header that acts.
 func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path string) error {
+	if f.Gutter.Kind != 0 && len(sub) == 0 {
+		return fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu: with an item in it", path)
+	}
 	if l.Key.IsSet() {
 		switch {
 		case repeated:

@@ -62,19 +62,20 @@ func TestLookTakesBareBooleans(t *testing.T) {
 func TestLookRefusesWhatAnItemCannotWear(t *testing.T) {
 	agent := "watch: {svc: {launchagent: dev.example.svc}}\n"
 	for name, c := range map[string]struct{ app, extra, item, want string }{
-		"weight":          {"", "", "{text: a, weight: chunky}", "not one of"},
-		"indent":          {"", "", "{text: a, indent: 20}", "outside 0 to 15"},
-		"key, no act":     {"", "", "{text: a, key: cmd+r}", "no action for a shortcut"},
-		"key, each":       {"", "", "{text: a, each: x, key: cmd+r, open: 'https://x'}", "every row the same shortcut"},
-		"key, under each": {"", "", "{text: a, each: x, menu: [{text: s, menu: [{text: b, key: cmd+l, open: 'https://x'}]}]}", "menu[0].menu[0].menu[0].key: an each: would give every row the same shortcut"},
-		"key, bad":        {"", "", "{text: a, key: cmd+banana, open: 'https://x'}", "key"},
-		"header acts":     {"", "", "{text: a, header: true, open: 'https://x'}", "takes no action"},
-		"header menu":     {"", "", "{text: a, header: true, menu: [{text: b}]}", "takes no submenu"},
-		"gutter, leaf":    {"", "", "{text: a, gutter: false}", "it has no menu:"},
-		"toggle, app":     {", gutter: false", agent, "{text: a, toggle: svc.enabled}", "app.gutter: false"},
-		"toggle, sub":     {"", agent, "{text: s, gutter: false, menu: [{text: a, toggle: svc.enabled}]}", "menu[0].gutter: false"},
-		"field indent":    {"", "", "{field: Find, open: 'https://x/?q={{query}}', indent: 1}", "takes no size:, weight:, indent:"},
-		"field weight":    {"", "", "{field: Find, open: 'https://x/?q={{query}}', weight: bold}", "takes no size:"},
+		"weight":             {"", "", "{text: a, weight: chunky}", "not one of"},
+		"indent":             {"", "", "{text: a, indent: 20}", "outside 0 to 15"},
+		"key, no act":        {"", "", "{text: a, key: cmd+r}", "no action for a shortcut"},
+		"key, each":          {"", "", "{text: a, each: x, key: cmd+r, open: 'https://x'}", "every row the same shortcut"},
+		"key, under each":    {"", "", "{text: a, each: x, menu: [{text: s, menu: [{text: b, key: cmd+l, open: 'https://x'}]}]}", "menu[0].menu[0].menu[0].key: an each: would give every row the same shortcut"},
+		"key, bad":           {"", "", "{text: a, key: cmd+banana, open: 'https://x'}", "key"},
+		"header acts":        {"", "", "{text: a, header: true, open: 'https://x'}", "takes no action"},
+		"header menu":        {"", "", "{text: a, header: true, menu: [{text: b}]}", "takes no submenu"},
+		"gutter, leaf":       {"", "", "{text: a, gutter: false}", "it has no menu:"},
+		"gutter, empty menu": {"", "", "{text: a, menu: [], gutter: false, run: [x]}", "it has no menu:"},
+		"toggle, app":        {", gutter: false", agent, "{text: a, toggle: svc.enabled}", "app.gutter: false"},
+		"toggle, sub":        {"", agent, "{text: s, gutter: false, menu: [{text: a, toggle: svc.enabled}]}", "menu[0].gutter: false"},
+		"field indent":       {"", "", "{field: Find, open: 'https://x/?q={{query}}', indent: 1}", "takes no size:, weight:, indent:"},
+		"field weight":       {"", "", "{field: Find, open: 'https://x/?q={{query}}', weight: bold}", "takes no size:"},
 	} {
 		doc := "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s" + c.app + "}\n" + c.extra +
 			"menu: [" + c.item + ", {text: Quit, quit: true}]\n"

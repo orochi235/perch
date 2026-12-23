@@ -357,6 +357,8 @@ func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
 		`{text: a, gutter: false}`,
 		`{text: a, gutter: true}`,
 		`{text: a, gutter: false, menu: []}`,
+		`{text: a, gutter: false, menu: [], run: [x]}`,
+		`{text: a, gutter: false, menu: [outlet]}`,
 		`{text: a, gutter: false, menu: [{text: b}, separator]}`,
 		`{text: a, gutter: false, menu: [{toggle: worker.enabled}]}`,
 		`{text: a, gutter: true, menu: [{toggle: worker.enabled}]}`,

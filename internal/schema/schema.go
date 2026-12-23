@@ -251,7 +251,7 @@ const body = `{
               {"required": ["key"], "properties": {"key": {"minLength": 1}}, "anyOf": [{"required": ["each"], "properties": {"each": {"minLength": 1}}}, {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"not": {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}, {"required": ["toggle"]}]}}]},
               {"required": ["gutter", "menu"], "properties": {"gutter": {"enum": [false]}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}}
             ]},
-            "dependencies": {"gutter": ["menu"]},
+            "dependencies": {"gutter": {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}},
             "additionalProperties": false,
             "properties": {
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
