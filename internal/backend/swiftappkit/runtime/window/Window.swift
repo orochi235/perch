@@ -148,16 +148,21 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        pageFailed = true
+        // One stopped partway stays as didCommit judged it.
+        if !isCancellation(error) { pageFailed = true }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if !isCancellation(error) { pageFailed = true }
+    }
+
+    /// Whether a navigation ended because it was canceled, or turned into
+    /// something other than a page, such as a link to a download (WebKit's 102,
+    /// which has no public name). Neither says anything about what is shown.
+    private func isCancellation(_ error: Error) -> Bool {
         let error = error as NSError
-        // Canceled, or turned into something other than a page, such as a link
-        // to a download (WebKit's 102, which has no public name).
-        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
-        if error.domain == "WebKitErrorDomain" && error.code == 102 { return }
-        pageFailed = true
+        return error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
+            || error.domain == "WebKitErrorDomain" && error.code == 102
     }
 }
 

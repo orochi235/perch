@@ -311,6 +311,14 @@ func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 			want: 1,
 		},
 		{
+			name: "a page stopped while it streamed is not fetched again",
+			page: func(c net.Conn, _ int64) {
+				fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n<p>ok<script>setTimeout(() => stop(), 500)</script>%s", strings.Repeat(" ", 2048))
+				time.Sleep(5 * time.Second)
+			},
+			want: 1,
+		},
+		{
 			name: "a page whose link was a download is not fetched again",
 			page: func(c net.Conn, _ int64) {
 				html(c, "200 OK", "<script>onload = () => setTimeout(() => { location.href = '/download' }, 500)</script>")
