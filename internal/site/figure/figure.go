@@ -212,10 +212,13 @@ func nodeHTML(art Art, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	// The key floats right from where it is written, so it precedes the
-	// subtitle's line.
+	// The key and the submenu's arrow are placed on the line they are written
+	// on, so they precede the subtitle's.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
+	}
+	if len(n.Items) > 0 {
+		title += `<span class="chev">›</span>`
 	}
 	if n.Subtitle != "" {
 		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
@@ -223,7 +226,7 @@ func nodeHTML(art Art, n preview.Node) string {
 	look := lookAttrs(n)
 	if len(n.Items) > 0 && !live(n) {
 		// The app's menu never opens this one, so its items have nowhere to show.
-		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `<span class="chev">›</span></div>`
+		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
 	}
 	if len(n.Items) > 0 {
 		var sub strings.Builder
@@ -231,7 +234,7 @@ func nodeHTML(art Art, n preview.Node) string {
 			sub.WriteString(nodeHTML(art, item))
 		}
 		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
-			`<span class="chev">›</span><div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
+			`<div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
 	}
 	if n.Action == nil {
 		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`

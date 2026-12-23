@@ -250,3 +250,12 @@ func TestABadgesSymbolIsSpacedOnlyFromText(t *testing.T) {
 		}
 	}
 }
+
+func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		got := nodeHTML(Art{}, preview.Node{Title: "Jobs", Subtitle: "3 running", Enabled: &enabled, Items: []preview.Node{{Title: "Logs"}}})
+		if want := `Jobs<span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
+			t.Errorf("enabled %t: missing %s in %s", enabled, want, got)
+		}
+	}
+}
