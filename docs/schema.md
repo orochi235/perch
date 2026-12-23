@@ -82,9 +82,9 @@ menu:
 | Key | Takes |
 |---|---|
 | `when` | A string: the condition. Omit it to match always. The last rule must omit it, and no other may. |
-| `confirm` | A string: the question. Required. |
-| `detail` | A string: the smaller text under it. |
-| `buttons` | A list of `{text: …}` mappings, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
+| `confirm` | A string: the question. Required. `{{ }}` holes interpolate expressions. |
+| `detail` | A string: the smaller text under it. `{{ }}` holes interpolate expressions. |
+| `buttons` | A list of `{text: …}` mappings, whose `text` takes `{{ }}` holes too, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. A button's action runs before the app terminates; if it fails,

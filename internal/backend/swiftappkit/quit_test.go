@@ -47,6 +47,41 @@ func TestQuitRulesLowerInOrder(t *testing.T) {
 	}
 }
 
+// The prompt's text takes holes as a menu item's does, checked when the app is built.
+func TestQuitPromptTextTakesHoles(t *testing.T) {
+	doc := `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit:
+    - when: svc.loaded
+      confirm: "Quit {{svc.label}}?"
+      detail: "Its pid is {{svc.pid}}."
+      buttons: [{text: "Stop {{svc.target}} and quit", agent: svc.stop}]
+    - confirm: Quit now
+watch: {svc: {launchagent: dev.example.svc}}
+`
+	r := emit(t, doc)["Render.swift"]
+	for _, want := range []string{
+		`message: "Quit \(results.svc.label)?",`,
+		`detail: "Its pid is \(String(results.svc.pid)).",`,
+		`QuitChoice(text: "Stop \(results.svc.target) and quit", action:`,
+	} {
+		if !strings.Contains(r, want) {
+			t.Errorf("Render.swift lacks %s\n%s", want, r)
+		}
+	}
+	for field, path := range map[string]string{
+		"svc.label": "app.quit[0].confirm", "svc.pid": "app.quit[0].detail", "svc.target": "app.quit[0].buttons[0].text",
+	} {
+		if err := emitErr(t, strings.Replace(doc, "{{"+field, "{{svc.lable", 1)); !strings.Contains(err, path+": ") || !strings.Contains(err, "lable") {
+			t.Errorf("a misspelled field in %s gives %q", path, err)
+		}
+	}
+}
+
 func TestQuitAppImplementsShouldTerminate(t *testing.T) {
 	main := emit(t, quitDoc)["main.swift"]
 	if !strings.Contains(main, "func applicationShouldTerminate(") {

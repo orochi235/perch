@@ -43,8 +43,8 @@ const body = `{
             "additionalProperties": false,
             "properties": {
               "when": {"type": "string", "minLength": 1, "description": "CEL condition; omit on the last rule."},
-              "confirm": {"type": "string", "description": "The question."},
-              "detail": {"type": "string", "description": "The smaller text under it."},
+              "confirm": {"type": "string", "description": "The question. {{ }} holes are CEL."},
+              "detail": {"type": "string", "description": "The smaller text under it. {{ }} holes are CEL."},
               "buttons": {
                 "type": "array",
                 "description": "Offered in order; the first is the default, Cancel is implicit and last.",

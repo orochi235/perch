@@ -28,25 +28,38 @@ func emitQuit(b *swift.Buf, s *spec.Spec, e *celswift.Env, g *menuGen) error {
 			b.Line("if %s {", cond)
 			b.In()
 		}
+		confirm, err := e.LowerTemplate(r.Confirm)
+		if err != nil {
+			return fmt.Errorf("%s.confirm: %w", path, err)
+		}
+		detail, err := e.LowerTemplate(r.Detail)
+		if err != nil {
+			return fmt.Errorf("%s.detail: %w", path, err)
+		}
 		b.Line("return QuitPrompt(")
 		b.In()
-		b.Line("message: %s,", celswift.SwiftString(r.Confirm))
-		b.Line("detail: %s,", celswift.SwiftString(r.Detail))
+		b.Line("message: %s,", confirm)
+		b.Line("detail: %s,", detail)
 		if len(r.Buttons) == 0 {
 			b.Line("buttons: [])")
 		} else {
 			b.Line("buttons: [")
 			b.In()
 			for j, btn := range r.Buttons {
+				at := fmt.Sprintf("%s.buttons[%d]", path, j)
+				text, err := e.LowerTemplate(btn.Text)
+				if err != nil {
+					return fmt.Errorf("%s.text: %w", at, err)
+				}
 				action := "nil"
 				if btn.Action.Kind != spec.ActionNone {
-					lowered, err := g.action(btn.Action, e, fmt.Sprintf("%s.buttons[%d]", path, j), "")
+					lowered, err := g.action(btn.Action, e, at, "")
 					if err != nil {
 						return err
 					}
 					action = lowered
 				}
-				b.Line("QuitChoice(text: %s, action: %s),", celswift.SwiftString(btn.Text), action)
+				b.Line("QuitChoice(text: %s, action: %s),", text, action)
 			}
 			b.Out()
 			b.Line("])")
