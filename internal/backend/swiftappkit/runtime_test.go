@@ -28,6 +28,14 @@ print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingChara
 let cut = Watcher.run(["echo", "a\0b"])
 print("nul ok=\(cut.ok) out=\(cut.out) said=\(cut.err.contains("NUL"))")
 
+// env runs the command, and must not take one that starts with a - as an option.
+let dashed = Watcher.run(["-i"])
+print("dashed code=\(dashed.code) err=\(dashed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+let missing = Watcher.run(["no-such-command"])
+print("missing command code=\(missing.code) err=\(missing.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+let assigned = Watcher.run(["PERCH_PROBE=set", "sh", "-c", "echo $PERCH_PROBE"])
+print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
+
 let empty = Watcher.run([])
 print("empty ok=\(empty.ok) code=\(empty.code)")
 
@@ -158,6 +166,9 @@ func TestRuntimeBehavior(t *testing.T) {
 		"noisy ok=true out=done err=300000",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
+		"dashed code=127 err=env: -i: No such file or directory",
+		"missing command code=127 err=env: no-such-command: No such file or directory",
+		"assigned ok=true out=set",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"stubborn code=-1 prompt=true",

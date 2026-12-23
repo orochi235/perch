@@ -328,7 +328,9 @@ enum Watcher {
     static let outputCap = 4 << 20
 
     /// Runs argv directly — never a shell. /usr/bin/env performs the PATH
-    /// lookup, which a LaunchAgent's minimal environment would otherwise miss.
+    /// lookup, which a LaunchAgent's minimal environment would otherwise miss,
+    /// and sets what strings like LANG=C ahead of the command say to. The --
+    /// keeps it from reading a command that starts with a - as its own option.
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child. A child that exits on its own
@@ -370,7 +372,7 @@ enum Watcher {
         sigemptyset(&none)
         posix_spawnattr_setsigmask(&attr, &none)
 
-        var cargs: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env"] + argv).map { strdup($0) } + [nil]
+        var cargs: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", "--"] + argv).map { strdup($0) } + [nil]
         defer { cargs.forEach { free($0) } }
         var pid: pid_t = 0
         let spawned = posix_spawn(&pid, "/usr/bin/env", &actions, &attr, &cargs, environ)
