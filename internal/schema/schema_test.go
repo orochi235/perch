@@ -226,6 +226,9 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, header: "true", open: "http://x"}`,
 		`{text: a, header: true, post: {url: "http://x"}}`,
 		`{text: a, header: " true ", run: [x]}`,
+		`{text: a, header: "( (true))", run: [x]}`,
+		`{text: a, header: "(true)", menu: [{text: b}]}`,
+		`{text: a, header: "(false)", run: [x]}`,
 		`{text: a, header: true, quit: true}`,
 		`{text: a, header: true, agent: worker.stop}`,
 		`{text: a, header: true, swift: Dash.show}`,
@@ -272,6 +275,7 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, open: ""}`,
 		`{text: a, open: " "}`,
 		`{text: a, open: ~}`,
+		`{text: a, open: "/tmp/a\0b"}`,
 		`{text: a, run: ~}`,
 		`{text: a, post: ~}`,
 		`{text: a, post: {url: " "}}`,
@@ -281,6 +285,17 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, toggle: ""}`,
 		`{text: a, quit: ~}`,
 		`{text: a, quit: false}`,
+		`{text: 2026}`,
+		`{text: a, open: 2026}`,
+		`{text: a, enabled: TRUE, run: [x]}`,
+		`{text: a, enabled: "", run: [x]}`,
+		`{text: a, enabled: ~, run: [x]}`,
+		`{text: a, header: " "}`,
+		`{text: a, separator: ""}`,
+		`{text: a, separator: ~}`,
+		`{text: a, each: ""}`,
+		`{text: a, each: ~}`,
+		`{text: a, each: 5}`,
 		`{toggle: "!worker.enabled"}`,
 		`{toggle: "! worker.enabled"}`,
 		`{toggle: " worker.enabled "}`,
@@ -321,6 +336,8 @@ func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 		`{field: Search}`,
 		`{field: ""}`,
 		`{field: "", run: [x]}`,
+		`{field: ~, run: [x]}`,
+		`{field: true, run: [x]}`,
 		`{field: "", text: a, run: [x]}`,
 		`{field: "", text: a}`,
 		`{field: "", text: a, icon: circle, agent: worker.stop}`,
@@ -362,6 +379,8 @@ func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
 		`{text: a, gutter: false}`,
 		`{text: a, gutter: true}`,
 		`{text: a, gutter: false, menu: []}`,
+		`{text: a, gutter: false, menu: [], run: [x]}`,
+		`{text: a, gutter: false, menu: [outlet]}`,
 		`{text: a, gutter: false, menu: [{text: b}, separator]}`,
 		`{text: a, gutter: false, menu: [{toggle: worker.enabled}]}`,
 		`{text: a, gutter: true, menu: [{toggle: worker.enabled}]}`,
@@ -504,6 +523,7 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{exists: /tmp/x}`,
 		`{exists: ""}`,
 		`{exists: " "}`,
+		`{exists: "/tmp/a\0b"}`,
 		`{exists: null}`,
 		`{exists: false}`,
 		`{exists: /tmp/x, plist: ""}`,
@@ -517,6 +537,7 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{run: [x], plist: ~/x.plist}`,
 		`{launchagent: dev.a.x, plist: ""}`,
 		`{launchagent: dev.a.x, plist: 5}`,
+		`{launchagent: dev.a.x, plist: "/tmp/a\0.plist"}`,
 		`{launchagent: ""}`,
 		`{run: [x], plist: ""}`,
 		`{run: [x], timeout: ""}`,
@@ -601,6 +622,7 @@ state: `+states+`
 	for _, rules := range []string{
 		`[]`,
 		`[{confirm: Quit now}]`,
+		`[{confirm: " "}]`,
 		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
 		`[{when: w.ok, confirm: Stop it}]`,
 	} {
@@ -666,7 +688,7 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
 
 func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
-	buttons := []string{`{text: b}`}
+	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`, `{text: ""}`, `{text: " "}`, `{text: Cancel}`, `{text: " cancel "}`, `{text: Cancel Jobs}`}
 	for i, one := range actions {
 		buttons = append(buttons, `{text: b, `+one+`}`)
 		for _, other := range actions[i+1:] {

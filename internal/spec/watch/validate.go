@@ -56,8 +56,16 @@ func (w Watch) Validate() error {
 			return err
 		}
 	}
+	if w.Kind == WatchExists {
+		if err := node.CheckPath(path+".exists", w.Exists); err != nil {
+			return err
+		}
+	}
 	if w.Kind == WatchLaunchAgent {
 		if err := node.CheckLabel(path, w.Label); err != nil {
+			return err
+		}
+		if err := node.CheckPath(path+".plist", w.Plist); err != nil {
 			return err
 		}
 	}

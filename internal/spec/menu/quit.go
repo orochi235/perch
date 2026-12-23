@@ -78,18 +78,15 @@ func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 // rawQuitButton leaves out the quit and window actions, which refuseItemKeys
 // has refused by the time one is decoded.
 type rawQuitButton struct {
-	Text  string    `yaml:"text"`
+	Text  yaml.Node `yaml:"text"`
 	Run   yaml.Node `yaml:"run"`
-	Open  string    `yaml:"open"`
+	Open  yaml.Node `yaml:"open"`
 	Post  yaml.Node `yaml:"post"`
-	Agent string    `yaml:"agent"`
-	Swift string    `yaml:"swift"`
+	Agent yaml.Node `yaml:"agent"`
+	Swift yaml.Node `yaml:"swift"`
 }
 
 func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
-	if err := checkClickTargets(n, path); err != nil {
-		return QuitButton{}, err
-	}
 	if err := refuseItemKeys(n, path); err != nil {
 		return QuitButton{}, err
 	}
@@ -97,11 +94,15 @@ func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
 	if err := node.Strict(n, &raw, path); err != nil {
 		return QuitButton{}, err
 	}
-	act, err := actionFrom(n, actionFields{Run: raw.Run, Open: raw.Open, Post: raw.Post, Agent: raw.Agent, Swift: raw.Swift}, path)
+	text, err := node.String(&raw.Text, path+".text")
 	if err != nil {
 		return QuitButton{}, err
 	}
-	return QuitButton{Text: raw.Text, Action: act}, nil
+	act, err := actionFrom(actionFields{Run: raw.Run, Open: raw.Open, Post: raw.Post, Agent: raw.Agent, Swift: raw.Swift}, path)
+	if err != nil {
+		return QuitButton{}, err
+	}
+	return QuitButton{Text: text, Action: act}, nil
 }
 
 // refuseItemKeys says why a button takes none of the menu item keys an author

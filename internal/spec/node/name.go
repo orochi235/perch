@@ -101,6 +101,15 @@ func CheckAppName(name string) error {
 	return nil
 }
 
+// CheckPath refuses a path, or a URL opened as one is, that names nothing: the
+// system reads either only up to its first NUL.
+func CheckPath(path, value string) error {
+	if strings.ContainsRune(value, 0) {
+		return fmt.Errorf("%s: %q holds a NUL character, which no path or URL can", path, value)
+	}
+	return nil
+}
+
 func CheckAppID(id string) error {
 	if !bundleID.MatchString(id) {
 		return fmt.Errorf("app.id: %q is not a bundle identifier; launchd takes it as a label and install as a plist filename, so it must be letters, digits, dots, dashes and underscores, e.g. dev.example.menubar", id)

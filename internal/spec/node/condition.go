@@ -2,6 +2,7 @@ package node
 
 import (
 	"fmt"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -14,6 +15,19 @@ func Condition(n *yaml.Node, path string) (string, error) {
 	return condition(n, path, "leave the key out to match always")
 }
 
+// Switch reads a condition that may also be a YAML true or false, or "" for one
+// left out. It gives a boolean in CEL's spelling, whichever YAML's was.
+func Switch(n *yaml.Node, path, orElse string) (string, error) {
+	if n.Kind == 0 {
+		return "", nil
+	}
+	if n.ShortTag() == "!!bool" {
+		b, err := Bool(n, path)
+		return strconv.FormatBool(b), err
+	}
+	return condition(n, path, orElse)
+}
+
 // StateCondition reads the condition that reaches a state, or "" for the
 // fallback's null.
 func StateCondition(n *yaml.Node, path string) (string, error) {
@@ -24,8 +38,7 @@ func StateCondition(n *yaml.Node, path string) (string, error) {
 }
 
 // Expression reads a key that holds a CEL expression, or "" for one left out.
-// Unlike a when:, it may be a bare true or false. what names the expression,
-// and orElse is what to do instead of writing one.
+// what names the expression, and orElse is what to do instead of writing one.
 func Expression(n *yaml.Node, path, what, orElse string) (string, error) {
 	if n.Kind == 0 {
 		return "", nil
@@ -33,7 +46,7 @@ func Expression(n *yaml.Node, path, what, orElse string) (string, error) {
 	if err := checkWritten(n, path, what, orElse); err != nil {
 		return "", err
 	}
-	return n.Value, nil
+	return String(n, path)
 }
 
 // condition reads the text of n; orElse is what to do instead of writing one.

@@ -3,7 +3,6 @@ package menu
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
@@ -35,14 +34,22 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Weight != "" && !node.HasHole(f.Weight) && !slices.Contains(FontWeights, f.Weight) {
-		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, f.Weight, FontWeights)
-	}
-	enabled, err := itemCondition(&f.Enabled, path+".enabled")
+	weight, err := node.String(&f.Weight, path+".weight")
 	if err != nil {
 		return Look{}, err
 	}
-	header, err := itemCondition(&f.Header, path+".header")
+	if weight != "" && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
+		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, weight, FontWeights)
+	}
+	subtitle, err := node.String(&f.Subtitle, path+".subtitle")
+	if err != nil {
+		return Look{}, err
+	}
+	enabled, err := node.Switch(&f.Enabled, path+".enabled", "leave the key out for an item live when it does something")
+	if err != nil {
+		return Look{}, err
+	}
+	header, err := node.Switch(&f.Header, path+".header", "leave the key out for an item that is no header")
 	if err != nil {
 		return Look{}, err
 	}
@@ -54,24 +61,24 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if f.Gutter.Kind != 0 && f.Menu.Kind == 0 {
-		return Look{}, fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu:", path)
-	}
-	return Look{Size: size, Weight: f.Weight, Indent: indent, Enabled: enabled, Subtitle: f.Subtitle, Key: key, Header: header,
+	return Look{Size: size, Weight: weight, Indent: indent, Enabled: enabled, Subtitle: subtitle, Key: key, Header: header,
 		NoGutter: !gutter}, nil
 }
 
 // checkLook refuses a look the item cannot wear: a shortcut on what has
-// nothing to do, or on an item an each: repeats, its own or one above it, and
-// a header that acts.
+// nothing to do, or on an item an each: repeats, its own or one above it, a
+// gutter with no submenu to take it from, and a header that acts.
 func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path string) error {
+	if f.Gutter.Kind != 0 && len(sub) == 0 {
+		return fmt.Errorf("%s.gutter: sets the gutter of the submenu the item opens, and it has no menu: with an item in it", path)
+	}
 	if l.Key.IsSet() {
 		switch {
 		case repeated:
 			return fmt.Errorf("%s.key: an each: would give every row the same shortcut", path)
 		case len(sub) > 0:
 			return fmt.Errorf("%s.key: a submenu has nothing for a shortcut to do", path)
-		case act.Kind == ActionNone && f.Toggle == "":
+		case act.Kind == ActionNone && f.Toggle.Kind == 0:
 			return fmt.Errorf("%s.key: the item has no action for a shortcut to run", path)
 		}
 	}
@@ -79,9 +86,10 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path
 	// may share an item with a submenu or an action, which are dropped on the
 	// rows where it holds, so one each: can give both headings and rows.
 	if l.Header != "" {
-		always := strings.TrimSpace(l.Header) == "true"
+		value, literal := node.LiteralBool(l.Header)
+		always := literal && value
 		switch {
-		case f.Toggle != "":
+		case f.Toggle.Kind != 0:
 			return fmt.Errorf("%s.header: a section header is a label; it takes no toggle:", path)
 		case l.Key.IsSet():
 			return fmt.Errorf("%s.header: a section header takes no key:", path)

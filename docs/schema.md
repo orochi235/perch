@@ -87,7 +87,8 @@ menu:
 | `buttons` | A list of `{text: …}` mappings, whose `text` takes `{{ }}` holes too, each with at most one action — the same ones a menu item takes, less `quit:` and `window:`. No other menu item key works on a button. |
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
-and always last. A button's action runs before the app terminates; if it fails,
+and always last. Every button listed quits, so none may be named Cancel, and
+none may be blank. A button's action runs before the app terminates; if it fails,
 the alert names the command and the quit is canceled. With no `buttons:` the
 prompt offers one button named Quit.
 
@@ -165,10 +166,9 @@ Three more keys qualify a kind rather than choosing one:
 | `plist` | A string: where the LaunchAgent file is. Defaults to `~/Library/LaunchAgents/<label>.plist`. | `launchagent` |
 | `timeout` | A duration, like `2m`: how long the command may run. Defaults to `1m`. | `run` |
 
-`run:` is a list rather than one string because a `{{ }}` hole would otherwise
-decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
-turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
-element whatever it holds.
+A watch is polled before there are results to read, so `{{ }}` in its `run`,
+`http`, `exists` or `plist` is not a hole. It is passed as written, which lets
+`[docker, ps, --format, "{{json .}}"]` reach `docker` whole.
 
 What a watch binds depends on its kind:
 
@@ -600,8 +600,9 @@ Everything else is a mapping:
 | `each` | A string: an expression naming a list. The item repeats, with `it` bound to each element. |
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
-`when`, `each`, `header`, `separator` and `enabled` written with no value are
-refused; leave the key out instead.
+A key that takes a string takes only a string, so quote a number or a boolean:
+`text: "2026"`. `when`, `each`, `header`, `separator` and `enabled` written with
+no value are refused; leave the key out instead.
 
 Then at most one action, which is what activating the item does. An action key
 written with no value is refused; leave the key out for a label:
@@ -629,6 +630,11 @@ conditions of every item around it.
 Every action re-polls the watches as soon as it finishes, which is what makes a
 Start item feel like it did something. A failure raises an alert naming what was
 attempted.
+
+`run:` is a list rather than one string because a `{{ }}` hole would otherwise
+decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
+turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
+element whatever it holds.
 
 `agent:` is the one action perch writes the command for: see
 [LaunchAgents](#launchagents).
@@ -673,16 +679,10 @@ menu:
 ### `field`
 
 `field:` draws a search field, with its value as the placeholder, or none for
-`field: ""`. It takes the keyboard when the menu opens. Enter fires the item's
-action with what was typed bound as `query`, then closes the menu and re-polls
-like any other action. Enter on an empty field does nothing, and the text is
-gone the next time the menu opens.
-An [`app.hotkey`](#hotkey) opens the menu straight into the field.
-`field:` draws a search field, with its value as the placeholder. The first
-field in a menu, or in a submenu, takes the keyboard when that menu opens. Enter fires the item's action with what was typed
-bound as `query`, then closes the menu and re-polls like any other action.
-Enter on an empty field does nothing, and the text is gone the next time the
-menu opens.
+`field: ""`. The first field in a menu, or in a submenu, takes the keyboard when
+that menu opens. Enter fires the item's action with what was typed bound as
+`query`, then closes the menu and re-polls like any other action. Enter on an
+empty field does nothing, and the text is gone the next time the menu opens.
 An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
 
 ```yaml
@@ -710,7 +710,8 @@ magnifier), no submenu, and nothing that styles a label, such as `size` or
 
 ## Expressions
 
-Every `when:`, every `badge:`, and every `{{ }}` hole is a
+Every `when:`, every `badge:`, and every `{{ }}` hole outside a
+[`watch`](#watch) is a
 [CEL](https://github.com/google/cel-spec) expression. perch parses it at build
 time and lowers it to a plain Swift expression.
 
@@ -1023,8 +1024,8 @@ either, a use's items included, unless one has a `when:` or `enabled:`, or is an
 
 ### Headers, separators and enabled
 
-Each is a condition, so one `each:` can make some of its rows headers and
-start a group at each one:
+Each is a condition, or `true` or `false`, so one `each:` can make some of its
+rows headers and start a group at each one:
 
 - `header:` draws the item as a section header, macOS 14's small bold label.
   `header: true` takes no action or submenu. A condition may sit beside

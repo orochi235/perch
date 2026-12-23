@@ -286,6 +286,19 @@ func TestAppNameIsWhatMacOSTakesAsAFileName(t *testing.T) {
 	}
 }
 
+func TestAPathHoldsNoNUL(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for doc, at := range map[string]string{
+		`watch: {w: {exists: "/tmp/a\0.json"}}`:                       "watch.w.exists",
+		`watch: {w: {launchagent: dev.a.w, plist: "/tmp/a\0.plist"}}`: "watch.w.plist",
+		`menu: [{text: a, open: "/tmp/a\0"}]`:                         "menu[0].open",
+	} {
+		if got := parseErr(t, app+doc); !strings.HasPrefix(got, at+": ") || !strings.Contains(got, "NUL") {
+			t.Errorf("%s: error = %q, want it to name %s and the NUL", doc, got, at)
+		}
+	}
+}
+
 func TestValidateRejectsAppIDThatIsNotABundleIdentifier(t *testing.T) {
 	for _, id := range []string{"../evil", "dev/a", "", ".dev.a"} {
 		got := parseErr(t, `

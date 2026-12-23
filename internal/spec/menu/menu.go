@@ -151,17 +151,19 @@ func (it Item) Path() string { return it.path }
 // whether it is one. None is left once template.PlaceMenu has run.
 func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
+// itemFields keeps each value as its node: decoded, a key written empty reads
+// as one left out, and a number or a boolean as text.
 type itemFields struct {
-	Text      string    `yaml:"text"`
+	Text      yaml.Node `yaml:"text"`
 	Field     yaml.Node `yaml:"field"`
-	Toggle    string    `yaml:"toggle"`
+	Toggle    yaml.Node `yaml:"toggle"`
 	Icon      yaml.Node `yaml:"icon"`
 	Badges    yaml.Node `yaml:"badges"`
 	Size      yaml.Node `yaml:"size"`
-	Weight    string    `yaml:"weight"`
+	Weight    yaml.Node `yaml:"weight"`
 	Indent    yaml.Node `yaml:"indent"`
 	Enabled   yaml.Node `yaml:"enabled"`
-	Subtitle  string    `yaml:"subtitle"`
+	Subtitle  yaml.Node `yaml:"subtitle"`
 	Key       yaml.Node `yaml:"key"`
 	Header    yaml.Node `yaml:"header"`
 	Gutter    yaml.Node `yaml:"gutter"`
@@ -176,16 +178,16 @@ type itemFields struct {
 // actionFields are the keys that name an action. A quit button takes some of them.
 type actionFields struct {
 	Run    yaml.Node `yaml:"run"`
-	Open   string    `yaml:"open"`
+	Open   yaml.Node `yaml:"open"`
 	Post   yaml.Node `yaml:"post"`
 	Quit   yaml.Node `yaml:"quit"`
-	Agent  string    `yaml:"agent"`
-	Swift  string    `yaml:"swift"`
-	Window string    `yaml:"window"`
+	Agent  yaml.Node `yaml:"agent"`
+	Swift  yaml.Node `yaml:"swift"`
+	Window yaml.Node `yaml:"window"`
 }
 
 type rawPost struct {
-	URL  string    `yaml:"url"`
+	URL  yaml.Node `yaml:"url"`
 	Body yaml.Node `yaml:"body"`
 }
 
@@ -238,11 +240,15 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	each, err := node.Expression(&f.Each, path+".each", "an expression naming a list", "leave the key out")
+	each, err := node.Expression(&f.Each, path+".each", "an expression naming a list", "leave the key out for one item")
 	if err != nil {
 		return Item{}, err
 	}
-	separator, err := itemCondition(&f.Separator, path+".separator")
+	separator, err := node.Switch(&f.Separator, path+".separator", "leave the key out to draw no line")
+	if err != nil {
+		return Item{}, err
+	}
+	text, err := node.String(&f.Text, path+".text")
 	if err != nil {
 		return Item{}, err
 	}
@@ -251,7 +257,7 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	act, err := actionFrom(n, f.actionFields, path)
+	act, err := actionFrom(f.actionFields, path)
 	if err != nil {
 		return Item{}, err
 	}
@@ -277,29 +283,30 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	isField := f.Field.Kind != 0
 	var placeholder string
 	if isField {
-		if err := node.Strict(&f.Field, &placeholder, path+".field"); err != nil {
+		if node.IsNull(&f.Field) {
+			return Item{}, fmt.Errorf("%s.field: empty; write the placeholder, or \"\" for none", path)
+		}
+		if placeholder, err = node.String(&f.Field, path+".field"); err != nil {
 			return Item{}, err
 		}
-		if err := checkField(f, act, sub, icon, badges, path); err != nil {
+		if err := checkField(f, text, lk, act, sub, icon, badges, path); err != nil {
 			return Item{}, err
 		}
 	}
 	var tog Toggle
-	if f.Toggle != "" {
-		if tog, err = parseToggle(f.Toggle, path); err != nil {
+	if f.Toggle.Kind != 0 {
+		src, err := clickTarget(&f.Toggle, path+".toggle")
+		if err != nil {
+			return Item{}, err
+		}
+		if tog, err = parseToggle(src, path); err != nil {
 			return Item{}, err
 		}
 		if err := checkToggle(f, act, sub, path); err != nil {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: separator, When: when, Each: each, Menu: sub, Action: act, path: path}, nil
-}
-
-// itemCondition reads a condition other than when:, whose absence means
-// whatever the item does by default.
-func itemCondition(n *yaml.Node, path string) (string, error) {
-	return node.Expression(n, path, "a condition", "leave the key out")
+	return Item{Text: text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: separator, When: when, Each: each, Menu: sub, Action: act, path: path}, nil
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a
@@ -338,17 +345,17 @@ func checkToggle(f itemFields, act Action, sub []Item, path string) error {
 
 // checkField refuses what a field: item cannot use: everything but an action
 // that can take the typed text.
-func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges look.Badges, path string) error {
+func checkField(f itemFields, text string, l Look, act Action, sub []Item, icon look.Icon, badges look.Badges, path string) error {
 	switch {
 	case len(sub) > 0:
 		return fmt.Errorf("%s: a field: item takes no submenu; Enter cannot open one", path)
-	case f.Text != "":
+	case text != "":
 		return fmt.Errorf("%s: a field: item takes no text:; its placeholder is its label", path)
 	case !icon.IsZero():
 		return fmt.Errorf("%s: a field: item takes no icon:; the search field draws its own", path)
 	case !badges.IsZero():
 		return fmt.Errorf("%s: a field: item takes no badges:; it has no label to set them beside", path)
-	case f.Size.Kind != 0 || f.Indent.Kind != 0 || f.Weight != "" || f.Subtitle != "" || f.Key.Kind != 0 || f.Header.Kind != 0 || f.Enabled.Kind != 0:
+	case f.Size.Kind != 0 || f.Indent.Kind != 0 || l.Weight != "" || l.Subtitle != "" || f.Key.Kind != 0 || l.Header != "" || l.Enabled != "":
 		return fmt.Errorf("%s: a field: item takes no size:, weight:, indent:, subtitle:, key:, header: or enabled:; the search field draws itself", path)
 	}
 	switch act.Kind {
@@ -360,25 +367,27 @@ func checkField(f itemFields, act Action, sub []Item, icon look.Icon, badges loo
 	return fmt.Errorf("%s: a field: item cannot take %s action; it does nothing with typed text. Use run, open, post or swift", path, node.WithArticle(act.Kind.String()))
 }
 
-// clickKeys are the keys that say what a click does.
-var clickKeys = []string{"run", "open", "post", "quit", "agent", "swift", "window", "toggle"}
-
-// checkClickTargets refuses a click key written with nothing after it, which
-// decodes to the same zero value as leaving the key out.
-func checkClickTargets(n *yaml.Node, path string) error {
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		k, v := n.Content[i].Value, n.Content[i+1]
-		if slices.Contains(clickKeys, k) && v.Kind == yaml.ScalarNode && (node.IsNull(v) || strings.TrimSpace(v.Value) == "") {
-			return fmt.Errorf("%s.%s: empty, so a click would do nothing; give it a value or leave the key out", path, k)
-		}
+// checkClickTarget refuses a key that says what a click does, written with
+// nothing after it.
+func checkClickTarget(n *yaml.Node, path string) error {
+	if n.Kind != 0 && node.IsBlank(n) {
+		return fmt.Errorf("%s: empty, so a click would do nothing; give it a value or leave the key out", path)
 	}
 	return nil
 }
 
-// actionFrom reads the action of the item or button n, which f was decoded from.
-func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
+// clickTarget reads such a key whose value is a string.
+func clickTarget(n *yaml.Node, path string) (string, error) {
+	if err := checkClickTarget(n, path); err != nil {
+		return "", err
+	}
+	return node.String(n, path)
+}
+
+// actionFrom reads the action of the item or button at path.
+func actionFrom(f actionFields, path string) (Action, error) {
 	var a Action
-	if err := checkClickTargets(n, path); err != nil {
+	if err := checkClickTarget(&f.Run, path+".run"); err != nil {
 		return a, err
 	}
 	run, err := node.Strings(&f.Run, path+".run")
@@ -390,21 +399,35 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 		verbs = append(verbs, "run")
 		a.Kind, a.Run = ActionRun, run
 	}
-	if f.Open != "" {
+	if f.Open.Kind != 0 {
 		verbs = append(verbs, "open")
-		a.Kind, a.Open = ActionOpen, f.Open
+		target, err := clickTarget(&f.Open, path+".open")
+		if err != nil {
+			return a, err
+		}
+		a.Kind, a.Open = ActionOpen, target
 	}
 	if f.Post.Kind != 0 {
 		verbs = append(verbs, "post")
+		if err := checkClickTarget(&f.Post, path+".post"); err != nil {
+			return a, err
+		}
 		var post rawPost
 		if err := node.Strict(&f.Post, &post, path+".post"); err != nil {
+			return a, err
+		}
+		url, err := node.String(&post.URL, path+".post.url")
+		if err != nil {
 			return a, err
 		}
 		body, err := node.JSON(&post.Body)
 		if err != nil {
 			return a, fmt.Errorf("%s.post.body: %w", path, err)
 		}
-		a.Kind, a.PostURL, a.PostBody = ActionPost, post.URL, body
+		a.Kind, a.PostURL, a.PostBody = ActionPost, url, body
+	}
+	if err := checkClickTarget(&f.Quit, path+".quit"); err != nil {
+		return a, err
 	}
 	quit, err := node.Bool(&f.Quit, path+".quit")
 	if err != nil {
@@ -414,25 +437,37 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 		verbs = append(verbs, "quit")
 		a.Kind = ActionQuit
 	}
-	if f.Agent != "" {
+	if f.Agent.Kind != 0 {
 		verbs = append(verbs, "agent")
-		name, verb, err := parseAgentAction(f.Agent, path)
+		src, err := clickTarget(&f.Agent, path+".agent")
+		if err != nil {
+			return a, err
+		}
+		name, verb, err := parseAgentAction(src, path)
 		if err != nil {
 			return a, err
 		}
 		a.Kind, a.Agent, a.Verb = ActionAgent, name, verb
 	}
-	if f.Swift != "" {
+	if f.Swift.Kind != 0 {
 		verbs = append(verbs, "swift")
-		target, err := parseSwiftAction(f.Swift, path)
+		src, err := clickTarget(&f.Swift, path+".swift")
+		if err != nil {
+			return a, err
+		}
+		target, err := parseSwiftAction(src, path)
 		if err != nil {
 			return a, err
 		}
 		a.Kind, a.Swift = ActionSwift, target
 	}
-	if f.Window != "" {
+	if f.Window.Kind != 0 {
 		verbs = append(verbs, "window")
-		verb, err := parseWindowAction(f.Window, path)
+		src, err := clickTarget(&f.Window, path+".window")
+		if err != nil {
+			return a, err
+		}
+		verb, err := parseWindowAction(src, path)
 		if err != nil {
 			return a, err
 		}

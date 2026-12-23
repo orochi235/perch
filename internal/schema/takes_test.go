@@ -80,10 +80,7 @@ func takes(t *testing.T, doc map[string]any, s, v any) bool {
 		case "dependencies":
 			for name, needs := range rule.(map[string]any) {
 				if _, has := obj[name]; has {
-					for _, need := range needs.([]any) {
-						_, has := obj[need.(string)]
-						ok = ok && has
-					}
+					ok = ok && takes(t, doc, needs, v)
 				}
 			}
 		case "contains":
