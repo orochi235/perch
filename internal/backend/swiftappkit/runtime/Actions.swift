@@ -141,9 +141,13 @@ enum Act {
         let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
         guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
         let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
-        guard enabled.ok else { return enabled }
-        let outcome = Watcher.run(start, timeout: 10)
-        _ = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+        // Restored even when enabling failed: one that timed out may have landed.
+        var outcome = enabled.ok ? Watcher.run(start, timeout: 10) : enabled
+        let restored = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+        guard !restored.ok else { return outcome }
+        let began = outcome.ok ? "\(label) was started" : outcome.err
+        outcome.ok = false
+        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.err)"
         return outcome
     }
 

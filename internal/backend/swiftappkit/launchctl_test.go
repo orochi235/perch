@@ -87,6 +87,15 @@ print("start \(settle(1)) touched=\(log().contains { $0.hasPrefix("enable") || $
 `, `off=false on=true
 busy off=false on=true never=true
 start off.start=false touched=false`},
+	// Start enables a disabled job to bootstrap it. If the setting cannot be
+	// put back, the job will load at login, and only this says so.
+	{"a login setting not restored", `
+on("a.disabled", "fail-disable")
+begin("a", .start)
+print(settle(1), "loaded=\(has("a.loaded")) alerts=\(alerts.count)")
+print("says=\(alerts.first?.contains("at login") == true && alerts.first?.contains("disable refused") == true)")
+`, `a.start=false loaded=true alerts=1
+says=true`},
 	// more
 }
 
