@@ -223,44 +223,102 @@ print("done")
 // entangling — the reason embedded web views were out of scope. A page that
 // loaded is reopened as it was, keeping scroll position; one that failed is
 // fetched again, so a widget held open across a server restart does not show
-// WebKit's error page forever.
+// an error page forever.
 func TestReopenReloadsOnlyAfterAFailedLoad(t *testing.T) {
 	requireScreen(t)
 	bin := buildWindowProbe(t, reloadProbe)
 
-	t.Run("a page that loaded is not fetched again", func(t *testing.T) {
-		var hits int64
-		ln := serve(t, func(c net.Conn) {
-			// Only the document: WebKit also asks for /favicon.ico, which is
-			// not a reload of the page.
-			if path(c) == "/" {
-				atomic.AddInt64(&hits, 1)
+	dead, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead.Close()
+	html := func(c net.Conn, status, body string) {
+		fmt.Fprintf(c, "HTTP/1.1 %s\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", status, len(body), body)
+	}
+	download := func(c net.Conn) {
+		fmt.Fprint(c, "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx")
+	}
+	for _, tc := range []struct {
+		name string
+		// page answers the nth request for the window's own page, from 1.
+		page func(c net.Conn, n int64)
+		want int64
+	}{
+		{
+			name: "a page that loaded is not fetched again",
+			// The frame's 404 is not the page's.
+			page: func(c net.Conn, _ int64) { html(c, "200 OK", "ok<iframe src=/missing></iframe>") },
+			want: 1,
+		},
+		{
+			name: "a page that failed is fetched again",
+			// Sent on to a port nobody answers: the navigation fails rather
+			// than rendering an error status, and WebKit asks here only once.
+			page: func(c net.Conn, _ int64) {
+				fmt.Fprintf(c, "HTTP/1.1 302 Found\r\nLocation: http://%s/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", dead.Addr())
+			},
+			want: 2,
+		},
+		{
+			name: "an error page is fetched again",
+			page: func(c net.Conn, n int64) {
+				if n == 1 {
+					html(c, "503 Service Unavailable", "starting")
+					return
+				}
+				html(c, "200 OK", "ok")
+			},
+			want: 2,
+		},
+		{
+			name: "a page whose slow link was canceled is not fetched again",
+			page: func(c net.Conn, _ int64) {
+				html(c, "200 OK", "<script>onload = () => setTimeout(() => { location.href = '/slow'; setTimeout(() => stop(), 500) }, 500)</script>")
+			},
+			want: 1,
+		},
+		{
+			name: "a page whose link was a download is not fetched again",
+			page: func(c net.Conn, _ int64) {
+				html(c, "200 OK", "<script>onload = () => setTimeout(() => { location.href = '/download' }, 500)</script>")
+			},
+			want: 1,
+		},
+		{
+			name: "a window with nothing in it yet is fetched again",
+			page: func(c net.Conn, _ int64) { download(c) },
+			want: 2,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var hits, links int64
+			ln := serve(t, func(c net.Conn) {
+				defer c.Close()
+				// Only the document counts: WebKit also asks for
+				// /favicon.ico, which is not a reload of the page.
+				switch path(c) {
+				case "/":
+					tc.page(c, atomic.AddInt64(&hits, 1))
+				case "/slow":
+					atomic.AddInt64(&links, 1)
+					time.Sleep(5 * time.Second)
+				case "/download":
+					atomic.AddInt64(&links, 1)
+					download(c)
+				default:
+					html(c, "404 Not Found", "no")
+				}
+			})
+			run(t, bin, "http://"+ln.Addr().String()+"/")
+			if got := atomic.LoadInt64(&hits); got != tc.want {
+				t.Errorf("the server was asked for the page %d times, want %d", got, tc.want)
 			}
-			body := "<html><title>ok</title><body>ok</body></html>"
-			fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
-			c.Close()
-		})
-		run(t, bin, "http://"+ln.Addr().String()+"/")
-		if got := atomic.LoadInt64(&hits); got != 1 {
-			t.Errorf("the server was asked %d times; a successful page should survive a reopen untouched", got)
-		}
-	})
-
-	t.Run("a page that failed is fetched again", func(t *testing.T) {
-		var hits int64
-		// Accept and hang up without answering: the navigation fails rather
-		// than rendering an error status.
-		ln := serve(t, func(c net.Conn) {
-			if path(c) == "/" {
-				atomic.AddInt64(&hits, 1)
+			if strings.Contains(tc.name, "link") && atomic.LoadInt64(&links) == 0 {
+				t.Error("the page never followed its link")
 			}
-			c.Close()
 		})
-		run(t, bin, "http://"+ln.Addr().String()+"/")
-		if got := atomic.LoadInt64(&hits); got < 2 {
-			t.Errorf("the server was asked %d times; a failed page must be fetched again on reopen", got)
-		}
-	})
+	}
 }
 
 // path reads the request line and returns what was asked for, or "" if nothing
