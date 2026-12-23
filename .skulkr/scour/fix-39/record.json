@@ -1,0 +1,87 @@
+{
+ "run": 39,
+ "areas": [
+  {
+   "area": "preview",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/preview.go",
+        "internal/backend/swiftappkit/runtime/Preview.swift",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "`[D3]` a `swift:` item's tooltip said only \"runs \" (scour): fixed bd7d349. `Action` now decodes `swift`, and the tooltip reads \"runs the app's own Swift\". The window half was already in.",
+       "sha": "bd7d349"
+      },
+      {
+       "id": "D4",
+       "verdict": "not a defect",
+       "line": "`[D4]` a search field with an empty placeholder drew as a plain row (scour): not a defect (no longer applies). 03b0eee already made `Node.Field` a pointer, `nodeHTML` draws the field whenever it is set, and `TestMenuDrawsAFieldAsASearchRow` covers the empty placeholder.",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "`[D7]` figures ignored the menu gutter settings (scour): fixed be7d409. 7c2e332 already put the setting in the frame. The figure now keeps the checkmark column on every row of a menu or submenu that has a gutter, and on none where it is false. I also checked the layout in a throwaway Chrome screenshot. Question: the ruling says every row, so the search field shifts by the column too, but the app insets that field a fixed 14pt with or without a gutter (`Field.swift:28`); should the figure exempt it?",
+       "sha": "be7d409"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "`[D6]` compiled previews piled up in the user cache (scour): fixed 722a19a. Using an entry touches it, and compiling a new one deletes those unused for 30 days; prune failures are ignored. A separate build running at the same time could in theory delete a stale entry just as this one starts using it; I left that unguarded.",
+       "sha": "722a19a"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour39-preview-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6512548,
+     "minutes": 3.805616666666667
+    }
+   ]
+  }
+ ],
+ "commit": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+ "on": "main",
+ "started": "2026-12-23T04:38:26.084Z"
+}
