@@ -24,9 +24,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         refresh()
         poll()
-        timer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in
             self?.poll(queueIfBusy: false)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
         hotkey = Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey) { [weak self] in
             self?.statusItem.button?.performClick(nil)
         }

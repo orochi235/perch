@@ -56,11 +56,14 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	}
 	b.Line("refresh()")
 	b.Line("poll()")
-	b.Line("timer = Timer.scheduledTimer(withTimeInterval: %s, repeats: true) { [weak self] _ in", swift.Double(s.App.Interval.Seconds()))
+	// In the common modes, because an open menu runs the loop in one of its own.
+	b.Line("let timer = Timer(timeInterval: %s, repeats: true) { [weak self] _ in", swift.Double(s.App.Interval.Seconds()))
 	b.In()
 	b.Line("self?.poll(queueIfBusy: false)")
 	b.Out()
 	b.Line("}")
+	b.Line("RunLoop.main.add(timer, forMode: .common)")
+	b.Line("self.timer = timer")
 	if s.Window != nil {
 		b.Line("setUpWindow()")
 	}

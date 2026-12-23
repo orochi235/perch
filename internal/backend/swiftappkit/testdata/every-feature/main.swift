@@ -23,9 +23,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MenuGlass.follow({ [weak menu] in menu }) { [weak self] in self.flatMap { renderFace($0.results).tint } }
         refresh()
         poll()
-        timer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 10.0, repeats: true) { [weak self] _ in
             self?.poll(queueIfBusy: false)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     fileprivate func poll(queueIfBusy: Bool = true) {

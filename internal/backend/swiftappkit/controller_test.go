@@ -59,7 +59,7 @@ extension Controller {
 func track(until done: () -> Bool) {
     let deadline = Date().addingTimeInterval(10)
     while !done(), Date() < deadline {
-        RunLoop.main.run(mode: MODE, before: Date().addingTimeInterval(0.05))
+        RunLoop.main.run(mode: .eventTracking, before: Date().addingTimeInterval(0.05))
     }
 }
 track { controller.idle }
@@ -70,8 +70,9 @@ track { controller.menus.allSatisfy { $0.numberOfItems == 1 } }
 print("polled", controller.menus.map { $0.items.map(\.title) })
 `
 
-func openMenus(t *testing.T, mode string) {
-	t.Helper()
+// An open menu runs the main run loop in its tracking mode, and the interval's
+// polls go on in it.
+func TestOpenMenusFollowAPoll(t *testing.T) {
 	flag := filepath.Join(t.TempDir(), "flag")
 	doc := `
 app: {name: w, id: dev.example.w, icon: gear, interval: 200ms}
@@ -79,7 +80,7 @@ window: {url: "http://localhost:4747/"}
 watch: {flag: {exists: "` + flag + `"}}
 menu: [{text: Quit, quit: true, when: flag.ok}]
 `
-	probe := strings.NewReplacer("FLAG", flag, "MODE", mode).Replace(openMenuProbe)
+	probe := strings.ReplaceAll(openMenuProbe, "FLAG", flag)
 	want := `opened [0, 0]
 polled [["Quit"], ["Quit"]]
 `
@@ -87,5 +88,3 @@ polled [["Quit"], ["Quit"]]
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
-
-func TestOpenMenusFollowAPoll(t *testing.T) { openMenus(t, ".default") }
