@@ -57,6 +57,32 @@ enum Dash {
 `)
 }
 
+// A watch, a shape and a use would each take the name of a type an action names,
+// wherever in the file that action is.
+func TestEmittedTypesLeaveAnActionsTypeAlone(t *testing.T) {
+	compileWithHand(t, `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: AgentUse.save}]}]
+watch:
+  jobs: {run: [x], json: true, shape: {n: int}}
+  w: {run: [x], json: true, shape: {String: string}}
+use:
+  agent: {service: {label: dev.example.agent}}
+menu:
+  - {text: "{{jobs.data.n}} {{w.data.String}}", swift: JobsResult.show}
+  - {text: More, menu: [{text: Data, swift: JobsData.show}, {text: Plain, swift: PlainString.show}]}
+`, `
+enum JobsResult { static func show() {} }
+enum JobsData { static func show() {} }
+enum PlainString { static func show() {} }
+enum AgentUse { static func save() {} }
+`)
+}
+
 // A preview draws the menu and never clicks it, and a docs page has no Sources/
 // to compile, so its Swift must not name the author's.
 func TestAPreviewCompilesWithoutHandWrittenSources(t *testing.T) {

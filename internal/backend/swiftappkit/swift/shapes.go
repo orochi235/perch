@@ -27,9 +27,14 @@ func NameStructs(s *spec.Spec) Names {
 	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}, alias: map[string]string{}}
 	// Each declared name becomes a property, and inside its struct it hides a
 	// type of the same name from every expression.
-	taken := declaredNames(s)
+	declared := declaredNames(s)
+	// A type a swift: action names is the author's, in the same module.
+	taken := ActionTypes(s)
+	for name := range declared {
+		taken[name] = true
+	}
 	for _, t := range fixedTypes {
-		if taken[t] {
+		if declared[t] {
 			n.alias[t] = unique("Plain"+t, taken)
 		}
 	}
@@ -46,6 +51,32 @@ func NameStructs(s *spec.Spec) Names {
 		n.assign(w.Shape, watchStem(w)+"Data", taken)
 	}
 	return n
+}
+
+// ActionTypes is every type the app's swift: actions name: the part of each
+// before the dot, which the author declares in menubar/Sources/.
+func ActionTypes(s *spec.Spec) map[string]bool {
+	types := map[string]bool{}
+	add := func(a spec.Action) {
+		if a.Kind == spec.ActionSwift {
+			name, _, _ := strings.Cut(a.Swift, ".")
+			types[name] = true
+		}
+	}
+	var items func([]spec.Item)
+	items = func(list []spec.Item) {
+		for _, it := range list {
+			add(it.Action)
+			items(it.Menu)
+		}
+	}
+	items(s.Menu)
+	for _, r := range s.App.Quit {
+		for _, b := range r.Buttons {
+			add(b.Action)
+		}
+	}
+	return types
 }
 
 // declaredNames is every name of the author's that becomes a property.

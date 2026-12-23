@@ -630,8 +630,11 @@ attempted.
 [LaunchAgents](#launchagents).
 
 `swift:` calls hand-written Swift. It names a static method — dotted, so your
-names cannot collide with the emitted ones — and perch emits the call without
-checking it exists; `swiftc` does that when the app is built, in the same module
+names cannot collide with the emitted ones: perch names what it makes from your
+watches around any type a `swift:` names. It never reads `menubar/Sources/`, so
+a type there that no `swift:` names can still clash with one it emits, and no
+type can take the name of one every app has, such as `Draw`, `Watcher` or
+`Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
 as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other
 action, and raises no alert on failure: there is no exit status to inspect.
