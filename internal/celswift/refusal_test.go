@@ -47,6 +47,37 @@ func TestLowerRefusesIllTypedOperands(t *testing.T) {
 	}
 }
 
+// cel-go parses an even run of ! or - to its bare operand, which would let a
+// wrong operand type through.
+func TestLowerReadsARunOfNegationsAsNestedOnes(t *testing.T) {
+	e := mixed(t)
+	for _, c := range []struct{ run, nested string }{
+		{"!!fleet.ok", "!(!fleet.ok)"},
+		{"!!raw.data.x", "!(!raw.data.x)"},
+		{"! // why\n !fleet.ok // !!", "!(!fleet.ok)"},
+		{"!!!!fleet.ok", "!(!fleet.ok)"},
+		{"!!fleet.data.count", "!(!fleet.data.count)"},
+		{"!!-3", "!(!-3)"},
+		{"--fleet.data.count", "-(-fleet.data.count)"},
+		{"--3", "-(-3)"},
+		{"!!fleet.ok && !!raw.data.xs[0].y == !fleet.ok", "!(!fleet.ok) && !(!raw.data.xs[0].y) == !fleet.ok"},
+		{"!!(fleet.ok || !!raw.data.x) ? 1 : 2", "!(!(fleet.ok || !(!raw.data.x))) ? 1 : 2"},
+		{`!!fleet.data.label.contains("é)!!--") || fleet.ok`, `!(!fleet.data.label.contains("é)!!--")) || fleet.ok`},
+	} {
+		got, gotErr := e.LowerExpr(c.run)
+		want, wantErr := e.LowerExpr(c.nested)
+		if got != want || (gotErr == nil) != (wantErr == nil) {
+			t.Errorf("%s\n got %q, %v\nwant %q, %v", c.run, got, gotErr, want, wantErr)
+		}
+	}
+	if got, err := e.LowerExpr("!!raw.data.x"); err != nil || got != `!(!(raw.data["x"].asBool))` {
+		t.Errorf("!!raw.data.x lowered to %q, %v; want a Bool", got, err)
+	}
+	if _, err := e.LowerText("!!fleet.data.count"); err == nil || !strings.Contains(err.Error(), `"!!fleet.data.count": want a bool`) {
+		t.Errorf("!!fleet.data.count: error = %v, want it to quote the source and want a bool", err)
+	}
+}
+
 // CEL accepts these spellings; perch's lowering must reject them rather than
 // index past the end of an argument list.
 func TestLowerRefusesWrongArity(t *testing.T) {
