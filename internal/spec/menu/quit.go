@@ -81,7 +81,7 @@ type rawQuitButton struct {
 	Text  string    `yaml:"text"`
 	Run   yaml.Node `yaml:"run"`
 	Open  string    `yaml:"open"`
-	Post  *rawPost  `yaml:"post"`
+	Post  yaml.Node `yaml:"post"`
 	Agent string    `yaml:"agent"`
 	Swift string    `yaml:"swift"`
 }

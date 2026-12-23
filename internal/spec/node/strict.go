@@ -79,18 +79,30 @@ func jsonObject(n *yaml.Node) (map[string]any, error) {
 // Strict rejects keys the target struct does not declare, so a typo is a
 // build error rather than a silently missing menu item. yaml.Node.Decode has no
 // strict mode, hence the round trip through a Decoder.
+//
+// It checks one mapping: a struct field of into that is itself a struct is
+// decoded from a yaml.Node by a Strict of its own.
 func Strict(n *yaml.Node, into any, path string) error {
+	at := ""
+	if path != "" {
+		at = path + ": "
+	}
+	// The decoder skips a null key rather than report it.
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i < len(n.Content); i += 2 {
+			if IsNull(n.Content[i]) {
+				return fmt.Errorf("%sunknown key null", at)
+			}
+		}
+	}
 	var buf bytes.Buffer
 	if err := yaml.NewEncoder(&buf).Encode(n); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s%w", at, err)
 	}
 	dec := yaml.NewDecoder(&buf)
 	dec.KnownFields(true)
 	if err := dec.Decode(into); err != nil {
-		if path == "" {
-			return fmt.Errorf("%s", readable(err))
-		}
-		return fmt.Errorf("%s: %s", path, readable(err))
+		return fmt.Errorf("%s%s", at, readable(err))
 	}
 	return nil
 }

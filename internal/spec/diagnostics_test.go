@@ -264,3 +264,27 @@ func TestParseRefusesAliasesThatDoNotTerminate(t *testing.T) {
 		}
 	}
 }
+
+// yaml.v3 drops a null key on the way into a struct, so nothing downstream
+// would say it means nothing.
+func TestANullKeyIsAnUnknownKey(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		head + "menu: [{text: a, null: true}]":                                                     "menu[0]: unknown key null",
+		head + "menu: [{text: a, ~: true}]":                                                        "menu[0]: unknown key null",
+		head + "menu: [{text: a, post: {url: 'http://x', null: 1}}]":                               "menu[0].post: unknown key null",
+		head + "window: {url: 'http://x', zoom: {min: 0.5, max: 2, step: 0.1, null: 1}}\nmenu: []": "window.zoom: unknown key null",
+		"app: {name: a, id: b, icon: c, interval: 1s, null: 1}\nmenu: []":                          "app: unknown key null",
+	} {
+		if got := parseErr(t, doc+"\n"); got != want {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
+		}
+	}
+	s, err := Parse([]byte(head + "menu: [{text: a, post: {url: 'http://x', body: {null: 1}}}]\n"))
+	if err != nil {
+		t.Fatalf("a null key in a post body: %v", err)
+	}
+	if got := s.Menu[0].Action.PostBody; got != `{"null":1}` {
+		t.Errorf("body = %s, want the key's text kept", got)
+	}
+}
