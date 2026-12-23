@@ -1,0 +1,306 @@
+{
+ "area": "swift.runtime.window",
+ "commit": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+ "files": [
+  "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+  "internal/backend/swiftappkit/runtime/window/Window.swift"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1086977,
+   "minutes": 0.7154333333333334,
+   "at": "2026-12-18T21:42:57.287Z",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.17557129999999999,
+   "minutes": 1.5765333333333333,
+   "at": "2026-12-18T21:44:36.473Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.17526020000000003,
+   "minutes": 1.3402666666666665,
+   "at": "2026-12-18T21:46:04.236Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.1709263,
+   "minutes": 0.8573999999999999,
+   "at": "2026-12-18T21:46:55.889Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Reload does nothing before the dashboard has first opened",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:82 (WebWindow.load)",
+   "severity": "low",
+   "scenario": "Put a `window: reload` item in the status menu and select it right after launch. The generated action calls load directly, but show has never assigned webView, so the action reports completion without issuing a request. Reload should be unavailable before there is a page to reload, or perform a load.",
+   "fix": [
+    "internal/backend/swiftappkit/window.go",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "status-menu reload lacks the main menu’s availability check",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Actual Size can leave the page permanently zoomed",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:95 (WebWindow.actualSize)",
+   "severity": "medium",
+   "scenario": "A dashboard author sets zoom to `{min: 1.25, max: 2, step: 0.25}` to limit the zoom controls. The parser accepts those bounds and the fresh web view starts at 100%. After Zoom In, Actual Size clamps 100% to 125%, so the initial size cannot be restored with the reset command.",
+   "fix": [
+    "internal/spec/window.go",
+    "internal/spec/window_test.go"
+   ],
+   "size": "design",
+   "cause": "accepted zoom range can exclude the reset value",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Reopening leaves a terminated WebKit content process unrecovered",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:49 (WebWindow.show)",
+   "severity": "medium",
+   "scenario": "Open a dashboard successfully, close it, and leave the status app running while WebKit terminates the background content process under memory pressure. The runtime handles navigation failures only, so the process termination does not mark the discarded page as failed. Reopening presents the old web view without requesting the page again.",
+   "size": "function",
+   "cause": "missing content-process termination delegate",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "internal/backend/swiftappkit/aqua_test.go"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "A dashboard that initially serves HTTP 503 stays on the error page after reopening",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:125 (WebWindow.webView(_:didFinish:))",
+   "severity": "medium",
+   "scenario": "Point the window at a dashboard behind a reverse proxy and open it while the backend is starting. The proxy serves a 503 HTML page, which WebKit can successfully finish navigating to. After the backend comes up, close and reopen the window. The runtime treats the completed error document as a healthy dashboard and skips the fresh request that would recover it.",
+   "size": "function",
+   "cause": "navigation completion conflates a successful load with an HTTP error response",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/aqua_test.go"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Unsupported dashboard URL schemes pass the build and fail only in the window",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:84 (WebWindow.load)",
+   "severity": "medium",
+   "scenario": "Set `window.url: htp://localhost:4747/` by mistyping the documented HTTP example. The spec validator accepts a URL with any scheme and a host, the emitter passes it unchanged, and load hands the request to a WKWebView with no handler for that scheme. The generated dashboard is blank and reopening repeats the failure. The build should report the unsupported scheme.",
+   "fix": [
+    "internal/spec/window.go",
+    "internal/spec/window_test.go"
+   ],
+   "size": "function",
+   "cause": "scheme syntax is checked without checking support",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "The shortcut handler consumes presses for other Carbon hotkeys in the same app",
+   "where": "internal/backend/swiftappkit/runtime/window/Hotkey.swift:22 (Hotkey.init)",
+   "severity": "low",
+   "scenario": "A documented Sources lifecycle hook installs a second Carbon shortcut on the application event target for a hand-written feature. Both registrations send the same event kind to that target. Perch's handler never reads the event's hotkey ID and always returns success, so when it sees the other shortcut first it opens the status menu and prevents the other handler from running.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+    "internal/backend/swiftappkit/hotkey_test.go"
+   ],
+   "size": "function",
+   "cause": "handler ignores the direct object's EventHotKeyID",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Closing a minimized window leaves it logically presented",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:87 (WebWindow.hide)",
+   "severity": "medium",
+   "scenario": "Open the dashboard, minimize it with Cmd-M, then invoke a status item with window: close. hide calls orderOut and removes the Dock presence, but orderOut preserves isMiniaturized, which isPresented still treats as evidence that the window is open. A repeated close still acts on the supposedly closed window, and the controller's window-action validation still considers it presented.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "internal/backend/swiftappkit/aqua_test.go"
+   ],
+   "size": "function",
+   "cause": "physical miniaturization is used as logical presentation after explicit close",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "File Close hides the dashboard even when the About panel is frontmost",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:205 (MainMenu.fileMenuItem)",
+   "severity": "low",
+   "scenario": "Open the dashboard and choose About from the app menu. With the About panel frontmost, press Cmd-W. The explicitly targeted controller hides the dashboard and demotes the app while leaving the panel itself unclosed. Standard File Close should close the panel under the keyboard.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Window.swift"
+   ],
+   "size": "line",
+   "cause": "Cmd-W bypasses the responder chain",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Canceling a navigation is treated as a failed load, so a healthy page reloads on reopen",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:133 (WebWindow.webView didFailProvisionalNavigation)",
+   "severity": "medium",
+   "scenario": "On a loaded dashboard with expanded rows, follow a slow link and cancel its provisional navigation through the page before the new document commits. If WebKit delivers the cancellation callback, the old document is still displayed but loadFailed becomes true. Close and reopen then starts a fresh request to the configured URL and loses the original page's UI state.",
+   "size": "function",
+   "cause": "cancellation treated as a failed displayed page",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "The mirrored Status menu can lose its configured shortcuts to the main menu",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:174 (MainMenu.install)",
+   "severity": "low",
+   "scenario": "Use the schema's example `{text: Reload, key: cmd+r, run: [repos, --reload]}` in an app with a window. The same item is drawn into Status, but the main menu also binds Command-R to WebView reload, with View preceding Status. When Status key equivalents participate in main-menu dispatch, the earlier enabled View item takes the chord, so it can reload the page instead of running the configured command. The mirror and window commands need an explicit conflict policy.",
+   "size": "design",
+   "cause": "built-in and configured key equivalents share the main menu",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 320
+}

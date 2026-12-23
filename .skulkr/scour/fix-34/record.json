@@ -1,0 +1,114 @@
+{
+ "run": 34,
+ "areas": [
+  {
+   "area": "swift.runtime.window",
+   "ledgerCommit": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+        "internal/backend/swiftappkit/hotkey_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "not a defect",
+       "line": "- [D3] reopening leaves a terminated WebKit content process unrecovered (scour): not a defect (WebKit recovers it by itself). I killed the test page's own content process, by the PID its web view reports, on the unmodified runtime. An open window was reloaded at once and a closed one when it was reopened. Adding `webViewWebContentProcessDidTerminate` turned that recovery off. 464e65a keeps the test and a comment in `show()`. The test uses SIGKILL because `_killWebContentProcess` left the process running. It also turns off the web view's occlusion detection, because WebKit waits for the page to be visible, which it never was on the first test machine.",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "not a defect",
+       "line": "- [D7] closing a minimized window leaves it logically presented (scour): not a defect (no longer applies). ea04437 already stores `isPresented`, set in `present()` and cleared in `hide()`. `TestDockTileFollowsTheWindow` covers minimize, close and reopen. A second close returns at `hide()`'s guard, which I read but did not test.",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a dashboard that first serves a 503 stays on the error page after reopening (scour): fixed a6c1f3f. The failed state is set when a document commits rather than in `didFinish` as the ruling suggested, because the commit is when the page on screen changes. A reopen during a load still in flight does not restart it.",
+       "sha": "a6c1f3f"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] canceling a navigation counts as a failed load (scour): fixed a6c1f3f. The same change covers it. Tests cover a canceled slow link, a link that becomes a download, and a window that has never shown a page. The first two failed before the fix.",
+       "sha": "a6c1f3f"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] File > Close hides the dashboard when the About panel is frontmost (scour): fixed aeeb4ff. The test checks that the ⌘W item has no target and uses `performClose:`, and that `performClose` hides the dashboard. It does not press ⌘W with the About panel in front, because the test app had no key window on the fleet machine.",
+       "sha": "aeeb4ff"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] the shortcut handler consumes presses for other Carbon hotkeys (scour): fixed ded3fb8. The test failed before the fix.",
+       "sha": "ded3fb8"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour34-swift.runtime.window-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9231417999999999,
+     "minutes": 12.642133333333334
+    }
+   ]
+  }
+ ],
+ "commit": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+ "on": "main",
+ "started": "2026-12-23T04:22:37.950Z"
+}
