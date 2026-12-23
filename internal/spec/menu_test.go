@@ -174,6 +174,15 @@ func TestParseField(t *testing.T) {
 	}
 }
 
+func TestAFieldMayHaveNoPlaceholder(t *testing.T) {
+	for _, field := range []string{`""`, "~"} {
+		items := menuOf(t, "  - {field: "+field+", run: [onto, find, '{{query}}']}\n")
+		if it := items[0]; !it.IsField || it.Field != "" || it.Action.Kind != ActionRun {
+			t.Errorf("field: %s = %+v", field, it)
+		}
+	}
+}
+
 func TestParseFieldRefusals(t *testing.T) {
 	for name, tc := range map[string]struct{ item, want string }{
 		"no action": {`{field: Find}`, "needs an action"},

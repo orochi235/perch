@@ -63,9 +63,14 @@ func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 }
 
 func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
-	got := nodeHTML(Art{}, preview.Node{Field: "Search", Action: &preview.Action{Open: "x"}})
+	placeholder := "Search"
+	got := nodeHTML(Art{}, preview.Node{Field: &placeholder, Action: &preview.Action{Open: "x"}})
 	if !strings.Contains(got, `class="row field" title="opens x"`) || !strings.Contains(got, ">Search<") {
 		t.Errorf("got %s", got)
+	}
+	placeholder = ""
+	if got := nodeHTML(Art{}, preview.Node{Field: &placeholder}); !strings.Contains(got, `class="row field"`) {
+		t.Errorf("a field with no placeholder drew as %s", got)
 	}
 }
 

@@ -119,3 +119,13 @@ func TestFieldLowersToAClosureOverTheText(t *testing.T) {
 		}
 	}
 }
+
+func TestAFieldWithNoPlaceholderIsStillAField(t *testing.T) {
+	r := emit(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+menu: [{field: "", run: [onto, find, "{{query}}"]}]
+`)["Render.swift"]
+	if want := `.field("", { query1 in .run(["onto", "find", "\(query1)"]) })`; !strings.Contains(r, want) {
+		t.Errorf("Render.swift lacks %s\n%s", want, r)
+	}
+}

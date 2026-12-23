@@ -86,8 +86,8 @@ type Agent struct {
 type Node struct {
 	Separator bool    `json:"separator,omitempty"`
 	Title     string  `json:"title,omitempty"`
-	Field     string  `json:"field,omitempty"`
-	On        *bool   `json:"on,omitempty"` // set on a toggle: whether it is checked
+	Field     *string `json:"field,omitempty"` // set on a search field: its placeholder, which may be ""
+	On        *bool   `json:"on,omitempty"`    // set on a toggle: whether it is checked
 	Icon      *Icon   `json:"icon,omitempty"`
 	Badges    []Badge `json:"badges,omitempty"`
 	Size      float64 `json:"size,omitempty"` // the label's font size in points; 0 is the menu's own

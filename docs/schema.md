@@ -656,11 +656,11 @@ menu:
 
 ### `field`
 
-`field:` draws a search field, with its value as the placeholder. It takes the
-keyboard when the menu opens. Enter fires the item's action with what was typed
-bound as `query`, then closes the menu and re-polls like any other action.
-Enter on an empty field does nothing, and the text is gone the next time the
-menu opens.
+`field:` draws a search field, with its value as the placeholder, or none for
+`field: ""`. It takes the keyboard when the menu opens. Enter fires the item's
+action with what was typed bound as `query`, then closes the menu and re-polls
+like any other action. Enter on an empty field does nothing, and the text is
+gone the next time the menu opens.
 An [`app.hotkey`](#hotkey) opens the menu straight into the field.
 
 ```yaml

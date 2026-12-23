@@ -277,6 +277,9 @@ func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 	}
 	for _, item := range []string{
 		`{field: Search}`,
+		`{field: ""}`,
+		`{field: "", run: [x]}`,
+		`{field: "", text: a, run: [x]}`,
 		`{field: "", text: a}`,
 		`{field: "", text: a, icon: circle, agent: worker.stop}`,
 	} {
@@ -418,7 +421,8 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, key: cmd+r}]`:                                       false,
 		`[{field: Search, run: [x], subtitle: "${note}"}]`:              true,
 		`[{field: Search, subtitle: "${note}"}]`:                        false,
-		`[{field: "${hint}", text: a}]`:                                 true,
+		`[{field: "${hint}", run: [x]}]`:                                true,
+		`[{field: "${hint}", text: a}]`:                                 false,
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 	})
 }

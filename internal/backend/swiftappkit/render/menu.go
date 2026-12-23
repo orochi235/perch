@@ -143,7 +143,7 @@ func (g *menuGen) body(it spec.Item, into string, e *celswift.Env, path string) 
 		g.b.Line("%s.append(.separator)", into)
 		return nil
 	}
-	if it.Field != "" {
+	if it.IsField {
 		return g.field(it, into, e, path)
 	}
 

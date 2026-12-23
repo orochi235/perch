@@ -511,7 +511,7 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 	s := parse(t, fieldPreviewDoc)
 	frames := render(t, s, []State{state(t, s, "any", "")})
 	n := frames[0].Menu[0]
-	if n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
+	if n.Field == nil || *n.Field != "Search GitHub" || n.Action == nil || n.Action.Open != "https://github.com/search?q=query" {
 		t.Errorf("got %+v", n)
 	}
 }

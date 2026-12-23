@@ -172,12 +172,12 @@ func nodeHTML(art Art, n preview.Node) string {
 	if n.Separator {
 		return `<div class="sep"></div>`
 	}
-	if n.Field != "" {
+	if n.Field != nil {
 		tip := ""
 		if n.Action != nil {
 			tip = ` title="` + html.EscapeString(actionText(*n.Action)) + `"`
 		}
-		return `<div class="row field"` + tip + `><span class="input">` + html.EscapeString(n.Field) + `</span></div>`
+		return `<div class="row field"` + tip + `><span class="input">` + html.EscapeString(*n.Field) + `</span></div>`
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
 	if n.Icon != nil && (n.Icon.Symbol != "" || n.Icon.Asset != "") {

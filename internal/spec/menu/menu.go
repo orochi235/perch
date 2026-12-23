@@ -118,8 +118,9 @@ type Action struct {
 type Item struct {
 	Separator bool
 	Text      string
-	// Field is a search field's placeholder; set, the item is a field.
-	Field string
+	// IsField marks a search field, and Field is its placeholder, which may be "".
+	IsField bool
+	Field   string
 	// Toggle is what a checkmark item reads and flips; set, the item is a toggle.
 	Toggle Toggle
 	Icon   look.Icon
@@ -152,7 +153,7 @@ func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
 type itemFields struct {
 	Text      string    `yaml:"text"`
-	Field     string    `yaml:"field"`
+	Field     yaml.Node `yaml:"field"`
 	Toggle    string    `yaml:"toggle"`
 	Icon      yaml.Node `yaml:"icon"`
 	Badges    yaml.Node `yaml:"badges"`
@@ -259,7 +260,12 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 	if len(sub) > 0 && act.Kind != ActionNone {
 		return Item{}, fmt.Errorf("%s: has a submenu and %s action; opening a submenu supersedes the action, so it would never run", path, node.WithArticle(act.Kind.String()))
 	}
-	if f.Field != "" {
+	isField := f.Field.Kind != 0
+	var placeholder string
+	if isField {
+		if err := node.Strict(&f.Field, &placeholder, path+".field"); err != nil {
+			return Item{}, err
+		}
 		if err := checkField(f, act, sub, icon, badges, path); err != nil {
 			return Item{}, err
 		}
@@ -273,7 +279,7 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 			return Item{}, err
 		}
 	}
-	return Item{Text: f.Text, Field: f.Field, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
+	return Item{Text: f.Text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: f.Separator, When: when, Each: f.Each, Menu: sub, Action: act, path: path}, nil
 }
 
 // parseToggle reads [!]<target>.<field>. Anything richer has no single value a
@@ -304,7 +310,7 @@ func checkToggle(f itemFields, act Action, sub []Item, path string) error {
 		return fmt.Errorf("%s: a toggle: item flips what it names when clicked, so it takes no %s action", path, act.Kind)
 	case len(sub) > 0:
 		return fmt.Errorf("%s: a toggle: item takes no submenu; clicking it is the flip", path)
-	case f.Field != "":
+	case f.Field.Kind != 0:
 		return fmt.Errorf("%s: an item is a toggle: or a field:, not both", path)
 	}
 	return nil

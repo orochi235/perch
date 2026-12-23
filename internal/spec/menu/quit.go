@@ -80,7 +80,7 @@ func parseQuitButton(n *yaml.Node, path string) (QuitButton, error) {
 	if err := node.Strict(n, &f, path); err != nil {
 		return QuitButton{}, err
 	}
-	if f.When.Kind != 0 || f.Each != "" || f.Menu.Kind != 0 || f.Field != "" {
+	if f.When.Kind != 0 || f.Each != "" || f.Menu.Kind != 0 || f.Field.Kind != 0 {
 		return QuitButton{}, fmt.Errorf("%s: a button takes a label and at most one action; when, each, menu and field have no meaning on one", path)
 	}
 	act, err := actionFrom(n, f, path)
