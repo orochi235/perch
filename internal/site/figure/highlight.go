@@ -1,35 +1,135 @@
 package figure
 
 import (
+	"errors"
 	"html"
+	"io"
 	"strings"
+	"unicode/utf8"
+
+	"gopkg.in/yaml.v3"
 )
 
 // HighlightYAML colors a menubar.yaml the way the docs read it: keys, strings,
-// the values YAML gives meaning to, and comments. It is hand-written because
-// the alternative is a syntax-highlighting library, and this file's grammar is
-// the subset perch accepts.
+// the values YAML gives meaning to, and comments. The YAML parser says what each
+// scalar is; the scanner here only finds where one ends, and the punctuation and
+// comments the parser does not report. It is hand-written because the
+// alternative is a syntax-highlighting library.
 func HighlightYAML(src string) string {
-	h := highlighter{parent: -1}
+	scalars, err := classify(src)
+	h := highlighter{parent: -1, scalars: scalars, parsed: err == nil}
 	for i, line := range strings.Split(src, "\n") {
 		if i > 0 {
 			h.out.WriteByte('\n')
 		}
+		h.row = i
+		line, cr := strings.CutSuffix(line, "\r")
 		h.line(line)
+		if cr {
+			h.out.WriteByte('\r')
+		}
 	}
 	return h.out.String()
+}
+
+// place is where a scalar starts: its line and the byte it starts at, from 0.
+type place struct{ row, at int }
+
+// classify parses src and gives the class each scalar is colored with, by where
+// it starts, or by where its anchor or tag does. A fence need not be a whole
+// menubar.yaml, so src may not parse.
+func classify(src string) (map[place]string, error) {
+	lines := strings.Split(src, "\n")
+	scalars := map[place]string{}
+	var walk func(n *yaml.Node, key bool)
+	walk = func(n *yaml.Node, key bool) {
+		for i, c := range n.Content {
+			walk(c, n.Kind == yaml.MappingNode && i%2 == 0)
+		}
+		quoted := n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) != 0
+		// A value left out is a null placed at whatever comes next.
+		if n.Kind != yaml.ScalarNode || n.Value == "" && !quoted || n.Line > len(lines) {
+			return
+		}
+		scalars[place{n.Line - 1, byteAt(lines[n.Line-1], n.Column-1)}] = class(n, key, quoted)
+	}
+	for dec := yaml.NewDecoder(strings.NewReader(src)); ; {
+		var doc yaml.Node
+		if err := dec.Decode(&doc); errors.Is(err, io.EOF) {
+			return scalars, nil
+		} else if err != nil {
+			return nil, err
+		}
+		walk(&doc, false)
+	}
+}
+
+// class is the CSS class a scalar is colored with, or "" for plain text.
+func class(n *yaml.Node, key, quoted bool) string {
+	switch {
+	case key:
+		return "k"
+	case quoted:
+		return "s"
+	case n.Value == "separator":
+		return "n"
+	}
+	switch n.Tag {
+	case "!!int", "!!float", "!!bool", "!!null":
+		return "n"
+	}
+	return ""
+}
+
+// byteAt is the byte offset of s's nth character.
+func byteAt(s string, n int) int {
+	at := 0
+	for ; n > 0 && at < len(s); n-- {
+		_, size := utf8.DecodeRuneInString(s[at:])
+		at += size
+	}
+	return at
 }
 
 // highlighter carries what a line leaves open for the next: a scalar's text
 // runs on until its own rule ends it, and nothing in it is structure.
 type highlighter struct {
-	out    strings.Builder
-	parent int  // the column of the key or dash the current value belongs to
-	flow   int  // how many { and [ are open
-	quote  byte // the quote an unfinished string opened with, or 0
-	plain  bool // whether a plain scalar may go on
-	block  bool // whether a | or > scalar is open
-	indent int  // the open block scalar's indentation, or 0 until its first line
+	out     strings.Builder
+	scalars map[place]string // the class of each scalar, where src parsed
+	parsed  bool
+	row     int    // the line being colored
+	marked  string // the class of the scalar an anchor or tag was just read for
+	parent  int    // the column of the key or dash the current value belongs to
+	flow    int    // how many { and [ are open
+	quote   byte   // the quote an unfinished string opened with, or 0
+	quoting string // the class of that string
+	plain   bool   // whether a plain scalar may go on
+	block   bool   // whether a | or > scalar is open
+	indent  int    // the open block scalar's indentation, or 0 until its first line
+}
+
+// class is the class of the scalar starting at i, or otherwise's answer where
+// src did not parse.
+func (h *highlighter) class(i int, otherwise func() string) string {
+	if !h.parsed {
+		return otherwise()
+	}
+	class, ok := h.scalars[place{h.row, i}]
+	if !ok {
+		class = h.marked
+	}
+	h.marked = ""
+	return class
+}
+
+// guess is the class of a word in YAML that does not parse as a whole: a key
+// where a colon says so, and otherwise what the word is by itself.
+func guess(word string, key bool) string {
+	if key {
+		return "k"
+	}
+	alone, _ := classify(word)
+	return alone[place{}]
 }
 
 func (h *highlighter) line(s string) {
@@ -59,7 +159,7 @@ func (h *highlighter) line(s string) {
 		end, key := plainEnd(s, start, h.flow > 0)
 		if !key && s[start] != '#' && (h.flow > 0 || start > h.parent) {
 			h.text(s[start:end])
-			h.plain = end == len(s)
+			h.plain = strings.TrimSpace(s[end:]) == ""
 			h.value(s, end)
 			return
 		}
@@ -98,7 +198,7 @@ func (h *highlighter) value(s string, i int) {
 			return
 		case c == '"' || c == '\'':
 			token = i
-			h.quote = c
+			h.quote, h.quoting = c, h.class(i, func() string { return "s" })
 			i = h.quoted(s, i, i+1)
 		case c == '{' || c == '[':
 			h.flow++
@@ -132,21 +232,21 @@ func (h *highlighter) value(s string, i int) {
 			for end < len(s) && !isSpace(s[end]) && !(h.flow > 0 && isFlow(s[end])) {
 				end++
 			}
+			if class, ok := h.scalars[place{h.row, i}]; ok {
+				h.marked = class
+			}
 			h.text(s[i:end])
 			i = end
 		default:
 			token = i
 			end, key := plainEnd(s, i, h.flow > 0)
 			word := s[i:end]
-			switch {
-			case key:
-				h.span("k", word)
-			case literals[word] || isNumber(word):
-				h.span("n", word)
-			default:
+			if class := h.class(i, func() string { return guess(word, key) }); class != "" {
+				h.span(class, word)
+			} else {
 				h.text(word)
 			}
-			h.plain = !key && end == len(s)
+			h.plain = !key && strings.TrimSpace(s[end:]) == ""
 			i = end
 		}
 	}
@@ -164,15 +264,13 @@ func (h *highlighter) quoted(s string, start, i int) int {
 			i++ // '' is an apostrophe
 		default:
 			h.quote = 0
-			h.span("s", s[start:i+1])
+			h.span(h.quoting, s[start:i+1])
 			return i + 1
 		}
 	}
-	h.span("s", s[start:])
+	h.span(h.quoting, s[start:])
 	return len(s)
 }
-
-var literals = map[string]bool{"true": true, "false": true, "null": true, "separator": true}
 
 // plainEnd is where the unquoted scalar at start ends on its line, less the
 // space after it, and whether a colon there makes it a key.
@@ -201,18 +299,6 @@ func endsToken(s string, i int) bool { return i == len(s) || isSpace(s[i]) }
 func isSpace(c byte) bool { return c == ' ' || c == '\t' }
 
 func isFlow(c byte) bool { return strings.IndexByte("{}[],", c) >= 0 }
-
-func isNumber(word string) bool {
-	if word == "" {
-		return false
-	}
-	for _, r := range word {
-		if (r < '0' || r > '9') && r != '.' && r != '-' {
-			return false
-		}
-	}
-	return true
-}
 
 func (h *highlighter) text(s string) { h.out.WriteString(html.EscapeString(s)) }
 

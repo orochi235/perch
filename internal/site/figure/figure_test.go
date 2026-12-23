@@ -273,3 +273,31 @@ func TestARunItemSaysWhereEachArgumentEnds(t *testing.T) {
 		}
 	}
 }
+
+// A scalar is a key or a value, and text or a number, as the parser reads it.
+func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
+	p := func(s string) string { return `<span class="p">` + s + `</span>` }
+	key := func(k string) string { return `<span class="k">` + k + `</span>` + p(":") }
+	str := func(s string) string { return `<span class="s">&#34;` + s + `&#34;</span>` }
+	num := func(s string) string { return `<span class="n">` + s + `</span>` }
+	for _, c := range []struct{ name, src, want string }{
+		{"a quoted key", `'text': "Quit"`, key("&#39;text&#39;") + " " + str("Quit")},
+		{"quoted keys in a flow mapping", `{"text":"Quit", "quit":true}`, p("{") + key("&#34;text&#34;") + str("Quit") + p(",") + " " + key("&#34;quit&#34;") + num("true") + p("}")},
+		{"a scalar going on after a space", "text: a \n  true", key("text") + " a \n  true"},
+		{"a scalar starting with a number", "text: 123\n  widgets", key("text") + " 123\n  widgets"},
+		{"an address", "run: [ping, 192.168.1.1]", key("run") + " " + p("[") + "ping" + p(",") + " 192.168.1.1" + p("]")},
+		{"dots", "text: ...", key("text") + " ..."},
+		{"numbers", "[1e-1, 1.3e1, -2, 0.5]", p("[") + num("1e-1") + p(",") + " " + num("1.3e1") + p(",") + " " + num("-2") + p(",") + " " + num("0.5") + p("]")},
+		{"a separator", "- separator", p("-") + " " + num("separator")},
+		{"CRLF line endings", "app:\r\n  size: 5\r\n", key("app") + "\r\n  " + key("size") + " " + num("5") + "\r\n"},
+		{"a key after a value left out", "app:\nsize: 5", key("app") + "\n" + key("size") + " " + num("5")},
+		{"a character of several bytes", "{é: 5, b: 6}", p("{") + key("é") + " " + num("5") + p(",") + " " + key("b") + " " + num("6") + p("}")},
+		{"an anchor and a tag", "a: &x 5\nb: !!str 5\nc: *x", key("a") + " &amp;x " + num("5") + "\n" + key("b") + " !!str 5\n" + key("c") + " *x"},
+		{"a second document", "a: 1\n---\nb: 2", key("a") + " " + num("1") + "\n" + p("---") + "\n" + key("b") + " " + num("2")},
+		{"what does not parse", "a: {{ x }} b\nc: 1e-1\nd: 1.2.3", key("a") + " " + p("{") + p("{") + " x " + p("}") + p("}") + " b\n" + key("c") + " " + num("1e-1") + "\n" + key("d") + " 1.2.3"},
+	} {
+		if got := HighlightYAML(c.src); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
