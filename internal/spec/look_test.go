@@ -69,6 +69,7 @@ func TestLookRefusesWhatAnItemCannotWear(t *testing.T) {
 		"key, under each":    {"", "", "{text: a, each: x, menu: [{text: s, menu: [{text: b, key: cmd+l, open: 'https://x'}]}]}", "menu[0].menu[0].menu[0].key: an each: would give every row the same shortcut"},
 		"key, bad":           {"", "", "{text: a, key: cmd+banana, open: 'https://x'}", "key"},
 		"header acts":        {"", "", "{text: a, header: true, open: 'https://x'}", "takes no action"},
+		"header literal":     {"", "", "{text: a, header: '((true)) // on', open: 'https://x'}", "takes no action"},
 		"header menu":        {"", "", "{text: a, header: true, menu: [{text: b}]}", "takes no submenu"},
 		"gutter, leaf":       {"", "", "{text: a, gutter: false}", "it has no menu:"},
 		"gutter, empty menu": {"", "", "{text: a, menu: [], gutter: false, run: [x]}", "it has no menu:"},

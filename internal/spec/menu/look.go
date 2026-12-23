@@ -3,7 +3,6 @@ package menu
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
@@ -87,7 +86,8 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path
 	// may share an item with a submenu or an action, which are dropped on the
 	// rows where it holds, so one each: can give both headings and rows.
 	if l.Header != "" {
-		always := strings.TrimSpace(l.Header) == "true"
+		value, literal := node.LiteralBool(l.Header)
+		always := literal && value
 		switch {
 		case f.Toggle.Kind != 0:
 			return fmt.Errorf("%s.header: a section header is a label; it takes no toggle:", path)

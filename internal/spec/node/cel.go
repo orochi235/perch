@@ -7,6 +7,7 @@ import (
 	"cel.dev/cel-go/cel"
 	celast "cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/parser/gen"
 	"github.com/antlr4-go/antlr/v4"
 	"gopkg.in/yaml.v3"
@@ -140,15 +141,27 @@ func LiteralNumber(n *yaml.Node) (float64, bool) {
 	return f, err == nil
 }
 
+// LiteralBool is the true or false that src writes out, however it is spaced,
+// parenthesized or commented. It is false for ok when src has to be evaluated.
+func LiteralBool(src string) (value, ok bool) {
+	b, ok := literal(src).(types.Bool)
+	return bool(b), ok
+}
+
+// literal is the CEL literal src writes out, or nil when it is anything else.
+func literal(src string) ref.Val {
+	x, err := ParseCEL(src)
+	if err != nil || x.Kind() != celast.LiteralKind {
+		return nil
+	}
+	return x.AsLiteral()
+}
+
 func literalNumber(src string) (float64, bool) {
 	if f, err := strconv.ParseFloat(strings.TrimSpace(src), 64); err == nil {
 		return f, true
 	}
-	x, err := ParseCEL(src)
-	if err != nil || x.Kind() != celast.LiteralKind {
-		return 0, false
-	}
-	switch l := x.AsLiteral().(type) {
+	switch l := literal(src).(type) {
 	case types.Int:
 		return float64(l), true
 	case types.Uint:

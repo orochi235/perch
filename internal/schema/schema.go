@@ -289,7 +289,7 @@ const body = `{
         ]
       }
     },
-    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^\\s*true\\s*$"}]},
+    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",
