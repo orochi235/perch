@@ -10,7 +10,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -433,19 +435,48 @@ func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
 		clean()
 		return "", func() {}, fmt.Errorf("compiling the preview: %w\n%s", err, out)
 	}
-	if cached == "" {
-		return bin, clean, nil
+	// A cache that cannot be written is no reason to fail a build.
+	if cached != "" && publish(bin, cached) == nil {
+		r.prune()
 	}
-	if err := os.MkdirAll(r.CacheDir, 0o755); err != nil {
-		return bin, clean, nil
-	}
-	if err := os.Rename(bin, cached); err != nil {
-		return bin, clean, nil
-	}
-	clean()
-	r.prune()
-	return cached, func() {}, nil
+	return bin, clean, nil
 }
+
+// publish copies bin to the cache entry. The copy is staged beside the entry,
+// since bin may be on another volume, and renamed whole, so no other build runs
+// half of one.
+func publish(bin, entry string) error {
+	dir, name := filepath.Split(entry)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	src, err := os.Open(bin)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return err
+	}
+	staged, err := os.CreateTemp(dir, name+stagingInfix+"*")
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(staged, src)
+	err = errors.Join(err, staged.Chmod(info.Mode().Perm()), staged.Close())
+	if err == nil {
+		err = os.Rename(staged.Name(), entry)
+	}
+	if err != nil {
+		_ = os.Remove(staged.Name())
+	}
+	return err
+}
+
+// stagingInfix sets the name of an entry still being copied into the cache
+// apart from the entry's own.
+const stagingInfix = ".staging-"
 
 // prune deletes the compiled previews nothing has used for keepUnused. One it
 // cannot delete stays: a full cache is no reason to fail a build.
