@@ -14,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// JSON writes n, whose aliases are resolved, as the JSON it reads as.
+// JSON writes n, which ResolveAliases has been over, as the JSON it reads as.
 func JSON(n *yaml.Node) (string, error) {
 	if n == nil || n.Kind == 0 {
 		return "", nil
@@ -59,49 +59,22 @@ func jsonValue(n *yaml.Node) (any, error) {
 	return v, err
 }
 
-// jsonObject keys a mapping by each key's written text. A key written in it
-// beats one merged in with <<, and an earlier merge source beats a later one.
+// jsonObject keys a mapping by each key's written text.
 func jsonObject(n *yaml.Node) (map[string]any, error) {
 	out := make(map[string]any, len(n.Content)/2)
-	var merged []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		k, v := n.Content[i], n.Content[i+1]
+		k := n.Content[i]
 		if k.Kind != yaml.ScalarNode {
 			return nil, errors.New("a key is itself a list or a mapping, and a JSON key is a string")
 		}
-		if isMerge(k) {
-			// ResolveAliases has refused a second one.
-			merged = []*yaml.Node{v}
-			if v.Kind == yaml.SequenceNode {
-				merged = v.Content
-			}
-			continue
-		}
-		val, err := jsonValue(v)
+		val, err := jsonValue(n.Content[i+1])
 		if err != nil {
 			return nil, err
 		}
 		out[k.Value] = val
 	}
-	for _, m := range merged {
-		if m.Kind != yaml.MappingNode {
-			return nil, errors.New("<< merges a mapping or a list of mappings, and nothing else")
-		}
-		from, err := jsonObject(m)
-		if err != nil {
-			return nil, err
-		}
-		for k, v := range from {
-			if _, ok := out[k]; !ok {
-				out[k] = v
-			}
-		}
-	}
 	return out, nil
 }
-
-// isMerge reports a << that merges, which a quoted "<<" does not.
-func isMerge(k *yaml.Node) bool { return k.ShortTag() == "!!merge" }
 
 // Strict rejects keys the target struct does not declare, so a typo is a
 // build error rather than a silently missing menu item. yaml.Node.Decode has no
