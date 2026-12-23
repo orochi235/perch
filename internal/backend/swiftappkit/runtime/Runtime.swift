@@ -336,6 +336,11 @@ enum Watcher {
     /// a poll does not wait on a daemon.
     static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
+        // A C string ends at its first NUL, so the command would get less than
+        // it was given and could do the wrong thing with it.
+        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
+            return failed("perch: argument \(i) holds a NUL character, which no command can be given")
+        }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }

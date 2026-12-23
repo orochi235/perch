@@ -24,6 +24,10 @@ print("noisy ok=\(noisy.ok) out=\(noisy.out.trimmingCharacters(in: .whitespacesA
 let failed = Watcher.run(["sh", "-c", "echo oops >&2; exit 3"])
 print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 
+// An argument ends at its first NUL, so the command would get only "a".
+let cut = Watcher.run(["echo", "a\0b"])
+print("nul ok=\(cut.ok) out=\(cut.out) said=\(cut.err.contains("NUL"))")
+
 let empty = Watcher.run([])
 print("empty ok=\(empty.ok) code=\(empty.code)")
 
@@ -153,6 +157,7 @@ func TestRuntimeBehavior(t *testing.T) {
 	want := []string{
 		"noisy ok=true out=done err=300000",
 		"failed ok=false code=3 err=oops",
+		"nul ok=false out= said=true",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"stubborn code=-1 prompt=true",
