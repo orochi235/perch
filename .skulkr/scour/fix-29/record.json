@@ -1,0 +1,46 @@
+{
+ "run": 29,
+ "areas": [
+  {
+   "area": "project",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4f83dadb559b76a47fa3bf120da3d309befa8fa8",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Failed generation can erase the previous generated sources (scour): fixed 2727dbe. `WriteGenerated` now writes every file to a temporary directory inside `menubar/`, then swaps it in by rename. If the swap fails, it puts the old directory back. The refusal of a `menubar` link leaving the project is unchanged. `TestWriteGeneratedKeepsTheLastBuildWhenAWriteFails` fails on the old code and passes on the new.",
+       "sha": "2727dbe"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour29-project-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.319797,
+     "minutes": 1.3390333333333333
+    }
+   ]
+  }
+ ],
+ "commit": "4f83dadb559b76a47fa3bf120da3d309befa8fa8",
+ "on": "main",
+ "started": "2026-12-23T03:33:51.823Z"
+}
