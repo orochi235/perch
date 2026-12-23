@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -357,6 +358,62 @@ func TestInstallStopsAtAFailedCompile(t *testing.T) {
 	}
 	if len(h.loaded) != 0 {
 		t.Errorf("bootstrapped %v after a failed compile", h.loaded)
+	}
+}
+
+// The agent runs whatever is in the bundle at its next launch, so an install
+// that cannot write the plist has to fail with the old app still there.
+func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
+	agents := func(h *harness) string { return filepath.Join(h.home, "Library", "LaunchAgents") }
+	for name, lock := range map[string]func(t *testing.T, h *harness){
+		"read-only directory": func(t *testing.T, h *harness) {
+			if err := os.Chmod(agents(h), 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(agents(h), 0o755) })
+		},
+		"locked plist": func(t *testing.T, h *harness) {
+			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
+			if out, err := exec.Command("chflags", "uchg", plist).CombinedOutput(); err != nil {
+				t.Skipf("chflags: %v: %s", err, out)
+			}
+			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			lock(t, h)
+			h.env.compile = func(_ []string, out string) error { return os.WriteFile(out, []byte("NEWER"), 0o755) }
+			if got := h.run("install"); got != 1 {
+				t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+			}
+			bin, err := os.ReadFile(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto"))
+			if err != nil || string(bin) != "BINARY" {
+				t.Errorf("installed binary = %q, %v; want the old one", bin, err)
+			}
+			if len(h.loaded) != 1 {
+				t.Errorf("bootstrapped %v, want only the first install's", h.loaded)
+			}
+		})
+	}
+}
+
+// Whatever becomes of an install, the plist it staged is not left behind.
+func TestInstallLeavesNoStagedPlist(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	if got := h.run("install"); got != 1 {
+		t.Fatalf("status = %d, want 1", got)
+	}
+	left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents"))
+	if err != nil || len(left) != 1 || left[0].Name() != "dev.onto.menubar.plist" {
+		t.Errorf("LaunchAgents holds %v, %v; want only the plist", left, err)
 	}
 }
 

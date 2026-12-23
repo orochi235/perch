@@ -214,14 +214,15 @@ func runRun(args []string, e *env) error {
 	defer os.RemoveAll(tmp)
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
-	app, err := bundleApp(p, dest, e, s)
+	app := appOf(p)
+	err = bundleApp(p, app, dest, e, s)
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
 	if err != nil {
 		return err
 	}
-	bin := filepath.Join(dest, "Contents", "MacOS", app.Executable)
+	bin := executable(dest, app)
 	fmt.Fprintf(e.out, "running %s (ctrl-c to stop)\n", bin)
 	return e.run(bin, s)
 }
@@ -245,12 +246,19 @@ func runInstall(args []string, e *env) error {
 	}
 
 	s := catchStops()
-	app, err := bundleApp(p, bundle, e, s)
-	s.release()
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
+	defer s.release()
+	// Staged first, so a plist that cannot be written fails the install while
+	// the app already there still stands.
+	app := appOf(p)
+	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH()))
 	if err != nil {
+		return err
+	}
+	defer os.Remove(staged)
+	if err := bundleApp(p, app, bundle, e, s); err != nil {
+		if stop := s.caught(); stop != nil {
+			return stop
+		}
 		return err
 	}
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
@@ -259,14 +267,16 @@ func runInstall(args []string, e *env) error {
 	_ = os.Chtimes(bundle, now, now)
 	fmt.Fprintf(e.out, "  %s\n", bundle)
 
-	if err := os.MkdirAll(filepath.Dir(plistPath), 0o755); err != nil {
-		return err
-	}
-	bin := filepath.Join(bundle, "Contents", "MacOS", app.Executable)
-	if err := os.WriteFile(plistPath, []byte(install.AgentPlist(app.ID, bin, install.InstallPATH())), 0o644); err != nil {
+	if err := os.Rename(staged, plistPath); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "  %s\n", plistPath)
+	// A stop too late to keep the old app still leaves the new one and its
+	// plist agreeing.
+	s.release()
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
