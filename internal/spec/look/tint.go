@@ -80,11 +80,11 @@ const ChipAlpha = 0.35
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
 
 type rawTint struct {
-	Color  string    `yaml:"color"`
-	Style  string    `yaml:"style"`
-	Size   string    `yaml:"size"`
-	Corner string    `yaml:"corner"`
-	Wrap   string    `yaml:"wrap"`
+	Color  yaml.Node `yaml:"color"`
+	Style  yaml.Node `yaml:"style"`
+	Size   yaml.Node `yaml:"size"`
+	Corner yaml.Node `yaml:"corner"`
+	Wrap   yaml.Node `yaml:"wrap"`
 	Menu   yaml.Node `yaml:"menu"`
 	// Opacity is a number or a CEL expression, so it is read as either.
 	Opacity yaml.Node `yaml:"opacity"`
@@ -94,77 +94,90 @@ type rawTint struct {
 // the style.
 func ParseTint(n *yaml.Node, path string) (Tint, error) {
 	var raw rawTint
+	colorAt := path + ".color"
 	switch {
 	case n == nil || n.Kind == 0:
 		return Tint{}, nil
 	case n.Kind == yaml.ScalarNode:
-		if err := n.Decode(&raw.Color); err != nil {
-			return Tint{}, fmt.Errorf("%s: %w", path, err)
-		}
+		raw.Color, colorAt = *n, path
 	case n.Kind == yaml.MappingNode:
 		if err := node.Strict(n, &raw, path); err != nil {
 			return Tint{}, err
-		}
-		for _, key := range []string{"style", "size", "corner", "wrap"} {
-			if node.IsBlank(node.ValueAt(n, key)) {
-				return Tint{}, fmt.Errorf("%s.%s: blank; leave it out to take the default", path, key)
-			}
 		}
 	default:
 		return Tint{}, fmt.Errorf("%s: want a color, or {color: <color>, style: <style>}", path)
 	}
 
-	tintMenu, err := node.Bool(&raw.Menu, path+".menu")
+	color, err := node.String(&raw.Color, colorAt)
 	if err != nil {
 		return Tint{}, err
 	}
-	t := Tint{Color: raw.Color, Alpha: 1, Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: tintMenu}
-	if raw.Style != "" {
-		t.Style = TintStyle(raw.Style)
+	var style, size, corner, wrap string
+	for _, f := range []struct {
+		key  string
+		n    *yaml.Node
+		into *string
+	}{{"style", &raw.Style, &style}, {"size", &raw.Size, &size}, {"corner", &raw.Corner, &corner}, {"wrap", &raw.Wrap, &wrap}} {
+		if blank(f.n) {
+			return Tint{}, fmt.Errorf("%s.%s: blank; leave it out to take the default", path, f.key)
+		}
+		if *f.into, err = node.String(f.n, path+"."+f.key); err != nil {
+			return Tint{}, err
+		}
+	}
+	menu, err := node.Bool(&raw.Menu, path+".menu")
+	if err != nil {
+		return Tint{}, err
+	}
+
+	t := Tint{Color: color, Alpha: 1, Style: TintDot, Size: "small", Corner: "bottom-right", Wrap: "icon", Menu: menu}
+	if style != "" {
+		t.Style = TintStyle(style)
 	}
 	if !slices.Contains(tintStyles, t.Style) {
-		return Tint{}, fmt.Errorf("%s.style: %q is not one of %v", path, raw.Style, tintStyles)
+		return Tint{}, fmt.Errorf("%s.style: %q is not one of %v", path, style, tintStyles)
 	}
 	if t.Style == TintChip {
 		t.Alpha = ChipAlpha
 	}
 	switch {
-	case raw.Color == "":
+	case color == "":
 		return Tint{}, fmt.Errorf("%s.color: required (#rrggbb, or one of %v)", path, SystemColors)
-	case hexColor.MatchString(raw.Color):
-		if len(raw.Color) == 9 {
-			a, _ := strconv.ParseUint(raw.Color[7:], 16, 8)
-			t.Color, t.Alpha = raw.Color[:7], float64(a)/255
+	case hexColor.MatchString(color):
+		if len(color) == 9 {
+			a, _ := strconv.ParseUint(color[7:], 16, 8)
+			t.Color, t.Alpha = color[:7], float64(a)/255
 		}
-	case !slices.Contains(SystemColors, raw.Color):
-		return Tint{}, fmt.Errorf("%s.color: %q is neither #rrggbb, #rrggbbaa, nor one of %v", path, raw.Color, SystemColors)
+	case !slices.Contains(SystemColors, color):
+		return Tint{}, fmt.Errorf("%s.color: %q is neither #rrggbb, #rrggbbaa, nor one of %v", path, color, SystemColors)
 	}
-	if raw.Size != "" || raw.Corner != "" {
+	if size != "" || corner != "" {
 		if t.Style != TintDot {
 			return Tint{}, fmt.Errorf("%s: size: and corner: place a dot; style %s has none", path, t.Style)
 		}
 	}
-	if raw.Size != "" {
-		t.Size = TintSize(raw.Size)
+	if size != "" {
+		t.Size = TintSize(size)
 		if !slices.Contains(tintSizes, t.Size) {
-			return Tint{}, fmt.Errorf("%s.size: %q is not one of %v", path, raw.Size, tintSizes)
+			return Tint{}, fmt.Errorf("%s.size: %q is not one of %v", path, size, tintSizes)
 		}
 	}
-	if raw.Corner != "" {
-		t.Corner = TintCorner(raw.Corner)
+	if corner != "" {
+		t.Corner = TintCorner(corner)
 		if !slices.Contains(tintCorners, t.Corner) {
-			return Tint{}, fmt.Errorf("%s.corner: %q is not one of %v", path, raw.Corner, tintCorners)
+			return Tint{}, fmt.Errorf("%s.corner: %q is not one of %v", path, corner, tintCorners)
 		}
 	}
 	if raw.Opacity.Kind != 0 {
-		if len(raw.Color) == 9 {
+		if len(color) == 9 {
 			return Tint{}, fmt.Errorf("%s: opacity: and a #rrggbbaa color both set the opacity; give one", path)
 		}
-		if raw.Opacity.Kind != yaml.ScalarNode || node.IsBlank(&raw.Opacity) {
+		if raw.Opacity.Kind != yaml.ScalarNode || raw.Opacity.ShortTag() == "!!bool" || node.IsBlank(&raw.Opacity) {
 			return Tint{}, fmt.Errorf("%s.opacity: want a number from 0 to 1, or a CEL expression giving one", path)
 		}
-		t.Opacity = raw.Opacity.Value
-		if f, ok := node.LiteralNumber(&raw.Opacity); ok {
+		f, src, ok := node.ScalarNumber(&raw.Opacity)
+		t.Opacity = src
+		if ok {
 			if err := node.Finite(path+".opacity", f); err != nil {
 				return Tint{}, err
 			}
@@ -174,13 +187,13 @@ func ParseTint(n *yaml.Node, path string) (Tint, error) {
 			t.Alpha, t.Opacity = f, ""
 		}
 	}
-	if raw.Wrap != "" {
+	if wrap != "" {
 		if t.Style != TintChip {
 			return Tint{}, fmt.Errorf("%s: wrap: says what a chip covers; style %s has none", path, t.Style)
 		}
-		t.Wrap = TintWrap(raw.Wrap)
+		t.Wrap = TintWrap(wrap)
 		if !slices.Contains(tintWraps, t.Wrap) {
-			return Tint{}, fmt.Errorf("%s.wrap: %q is not one of %v", path, raw.Wrap, tintWraps)
+			return Tint{}, fmt.Errorf("%s.wrap: %q is not one of %v", path, wrap, tintWraps)
 		}
 	}
 	return t, nil

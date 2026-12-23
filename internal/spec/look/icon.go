@@ -43,11 +43,48 @@ const (
 	HolesAllowed iconHoles = true
 )
 
+// rawIcon keeps each value as its node, as every raw struct here does: decoded,
+// one written blank reads as one left out, and a number or boolean as a string.
 type rawIcon struct {
-	Asset  string `yaml:"asset"`
-	Symbol string `yaml:"symbol"`
-	FG     string `yaml:"fg"`
-	BG     string `yaml:"bg"`
+	Asset  yaml.Node `yaml:"asset"`
+	Symbol yaml.Node `yaml:"symbol"`
+	FG     yaml.Node `yaml:"fg"`
+	BG     yaml.Node `yaml:"bg"`
+}
+
+// written reports whether the file has the key n was read from, whatever it holds.
+func written(n *yaml.Node) bool { return n.Kind != 0 }
+
+// blank reports a key written with nothing in it.
+func blank(n *yaml.Node) bool { return written(n) && node.IsBlank(n) }
+
+// text reads a string that may be written empty, or "" for one left out. A null
+// is refused: "" is how to write none.
+func text(n *yaml.Node, path string) (string, error) {
+	if node.IsNull(n) {
+		return "", fmt.Errorf("%s: want a string, got nothing; write \"\" or leave the key out for none", path)
+	}
+	return node.String(n, path)
+}
+
+// colors reads the fg: and bg: of a symbol or a badge.
+func colors(fg, bg *yaml.Node, path string) (f, b string, err error) {
+	if f, err = color(fg, path+".fg"); err != nil {
+		return "", "", err
+	}
+	b, err = color(bg, path+".bg")
+	return f, b, err
+}
+
+func color(n *yaml.Node, path string) (string, error) {
+	c, err := text(n, path)
+	if err != nil {
+		return "", err
+	}
+	if err := checkColor(c); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return c, nil
 }
 
 func ParseIcon(n *yaml.Node, path string, holes iconHoles) (Icon, error) {
@@ -55,8 +92,8 @@ func ParseIcon(n *yaml.Node, path string, holes iconHoles) (Icon, error) {
 	if err != nil || holes == HolesAllowed {
 		return icon, err
 	}
-	if icon.Colored() {
-		return Icon{}, fmt.Errorf("%s: fg: and bg: are for a menu item's icon; the status item takes tint:", path)
+	if icon.Symbol != "" && n.Kind == yaml.MappingNode {
+		return Icon{}, fmt.Errorf("%s: {symbol: <name>} is for a menu item's icon; write the bare name here, and use tint: for color", path)
 	}
 	if icon.Templated() {
 		return Icon{}, fmt.Errorf("%s: {{ }} holes are for a menu item's icon; the status item's has to be known at build", path)
@@ -81,31 +118,34 @@ func parseIconName(n *yaml.Node, path string) (Icon, error) {
 		if err := node.Strict(n, &raw, path); err != nil {
 			return Icon{}, err
 		}
-		given := func(key string) bool { return node.ValueAt(n, key) != nil }
 		switch {
-		case given("symbol") && given("asset"):
+		case written(&raw.Symbol) && written(&raw.Asset):
 			return Icon{}, fmt.Errorf("%s: takes symbol: or asset:, not both", path)
-		case !given("symbol") && (given("fg") || given("bg")):
+		case !written(&raw.Symbol) && (written(&raw.FG) || written(&raw.BG)):
 			return Icon{}, fmt.Errorf("%s: fg: and bg: color a symbol; an asset carries its own colors", path)
-		case node.IsBlank(node.ValueAt(n, "symbol")), node.IsBlank(node.ValueAt(n, "asset")), raw.Symbol == "" && raw.Asset == "":
+		case blank(&raw.Symbol), blank(&raw.Asset), !written(&raw.Symbol) && !written(&raw.Asset):
 			return Icon{}, wantIcon(path)
-		case raw.Symbol != "":
-			if _, err := node.String(node.ValueAt(n, "symbol"), path+".symbol"); err != nil {
+		case written(&raw.Symbol):
+			symbol, err := node.String(&raw.Symbol, path+".symbol")
+			if err != nil {
 				return Icon{}, err
 			}
-			for key, c := range map[string]string{"fg": raw.FG, "bg": raw.BG} {
-				if err := checkColor(c); err != nil {
-					return Icon{}, fmt.Errorf("%s.%s: %w", path, key, err)
-				}
+			fg, bg, err := colors(&raw.FG, &raw.BG, path)
+			if err != nil {
+				return Icon{}, err
 			}
-			return Icon{Symbol: raw.Symbol, FG: raw.FG, BG: raw.BG}, nil
+			return Icon{Symbol: symbol, FG: fg, BG: bg}, nil
+		}
+		asset, err := node.String(&raw.Asset, path+".asset")
+		if err != nil {
+			return Icon{}, err
 		}
 		// Only the literal text is checkable here; the runtime refuses a
 		// resolved name that is not a bare file name.
-		if err := checkAssetName(node.FillHoles(raw.Asset, "x")); err != nil {
+		if err := checkAssetName(node.FillHoles(asset, "x")); err != nil {
 			return Icon{}, fmt.Errorf("%s.asset: %w", path, err)
 		}
-		return Icon{Asset: raw.Asset}, nil
+		return Icon{Asset: asset}, nil
 	}
 	return Icon{}, wantIcon(path)
 }

@@ -9,7 +9,6 @@ import (
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/parser/gen"
 	"github.com/antlr4-go/antlr/v4"
-	"gopkg.in/yaml.v3"
 )
 
 var celParser = newCELParser()
@@ -124,26 +123,18 @@ func memberEnd(toks []antlr.Token, i int) int {
 	return i
 }
 
-// LiteralNumber is the number n writes out, in any spelling YAML or CEL has for
-// one: 2, " 2 ", +2, 0x2, 0o2, 1_2, 2u, (2). It is false for an expression that
-// has to be evaluated.
-func LiteralNumber(n *yaml.Node) (float64, bool) {
-	if f, ok := literalNumber(n.Value); ok {
-		return f, true
-	}
-	// Quoted, a spelling only YAML has is not a number.
-	if tag := n.ShortTag(); tag != "!!int" && tag != "!!float" {
-		return 0, false
-	}
-	var f float64
-	err := n.Decode(&f)
-	return f, err == nil
-}
-
+// literalNumber is the number text writes out, in any spelling Go or CEL has
+// for one: 2, " 2 ", 0x2, 2u, (2). It is false for an expression that has to be
+// evaluated.
 func literalNumber(src string) (float64, bool) {
 	if f, err := strconv.ParseFloat(strings.TrimSpace(src), 64); err == nil {
 		return f, true
 	}
+	return celNumber(src)
+}
+
+// celNumber is the number src is a CEL literal of.
+func celNumber(src string) (float64, bool) {
 	x, err := ParseCEL(src)
 	if err != nil || x.Kind() != celast.LiteralKind {
 		return 0, false

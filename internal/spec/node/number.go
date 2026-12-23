@@ -9,11 +9,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Number keeps a number as written: a literal is checked here, and an
-// expression is lowered as a number where the menu is built. A literal in a
-// spelling CEL does not have, like +12, is written out in one it does. A
-// literal means the same quoted or not. With zeroIsUnset, 0 or less is taken too, as leaving
-// the number out.
+// Number keeps a number as CEL source: a literal is checked here, and an
+// expression is lowered as a number where the menu is built. With
+// zeroIsUnset, 0 or less is taken too, as leaving the number out.
 func Number(n *yaml.Node, path string, lo, hi float64, zeroIsUnset bool, what string) (string, error) {
 	if n.Kind == 0 {
 		return "", nil
@@ -21,18 +19,37 @@ func Number(n *yaml.Node, path string, lo, hi float64, zeroIsUnset bool, what st
 	if n.Kind != yaml.ScalarNode || strings.TrimSpace(n.Value) == "" {
 		return "", fmt.Errorf("%s: want %s, or a CEL expression giving one", path, what)
 	}
-	if v, ok := LiteralNumber(n); ok {
+	v, src, ok := ScalarNumber(n)
+	if ok {
 		if err := Finite(path, v); err != nil {
 			return "", err
 		}
 		if (v < lo || v > hi) && !(zeroIsUnset && v <= 0) {
 			return "", fmt.Errorf("%s: %v is outside %v to %v", path, v, lo, hi)
 		}
+	}
+	return src, nil
+}
+
+// ScalarNumber is the number a scalar writes out, and CEL source for it. An
+// unquoted number is the one YAML reads, in spellings CEL lacks or takes for
+// another number: 0b1010, 0o12, 012. Text is CEL already, but for a literal
+// in a spelling CEL lacks, '+12', which is written out in one it has; ok is
+// false for text that has to be evaluated.
+func ScalarNumber(n *yaml.Node) (v float64, src string, ok bool) {
+	if tag := n.ShortTag(); (tag == "!!int" || tag == "!!float") && n.Decode(&v) == nil {
+		if c, ok := celNumber(n.Value); ok && c == v {
+			return v, n.Value, true
+		}
+		return v, strconv.FormatFloat(v, 'g', -1, 64), true
+	}
+	v, ok = literalNumber(n.Value)
+	if ok {
 		if _, err := ParseCEL(n.Value); err != nil {
-			return strconv.FormatFloat(v, 'f', -1, 64), nil
+			return v, strconv.FormatFloat(v, 'g', -1, 64), true
 		}
 	}
-	return n.Value, nil
+	return v, n.Value, ok
 }
 
 // Finite refuses NaN and the infinities ahead of a range check, which NaN

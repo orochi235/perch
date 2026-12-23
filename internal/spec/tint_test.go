@@ -37,32 +37,57 @@ func TestTintTakesAStyleAndPlacesADot(t *testing.T) {
 	}
 }
 
+func TestTintOpacityIsTheNumberYAMLReads(t *testing.T) {
+	for opacity, want := range map[string]float64{"0b1": 1, "0o1": 1, "0b0": 0, "0x1": 1, "0_0.5": 0.5} {
+		got := parse(t, tinted("{color: teal, opacity: "+opacity+"}")).App.Tint
+		if got.Alpha != want || got.Opacity != "" {
+			t.Errorf("opacity %s: alpha = %v, expression = %q, want %v and none", opacity, got.Alpha, got.Opacity, want)
+		}
+	}
+	if got := parse(t, tinted(`{color: teal, opacity: "0b1"}`)).App.Tint.Opacity; got != "0b1" {
+		t.Errorf("quoted 0b1: expression = %q, want it kept as CEL source", got)
+	}
+}
+
 func TestTintRefusesWhatItCannotDraw(t *testing.T) {
 	for doc, msg := range map[string]string{
-		`magenta`:                                "neither #rrggbb",
-		`"#eeb"`:                                 "neither #rrggbb",
-		`{style: dot}`:                           "color: required",
-		`{color: red, style: halo}`:              "not one of",
-		`{color: red, style: ""}`:                "style: blank",
-		`{color: red, size: }`:                   "size: blank",
-		`{color: red, corner: ""}`:               "corner: blank",
-		`{color: red, style: chip, wrap: ""}`:    "wrap: blank",
-		`{color: red, size: huge}`:               "not one of",
-		`{color: red, corner: middle}`:           "not one of",
-		`{color: red, style: chip, size: large}`: "place a dot",
-		`{color: red, shade: dark}`:              "shade",
-		`{color: red, wrap: all}`:                "what a chip covers",
-		`{color: red, style: chip, wrap: badge}`: "not one of",
-		`{color: red, opacity: 1.5}`:             "outside 0 to 1",
-		`{color: red, opacity: " 2 "}`:           "outside 0 to 1",
-		`{color: red, opacity: 0x2}`:             "outside 0 to 1",
-		`{color: red, opacity: 2u}`:              "outside 0 to 1",
-		`{color: red, opacity: (2)}`:             "outside 0 to 1",
-		`{color: red, opacity: NaN}`:             "want a finite number",
-		`{color: red, opacity: +Inf}`:            "want a finite number",
-		`{color: red, opacity: -Inf}`:            "want a finite number",
-		`{color: "#ff000080", opacity: 0.5}`:     "give one",
-		`{color: red, opacity: [1]}`:             "want a number",
+		`magenta`:                                   "neither #rrggbb",
+		`"#eeb"`:                                    "neither #rrggbb",
+		`{style: dot}`:                              "color: required",
+		`{color: red, style: halo}`:                 "not one of",
+		`{color: red, style: ""}`:                   "style: blank",
+		`{color: red, size: }`:                      "size: blank",
+		`{color: red, corner: ""}`:                  "corner: blank",
+		`{color: red, style: chip, wrap: ""}`:       "wrap: blank",
+		`{color: red, size: huge}`:                  "not one of",
+		`{color: red, corner: middle}`:              "not one of",
+		`{color: red, style: chip, size: large}`:    "place a dot",
+		`{color: red, shade: dark}`:                 "shade",
+		`{color: red, wrap: all}`:                   "what a chip covers",
+		`{color: red, style: chip, wrap: badge}`:    "not one of",
+		`{color: red, opacity: 1.5}`:                "outside 0 to 1",
+		`{color: red, opacity: " 2 "}`:              "outside 0 to 1",
+		`{color: red, opacity: 0x2}`:                "outside 0 to 1",
+		`{color: red, opacity: 0b10}`:               "outside 0 to 1",
+		`{color: red, opacity: 2u}`:                 "outside 0 to 1",
+		`{color: red, opacity: (2)}`:                "outside 0 to 1",
+		`{color: red, opacity: NaN}`:                "want a finite number",
+		`{color: red, opacity: +Inf}`:               "want a finite number",
+		`{color: red, opacity: -Inf}`:               "want a finite number",
+		`{color: "#ff000080", opacity: 0.5}`:        "give one",
+		`{color: red, opacity: [1]}`:                "want a number",
+		`{color: red, opacity: true}`:               "want a number",
+		`123456`:                                    `app.tint: want a string, got a number; quote it: "123456"`,
+		`{color: 123456}`:                           "app.tint.color: want a string, got a number",
+		`{color: null}`:                             "color: required",
+		`{color: red, size: 3}`:                     "app.tint.size: want a string, got a number",
+		`{color: red, menu: null}`:                  "app.tint.menu: want true or false, got nothing",
+		`{color: red, menu: "yes"}`:                 "app.tint.menu: want true or false, got a string",
+		`{color: red, <<: {menu: }}`:                "app.tint.menu: want true or false, got nothing",
+		`{color: red, <<: {style: ""}}`:             "style: blank",
+		`{color: red, <<: {size: }}`:                "size: blank",
+		`{color: red, <<: {corner: ""}}`:            "corner: blank",
+		`{<<: {wrap: ""}, color: red, style: chip}`: "wrap: blank",
 	} {
 		_, err := Parse([]byte(tinted(doc)))
 		if err == nil || !strings.Contains(err.Error(), msg) {
