@@ -125,6 +125,9 @@ func TestASubmenuOfOnlyEmptyOutletsIsDropped(t *testing.T) {
 	if got := titles(s.Menu); !slices.Equal(got, []string{"Quit"}) {
 		t.Errorf("menu = %q, want only Quit", got)
 	}
+	if got := titles(s.Unfilled); !slices.Equal(got, []string{"More"}) {
+		t.Errorf("unfilled = %q, want More kept for checking", got)
+	}
 }
 
 func TestStatusOutletsOrderUsesWithinEachOutlet(t *testing.T) {

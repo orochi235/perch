@@ -22,8 +22,11 @@ type Spec struct {
 	States  []template.State
 	Status  []look.StatusRule
 	Menu    []menu.Item
-	Window  *Window
-	Uses    []template.Use
+	// Unfilled is the submenus of Menu left out because no use filled their
+	// outlets. A backend draws none of them, but checks them as it does Menu.
+	Unfilled []menu.Item
+	Window   *Window
+	Uses     []template.Use
 }
 
 // App is the identity and cadence of the generated status-bar app.
@@ -186,7 +189,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.Menu, err = template.PlaceMenu(items, uses); err != nil {
+	if s.Menu, s.Unfilled, err = template.PlaceMenu(items, uses); err != nil {
 		return nil, err
 	}
 	s.Uses = uses

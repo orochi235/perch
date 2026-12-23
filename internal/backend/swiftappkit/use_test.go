@@ -308,3 +308,25 @@ func TestThePreviewDriverFillsAUsesWatches(t *testing.T) {
 		}
 	}
 }
+
+// A submenu nothing fills is not drawn, but a mistake in it is one all the same:
+// it would otherwise break the build of whoever adds the first use.
+func TestAnUnfilledSubmenuIsCheckedButNotDrawn(t *testing.T) {
+	const head = "app: {name: a, id: a.b, icon: circle, interval: 1s}\nwatch: {fleet: {exists: /tmp}}\n"
+	for item, want := range map[string]string{
+		"{text: More, when: flleet.ok, menu: [outlet]}":                         `menu[0].when: "flleet.ok": unknown name "flleet"`,
+		"{text: '{{flleet.ok}}', menu: [outlet]}":                               "menu[0].text",
+		"{text: Top, menu: [{text: More, enabled: flleet.ok, menu: [outlet]}]}": "menu[0].menu[0].enabled",
+	} {
+		s, err := spec.Parse([]byte(head + "menu: [" + item + "]\n"))
+		if err != nil {
+			t.Fatalf("%s: %v", item, err)
+		}
+		if _, err := New().Emit(s); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", item, err, want)
+		}
+	}
+	if r := emit(t, head+"menu: [{text: More, when: fleet.ok, menu: [outlet]}]\n")["Render.swift"]; strings.Contains(r, "More") {
+		t.Errorf("Render.swift draws the empty submenu\n%s", r)
+	}
+}
