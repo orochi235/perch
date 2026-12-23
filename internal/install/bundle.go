@@ -1,7 +1,9 @@
 package install
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,8 +63,9 @@ type BundleOpts struct {
 }
 
 // BuildBundle stages a complete .app in a temporary directory and only then
-// replaces Dest, refusing one that is another app's. Two failures this avoids: a failed compile damaging a working
-// install, and a resource dropped from the build lingering in the old bundle.
+// replaces Dest, refusing one that is another app's. Two failures this avoids: a
+// failed build damaging a working install, and a resource dropped from the
+// build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
 	if o.Compile == nil {
 		o.Compile = SwiftC
@@ -110,11 +113,38 @@ func BuildBundle(o BundleOpts) error {
 		return err
 	}
 
-	if err := os.RemoveAll(o.Dest); err != nil {
+	return publish(staged, o.Dest)
+}
+
+// publish moves staged to dest. A bundle already there is set aside beside it,
+// deleted only once the new one is in place, and put back if that fails.
+func publish(staged, dest string) error {
+	dir, err := os.MkdirTemp(filepath.Dir(dest), ".perch-old-")
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(staged, o.Dest); err != nil {
-		return fmt.Errorf("installing %s: %w", o.Dest, err)
+	old := filepath.Join(dir, filepath.Base(dest))
+	aside := os.Rename(dest, old)
+	if aside != nil && !errors.Is(aside, fs.ErrNotExist) {
+		_ = os.Remove(dir)
+		return fmt.Errorf("replacing %s: %w", dest, aside)
+	}
+	if err := os.Rename(staged, dest); err != nil {
+		err = fmt.Errorf("installing %s: %w", dest, err)
+		if aside == nil {
+			if back := os.Rename(old, dest); back != nil {
+				// With something at dest, another install got there first and
+				// the old app is spent. Otherwise this is the only copy.
+				if _, gone := os.Lstat(dest); gone != nil {
+					return fmt.Errorf("%w; the previous app is at %s: %w", err, old, back)
+				}
+			}
+		}
+		_ = os.RemoveAll(dir)
+		return err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("installed %s, but the app it replaced is still at %s: %w", dest, dir, err)
 	}
 	return nil
 }

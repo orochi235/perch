@@ -58,6 +58,38 @@ func TestBuildBundleLeavesAWorkingInstallAloneWhenCompilationFails(t *testing.T)
 	}
 }
 
+// Publishing can fail after the build has succeeded, as when another install to
+// the same place lands first. Here the staged bundle is gone by then.
+func TestBuildBundlePutsTheOldAppBackWhenTheNewOneCannotBePublished(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "onto.app")
+	if err := BuildBundle(opts(dest, stubCompiler("GOOD"))); err != nil {
+		t.Fatalf("first build: %v", err)
+	}
+	o := opts(dest, stubCompiler("NEW"))
+	o.Sign = func(bundle, _ string) error { return os.RemoveAll(bundle) }
+	if err := BuildBundle(o); err == nil {
+		t.Fatal("want the failed rename to surface, got nil")
+	}
+	if b, err := os.ReadFile(filepath.Join(dest, "Contents", "MacOS", "onto")); err != nil || string(b) != "GOOD" {
+		t.Errorf("the working install was lost: %q %v", b, err)
+	}
+	wantOnly(t, dest)
+}
+
+// wantOnly fails if anything but the bundle is left in its directory.
+func wantOnly(t *testing.T, dest string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Dir(dest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != filepath.Base(dest) {
+			t.Errorf("%s was left beside the app", e.Name())
+		}
+	}
+}
+
 // A resource dropped from the spec must not linger in the installed bundle.
 func TestBuildBundleReplacesRatherThanMergesTheBundle(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "onto.app")
@@ -77,6 +109,7 @@ func TestBuildBundleReplacesRatherThanMergesTheBundle(t *testing.T) {
 	if _, err := os.Stat(stale); err == nil {
 		t.Error("a file dropped from the build survived the rebuild")
 	}
+	wantOnly(t, dest)
 }
 
 // A signature seals what is in the bundle, so it has to be the last thing the
