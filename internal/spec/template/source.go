@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -34,36 +35,89 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 	if err := node.CheckTemplateName("use", name); err != nil {
 		return nil, "", false, err
 	}
+	files, err := r.files()
+	if err != nil {
+		return nil, r.dir, false, err
+	}
 	body, isShipped := shipped.Source(name)
-	if r.dir != "" {
-		entries, err := os.ReadDir(r.dir)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, r.dir, false, err
+	for _, f := range files {
+		// Compared ignoring case: on macOS use: service would read Service.yaml.
+		if f.shadows != "" && strings.EqualFold(f.name, name) {
+			return nil, f.path, false, fmt.Errorf("%s has the name of a template perch ships (perch's %s.yaml); a reader could not tell which one runs, so give it another name", f.path, f.shadows)
 		}
-		for _, e := range entries {
-			stem, ok := strings.CutSuffix(e.Name(), ".yaml")
-			if !ok || !strings.EqualFold(stem, name) {
-				continue
-			}
-			path := filepath.Join(r.dir, e.Name())
-			// Compared ignoring case: on macOS use: service would read Service.yaml.
-			if s := shippedName(stem); s != "" {
-				return nil, path, false, fmt.Errorf("%s has the name of a template perch ships (perch's %s.yaml); a reader could not tell which one runs, so give it another name", path, s)
-			}
-			if stem != name {
-				continue
-			}
-			src, err := os.ReadFile(path)
-			if err != nil {
-				return nil, path, false, err
-			}
-			return src, path, true, nil
+		if f.name != name || isShipped {
+			continue
 		}
+		src, err := os.ReadFile(f.path)
+		if err != nil {
+			return nil, f.path, false, err
+		}
+		return src, f.path, true, nil
 	}
 	if isShipped {
 		return body, "perch's " + name + ".yaml", true, nil
 	}
 	return nil, "", false, nil
+}
+
+// Names lists every usable template, sorted: perch's shipped ones and the
+// repo's own, less any that Template would refuse.
+func (r repoTemplates) Names() []string {
+	names := shipped.Names()
+	files, err := r.files()
+	if err != nil {
+		return names
+	}
+	for _, f := range files {
+		switch {
+		case f.shadows != "":
+			names = slices.DeleteFunc(names, func(n string) bool { return n == f.shadows })
+		case !f.isDir && node.CheckTemplateName("", f.name) == nil:
+			names = append(names, f.name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// repoFile is an entry of the templates directory named like a template.
+type repoFile struct {
+	name, path string
+	isDir      bool
+	// shadows is the shipped template the name matches ignoring case, or "". A
+	// directory is no template, so it shadows none.
+	shadows string
+}
+
+// files is every <name>.yaml in the templates directory, or none without one.
+func (r repoTemplates) files() ([]repoFile, error) {
+	if r.dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []repoFile
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".yaml")
+		if !ok {
+			continue
+		}
+		f := repoFile{name: name, path: filepath.Join(r.dir, e.Name())}
+		// Stat, not the entry's own type, so that a link counts as what it is to.
+		if info, err := os.Stat(f.path); err == nil {
+			f.isDir = info.IsDir()
+		}
+		if !f.isDir {
+			f.shadows = shippedName(name)
+		}
+		out = append(out, f)
+	}
+	return out, nil
 }
 
 // shippedName is the shipped template that name matches ignoring case, or "".
@@ -74,26 +128,4 @@ func shippedName(name string) string {
 		}
 	}
 	return ""
-}
-
-// Names lists every usable template: perch's shipped ones plus the repo's own,
-// sorted. A repo file that is not a valid template name, a directory, or one
-// shadowing a shipped name is skipped rather than offered as something use:
-// could ask for.
-func (r repoTemplates) Names() []string {
-	names := shipped.Names()
-	if entries, err := os.ReadDir(r.dir); err == nil {
-		for _, e := range entries {
-			if e.IsDir() {
-				continue
-			}
-			name, ok := strings.CutSuffix(e.Name(), ".yaml")
-			if !ok || node.CheckTemplateName("", name) != nil || shippedName(name) != "" {
-				continue
-			}
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	return names
 }

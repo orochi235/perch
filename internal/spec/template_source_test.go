@@ -53,22 +53,34 @@ func TestARepoTemplateCannotTakeAShippedName(t *testing.T) {
 	}
 }
 
-// Names() must not offer a name twice just because a repo file shadows a
-// shipped one.
-func TestAShadowingRepoTemplateListsOnce(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "service.yaml"), []byte("watch: {}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	names := TemplatesIn(dir).Names()
-	n := 0
-	for _, name := range names {
-		if name == "service" {
-			n++
+// Names() is what use: could ask for, and a shipped name a repo file collides
+// with is refused in every case it could be asked for in.
+func TestAShadowedTemplateIsNotListed(t *testing.T) {
+	for _, file := range []string{"service.yaml", "Service.yaml"} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("watch: {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		names := TemplatesIn(dir).Names()
+		if slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, "service") }) {
+			t.Errorf("beside %s, Names() = %v, want no service", file, names)
 		}
 	}
-	if n != 1 {
-		t.Errorf("Names() = %v, want \"service\" listed once, got %d times", names, n)
+}
+
+func TestADirectoryDoesNotShadowAShippedTemplate(t *testing.T) {
+	for _, name := range []string{"service.yaml", "Service.yaml"} {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		src := TemplatesIn(dir)
+		if _, _, ok, err := src.Template("service"); !ok || err != nil {
+			t.Errorf("beside a directory named %s: ok = %v, err = %v", name, ok, err)
+		}
+		if names := src.Names(); !slices.Contains(names, "service") {
+			t.Errorf("beside a directory named %s, Names() = %v", name, names)
+		}
 	}
 }
 
@@ -122,8 +134,5 @@ func TestARepoTemplateCannotTakeAShippedNameInAnotherCase(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "Service.yaml has the name of a template perch ships (perch's service.yaml)") {
 			t.Errorf("%s: err = %v, want a refusal naming both files", name, err)
 		}
-	}
-	if names := TemplatesIn(dir).Names(); slices.Contains(names, "Service") {
-		t.Errorf("Names() = %v, want Service left out: use: could not ask for it", names)
 	}
 }
