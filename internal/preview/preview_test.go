@@ -242,6 +242,18 @@ menu:
 	}
 }
 
+func TestRenderSaysAnItemRunsSwift(t *testing.T) {
+	s := parse(t, `
+app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
+menu:
+  - {text: Prefs, swift: Dash.showPreferences}
+`)
+	menu := render(t, s, []State{state(t, s, "up", "{}")})[0].Menu
+	if got := menu[0].Action; got == nil || !got.Swift {
+		t.Errorf("Prefs does %+v", got)
+	}
+}
+
 const useDoc = `
 app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
 use:

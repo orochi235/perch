@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
@@ -72,6 +73,7 @@ type Action struct {
 	Post   *Post    `json:"post,omitempty"`
 	Agent  *Agent   `json:"agent,omitempty"`
 	Window string   `json:"window,omitempty"` // the verb: open, close or reload
+	Swift  bool     `json:"swift,omitempty"`  // hand-written Swift, which a frame cannot say more about
 	Quit   bool     `json:"quit,omitempty"`
 }
 
@@ -338,10 +340,14 @@ func sampleKeys(w spec.Watch) []string {
 
 // Renderer runs previews. CacheDir, where set, keeps each compiled preview
 // under the hash of the Swift it came from: a site is rebuilt far more often
-// than its emitted Swift changes, and every compile is a swiftc run.
+// than its emitted Swift changes, and every compile is a swiftc run. Compiling a
+// new one deletes those unused for keepUnused.
 type Renderer struct {
 	CacheDir string
 }
+
+// keepUnused is how long a compiled preview stays cached after its last use.
+const keepUnused = 30 * 24 * time.Hour
 
 // Render returns one frame per state, in the order given.
 func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
@@ -378,6 +384,9 @@ func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
 	if r.CacheDir != "" {
 		cached = filepath.Join(r.CacheDir, sourceHash(files))
 		if _, err := os.Stat(cached); err == nil {
+			// Its age counts from here; one that cannot be touched still runs.
+			now := time.Now()
+			_ = os.Chtimes(cached, now, now)
 			return cached, func() {}, nil
 		}
 	}
@@ -415,7 +424,24 @@ func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
 		return bin, clean, nil
 	}
 	clean()
+	r.prune()
 	return cached, func() {}, nil
+}
+
+// prune deletes the compiled previews nothing has used for keepUnused. One it
+// cannot delete stays: a full cache is no reason to fail a build.
+func (r Renderer) prune() {
+	entries, err := os.ReadDir(r.CacheDir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-keepUnused)
+	for _, e := range entries {
+		info, err := e.Info()
+		if err == nil && info.Mode().IsRegular() && info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(r.CacheDir, e.Name()))
+		}
+	}
 }
 
 func sourceHash(files []backend.File) string {

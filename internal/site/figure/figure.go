@@ -44,7 +44,7 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
 		b.WriteString(barHTML(art, f))
-		b.WriteString(menuHTML(art, f.Menu))
+		b.WriteString(menuHTML(art, f.Menu, f.Gutter))
 		b.WriteString(`</div>`)
 	}
 
@@ -155,9 +155,9 @@ func withBadges(title string, badges []preview.Badge) string {
 	return before.String() + title + after.String()
 }
 
-func menuHTML(art Art, nodes []preview.Node) string {
+func menuHTML(art Art, nodes []preview.Node, gutter *bool) string {
 	var b strings.Builder
-	b.WriteString(`<div class="menu">`)
+	b.WriteString(`<div class="menu` + guttered(gutter) + `">`)
 	for _, n := range nodes {
 		b.WriteString(nodeHTML(art, n))
 	}
@@ -166,6 +166,15 @@ func menuHTML(art Art, nodes []preview.Node) string {
 	}
 	b.WriteString(`</div>`)
 	return b.String()
+}
+
+// guttered is the class that keeps a checkmark column on every row of a menu,
+// which each menu has unless its frame says otherwise.
+func guttered(gutter *bool) string {
+	if gutter != nil && !*gutter {
+		return ""
+	}
+	return " gutter"
 }
 
 func nodeHTML(art Art, n preview.Node) string {
@@ -209,7 +218,7 @@ func nodeHTML(art Art, n preview.Node) string {
 			sub.WriteString(nodeHTML(art, item))
 		}
 		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
-			`<span class="chev">›</span><div class="menu submenu">` + sub.String() + `</div></div>`
+			`<span class="chev">›</span><div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
 	}
 	if n.Action == nil {
 		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
@@ -250,7 +259,7 @@ func lookAttrs(n preview.Node) string {
 		decls = append(decls, "font-weight: "+w)
 	}
 	if n.Indent > 0 {
-		decls = append(decls, fmt.Sprintf("padding-left: %dpx", 12+10*n.Indent))
+		decls = append(decls, fmt.Sprintf("--indent: %dpx", 10*n.Indent))
 	}
 	if len(decls) == 0 {
 		return ""
@@ -277,6 +286,8 @@ func actionText(a preview.Action) string {
 		return a.Agent.Verb + "s " + a.Agent.Label
 	case a.Window != "":
 		return a.Window + "s the window"
+	case a.Swift:
+		return "runs the app's own Swift"
 	default:
 		return "runs " + strings.Join(a.Run, " ")
 	}
