@@ -2,6 +2,7 @@ package node
 
 import (
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -26,4 +27,39 @@ func String(n *yaml.Node, path string) (string, error) {
 		return "", fmt.Errorf("%s: %s", path, readable(err))
 	}
 	return s, nil
+}
+
+// Strings reads a list of strings, or nil for one left out or null. Decoding
+// into a []string would drop a null element and move the rest up one. An
+// unquoted number or boolean is taken as written: argv holds text either way.
+func Strings(n *yaml.Node, path string) ([]string, error) {
+	if n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	if n.Kind == 0 || IsNull(n) {
+		return nil, nil
+	}
+	if n.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("%s: want a list of strings, got %s", path, kindOf(n))
+	}
+	out := make([]string, len(n.Content))
+	for i, c := range n.Content {
+		at := fmt.Sprintf("%s[%d]", path, i)
+		if IsNull(c) {
+			return nil, fmt.Errorf("%s: want a string, got nothing; write \"\" for an empty one", at)
+		}
+		if err := c.Decode(&out[i]); err != nil {
+			return nil, fmt.Errorf("%s: %s", at, readable(err))
+		}
+	}
+	return out, nil
+}
+
+// kindOf names what n holds, in the words an error uses.
+func kindOf(n *yaml.Node) string {
+	tag := n.ShortTag()
+	if s, ok := yamlTags[strings.TrimPrefix(tag, "!!")]; ok {
+		return s
+	}
+	return tag
 }

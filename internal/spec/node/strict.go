@@ -60,10 +60,9 @@ var (
 )
 
 var goTypes = map[string]string{
-	"[]string": "a list of strings",
-	"string":   "a string",
-	"bool":     "true or false",
-	"int":      "a number",
+	"string": "a string",
+	"bool":   "true or false",
+	"int":    "a number",
 }
 
 var yamlTags = map[string]string{

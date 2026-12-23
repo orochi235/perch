@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -128,4 +129,23 @@ func TestRunNeedsACommandButTakesAnEmptyArgument(t *testing.T) {
 		t.Errorf("error = %q, want it to refuse the NUL in watch.w.run[1]", got)
 	}
 	parse(t, app+`watch: {w: {run: [x, ""]}}`)
+}
+
+func TestRunRefusesANullArgument(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for doc, at := range map[string]string{
+		`watch: {w: {run: [printf, "%s:%s", null, ready]}}`: "watch.w.run[2]: ",
+		"watch:\n  w:\n    run:\n      - echo\n      -\n":   "watch.w.run[1]: ",
+		`menu: [{text: a, run: [echo, ~, ready]}]`:          "menu[0].run[1]: ",
+		`menu: [{text: a, run: [echo, {b: c}]}]`:            "menu[0].run[1]: want a string, got a mapping",
+		`menu: [{text: a, run: echo}]`:                      "menu[0].run: want a list of strings, got a string",
+	} {
+		if got := parseErr(t, app+doc); !strings.Contains(got, at) {
+			t.Errorf("%s: error = %q, want it to mention %q", doc, got, at)
+		}
+	}
+	s := parse(t, app+`watch: {w: {run: [sleep, 5, "", true]}}`)
+	if got := s.Watches[0].Run; !slices.Equal(got, []string{"sleep", "5", "", "true"}) {
+		t.Errorf("run = %q, want each argument as written", got)
+	}
 }

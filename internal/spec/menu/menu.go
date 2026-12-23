@@ -174,13 +174,13 @@ type itemFields struct {
 
 // actionFields are the keys that name an action, on an item or a quit button.
 type actionFields struct {
-	Run    []string `yaml:"run"`
-	Open   string   `yaml:"open"`
-	Post   *rawPost `yaml:"post"`
-	Quit   bool     `yaml:"quit"`
-	Agent  string   `yaml:"agent"`
-	Swift  string   `yaml:"swift"`
-	Window string   `yaml:"window"`
+	Run    yaml.Node `yaml:"run"`
+	Open   string    `yaml:"open"`
+	Post   *rawPost  `yaml:"post"`
+	Quit   bool      `yaml:"quit"`
+	Agent  string    `yaml:"agent"`
+	Swift  string    `yaml:"swift"`
+	Window string    `yaml:"window"`
 }
 
 type rawPost struct {
@@ -362,9 +362,13 @@ func actionFrom(n *yaml.Node, f actionFields, path string) (Action, error) {
 		return a, err
 	}
 	var verbs []string
-	if f.Run != nil {
+	if f.Run.Kind != 0 {
 		verbs = append(verbs, "run")
-		a.Kind, a.Run = ActionRun, f.Run
+		argv, err := node.Strings(&f.Run, path+".run")
+		if err != nil {
+			return a, err
+		}
+		a.Kind, a.Run = ActionRun, argv
 	}
 	if f.Open != "" {
 		verbs = append(verbs, "open")
