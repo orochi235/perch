@@ -54,7 +54,9 @@ func MissingSymbols(frames []preview.Frame) []string {
 			for _, b := range n.Badges {
 				noteName(b.Symbol)
 			}
-			walk(n.Items)
+			if opens(n) {
+				walk(n.Items)
+			}
 		}
 	}
 	for _, f := range frames {

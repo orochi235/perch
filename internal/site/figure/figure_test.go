@@ -76,6 +76,7 @@ func TestMissingSymbolsNamesOnlyTheUndrawn(t *testing.T) {
 			{Title: "a", Icon: &preview.Icon{Symbol: "no.such.symbol"}},
 			{Title: "b", Icon: &preview.Icon{Symbol: ""}},
 			{Title: "c", Items: []preview.Node{{Title: "d", Icon: &preview.Icon{Symbol: "also.missing"}}}},
+			{Title: "e", Enabled: new(bool), Items: []preview.Node{{Title: "f", Icon: &preview.Icon{Symbol: "never.drawn"}}}},
 		},
 	}}
 	got := MissingSymbols(frames)
@@ -91,7 +92,7 @@ func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 	placeholder = ""
-	if got := nodeHTML(Art{}, preview.Node{Field: &placeholder}); !strings.Contains(got, `class="row field"`) {
+	if got := nodeHTML(Art{}, preview.Node{Field: &placeholder}); !strings.Contains(got, `class="row field"`) || !strings.Contains(got, "<svg") {
 		t.Errorf("a field with no placeholder drew as %s", got)
 	}
 }
@@ -148,6 +149,14 @@ func TestADotIsDrawnOnArtwork(t *testing.T) {
 	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {
 		t.Errorf("the image has no element around it to carry the dot: %s", got)
+	}
+}
+
+// The app cuts a gap in the icon only for a dot that shows.
+func TestADotAtNoOpacityLeavesTheIconWhole(t *testing.T) {
+	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Symbol: "circle"}, Tint: &preview.Tint{Color: "teal", Style: "dot", Size: "small", Corner: "top-left"}}})
+	if strings.Contains(got, `class="dotted"`) {
+		t.Errorf("a clear dot is still drawn: %s", got)
 	}
 }
 
@@ -215,6 +224,115 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+}
+
+// The app gives a menu whose tint hides the glass the appearance its ink reads
+// in, whatever the system's, and leaves the status item to the bar.
+func TestArtworkInAnOpaqueMenuFollowsItsTint(t *testing.T) {
+	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
+	art := Art{Dark: map[string]bool{"wall": true}}
+	wall := preview.Icon{Asset: "wall"}
+	for _, c := range []struct {
+		name string
+		tint preview.Tint
+		want string
+	}{
+		{"white ink", preview.Tint{Color: "#202020", Alpha: 1, Menu: true}, dark},
+		{"black ink", preview.Tint{Color: "yellow", Alpha: 1, Menu: true}, light},
+		{"a faint tint", preview.Tint{Color: "#202020", Alpha: 0.5, Menu: true}, byReader},
+		{"a tint on the status item alone", preview.Tint{Color: "#202020", Alpha: 1}, byReader},
+	} {
+		c.tint.Style = "chip"
+		got := HTML(art, "", []preview.Frame{{
+			Face: preview.Face{Icon: wall, Tint: &c.tint},
+			Menu: []preview.Node{{Title: "row", Icon: &wall, Items: []preview.Node{{Title: "inner", Icon: &wall}}}},
+		}})
+		bar, menu, _ := strings.Cut(got, `<div class="menu gutter">`)
+		if !strings.Contains(bar, byReader) {
+			t.Errorf("%s: the status item's icon does not follow the reader: %s", c.name, bar)
+		}
+		if n := strings.Count(menu, c.want); n != 2 {
+			t.Errorf("%s: %d of the row and its submenu's item draw %s in %s", c.name, n, c.want, menu)
+		}
+	}
+}
+
+// The app shrinks a symbol to sit inside its bg, and a bg that names no color
+// draws no patch to sit in.
+func TestASymbolSitsInAPatchOnlyWhereItsBgIsAColor(t *testing.T) {
+	for bg, want := range map[string]bool{"teal": true, "": false, "#zzzzzz": false} {
+		got := iconHTML(Art{}, preview.Icon{Symbol: "shippingbox", FG: "red", BG: bg})
+		if strings.Contains(got, `class="icon symbol patch"`) != want {
+			t.Errorf("bg %q: want a patch = %t in %s", bg, want, got)
+		}
+	}
+}
+
+func TestABadgesSymbolIsSpacedOnlyFromText(t *testing.T) {
+	for text, want := range map[string]string{":5173": `class="glyph spaced"`, "": `class="glyph"`} {
+		if got := withBadges("", []preview.Badge{{Symbol: "network", Text: text}}); !strings.Contains(got, want) {
+			t.Errorf("text %q: missing %s in %s", text, want, got)
+		}
+	}
+}
+
+func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		got := nodeHTML(Art{}, preview.Node{Title: "Jobs", Subtitle: "3 running", Enabled: &enabled, Items: []preview.Node{{Title: "Logs"}}})
+		if want := `Jobs<span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
+			t.Errorf("enabled %t: missing %s in %s", enabled, want, got)
+		}
+	}
+}
+
+func TestARunItemSaysWhereEachArgumentEnds(t *testing.T) {
+	for want, argv := range map[string][]string{
+		"runs echo hello world":           {"echo", "hello", "world"},
+		"runs echo 'hello world' ''":      {"echo", "hello world", ""},
+		`runs echo 'it'\''s' '$HOME'`:     {"echo", "it's", "$HOME"},
+		"runs open --at=1.5 http://x:1/a": {"open", "--at=1.5", "http://x:1/a"},
+	} {
+		if got := actionText(preview.Action{Run: argv}); got != want {
+			t.Errorf("%q: got %s, want %s", argv, got, want)
+		}
+	}
+}
+
+// A scalar is a key or a value, and text or a number, as the parser reads it.
+func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
+	p := func(s string) string { return `<span class="p">` + s + `</span>` }
+	key := func(k string) string { return `<span class="k">` + k + `</span>` + p(":") }
+	str := func(s string) string { return `<span class="s">&#34;` + s + `&#34;</span>` }
+	num := func(s string) string { return `<span class="n">` + s + `</span>` }
+	for _, c := range []struct{ name, src, want string }{
+		{"a quoted key", `'text': "Quit"`, key("&#39;text&#39;") + " " + str("Quit")},
+		{"quoted keys in a flow mapping", `{"text":"Quit", "quit":true}`, p("{") + key("&#34;text&#34;") + str("Quit") + p(",") + " " + key("&#34;quit&#34;") + num("true") + p("}")},
+		{"a scalar going on after a space", "text: a \n  true", key("text") + " a \n  true"},
+		{"a scalar starting with a number", "text: 123\n  widgets", key("text") + " 123\n  widgets"},
+		{"an address", "run: [ping, 192.168.1.1]", key("run") + " " + p("[") + "ping" + p(",") + " 192.168.1.1" + p("]")},
+		{"dots", "text: ...", key("text") + " ..."},
+		{"numbers", "[1e-1, 1.3e1, -2, 0.5]", p("[") + num("1e-1") + p(",") + " " + num("1.3e1") + p(",") + " " + num("-2") + p(",") + " " + num("0.5") + p("]")},
+		{"a separator", "- separator", p("-") + " " + num("separator")},
+		{"CRLF line endings", "app:\r\n  size: 5\r\n", key("app") + "\r\n  " + key("size") + " " + num("5") + "\r\n"},
+		{"a key after a value left out", "app:\nsize: 5", key("app") + "\n" + key("size") + " " + num("5")},
+		{"a character of several bytes", "{é: 5, b: 6}", p("{") + key("é") + " " + num("5") + p(",") + " " + key("b") + " " + num("6") + p("}")},
+		{"an anchor and a tag", "a: &x 5\nb: !!str 5\nc: *x", key("a") + " &amp;x " + num("5") + "\n" + key("b") + " !!str 5\n" + key("c") + " *x"},
+		{"a second document", "a: 1\n---\nb: 2", key("a") + " " + num("1") + "\n" + p("---") + "\n" + key("b") + " " + num("2")},
+		{"what does not parse", "a: {{ x }} b\nc: 1e-1\nd: 1.2.3", key("a") + " " + p("{") + p("{") + " x " + p("}") + p("}") + " b\n" + key("c") + " " + num("1e-1") + "\n" + key("d") + " 1.2.3"},
+	} {
+		if got := HighlightYAML(c.src); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A pill keeps its gap from the label on either side, and has none at the row's edge.
+func TestABadgeHasAGapOnlyBesideTheLabel(t *testing.T) {
+	for at, want := range map[string]string{"start": `<span class="pill outline">3</span> Jobs`, "end": `Jobs <span class="pill outline">3</span>`} {
+		if got := withBadges("Jobs", []preview.Badge{{Text: "3", At: at}}); got != want {
+			t.Errorf("at %s: got %s, want %s", at, got, want)
 		}
 	}
 }

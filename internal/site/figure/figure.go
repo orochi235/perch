@@ -5,6 +5,7 @@ package figure
 import (
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/preview"
@@ -14,6 +15,10 @@ import (
 type Art struct {
 	Root string          // the page's way back to the site's root, which holds icons/
 	Dark map[string]bool // the assets that ship a <name>~dark.png
+
+	// ink is what a tint that hides the menu behind it has the menu drawn in,
+	// or "" where the menu follows the reader's light or dark.
+	ink string
 }
 
 // HTML draws what the emitted app decided: the status item in a menu
@@ -35,10 +40,11 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 
 	for i, f := range frames {
 		menuTint, menuStyle := "", ""
+		menuArt := art
 		if f.Face.Tint != nil && f.Face.Tint.Menu {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
-			if f.Face.Tint.Alpha >= coversBar {
+			if menuArt.ink = tintInk(f.Face.Tint); menuArt.ink != "" {
 				menuTint += " menu-opaque"
 			}
 		}
@@ -48,7 +54,7 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 			b.WriteString(`<p class="frame-state">` + html.EscapeString(f.State) + `</p>`)
 		}
 		b.WriteString(barHTML(art, f))
-		b.WriteString(menuHTML(art, f.Menu, f.Gutter))
+		b.WriteString(menuHTML(menuArt, f.Menu, f.Gutter))
 		b.WriteString(`</div>`)
 	}
 
@@ -76,7 +82,7 @@ func barHTML(art Art, f preview.Frame) string {
 		b.WriteString(`<span class="chip">`)
 	}
 	icon := iconHTML(art, f.Face.Icon)
-	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" {
+	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" && f.Face.Tint.Alpha > 0 {
 		// An <img> has no ::after to draw the dot with.
 		icon = `<span class="dotted">` + icon + `</span>`
 	}
@@ -98,24 +104,27 @@ func dimmed(dim bool) string {
 	return ""
 }
 
-// iconHTML draws artwork as itself, in the variant the app would pick for the
-// reader's light or dark, and an SF Symbol as its look-alike with
-// the real name on hover.
+// iconHTML draws artwork as itself, in the variant the app would pick for what
+// it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
 		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
-		if art.Dark[icon.Asset] {
+		switch {
+		case !art.Dark[icon.Asset] || art.ink == blackInk:
+		case art.ink == whiteInk:
+			src += "~dark"
+		default:
 			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""></picture>`, src, src)
 		}
 		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
 	}
 	svg, _ := symbolSVG(icon.Symbol)
-	style := ""
-	if icon.FG != "" || icon.BG != "" {
-		style = colorStyle(icon.FG, icon.BG)
+	class := "icon symbol"
+	if cssColor(icon.BG) != "" {
+		class += " patch"
 	}
-	return fmt.Sprintf(`<span class="icon symbol"%s title="SF Symbol: %s">%s</span>`,
-		style, html.EscapeString(icon.Symbol), svg)
+	return fmt.Sprintf(`<span class="%s"%s title="SF Symbol: %s">%s</span>`,
+		class, colorStyle(icon.FG, icon.BG), html.EscapeString(icon.Symbol), svg)
 }
 
 // colorStyle carries a per-item color, which is data, so it cannot be a class.
@@ -148,7 +157,11 @@ func withBadges(title string, badges []preview.Badge) string {
 		}
 		glyph := ""
 		if svg, ok := symbolSVG(b.Symbol); ok {
-			glyph = `<span class="glyph" title="SF Symbol: ` + html.EscapeString(b.Symbol) + `">` + svg + `</span>`
+			class := "glyph"
+			if b.Text != "" {
+				class += " spaced" // CSS cannot see that text follows
+			}
+			glyph = `<span class="` + class + `" title="SF Symbol: ` + html.EscapeString(b.Symbol) + `">` + svg + `</span>`
 		}
 		pill := `<span class="` + class + `"` + colorStyle(b.FG, bg) + `>` + glyph + html.EscapeString(b.Text) + `</span>`
 		if b.At == "start" {
@@ -195,7 +208,8 @@ func nodeHTML(art Art, n preview.Node) string {
 		if n.Action != nil {
 			tip = ` title="` + html.EscapeString(actionText(*n.Action)) + `"`
 		}
-		return `<div class="row field"` + tip + `><span class="input">` + html.EscapeString(*n.Field) + `</span></div>`
+		glass, _ := symbolSVG("magnifyingglass")
+		return `<div class="row field"` + tip + `><span class="input"><span class="glass">` + glass + `</span>` + html.EscapeString(*n.Field) + `</span></div>`
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
 	if n.Icon != nil && (n.Icon.Symbol != "" || n.Icon.Asset != "") {
@@ -208,28 +222,27 @@ func nodeHTML(art Art, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	// The key floats right from where it is written, so it precedes the
-	// subtitle's line.
+	// The key and the submenu's arrow are placed on the line they are written
+	// on, so they precede the subtitle's.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
+	}
+	if len(n.Items) > 0 {
+		title += `<span class="chev">›</span>`
 	}
 	if n.Subtitle != "" {
 		title += `<span class="subtitle">` + html.EscapeString(n.Subtitle) + `</span>`
 	}
 	look := lookAttrs(n)
-	if len(n.Items) > 0 && !live(n) {
-		// The app's menu never opens this one, so its items have nowhere to show.
-		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `<span class="chev">›</span></div>`
-	}
-	if len(n.Items) > 0 {
+	if opens(n) {
 		var sub strings.Builder
 		for _, item := range n.Items {
 			sub.WriteString(nodeHTML(art, item))
 		}
 		return `<div class="row sub` + rowClass(n) + `" tabindex="0"` + look + `>` + title +
-			`<span class="chev">›</span><div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
+			`<div class="menu submenu` + guttered(n.Gutter) + `">` + sub.String() + `</div></div>`
 	}
-	if n.Action == nil {
+	if n.Action == nil || len(n.Items) > 0 {
 		return `<div class="row` + rowClass(n) + `"` + look + `>` + title + `</div>`
 	}
 	return `<div class="row` + rowClass(n) + `"` + look + ` title="` + html.EscapeString(actionText(*n.Action)) + `">` + title + `</div>`
@@ -243,6 +256,10 @@ func live(n preview.Node) bool {
 	}
 	return n.Action != nil || len(n.Items) > 0
 }
+
+// opens is whether a row has a submenu that shows. The app's menu never opens
+// a disabled one, so its items are not drawn.
+func opens(n preview.Node) bool { return len(n.Items) > 0 && live(n) }
 
 // rowClass is how a row reads: a section header, live, or grayed out.
 func rowClass(n preview.Node) string {
@@ -298,6 +315,22 @@ func actionText(a preview.Action) string {
 	case a.Swift:
 		return "runs the app's own Swift"
 	default:
-		return "runs " + strings.Join(a.Run, " ")
+		return "runs " + commandLine(a.Run)
 	}
+}
+
+// bareArg is an argument a shell would take as written.
+var bareArg = regexp.MustCompile(`^[\pL\pN_@%+=:,./-]+$`)
+
+// commandLine is argv as it would be typed in a shell, so each argument's ends
+// show: quoted wherever a shell would read it as anything else.
+func commandLine(argv []string) string {
+	words := make([]string, len(argv))
+	for i, arg := range argv {
+		if !bareArg.MatchString(arg) {
+			arg = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+		}
+		words[i] = arg
+	}
+	return strings.Join(words, " ")
 }
