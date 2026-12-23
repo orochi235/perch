@@ -162,8 +162,19 @@ public struct Tint {
     /// The system colors are dynamic, so they shift between a light and a dark
     /// menu bar; a hex color is the same on both.
     var color: NSColor {
-        (Tint.base(name) ?? .labelColor).withAlphaComponent(min(max(alpha, 0), 1))
+        let base = Tint.base(name) ?? .labelColor
+        // withAlphaComponent settles a system color for the appearance it is called in.
+        return base.type == .catalog ? NSColor(name: nil) { color(in: $0) } : base.withAlphaComponent(strength)
     }
+
+    /// The color as `look` draws it, settled.
+    func color(in look: NSAppearance) -> NSColor {
+        var color = Tint.base(name) ?? .labelColor
+        look.performAsCurrentDrawingAppearance { color = color.usingColorSpace(.sRGB) ?? color }
+        return color.withAlphaComponent(strength)
+    }
+
+    private var strength: CGFloat { min(max(alpha, 0), 1) }
 
     /// What a chip's icon and badge are drawn in. A patch strong enough to hide
     /// the bar takes the ink that reads on its own color; a fainter one lets
@@ -173,13 +184,32 @@ public struct Tint {
         return Tint.ink(on: c)
     }
 
-    /// White or black, whichever has the higher WCAG contrast against `color`.
-    /// The site's figures hold the same rule, in internal/site/figure/tint.go.
+    /// White or black, whichever reads on `color`. A system color is another
+    /// shade in a dark menu bar or menu than in a light one, so its ink is
+    /// settled as it is drawn, with the color itself.
     static func ink(on color: NSColor) -> NSColor {
-        guard let c = color.usingColorSpace(.sRGB) else { return .labelColor }
+        guard color.type == .catalog else { return takesWhite(color, in: .currentDrawing()) ? .white : .black }
+        return NSColor(name: nil) { takesWhite(color, in: $0) ? .white : .black }
+    }
+
+    /// The appearance of what is drawn on this tint, over something of
+    /// appearance `look`: dark where the ink is white, light where it is black,
+    /// and nil where the tint is too faint to hide what is behind it.
+    func cover(over look: NSAppearance) -> NSAppearance? {
+        guard alpha >= Tint.coversBar, let c = Tint.base(name) else { return nil }
+        return NSAppearance(named: Tint.takesWhite(c, in: look) ? .darkAqua : .aqua)
+    }
+
+    /// Whether white has a higher WCAG contrast than black against `color` as
+    /// `look` draws it. The site's figures hold the same rule, in
+    /// internal/site/figure/tint.go.
+    private static func takesWhite(_ color: NSColor, in look: NSAppearance) -> Bool {
+        var resolved: NSColor?
+        look.performAsCurrentDrawingAppearance { resolved = color.usingColorSpace(.sRGB) }
+        guard let c = resolved else { return false }
         func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         let luminance = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
-        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05 ? .white : .black
+        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05
     }
 
     static let coversBar: CGFloat = 0.6
@@ -235,8 +265,8 @@ public struct Tint {
         case .dot:
             return dot(plain.withSymbolConfiguration(.init(hierarchicalColor: .labelColor)) ?? plain)
         case .chip:
-            return chip(plain.withSymbolConfiguration(.init(hierarchicalColor: ink)) ?? plain,
-                        badge: wrap == .all ? badge : "")
+            let symbol = Tint.recolored(plain, .init(hierarchicalColor: ink))
+            return chip(symbol ?? plain, symbol: symbol != nil, badge: wrap == .all ? badge : "")
         }
     }
 
@@ -248,6 +278,13 @@ public struct Tint {
         var clear = self
         clear.alpha = 0
         return clear
+    }
+
+    /// A symbol in other colors, or nil for an image that is no symbol, which
+    /// AppKit hands back as it was.
+    static func recolored(_ plain: NSImage, _ colors: NSImage.SymbolConfiguration) -> NSImage? {
+        guard let image = plain.withSymbolConfiguration(colors), image !== plain else { return nil }
+        return image
     }
 
     static func untemplated(_ image: NSImage?) -> NSImage? {
@@ -281,7 +318,7 @@ public struct Tint {
 
     /// The icon on a rounded patch of the color, and the badge beside it on the
     /// same patch when there is one.
-    func chip(_ icon: NSImage, badge: String = "") -> NSImage {
+    func chip(_ icon: NSImage, symbol: Bool, badge: String = "") -> NSImage {
         let pad = NSSize(width: 4, height: 2), gap: CGFloat = 3, color = color
         let font = NSFont.menuBarFont(ofSize: 0)
         let label = NSAttributedString(string: badge, attributes: [.font: font, .foregroundColor: ink])
@@ -291,7 +328,14 @@ public struct Tint {
         return Tint.untemplated(NSImage(size: size, flipped: false) { rect in
             color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-            icon.draw(in: NSRect(origin: NSPoint(x: pad.width, y: pad.height), size: icon.size))
+            let art = NSRect(origin: NSPoint(x: pad.width, y: pad.height), size: icon.size)
+            // Artwork picks its variant by the patch it is on. A symbol's ink
+            // goes by the patch already, in the appearance the patch is drawn in.
+            if !symbol, let cover = cover(over: .currentDrawing()) {
+                cover.performAsCurrentDrawingAppearance { icon.draw(in: art) }
+            } else {
+                icon.draw(in: art)
+            }
             if !badge.isEmpty {
                 label.draw(at: NSPoint(x: pad.width + icon.size.width + gap, y: (rect.height - text.height) / 2))
             }
@@ -390,9 +434,9 @@ enum MenuGlass {
             guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
             let t = tint()
-            let color = t?.menu == true ? t?.color : nil
+            let color = t?.menu == true ? t?.color(in: NSApplication.shared.effectiveAppearance) : nil
             if glass.tintColor != color { glass.tintColor = color }
-            let look = appearance(for: t)
+            let look = appearance(for: t, over: NSApplication.shared.effectiveAppearance)
             if window.appearance?.name != look?.name { window.appearance = look }
         }]
         #else
@@ -402,13 +446,9 @@ enum MenuGlass {
 
     /// A menu tinted strongly enough to hide the glass takes the chip's ink, so
     /// its text reads on the tint rather than on the bar's light or dark.
-    static func appearance(for tint: Tint?) -> NSAppearance? {
+    static func appearance(for tint: Tint?, over look: NSAppearance) -> NSAppearance? {
         guard let tint, tint.menu else { return nil }
-        switch tint.ink {
-        case .white: return NSAppearance(named: .darkAqua)
-        case .black: return NSAppearance(named: .aqua)
-        default: return nil
-        }
+        return tint.cover(over: look)
     }
 
     #if compiler(>=6.2)

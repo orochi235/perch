@@ -201,12 +201,21 @@ func drawn(_ image: NSImage, in name: NSAppearance.Name) -> String {
 }
 let dot = Tint(color: "teal", alpha: 1, style: .dot, size: .small, corner: .bottomRight)
 let glyph = Tint(color: "teal", alpha: 1, style: .glyph, size: .small, corner: .bottomRight)
+func chip(_ color: String, _ alpha: CGFloat) -> Tint {
+    Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight)
+}
 for name in ["both", "one"] {
     let image = MenuIcon.asset(name).menuImage()!
     print("\(name) \(image.size) template \(image.isTemplate)")
     // The same image each time: one drawing must not settle the next.
     for (what, image) in [("plain", image), ("dot", dot.apply(to: image)), ("glyph", glyph.apply(to: image))] {
         print(what, drawn(image, in: .aqua), drawn(image, in: .darkAqua), drawn(image, in: .aqua))
+    }
+    // A patch that hides the bar is what the artwork is on, until the menu opens.
+    for (what, tint) in [("black", chip("#000000", 1)), ("white", chip("#ffffff", 1)), ("faint", chip("#000000", 0.3)),
+                         ("open", chip("#000000", 1).shown(menuOpen: true))] {
+        let image = tint.apply(to: image)
+        print(what, "chip", drawn(image, in: .aqua), drawn(image, in: .darkAqua), drawn(image, in: .aqua))
     }
 }
 `
@@ -237,13 +246,82 @@ func TestDarkArtworkFollowsWhatItIsDrawnOn(t *testing.T) {
 plain light dark light
 dot light dark light
 glyph light dark light
+black chip dark dark dark
+white chip light light light
+faint chip light dark light
+open chip light dark light
 one (32.0, 16.0) template false
 plain light light light
 dot light light light
 glyph light light light
+black chip light light light
+white chip light light light
+faint chip light light light
+open chip light light light
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+const patchInkProbe = `
+import AppKit
+
+/// The ink drawn on a patch, or WRONG where the other would contrast more with
+/// the patch, or where the patch is not this appearance's shade of the color.
+func reads(_ image: NSImage, on color: String, in name: NSAppearance.Name) -> String {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    func luminance(_ c: NSColor) -> CGFloat {
+        let s = c.usingColorSpace(.sRGB)!
+        func l(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * l(s.redComponent) + 0.7152 * l(s.greenComponent) + 0.0722 * l(s.blueComponent)
+    }
+    let patch = luminance(rep.colorAt(x: 3, y: rep.pixelsHigh / 2)!)
+    var shade: CGFloat = 0
+    view.appearance!.performAsCurrentDrawingAppearance { shade = luminance(Tint.base(color)!) }
+    guard abs(patch - shade) < 0.02 else { return "WRONG" }
+    var far = patch
+    for x in 0..<rep.pixelsWide {
+        for y in 0..<rep.pixelsHigh {
+            guard let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.99 else { continue }
+            if abs(luminance(c) - patch) > abs(far - patch) { far = luminance(c) }
+        }
+    }
+    let white = 1.05 / (patch + 0.05) > (patch + 0.05) / 0.05
+    return (far > patch) == white ? (white ? "white" : "black") : "WRONG"
+}
+let font = NSFont.menuFont(ofSize: 0)
+var inks: [String: Set<String>] = [:]
+for color in ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"] {
+    let chip = Tint(color: color, alpha: 1, style: .chip, size: .small, corner: .bottomRight, wrap: .all)
+    for (what, image) in [
+        ("icon", MenuIcon.colored("square.fill", fg: "", bg: color).menuImage()!),
+        ("chip", chip.apply(to: MenuIcon.symbol("square.fill").image()!, badge: "8")),
+        ("pill", Badges.pill(MenuBadge(text: "8", symbol: "square.fill", bg: color), font: font)),
+    ] {
+        // The same image each time: one drawing must not settle the next.
+        let got = [NSAppearance.Name.aqua, .darkAqua, .aqua].map { reads(image, on: color, in: $0) }
+        if got.contains("WRONG") { print(color, what, got) }
+        inks[color, default: []].formUnion(got)
+    }
+}
+print("some color changes ink", inks.values.contains { $0.count == 2 })
+`
+
+// A system color is another shade in a dark menu than in a light one, and its
+// ink is the one that reads on the shade drawn.
+func TestASystemColorsInkFollowsTheShadeDrawn(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, patchInkProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "some color changes ink true\n"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -252,7 +330,7 @@ import AppKit
 
 func look(_ color: String, _ alpha: CGFloat, menu: Bool = true) -> String {
     let tint = Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight, menu: menu)
-    return MenuGlass.appearance(for: tint)?.name.rawValue ?? "system"
+    return MenuGlass.appearance(for: tint, over: NSAppearance(named: .aqua)!)?.name.rawValue ?? "system"
 }
 print(look("#116C80", 0.85), look("#ffe066", 0.85), look("#116C80", 0.35), look("#116C80", 0.85, menu: false))
 `
