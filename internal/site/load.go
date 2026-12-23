@@ -142,7 +142,8 @@ func (p *Page) parseFrom(doc *document) error {
 }
 
 // checkSchemaIsPublished fails the build when schema.md grows a section the nav
-// does not carry: the alternative is reference that silently never appears.
+// does not carry, or cannot tell from another: the alternative is reference
+// that silently never appears.
 func (s *Site) checkSchemaIsPublished(doc *document) error {
 	if doc == nil {
 		return nil
@@ -153,7 +154,13 @@ func (s *Site) checkSchemaIsPublished(doc *document) error {
 			published[p.Schema] = true
 		}
 	}
+	lines := map[string]int{} // where each slug's section starts
 	for _, section := range doc.sections {
+		if first, ok := lines[section.slug]; ok {
+			return fmt.Errorf("docs/schema.md has two sections %q, on lines %d and %d; rename one, so internal/site/nav.go can say which it means",
+				section.slug, first, section.line)
+		}
+		lines[section.slug] = section.line
 		if !published[section.slug] {
 			return fmt.Errorf("docs/schema.md has a section %q that no page publishes; add it to internal/site/nav.go", section.slug)
 		}

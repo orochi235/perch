@@ -237,6 +237,21 @@ func TestAnExampleOrACommentHidesNoSection(t *testing.T) {
 	}
 }
 
+// A page names its section by slug, so a second one would never be published.
+func TestEverySchemaSectionIsPublishedOnce(t *testing.T) {
+	s := &Site{pages: []*Page{{Schema: introSection}, {Schema: "icons"}}}
+	for src, want := range map[string]string{
+		"intro\n\n## Icons\n\n### Icons\n":         "",
+		"intro\n\n## Icons\n\n## Other\n":          `section "other" that no page publishes`,
+		"intro\n\n## Icons\n\nold\n\n## `icons`\n": `two sections "icons", on lines 3 and 7`,
+	} {
+		err := s.checkSchemaIsPublished(readDocument([]byte(src)))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: err = %v, want %q", src, err, want)
+		}
+	}
+}
+
 func TestASectionUsesALinkDefinedInAnother(t *testing.T) {
 	src := "## watch\n\nSee [the site][home].\n\n## status\n\n[home]: https://example.com\n"
 	if html := rendered(t, sectionPage(t, src, "watch")); !strings.Contains(html, `<a href="https://example.com">the site</a>`) {
