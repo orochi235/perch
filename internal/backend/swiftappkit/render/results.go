@@ -2,6 +2,7 @@ package render
 
 import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
+	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -26,10 +27,13 @@ func emitResultTypes(b *swift.Buf, s *spec.Spec, n swift.Names) {
 			b.Line("var running = false")
 			b.Line("var enabled = true")
 			b.Line("var pid = 0")
-			b.Line(`var label = ""`)
-			b.Line(`var plist = ""`)
-			b.Line(`var domain = ""`)
-			b.Line(`var target = ""`)
+			// Which agent it is needs no poll, so a menu opened before the
+			// first one can say.
+			label := celswift.SwiftString(w.Label)
+			b.Line("var label = %s", label)
+			b.Line("var plist = Launchd.expand(%s)", celswift.SwiftString(w.Plist))
+			b.Line("var domain = Launchd.domain")
+			b.Line("var target = Launchd.target(%s)", label)
 		default:
 			b.Line("var ok = false")
 		}
@@ -99,10 +103,6 @@ func emitResultInits(b *swift.Buf, s *spec.Spec, n swift.Names) {
 			b.Line("running = o.running")
 			b.Line("enabled = o.enabled")
 			b.Line("pid = o.pid")
-			b.Line("label = o.label")
-			b.Line("plist = o.plist")
-			b.Line("domain = Launchd.domain")
-			b.Line("target = Launchd.target(o.label)")
 		default:
 			b.Line("init(_ o: RunOutcome) {")
 			b.In()

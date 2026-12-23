@@ -36,16 +36,14 @@ extension LaunchAgentOutcome {
     /// A page states the three flags it wants to draw. Anything it leaves out
     /// follows: a running agent is loaded, and nothing runs uninstalled unless
     /// the page says so outright.
-    init(sample: Sample, label: String, plist: String) {
+    init(sample: Sample) {
         let running = sample.running ?? false
         self.init(
             installed: sample.installed ?? true,
             loaded: sample.loaded ?? running,
             running: running,
             enabled: sample.enabled ?? true,
-            pid: sample.pid ?? (running ? 1 : 0),
-            label: label,
-            plist: Launchd.expand(plist)
+            pid: sample.pid ?? (running ? 1 : 0)
         )
     }
 }

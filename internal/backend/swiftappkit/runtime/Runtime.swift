@@ -277,8 +277,6 @@ struct LaunchAgentOutcome {
     var running = false
     var enabled = true
     var pid = 0
-    var label = ""
-    var plist = "" // expanded
 }
 
 /// Where a user's own LaunchAgents live, and how launchctl is told about them.
@@ -512,8 +510,8 @@ enum Watcher {
     /// and it is exactly one tab in — deeper ones describe the job's endpoints
     /// and are active whether or not the job itself is.
     static func launchAgent(label: String, plist: String) -> LaunchAgentOutcome {
-        var o = LaunchAgentOutcome(label: label, plist: Launchd.expand(plist))
-        o.installed = FileManager.default.fileExists(atPath: o.plist)
+        var o = LaunchAgentOutcome()
+        o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
         let printed = run(["launchctl", "print", Launchd.target(label)], timeout: 10)
         o.loaded = printed.ok

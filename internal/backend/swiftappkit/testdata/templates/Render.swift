@@ -14,10 +14,10 @@ struct DaemonAgentResult {
     var running = false
     var enabled = true
     var pid = 0
-    var label = ""
-    var plist = ""
-    var domain = ""
-    var target = ""
+    var label = "dev.example.wall.daemon"
+    var plist = Launchd.expand("~/Library/LaunchAgents/dev.example.wall.daemon.plist")
+    var domain = Launchd.domain
+    var target = Launchd.target("dev.example.wall.daemon")
 }
 
 struct ClientAgentResult {
@@ -26,10 +26,10 @@ struct ClientAgentResult {
     var running = false
     var enabled = true
     var pid = 0
-    var label = ""
-    var plist = ""
-    var domain = ""
-    var target = ""
+    var label = "dev.example.wall.client"
+    var plist = Launchd.expand("~/Library/LaunchAgents/dev.example.wall.client.plist")
+    var domain = Launchd.domain
+    var target = Launchd.target("dev.example.wall.client")
 }
 
 struct DaemonUse {
@@ -63,10 +63,6 @@ extension DaemonAgentResult {
         running = o.running
         enabled = o.enabled
         pid = o.pid
-        label = o.label
-        plist = o.plist
-        domain = Launchd.domain
-        target = Launchd.target(o.label)
     }
 }
 
@@ -78,10 +74,6 @@ extension ClientAgentResult {
         running = o.running
         enabled = o.enabled
         pid = o.pid
-        label = o.label
-        plist = o.plist
-        domain = Launchd.domain
-        target = Launchd.target(o.label)
     }
 }
 

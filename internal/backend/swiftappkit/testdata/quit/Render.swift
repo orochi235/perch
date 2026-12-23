@@ -8,10 +8,10 @@ struct SvcResult {
     var running = false
     var enabled = true
     var pid = 0
-    var label = ""
-    var plist = ""
-    var domain = ""
-    var target = ""
+    var label = "dev.example.svc"
+    var plist = Launchd.expand("~/Library/LaunchAgents/dev.example.svc.plist")
+    var domain = Launchd.domain
+    var target = Launchd.target("dev.example.svc")
 }
 
 struct Results {
@@ -26,10 +26,6 @@ extension SvcResult {
         running = o.running
         enabled = o.enabled
         pid = o.pid
-        label = o.label
-        plist = o.plist
-        domain = Launchd.domain
-        target = Launchd.target(o.label)
     }
 }
 
