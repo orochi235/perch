@@ -23,6 +23,7 @@ const body = `{
       "type": "object",
       "required": ["name", "id", "icon", "interval"],
       "additionalProperties": false,
+      "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
       "properties": {
         "name": {"type": "string", "pattern": "^[^./\\\\][^/\\\\]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
@@ -35,6 +36,7 @@ const body = `{
         "quit": {
           "type": "array",
           "description": "What quitting asks first. First matching rule wins; the last takes no when:.",
+          "anyOf": [{"maxItems": 0}, {"contains": {"not": {"required": ["when"]}}}],
           "items": {
             "type": "object",
             "required": ["confirm"],
@@ -50,6 +52,12 @@ const body = `{
                   "type": "object",
                   "required": ["text"],
                   "additionalProperties": false,
+                  "not": {"anyOf": [
+                    {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["post"], "anyOf": [{"required": ["agent"]}, {"required": ["swift"]}]},
+                    {"required": ["agent", "swift"]}
+                  ]},
                   "properties": {
                     "text": {"type": "string"},
                     "run": {"$ref": "#/definitions/argv"},
@@ -78,21 +86,29 @@ const body = `{
           {"required": ["exists"]},
           {"required": ["launchagent"]}
         ],
+        "not": {"anyOf": [
+          {"required": ["plist"], "properties": {"plist": {"minLength": 1}}, "not": {"required": ["launchagent"]}},
+          {"required": ["timeout"], "properties": {"timeout": {"minLength": 1}}, "not": {"required": ["run"]}},
+          {"required": ["json"], "properties": {"json": {"enum": [true]}}, "anyOf": [{"required": ["exists"]}, {"required": ["launchagent"]}]},
+          {"required": ["shape"], "not": {"required": ["json"]}},
+          {"required": ["shape", "json"], "properties": {"json": {"enum": [false]}}}
+        ]},
         "properties": {
           "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
-          "exists": {"type": "string", "description": "Path; binds .ok only."},
+          "exists": {"type": "string", "minLength": 1, "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
           "timeout": {"$ref": "#/definitions/duration", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
-          "json": {"type": "boolean", "description": "Decode the output into .data."},
-          "shape": {"$ref": "#/definitions/shape"}
+          "json": {"type": "boolean", "description": "Decode the output into .data. Needs run or http."},
+          "shape": {"$ref": "#/definitions/shape", "description": "What the output looks like: string, int, double, bool, any, objects, and [T]. Needs json: true."}
         }
       }
     },
     "state": {
       "type": "array",
       "description": "Named states, first match wins. The last takes no condition and is the fallback, so exactly one state always holds.",
+      "anyOf": [{"maxItems": 0}, {"contains": {"additionalProperties": {"type": "null"}}}],
       "items": {
         "type": "object",
         "minProperties": 1,
@@ -120,6 +136,7 @@ const body = `{
           {
             "type": "object",
             "additionalProperties": false,
+            "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
@@ -187,14 +204,20 @@ const body = `{
           "type": "object",
           "required": ["color"],
           "additionalProperties": false,
+          "not": {"anyOf": [
+            {"required": ["style"], "properties": {"style": {"enum": ["glyph", "accent", "chip"]}}, "anyOf": [{"required": ["size"]}, {"required": ["corner"]}]},
+            {"required": ["wrap"], "not": {"required": ["style"]}},
+            {"required": ["wrap", "style"], "properties": {"style": {"enum": ["dot", "glyph", "accent"]}}},
+            {"required": ["opacity"], "properties": {"color": {"pattern": "^#[0-9a-fA-F]{8}$"}}}
+          ]},
           "properties": {
             "color": {"$ref": "#/definitions/tintColor"},
             "style": {"enum": ["dot", "glyph", "accent", "chip"], "description": "dot: a dot on one corner. glyph: the whole symbol. accent: the symbol's secondary layer. chip: a patch behind the icon. Default dot."},
-            "size": {"enum": ["small", "medium", "large"], "description": "The dot's size. Default small."},
-            "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits. Default bottom-right."},
-            "wrap": {"enum": ["icon", "all"], "description": "What a chip covers: the icon, or the icon and the badge. Default icon."},
+            "size": {"enum": ["small", "medium", "large"], "description": "The dot's size, on style dot only. Default small."},
+            "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits, on style dot only. Default bottom-right."},
+            "wrap": {"enum": ["icon", "all"], "description": "What a chip covers, on style chip only: the icon, or the icon and the badge. Default icon."},
             "menu": {"type": "boolean", "description": "Tint the dropdown's glass too, in the same color and opacity. Default false."},
-            "opacity": {"type": ["number", "string"], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces a #rrggbbaa alpha and the chip's default 0.35."}
+            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S"}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
           }
         }
       ]
@@ -215,22 +238,25 @@ const body = `{
           {
             "type": "object",
             "not": {"anyOf": [
-              {"required": ["header", "toggle"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "key"], "properties": {"header": {"minLength": 1}}},
-              {"required": ["header", "run"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "open"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "post"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "quit"], "properties": {"header": {"$ref": "#/definitions/always"}, "quit": {"enum": [true]}}},
-              {"required": ["header", "agent"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "swift"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "window"], "properties": {"header": {"$ref": "#/definitions/always"}}},
-              {"required": ["header", "menu"], "properties": {"header": {"$ref": "#/definitions/always"}, "menu": {"minItems": 1}}}
+              {"required": ["header"], "properties": {"header": {"minLength": 1}}, "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
+              {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["post"], "anyOf": [{"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["quit"], "properties": {"quit": {"enum": [true]}}, "anyOf": [{"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["agent"], "anyOf": [{"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["swift"], "anyOf": [{"required": ["window"]}]},
+              {"allOf": [{"anyOf": [{"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"required": ["toggle"]}, {"required": ["header"], "properties": {"header": {"$ref": "#/definitions/always"}}}]}], "anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
+              {"required": ["menu"], "properties": {"menu": {"minItems": 1}}, "anyOf": [{"required": ["toggle"]}, {"required": ["header"], "properties": {"header": {"$ref": "#/definitions/always"}}}]},
+              {"required": ["field"], "properties": {"field": {"minLength": 1}}, "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["icon"]}, {"required": ["badges"], "properties": {"badges": {"minItems": 1}}}, {"required": ["size"]}, {"required": ["indent"]}, {"required": ["weight"], "properties": {"weight": {"minLength": 1}}}, {"required": ["subtitle"], "properties": {"subtitle": {"minLength": 1}}}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}, {"required": ["header"], "properties": {"header": {"minLength": 1}}}, {"required": ["enabled"], "properties": {"enabled": {"minLength": 1}}}, {"required": ["toggle"]}, {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["window"]}, {"not": {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["swift"]}]}}]},
+              {"required": ["key"], "properties": {"key": {"minLength": 1}}, "anyOf": [{"required": ["each"], "properties": {"each": {"minLength": 1}}}, {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"not": {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}, {"required": ["toggle"]}]}}]},
+              {"required": ["gutter", "menu"], "properties": {"gutter": {"enum": [false]}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}}
             ]},
+            "dependencies": {"gutter": ["menu"]},
             "additionalProperties": false,
             "properties": {
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
               "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
-              "field": {"type": "string", "description": "A search field; this is its placeholder. Enter fires the item's run, open, post or swift with the typed text bound as query. {{ }} holes are CEL."},
+              "field": {"type": "string", "description": "A search field; this is its placeholder. Enter fires the item's run, open, post or swift with the typed text bound as query. It takes one of those, and no text, look, key, toggle or submenu. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|\\{\\{([^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})+$"}}}]},
               "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"enum": ["start", "end"], "description": "Which side of the label. Default end."}, "plain": {"type": "boolean", "description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. Takes no bg."}}}}]},
               "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
@@ -238,9 +264,9 @@ const body = `{
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
               "enabled": {"type": ["string", "boolean"], "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
-              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action, and not on an each: item or in its submenu."},
+              "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action or a toggle:, and not on a header, a submenu, or an each: item or anything in its submenu."},
               "header": {"type": ["string", "boolean"], "description": "CEL condition: draw the item as a section header (macOS 14 and later). header: true takes no action or submenu; a condition may share the item with either, which is dropped where it holds. A header takes no key: or toggle:."},
-              "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens."},
+              "gutter": {"type": "boolean", "description": "false drops the checkmark column of the submenu this item opens. Needs menu; a toggle: item in it then has nowhere to draw and is refused."},
               "separator": {"type": ["string", "boolean"], "description": "CEL condition: while it holds, a separator line is drawn before this item (the item still shows), so an each: can split its rows into groups. An each:'s first row takes none, and a leading or doubled one is dropped like any separator."},
               "when": {"type": "string", "minLength": 1, "description": "CEL condition deciding whether the item appears."},
               "each": {"type": "string", "description": "CEL list expression; the element binds to it."},
@@ -409,9 +435,15 @@ func spareParams(s map[string]any) {
 	for name, sub := range props {
 		props[name] = map[string]any{"allOf": []any{sub, map[string]any{"not": map[string]any{"$ref": "#/definitions/param"}}}}
 	}
-	branches, _ := s["anyOf"].([]any)
-	for _, b := range branches {
-		spareParams(b.(map[string]any))
+	for _, key := range []string{"allOf", "anyOf"} {
+		branches, _ := s[key].([]any)
+		for _, b := range branches {
+			spareParams(b.(map[string]any))
+		}
+	}
+	// A not inside a not says what the item needs, which a hole may be.
+	if not, ok := s["not"].(map[string]any); ok {
+		acceptParamsWithin(not)
 	}
 }
 

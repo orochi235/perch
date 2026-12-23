@@ -248,6 +248,80 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
+	does := append([]string{`quit: true`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...)
+	for i, one := range does {
+		agreeOnItem(t, `{text: a, `+one+`}`)
+		if one != `quit: true` {
+			agreeOnItem(t, `{text: a, `+one+`, quit: false}`)
+		}
+		agreeOnItem(t, `{text: a, `+one+`, header: true}`)
+		agreeOnItem(t, `{text: a, `+one+`, header: worker.ok}`)
+		for _, other := range does[i+1:] {
+			agreeOnItem(t, `{text: a, `+one+`, `+other+`}`)
+		}
+	}
+	for _, item := range []string{
+		`{text: a, menu: [], run: [x]}`,
+		`{text: a, menu: [], toggle: worker.enabled}`,
+		`{text: a, menu: [], header: true}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
+	for _, action := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`}, actions...) {
+		agreeOnItem(t, `{field: Search, `+action+`}`)
+	}
+	for _, item := range []string{
+		`{field: Search}`,
+		`{field: "", text: a}`,
+		`{field: "", text: a, icon: circle, agent: worker.stop}`,
+	} {
+		agreeOnItem(t, item)
+	}
+	for _, beside := range []string{
+		`text: a`, `text: ""`, `icon: circle`, `badges: [{text: b}]`, `badges: []`, `badges: worker.badges`,
+		`size: 0`, `indent: 0`, `weight: bold`, `subtitle: b`, `subtitle: ""`, `key: cmd+r`,
+		`header: false`, `header: ""`, `enabled: true`, `enabled: ""`, `menu: [{text: b}]`, `menu: []`,
+		`when: worker.ok`, `each: worker.rows`, `separator: true`, `quit: false`,
+	} {
+		agreeOnItem(t, `{field: Search, run: [x], `+beside+`}`)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, key: cmd+r}`,
+		`{text: a, key: cmd+r, run: [x]}`,
+		`{text: a, key: cmd+r, quit: true}`,
+		`{text: a, key: cmd+r, quit: false}`,
+		`{text: a, key: cmd+r, toggle: worker.enabled}`,
+		`{text: a, key: cmd+r, menu: [{text: b}]}`,
+		`{text: a, key: cmd+r, menu: [], run: [x]}`,
+		`{text: a, key: cmd+r, each: worker.rows, run: [x]}`,
+		`{text: a, key: cmd+r, each: "", run: [x]}`,
+		`{text: a, key: cmd+r, header: false, run: [x]}`,
+		`{text: a, key: cmd+r, header: "", run: [x]}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
+	for _, item := range []string{
+		`{text: a, gutter: false}`,
+		`{text: a, gutter: true}`,
+		`{text: a, gutter: false, menu: []}`,
+		`{text: a, gutter: false, menu: [{text: b}, separator]}`,
+		`{text: a, gutter: false, menu: [{toggle: worker.enabled}]}`,
+		`{text: a, gutter: true, menu: [{toggle: worker.enabled}]}`,
+	} {
+		agreeOnItem(t, item)
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -329,22 +403,21 @@ func TestSchemasAreSoundDraft07(t *testing.T) {
 // A field one value would refuse is not refused for a ${param}, which may be
 // filled with another.
 func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
-	doc := templateDecoded(t)
-	for src, want := range map[string]bool{
+	templateTakes(t, "definitions.templateMenu", map[string]bool{
 		`[{text: a, badges: [{text: b, plain: true, bg: "${bg}"}]}]`:    true,
 		`[{text: a, badges: [{text: b, plain: "${plain}", bg: teal}]}]`: true,
 		`[{text: a, badges: [{text: b, plain: true, bg: teal}]}]`:       false,
 		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
 		`[{text: a, header: true, run: [x]}]`:                           false,
-	} {
-		var items any
-		if err := yaml.Unmarshal([]byte(src), &items); err != nil {
-			t.Fatal(err)
-		}
-		if got := takes(t, doc, walk(t, doc, "definitions.templateMenu"), items); got != want {
-			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
-		}
-	}
+		`[{text: a, quit: "${quits}", run: [x]}]`:                       true,
+		`[{text: a, quit: "${quits}", key: cmd+r}]`:                     true,
+		`[{text: a, key: "${key}"}]`:                                    true,
+		`[{text: a, key: cmd+r}]`:                                       false,
+		`[{field: Search, run: [x], subtitle: "${note}"}]`:              true,
+		`[{field: Search, subtitle: "${note}"}]`:                        false,
+		`[{field: "${hint}", text: a}]`:                                 true,
+		`[{text: a, quit: true, open: "${page}"}]`:                      false,
+	})
 }
 
 func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
@@ -372,6 +445,144 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
+	for _, watch := range []string{
+		`{run: [x], timeout: 2m, json: true, shape: {n: int}}`,
+		`{http: "http://x", json: true, shape: {n: int}}`,
+		`{http: "http://x", timeout: 2m}`,
+		`{exists: /tmp/x, timeout: 2m}`,
+		`{launchagent: dev.a.x, timeout: 2m}`,
+		`{exists: /tmp/x}`,
+		`{exists: ""}`,
+		`{exists: /tmp/x, json: true}`,
+		`{exists: /tmp/x, json: false}`,
+		`{launchagent: dev.a.x, json: true}`,
+		`{launchagent: dev.a.x, json: false}`,
+		`{launchagent: dev.a.x, plist: ~/x.plist}`,
+		`{run: [x], plist: ~/x.plist}`,
+		`{run: [x], plist: ""}`,
+		`{run: [x], shape: {n: int}}`,
+		`{run: [x], json: false, shape: {n: int}}`,
+	} {
+		agreeOnFile(t, watch, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: `+watch+`}
+`)
+	}
+}
+
+// Draft-07 cannot say which entry is last, so a fallback written too early is
+// the build's to refuse; a list with none is the schema's too.
+func TestSchemaAgreesWithTheParserOnFallbacks(t *testing.T) {
+	for _, states := range []string{
+		`[]`,
+		`[{up: }]`,
+		`[{up: w.ok}, {down: }]`,
+		`[{up: w.ok}]`,
+		`[{up: w.ok}, {down: "!w.ok"}]`,
+	} {
+		agreeOnFile(t, states, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: {run: [x]}}
+state: `+states+`
+`)
+	}
+	for _, rules := range []string{
+		`[]`,
+		`[{confirm: Quit now}]`,
+		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
+		`[{when: w.ok, confirm: Stop it}]`,
+	} {
+		agreeOnFile(t, rules, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: `+rules+`}
+watch: {w: {run: [x]}}
+`)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnTints(t *testing.T) {
+	for _, tint := range []string{
+		`teal`,
+		`{color: teal, size: medium, corner: top-left}`,
+		`{color: teal, style: dot, size: medium}`,
+		`{color: teal, style: chip, size: medium}`,
+		`{color: teal, style: glyph, corner: top-left}`,
+		`{color: teal, style: chip, wrap: all}`,
+		`{color: teal, style: accent, wrap: icon}`,
+		`{color: teal, wrap: all}`,
+		`{color: teal, opacity: 0}`,
+		`{color: teal, opacity: 1}`,
+		`{color: teal, opacity: 1.5}`,
+		`{color: teal, opacity: -0.5}`,
+		`{color: teal, opacity: " "}`,
+		`{color: teal, opacity: "w.ok ? 1.0 : 0.5"}`,
+		`{color: "#112233", opacity: 0.5}`,
+		`{color: "#11223344", opacity: 0.5}`,
+		`{color: "#11223344", style: chip}`,
+	} {
+		agreeOnFile(t, tint, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, tint: `+tint+`}
+watch: {w: {run: [x]}}
+`)
+	}
+	for _, look := range []string{
+		`icon: {asset: o}, tint: teal`,
+		`icon: {asset: o}, tint: {color: teal, style: chip}`,
+		`icon: {asset: o}, tint: {color: teal, style: glyph}`,
+		`icon: circle, tint: {color: teal, style: accent}`,
+	} {
+		agreeOnFile(t, "app: "+look, `
+app: {name: a, id: dev.a, interval: 1s, `+look+`}
+`)
+		agreeOnFile(t, "status: "+look, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+status: [{`+look+`}]
+`)
+	}
+}
+
+func TestTemplateTintsAllowAParam(t *testing.T) {
+	templateTakes(t, "definitions.tint", map[string]bool{
+		`{color: "${color}", opacity: 0.5}`:               true,
+		`{color: teal, style: "${style}", size: medium}`:  true,
+		`{color: teal, style: "${style}", wrap: all}`:     true,
+		`{color: teal, style: chip, opacity: "${faint}"}`: true,
+		`{color: teal, wrap: "${wrap}"}`:                  false,
+	})
+}
+
+// actions is each action a quit button takes, as YAML; a menu item takes two more.
+var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
+
+func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
+	buttons := []string{`{text: b}`}
+	for i, one := range actions {
+		buttons = append(buttons, `{text: b, `+one+`}`)
+		for _, other := range actions[i+1:] {
+			buttons = append(buttons, `{text: b, `+one+`, `+other+`}`)
+		}
+	}
+	for _, button := range buttons {
+		agreeOnFile(t, button, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: [{confirm: Quit now, buttons: [`+button+`]}]}
+watch: {worker: {launchagent: dev.a.worker}}
+`)
+	}
+}
+
+// A qualifier of one kind of watch may be a ${param} filled with nothing, or
+// with the value the kind needs.
+func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {
+	templateTakes(t, "properties.watch.additionalProperties", map[string]bool{
+		`{run: [x], json: "${json}", shape: {n: int}}`:    true,
+		`{exists: /tmp/x, json: "${json}"}`:               true,
+		`{exists: /tmp/x, plist: "${plist}"}`:             true,
+		`{exists: /tmp/x, timeout: "${timeout}"}`:         true,
+		`{exists: /tmp/x, json: true}`:                    false,
+		`{run: [x], shape: {n: int}, timeout: "${long}"}`: false,
+	})
+}
+
 // agreeOnItem checks one menu item, written as YAML, in an otherwise good file.
 func agreeOnItem(t *testing.T, item string) {
 	t.Helper()
@@ -381,12 +592,34 @@ watch: {worker: {launchagent: dev.a.worker}}
 window: {url: "http://localhost:4747"}
 menu: [` + item + `]
 `
+	agreeOnFile(t, item, src)
+}
+
+// agreeOnFile checks a whole menubar.yaml, reported as value.
+func agreeOnFile(t *testing.T, value, src string) {
+	t.Helper()
 	var doc map[string]any
 	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
-		t.Fatalf("%s: %v", item, err)
+		t.Fatalf("%s: %v", value, err)
 	}
 	schema := decoded(t)
-	agree(t, item, func(string) bool { return takes(t, schema, schema, doc) }, src)
+	agree(t, value, func(string) bool { return takes(t, schema, schema, doc) }, src)
+}
+
+// templateTakes checks which values, written as YAML, the part of the template
+// schema at path takes.
+func templateTakes(t *testing.T, path string, values map[string]bool) {
+	t.Helper()
+	doc := templateDecoded(t)
+	for src, want := range values {
+		var v any
+		if err := yaml.Unmarshal([]byte(src), &v); err != nil {
+			t.Fatal(err)
+		}
+		if got := takes(t, doc, walk(t, doc, path), v); got != want {
+			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
+		}
+	}
 }
 
 func agree(t *testing.T, value string, allowed func(string) bool, doc string) {

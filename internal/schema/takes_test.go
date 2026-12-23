@@ -3,6 +3,7 @@ package schema
 import (
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -76,6 +77,17 @@ func takes(t *testing.T, doc map[string]any, s, v any) bool {
 			ok = !isList || float64(len(list)) >= rule.(float64)
 		case "maxItems":
 			ok = !isList || float64(len(list)) <= rule.(float64)
+		case "dependencies":
+			for name, needs := range rule.(map[string]any) {
+				if _, has := obj[name]; has {
+					for _, need := range needs.([]any) {
+						_, has := obj[need.(string)]
+						ok = ok && has
+					}
+				}
+			}
+		case "contains":
+			ok = !isList || slices.ContainsFunc(list, func(e any) bool { return takes(t, doc, rule, e) })
 		case "items":
 			// A list of schemas is by position, and additionalItems takes the rest.
 			each, isTuple := rule.([]any)
