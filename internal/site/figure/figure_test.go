@@ -91,7 +91,7 @@ func TestMenuDrawsAFieldAsASearchRow(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 	placeholder = ""
-	if got := nodeHTML(Art{}, preview.Node{Field: &placeholder}); !strings.Contains(got, `class="row field"`) {
+	if got := nodeHTML(Art{}, preview.Node{Field: &placeholder}); !strings.Contains(got, `class="row field"`) || !strings.Contains(got, "<svg") {
 		t.Errorf("a field with no placeholder drew as %s", got)
 	}
 }

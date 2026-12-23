@@ -198,7 +198,8 @@ func nodeHTML(art Art, n preview.Node) string {
 		if n.Action != nil {
 			tip = ` title="` + html.EscapeString(actionText(*n.Action)) + `"`
 		}
-		return `<div class="row field"` + tip + `><span class="input">` + html.EscapeString(*n.Field) + `</span></div>`
+		glass, _ := symbolSVG("magnifyingglass")
+		return `<div class="row field"` + tip + `><span class="input"><span class="glass">` + glass + `</span>` + html.EscapeString(*n.Field) + `</span></div>`
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
 	if n.Icon != nil && (n.Icon.Symbol != "" || n.Icon.Asset != "") {
