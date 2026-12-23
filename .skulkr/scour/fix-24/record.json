@@ -1,0 +1,150 @@
+{
+ "run": 24,
+ "areas": [
+  {
+   "area": "schema",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Quit button schema permits multiple actions (scour): fixed a6dd4a1",
+       "sha": "a6dd4a1"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Editor accepts watch qualifiers the build rejects (scour): fixed 88cc50e. It also refuses an empty `exists:`, which leaves a watch nothing to poll.",
+       "sha": "88cc50e"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Editor accepts rule sequences perch refuses (scour): fixed 207d55c. A nonempty `state:` or `app.quit:` list must now hold an entry with no condition. Order stays with the build, as ruled.",
+       "sha": "207d55c"
+      },
+      {
+       "id": "D16",
+       "verdict": "question",
+       "line": "[D16] Editor accepts window zoom bounds in reverse order (scour): question (can this wait until spec D5 lands?). The ruling says never to land it before spec D5. `Window.validate` in this tree still accepts ranges that leave out 1, such as `min: 2, max: 3`, so the bounds would refuse what the build takes. Once D5 is in, add `\"maximum\": 1` to `zoom.min` and `\"minimum\": 1` to `zoom.max`.",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Editor accepts tint controls the build rejects, and describes conflicting opacity as valid (scour): fixed 5af612b. It also refuses a `glyph` or `accent` tint beside an `{asset:}` icon in the same `app:` or status rule. A quoted out-of-range number, `opacity: \"1.5\"`, still passes the editor and is refused by the build.",
+       "sha": "5af612b"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Editor accepts incompatible menu item actions and layouts (scour): fixed 8843fd8",
+       "sha": "8843fd8"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Editor accepts search fields that cannot submit or draw (scour): fixed f8bbbba",
+       "sha": "f8bbbba"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Editor accepts menu shortcuts with no runnable target (scour): fixed 74fda7a. The hover text now names `toggle:` rows. A key inside an `each:` item's submenu stays with the build, as ruled.",
+       "sha": "74fda7a"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Editor accepts a submenu gutter setting on a leaf item (scour): fixed 1201f59. It also refuses `gutter: false` over a submenu that directly holds a `toggle:` item. `app.gutter: false` with a top-level toggle stays with the build.",
+       "sha": "1201f59"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour24-schema-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.4133846,
+     "minutes": 6.0015
+    }
+   ]
+  }
+ ],
+ "commit": "a39a8eafa583170af708b82437df9e3ed1f8b77b",
+ "on": "main",
+ "started": "2026-12-23T03:10:21.839Z"
+}
