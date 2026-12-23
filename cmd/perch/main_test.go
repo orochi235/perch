@@ -577,7 +577,7 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 	if err := os.WriteFile(second, []byte(`{"pruned": 3}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := run([]string{"shape", "-sample", sample, "-sample", second, "-from", `echo {"extra":true}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-sample", sample, "-sample", second, "-from", `echo '{"extra":true}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	for _, field := range []string{"jobs:", "pruned: int", "extra: bool"} {
@@ -591,9 +591,9 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 	h := newHarness(t, "")
 	h.write("widget/sample.json", `{"a": 1}`)
-	h.write("widget/from.json", `{"b": 1}`)
+	h.write("widget/from here.json", `{"b": 1}`)
 	t.Chdir(h.dir)
-	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", "cat from.json"}, h.env); got != 0 {
+	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", `cat "from here.json"`}, h.env); got != 0 {
 		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
 	}
 	for _, field := range []string{"a: int", "b: int"} {
@@ -617,7 +617,7 @@ func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 // the two spaces that puts it at.
 func TestShapeIndentsForPasting(t *testing.T) {
 	h := newHarness(t, "")
-	if got := run([]string{"shape", "-from", `echo {"a":{"b":1}}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-from", `echo '{"a":{"b":1}}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	want := "shape:\n  a: {b: int}\n"
@@ -628,7 +628,7 @@ func TestShapeIndentsForPasting(t *testing.T) {
 	// A block that does not fit on one line is indented under its own key, so
 	// every line past the first still lands under a watch at two spaces.
 	h.out.Reset()
-	if got := run([]string{"shape", "-from", `echo {"a":{"b":{"c":1}},"d":2}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-from", `echo '{"a":{"b":{"c":1}},"d":2}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	want = "shape:\n  a:\n    b: {c: int}\n  d: int\n"

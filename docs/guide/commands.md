@@ -52,7 +52,9 @@ let go of the agent, or cannot be asked, nothing is removed.
 
 Run a command once, or read JSON files you already have, and print the `shape:`
 declaration for what came back. Both flags repeat, and several samples merge
-into one shape.
+into one shape. `--from` takes quotes and backslashes the way a shell does, for
+an argument with a space in it, but runs no shell: a pipe or a `$VAR` reaches the
+command as written.
 
 ```help shape
 ```
