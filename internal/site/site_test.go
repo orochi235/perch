@@ -241,6 +241,31 @@ func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
 	}
 }
 
+func TestCheckLinksFollowsALinkToItsHeading(t *testing.T) {
+	out := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		path := filepath.Join(out, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("guide/index.html", `<h1 id="signing">Signing</h1><a href="../#here">`)
+	write("index.html", `<h1 id="here">Here</h1><a href="#here"><a href="#top"><a href="guide/#signing">`)
+	if err := checkLinks(out); err != nil {
+		t.Error(err)
+	}
+	for _, link := range []string{"#gone", "guide/#gone"} {
+		write("index.html", `<h1 id="here">Here</h1><a href="`+link+`">`)
+		if err := checkLinks(out); err == nil || !strings.Contains(err.Error(), "index.html → "+link) {
+			t.Errorf("checkLinks = %v, want %s named", err, link)
+		}
+	}
+}
+
 func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(checkout, "docs", "art"), 0o755); err != nil {
