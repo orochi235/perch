@@ -348,7 +348,8 @@ func sampleKeys(w spec.Watch) []string {
 
 // Renderer runs previews. CacheDir, where set, keeps each compiled preview
 // under the hash of the Swift it came from: a site is rebuilt far more often
-// than its emitted Swift changes, and every compile is a swiftc run. Compiling a
+// than its emitted Swift changes, and every compile is a swiftc run. The cache only
+// saves those runs, so an entry that cannot run is compiled again. Compiling a
 // new one deletes those unused for keepUnused.
 type Renderer struct {
 	CacheDir string
@@ -359,28 +360,90 @@ const keepUnused = 30 * 24 * time.Hour
 
 // Render returns one frame per state, in the order given.
 func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
-	bin, cleanup, err := r.binary(s)
+	files, err := swiftappkit.New().EmitPreview(s)
 	if err != nil {
 		return nil, err
 	}
-	defer cleanup()
-
 	in, err := encodeStates(states)
 	if err != nil {
 		return nil, err
 	}
+	entry := ""
+	if r.CacheDir != "" {
+		entry = filepath.Join(r.CacheDir, sourceHash(files))
+		if hit(entry) {
+			// Another build may have deleted it since, or it may have been built
+			// for another machine, so one that cannot run is compiled again.
+			if frames, err := run(entry, in); !cannotRun(err) {
+				return frames, err
+			}
+		}
+	}
+
+	dir, err := os.MkdirTemp("", "perch-preview-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	bin, err := compile(files, dir)
+	if err != nil {
+		return nil, err
+	}
+	// A cache that cannot be written is no reason to fail a build.
+	if entry != "" && publish(bin, entry) == nil {
+		r.prune()
+	}
+	return run(bin, in)
+}
+
+// run gives a compiled preview its states and reads back the frames.
+func run(bin string, in []byte) ([]Frame, error) {
 	cmd := exec.Command(bin)
 	cmd.Stdin = bytes.NewReader(in)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("the preview did not run: %w\n%s", err, stderr.String())
+		return nil, &runError{err, stderr.String()}
 	}
 	var frames []Frame
 	if err := json.Unmarshal(out.Bytes(), &frames); err != nil {
 		return nil, fmt.Errorf("the preview printed something other than frames: %w\n%s", err, out.String())
 	}
 	return frames, nil
+}
+
+// runError is a preview that did not start, or did not exit with success.
+type runError struct {
+	err    error
+	stderr string
+}
+
+func (e *runError) Error() string {
+	return fmt.Sprintf("the preview did not run: %v\n%s", e.err, e.stderr)
+}
+
+func (e *runError) Unwrap() error { return e.err }
+
+// cannotRun reports a preview that did not start or that a signal killed, as a
+// missing library does. One that exits with a status has given its answer.
+func cannotRun(err error) bool {
+	var failed *runError
+	if !errors.As(err, &failed) {
+		return false
+	}
+	var exit *exec.ExitError
+	return !errors.As(failed.err, &exit) || exit.ExitCode() == -1
+}
+
+// hit reports whether the cache holds entry, whose age counts from here. One
+// that cannot be touched is still a hit.
+func hit(entry string) bool {
+	if _, err := os.Stat(entry); err != nil {
+		return false
+	}
+	now := time.Now()
+	_ = os.Chtimes(entry, now, now)
+	return true
 }
 
 // encodeStates writes states as the preview decodes them, where neither the list
@@ -396,50 +459,25 @@ func encodeStates(states []State) ([]byte, error) {
 	return json.Marshal(in)
 }
 
-func (r Renderer) binary(s *spec.Spec) (string, func(), error) {
-	files, err := swiftappkit.New().EmitPreview(s)
-	if err != nil {
-		return "", func() {}, err
-	}
-	cached := ""
-	if r.CacheDir != "" {
-		cached = filepath.Join(r.CacheDir, sourceHash(files))
-		if _, err := os.Stat(cached); err == nil {
-			// Its age counts from here; one that cannot be touched still runs.
-			now := time.Now()
-			_ = os.Chtimes(cached, now, now)
-			return cached, func() {}, nil
-		}
-	}
-
+// compile writes the preview's Swift into dir and builds it there.
+func compile(files []backend.File, dir string) (string, error) {
 	swiftc, err := exec.LookPath("swiftc")
 	if err != nil {
-		return "", func() {}, fmt.Errorf("swiftc is not on PATH: a preview is the Swift perch emits, compiled")
+		return "", fmt.Errorf("swiftc is not on PATH: a preview is the Swift perch emits, compiled")
 	}
-	dir, err := os.MkdirTemp("", "perch-preview-")
-	if err != nil {
-		return "", func() {}, err
-	}
-	clean := func() { os.RemoveAll(dir) }
-	var paths []string
+	bin := filepath.Join(dir, "preview")
+	args := []string{"-o", bin}
 	for _, f := range files {
 		p := filepath.Join(dir, f.Name)
 		if err := os.WriteFile(p, f.Body, 0o644); err != nil {
-			clean()
-			return "", func() {}, err
+			return "", err
 		}
-		paths = append(paths, p)
+		args = append(args, p)
 	}
-	bin := filepath.Join(dir, "preview")
-	if out, err := exec.Command(swiftc, append([]string{"-o", bin}, paths...)...).CombinedOutput(); err != nil {
-		clean()
-		return "", func() {}, fmt.Errorf("compiling the preview: %w\n%s", err, out)
+	if out, err := exec.Command(swiftc, args...).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("compiling the preview: %w\n%s", err, out)
 	}
-	// A cache that cannot be written is no reason to fail a build.
-	if cached != "" && publish(bin, cached) == nil {
-		r.prune()
-	}
-	return bin, clean, nil
+	return bin, nil
 }
 
 // publish copies bin to the cache entry. The copy is staged beside the entry,

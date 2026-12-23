@@ -44,6 +44,56 @@ func renderCached(t *testing.T, r Renderer, s *spec.Spec) string {
 	return frames[0].State
 }
 
+// entryName is the name the cache keeps s's preview under.
+func entryName(t *testing.T, s *spec.Spec) string {
+	t.Helper()
+	files, err := swiftappkit.New().EmitPreview(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sourceHash(files)
+}
+
+func TestACachedPreviewThatCannotRunIsCompiledAgain(t *testing.T) {
+	s := parse(t, cachedDoc)
+	for name, body := range map[string]string{
+		"not executable code": "\x00\x01\x02",
+		// Starting it fails as starting a file deleted since the lookup does.
+		"gone by the time it starts": "#!/nonexistent/interpreter\n",
+		"killed by a signal":         "#!/bin/sh\nkill -KILL $$\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			compiles := fakeSwiftc(t)
+			r := Renderer{CacheDir: t.TempDir()}
+			if err := os.WriteFile(filepath.Join(r.CacheDir, entryName(t, s)), []byte(body), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				if got := renderCached(t, r, s); got != "fresh" {
+					t.Errorf("shows %q, want fresh", got)
+				}
+			}
+			if n := compiles(); n != 1 {
+				t.Errorf("compiled %d times, want the entry replaced after 1", n)
+			}
+		})
+	}
+}
+
+func TestACachedPreviewThatFailsIsNotCompiledAgain(t *testing.T) {
+	compiles := fakeSwiftc(t)
+	s := parse(t, cachedDoc)
+	r := Renderer{CacheDir: t.TempDir()}
+	body := "#!/bin/sh\necho unreadable states >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(r.CacheDir, entryName(t, s)), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := r.Render(s, nil)
+	if err == nil || !strings.Contains(err.Error(), "unreadable states") || compiles() != 0 {
+		t.Errorf("err = %v after %d compiles, want the preview's own failure and none", err, compiles())
+	}
+}
+
 func TestACompiledPreviewIsCachedWhole(t *testing.T) {
 	compiles := fakeSwiftc(t)
 	s := parse(t, cachedDoc)
@@ -64,14 +114,10 @@ func TestACompiledPreviewIsCachedWhole(t *testing.T) {
 
 func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 	s := parse(t, cachedDoc)
-	files, err := swiftappkit.New().EmitPreview(s)
-	if err != nil {
-		t.Fatal(err)
-	}
 	r := Renderer{CacheDir: t.TempDir()}
 	aged := func(name string, age time.Duration) string {
 		path := filepath.Join(r.CacheDir, name)
-		if err := os.WriteFile(path, nil, 0o755); err != nil {
+		if err := os.WriteFile(path, []byte(showing("cached")), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		at := time.Now().Add(-age)
@@ -80,12 +126,12 @@ func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 		}
 		return path
 	}
-	used := aged(sourceHash(files), 2*keepUnused)
+	used := aged(entryName(t, s), 2*keepUnused)
 	recent := aged("recent", keepUnused/2)
 	unused := aged("unused", 2*keepUnused)
 
-	if got, _, err := r.binary(s); err != nil || got != used {
-		t.Fatalf("binary = %s, %v; want the cached %s", got, err, used)
+	if got := renderCached(t, r, s); got != "cached" {
+		t.Fatalf("shows %q, want the cached preview", got)
 	}
 	r.prune()
 	for _, kept := range []string{used, recent} {
