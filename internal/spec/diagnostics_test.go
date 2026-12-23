@@ -299,3 +299,19 @@ func TestANullKeyIsAnUnknownKey(t *testing.T) {
 		t.Errorf("body = %s, want the key's text kept", got)
 	}
 }
+
+// env, which the app runs argv through, prints its environment and exits 0
+// when it is given variables and no command.
+func TestARunThatOnlySetsVariablesNamesNoCommand(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		"watch: {w: {run: [LANG=C]}}":                  "watch.w.run: sets variables but names no command",
+		"menu: [{text: a, run: [LANG=C, TZ=UTC]}]":     "menu[0].run: sets variables but names no command",
+		"menu: [{text: a, run: [LANG=C, '', --now]}]":  "menu[0].run[1]: empty",
+		"menu: [{text: a, run: ['TZ={{ \"UTC\" }}']}]": "menu[0].run: sets variables but names no command",
+	} {
+		if got := parseErr(t, head+doc+"\n"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
+		}
+	}
+}
