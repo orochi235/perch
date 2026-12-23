@@ -211,7 +211,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: %w", where, err)
 	}
 	if missing := figure.MissingSymbols(frames); len(missing) > 0 {
-		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg",
+		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg, its secondary layer marked as symbols.go says",
 			where, strings.Join(missing, ", "))
 	}
 	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.yaml, frames)

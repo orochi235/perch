@@ -1140,7 +1140,7 @@ environment gets a different style:
 app:
   name: deploy
   id: dev.example.deploy.menubar
-  icon: shippingbox
+  icon: arrow.up.circle
   interval: 30s
   tint: {color: green, style: glyph}
 watch:

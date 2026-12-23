@@ -297,7 +297,10 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   background: var(--tinted-bg);
   color: var(--ink);
 }
-.tint-glyph .icon, .tint-accent .icon { color: var(--tint); }
+.tint-glyph .icon { color: var(--tint); }
+/* AppKit draws a hierarchical symbol's secondary layer at half strength. */
+.tint-glyph .icon .secondary { opacity: .5; }
+.tint-accent .icon .secondary { stroke: var(--tint); }
 .tint-chip .icon { box-sizing: content-box; padding: 1px 3px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip .icon { padding: 0; background: none; }

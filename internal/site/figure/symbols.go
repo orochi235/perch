@@ -11,7 +11,10 @@ import (
 
 // symbols holds a Lucide look-alike for every SF Symbol a page's previews draw,
 // named <sf symbol>.svg. SF Symbols are licensed for apps on Apple's platforms,
-// so a web page draws a stand-in and names the real one.
+// so a web page draws a stand-in and names the real one. Where the SF Symbol has
+// a secondary layer, which is what it draws in the second of two palette
+// colors, the strokes standing in for it carry class="secondary", for site.css
+// to tint as the app does.
 //
 //go:embed symbols/*.svg
 var symbols embed.FS

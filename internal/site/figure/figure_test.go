@@ -1,6 +1,7 @@
 package figure
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,6 +43,27 @@ func TestHighlightColorsNothingInsideAScalar(t *testing.T) {
 	} {
 		if got := HighlightYAML(c.src); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+	}
+}
+
+// The two-layer symbols are those AppKit draws in both of two palette colors. A
+// stand-in copied fresh from Lucide has lost its marks.
+func TestStandInsMarkASecondaryLayerWhereTheSymbolHasOne(t *testing.T) {
+	layered := []string{
+		"arrow.up.circle", "bolt.horizontal.circle", "checkmark.circle", "exclamationmark.icloud",
+		"exclamationmark.triangle", "externaldrive.badge.xmark", "macwindow", "pencil.circle",
+		"questionmark.circle", "xmark.circle", "xmark.octagon",
+	}
+	files, err := symbols.ReadDir("symbols")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(f.Name(), ".svg")
+		svg, _ := symbolSVG(name)
+		if got, want := strings.Contains(svg, `class="secondary"`), slices.Contains(layered, name); got != want {
+			t.Errorf("%s: has a secondary layer = %t, want %t", name, got, want)
 		}
 	}
 }
