@@ -73,6 +73,23 @@ func TestParseRefusesABlankStatusExpression(t *testing.T) {
 	}
 }
 
+func TestAStatusRuleRefusesAValueOfTheWrongType(t *testing.T) {
+	for rule, want := range map[string]string{
+		`{dim: null}`:                   "dim: want true or false, got nothing",
+		`{dim: "yes"}`:                  "dim: want true or false, got a string",
+		`{<<: {dim: }, icon: circle}`:   "dim: want true or false, got nothing",
+		`{badge: 3}`:                    `badge: want a string, got a number; quote it: "3"`,
+		`{<<: {badge: ""}, dim: true}`:  "badge: blank",
+		`{<<: {when: " "}, dim: true}`:  "when: empty",
+		`{<<: {when: true}, dim: true}`: "when: want a string, got true or false",
+	} {
+		_, err := Parse([]byte(badgeHead + "status: [" + rule + "]\n"))
+		if err == nil || !strings.Contains(err.Error(), "status[0]."+want) {
+			t.Errorf("%s: err = %v, want %q", rule, err, want)
+		}
+	}
+}
+
 func TestAConditionIsAString(t *testing.T) {
 	for at, doc := range map[string]string{
 		"status[0].when":   badgeHead + "status: [{when: %s, dim: true}]\n" + tail,

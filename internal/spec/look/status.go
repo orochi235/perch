@@ -35,8 +35,8 @@ type rawStatusRule struct {
 	When  yaml.Node `yaml:"when"`
 	Icon  yaml.Node `yaml:"icon"`
 	Tint  yaml.Node `yaml:"tint"`
-	Dim   bool      `yaml:"dim"`
-	Badge string    `yaml:"badge"`
+	Dim   yaml.Node `yaml:"dim"`
+	Badge yaml.Node `yaml:"badge"`
 }
 
 func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
@@ -62,10 +62,7 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err := node.Strict(c, &raw, at); err != nil {
 			return nil, err
 		}
-		if node.IsBlank(node.ValueAt(c, "when")) {
-			return nil, fmt.Errorf("%s.when: empty; write a condition, or leave the key out to match always", at)
-		}
-		if node.IsBlank(node.ValueAt(c, "badge")) {
+		if blank(&raw.Badge) {
 			return nil, fmt.Errorf("%s.badge: blank; want a CEL expression, or leave badge: out to show none", at)
 		}
 		when, err := node.Condition(&raw.When, at+".when")
@@ -80,7 +77,15 @@ func ParseStatus(n *yaml.Node, path string) ([]StatusRule, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, StatusRule{When: when, Icon: icon, Tint: tint, Dim: raw.Dim, Badge: raw.Badge, path: at})
+		dim, err := node.Bool(&raw.Dim, at+".dim")
+		if err != nil {
+			return nil, err
+		}
+		badge, err := node.String(&raw.Badge, at+".badge")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, StatusRule{When: when, Icon: icon, Tint: tint, Dim: dim, Badge: badge, path: at})
 	}
 	return out, nil
 }
