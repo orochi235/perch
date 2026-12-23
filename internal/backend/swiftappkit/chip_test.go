@@ -282,6 +282,34 @@ func TestPerchKitClearsATintBackToTheAppsTitle(t *testing.T) {
 	}
 }
 
+const perchKitTitleOnlyProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    defer { NSStatusBar.system.removeStatusItem(item) }
+    let menu = NSMenu()
+    item.menu = menu
+    item.button!.title = "Ready"
+    for badge in [nil, "12"] as [String?] {
+        item.perchTint(color: "teal", style: .chip, wrap: .all, badge: badge)
+        print("closed [\(item.button!.title)]")
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+        print("open [\(item.button!.title)]")
+        NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+    }
+}
+`
+
+// With no image there is no chip, so the count that would sit on it stays in
+// the button's title.
+func TestPerchKitKeepsATitleWithNoChipToHoldIt(t *testing.T) {
+	want := "closed [Ready]\nopen [Ready]\nclosed [ 12]\nopen [ 12]\n"
+	if got := runPerchKitProbe(t, perchKitTitleOnlyProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // runPerchKitProbe runs a probe that calls perchTint, and returns what it printed.
 func runPerchKitProbe(t *testing.T, probe string) string {
 	t.Helper()

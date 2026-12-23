@@ -311,7 +311,9 @@ enum StatusButton {
         button.image = drawn
         button.alphaValue = MenuIcon.alpha(of: drawn, on: button)
         button.appearsDisabled = dim
-        button.title = badge.isEmpty || tint?.wrapsBadge == true ? "" : " " + badge
+        // With no image there is no chip to hold the badge.
+        let onChip = drawn != nil && tint?.wrapsBadge == true
+        button.title = badge.isEmpty || onChip ? "" : " " + badge
     }
 
     /// Calls back as the menu opens and closes, and when another app becomes

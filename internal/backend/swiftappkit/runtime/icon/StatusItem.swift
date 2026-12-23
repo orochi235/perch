@@ -82,7 +82,7 @@ final class TintPainter {
         StatusButton.paint(image, tint: shownTint, badge: badge, dim: button.appearsDisabled,
                            menuOpen: menuOpen, on: button)
         // With nothing drawn over it, the app's title goes back as it was.
-        if badgeGiven == nil, tint == nil { button.title = title }
+        if badgeGiven == nil, tint == nil || image == nil { button.title = title }
         drawn = (button.image, button.title)
     }
 }
