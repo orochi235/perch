@@ -389,6 +389,35 @@ watch: {w: `+watch+`}
 	}
 }
 
+// Draft-07 cannot say which entry is last, so a fallback written too early is
+// the build's to refuse; a list with none is the schema's too.
+func TestSchemaAgreesWithTheParserOnFallbacks(t *testing.T) {
+	for _, states := range []string{
+		`[]`,
+		`[{up: }]`,
+		`[{up: w.ok}, {down: }]`,
+		`[{up: w.ok}]`,
+		`[{up: w.ok}, {down: "!w.ok"}]`,
+	} {
+		agreeOnFile(t, states, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: {run: [x]}}
+state: `+states+`
+`)
+	}
+	for _, rules := range []string{
+		`[]`,
+		`[{confirm: Quit now}]`,
+		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
+		`[{when: w.ok, confirm: Stop it}]`,
+	} {
+		agreeOnFile(t, rules, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, quit: `+rules+`}
+watch: {w: {run: [x]}}
+`)
+	}
+}
+
 // A qualifier of one kind of watch may be a ${param} filled with nothing, or
 // with the value the kind needs.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {

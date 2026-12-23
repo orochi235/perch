@@ -35,6 +35,7 @@ const body = `{
         "quit": {
           "type": "array",
           "description": "What quitting asks first. First matching rule wins; the last takes no when:.",
+          "anyOf": [{"maxItems": 0}, {"contains": {"not": {"required": ["when"]}}}],
           "items": {
             "type": "object",
             "required": ["confirm"],
@@ -100,6 +101,7 @@ const body = `{
     "state": {
       "type": "array",
       "description": "Named states, first match wins. The last takes no condition and is the fallback, so exactly one state always holds.",
+      "anyOf": [{"maxItems": 0}, {"contains": {"additionalProperties": {"type": "null"}}}],
       "items": {
         "type": "object",
         "minProperties": 1,
