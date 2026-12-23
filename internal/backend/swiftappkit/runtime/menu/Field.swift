@@ -10,9 +10,9 @@ final class FieldItem: NSMenuItem {
     let field = NSSearchField()
     /// What Enter does. A poll that lands while the menu is open replaces it.
     var submit: (String) -> Void
-    /// Whether the field takes the keyboard as its menu opens. One in a menu
-    /// can, so whoever fills the menu says which.
-    var takesFocus: Bool {
+    /// Whether the field takes the keyboard as it comes on screen. OpeningFocus
+    /// says so, for one field of a menu that is opening.
+    fileprivate(set) var takesFocus: Bool {
         get { host.focus != nil }
         set { host.focus = newValue ? field : nil }
     }
@@ -44,12 +44,35 @@ final class FieldItem: NSMenuItem {
     }
 }
 
+/// Gives the keyboard to the first field a menu holds as it opens. A field a poll
+/// brings later was not there to be chosen, so it takes nothing from whatever has
+/// the keyboard. Every submenu has the shared one as its delegate.
+final class OpeningFocus: NSObject, NSMenuDelegate {
+    static let shared = OpeningFocus()
+
+    static func choose(in menu: NSMenu) {
+        var chosen = false
+        for case let field as FieldItem in menu.items {
+            field.takesFocus = !chosen
+            chosen = true
+        }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { Self.choose(in: menu) }
+
+    func menuDidClose(_ menu: NSMenu) {
+        for case let field as FieldItem in menu.items { field.takesFocus = false }
+    }
+}
+
 private final class FocusView: NSView {
+    /// The field, while it is to take the keyboard: once, on reaching a window.
     weak var focus: NSView?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window, let focus else { return }
+        self.focus = nil
         // The menu's window takes first responder only once tracking has begun.
         DispatchQueue.main.async { window.makeFirstResponder(focus) }
     }
