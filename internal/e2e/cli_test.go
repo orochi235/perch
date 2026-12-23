@@ -195,7 +195,12 @@ func TestHandWrittenSourcesCompileAlongsideTheGeneratedOnes(t *testing.T) {
 // be something perch build then accepts.
 func TestShapeOutputPastesIntoASpecThatBuilds(t *testing.T) {
 	dir := t.TempDir()
-	r := runPerch(t, dir, "shape", "-from", `echo {"nodes":[{"name":"studio","up":true}],"jobs":[]}`)
+	// From a file, so how -from splits quotes has no part in what is read.
+	sample := `{"nodes": [{"name": "studio", "up": true}], "jobs": []}`
+	if err := os.WriteFile(filepath.Join(dir, "sample.json"), []byte(sample), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := runPerch(t, dir, "shape", "-from", "cat sample.json")
 	if r.status != 0 {
 		t.Fatalf("shape: %d\n%s%s", r.status, r.stdout, r.stderr)
 	}
