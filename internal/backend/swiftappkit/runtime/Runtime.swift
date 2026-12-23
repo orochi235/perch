@@ -250,6 +250,12 @@ private final class Box<T> {
     }
 }
 
+/// Seconds on a clock that only runs forward, for deadlines: Date moves when the
+/// system clock is corrected. It stops while the Mac sleeps, as commands do.
+enum Elapsed {
+    static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+}
+
 // MARK: - Watches
 
 struct RunOutcome {

@@ -107,6 +107,13 @@ begin("a", .restart)
 print(settle(1), "loaded=\(has("a.loaded"))")
 `, `a.restart=false ["bootout refused\n"]
 a.restart=true loaded=true`},
+	// The wait for launchd to let go is two seconds, whatever each look costs.
+	{"a slow launchd", `
+on("a.loaded", "held", "slow-print")
+let started = Date()
+begin("a", .restart)
+print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first?.contains("two seconds") == true)")
+`, `a.restart=false prompt=true says=true`},
 	// more
 }
 

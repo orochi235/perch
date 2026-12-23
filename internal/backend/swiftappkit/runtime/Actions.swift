@@ -122,10 +122,11 @@ enum Act {
     /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
         let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
-        for _ in 0..<40 {
-            if !Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: 10).ok {
-                return bootstrap(label: label, plist: plist)
-            }
+        let deadline = Elapsed.now + 2
+        while case let left = deadline - Elapsed.now, left > 0 {
+            // -1 is a look that timed out, which says nothing about the label.
+            let held = Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: left)
+            if !held.ok, held.code != -1 { return bootstrap(label: label, plist: plist) }
             Thread.sleep(forTimeInterval: 0.05)
         }
         guard stopped.ok else { return stopped }
