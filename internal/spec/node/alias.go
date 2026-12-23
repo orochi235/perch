@@ -6,9 +6,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// aliasBudget bounds the tree an expansion may produce. Nested anchors that
-// each refer to the one above double at every level, so a short document can
-// name a tree too large to hold.
+// aliasBudget bounds the nodes aliases may add to a document; what it writes out
+// itself does not count. Nested anchors that each refer to the one above double
+// at every level, so a short document can name a tree too large to hold.
 const aliasBudget = 100000
 
 // ResolveAliases returns a copy of the document with every alias replaced by
@@ -26,15 +26,17 @@ func ResolveAliases(n *yaml.Node) (*yaml.Node, error) {
 
 type aliasResolver struct {
 	path map[*yaml.Node]bool // anchors being expanded, so a cycle is not followed twice
-	left int
+	left int                 // nodes aliases may still add
 }
 
 func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 	if n == nil {
 		return nil, nil
 	}
-	if r.left--; r.left < 0 {
-		return nil, fmt.Errorf("this document's aliases expand to more than %d nodes", aliasBudget)
+	if len(r.path) > 0 {
+		if r.left--; r.left < 0 {
+			return nil, fmt.Errorf("this document's aliases expand to more than %d nodes", aliasBudget)
+		}
 	}
 	if n.Kind == yaml.AliasNode {
 		if n.Alias == nil {
