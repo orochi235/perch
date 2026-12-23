@@ -8,7 +8,8 @@ import AppKit
 /// menu; an empty or blank field does nothing.
 final class FieldItem: NSMenuItem {
     let field = NSSearchField()
-    private let submit: (String) -> Void
+    /// What Enter does. A poll that lands while the menu is open replaces it.
+    var submit: (String) -> Void
 
     init(placeholder: String, submit: @escaping (String) -> Void) {
         self.submit = submit

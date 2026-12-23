@@ -132,6 +132,77 @@ enum Draw {
         { text in Act.perform(make(text)) { _ in repoll() } }
     }
 
+    /// Redraws a menu that may be open, when a poll lands. A field someone may be
+    /// typing in stays, never leaving the menu, which would take the focus with
+    /// it; so does a submenu that holds one. Everything else is replaced.
+    static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, repoll: @escaping () -> Void) {
+        var kept = menu.items.filter { $0 is FieldItem || !fields(in: $0.submenu).isEmpty }
+        let titles = kept.isEmpty ? [] : Set(nodes.compactMap { node -> String? in
+            if case .submenu(let title, _, _) = node { return title }
+            return nil
+        })
+        let items = nodes.map { node -> NSMenuItem in
+            guard !kept.isEmpty, let i = match(node, in: kept, titles: titles) else {
+                return item(node, shortcuts: true, repoll: repoll)
+            }
+            let old = kept[i]
+            // Only what follows can match next, so the kept items stay in order.
+            kept.removeFirst(i + 1)
+            if let field = old as? FieldItem, case .field(_, let make) = node {
+                // The new action may hold values from this poll.
+                field.submit = submit(make, repoll)
+            } else if let sub = old.submenu, case .submenu(let title, let inner, let look) = node {
+                old.title = title
+                Draw.look(look, on: old, shortcuts: true)
+                Draw.enable(old, acts: true, look: look)
+                refresh(inner, into: sub, gutter: look.gutter, repoll: repoll)
+            }
+            return old
+        }
+        let staying = Set(items.map { ObjectIdentifier($0) })
+        for old in menu.items where !staying.contains(ObjectIdentifier(old)) { menu.removeItem(old) }
+        for (i, item) in items.enumerated() where item.menu !== menu { menu.insertItem(item, at: i) }
+        menu.showsStateColumn = gutter
+        menu.autoenablesItems = false
+    }
+
+    /// Which kept item draws this node: a field by its placeholder, and a
+    /// submenu by a field they share, under the same title or, for a title that
+    /// counts something, one no submenu has any more.
+    private static func match(_ node: MenuNode, in kept: [NSMenuItem], titles: Set<String>) -> Int? {
+        switch node {
+        case .field(let placeholder, _):
+            return kept.firstIndex { ($0 as? FieldItem)?.title == placeholder }
+        case .submenu(let title, let items, _):
+            let wanted = fields(in: items)
+            guard !wanted.isEmpty else { return nil }
+            let shares = { (old: NSMenuItem) in !wanted.isDisjoint(with: fields(in: old.submenu)) }
+            return kept.firstIndex { $0.title == title && shares($0) }
+                ?? kept.firstIndex { !titles.contains($0.title) && shares($0) }
+        default:
+            return nil
+        }
+    }
+
+    /// The placeholders of the fields a menu holds, in its submenus too.
+    private static func fields(in menu: NSMenu?) -> Set<String> {
+        var out: Set<String> = []
+        for item in menu?.items ?? [] {
+            if item is FieldItem { out.insert(item.title) }
+            if let sub = item.submenu { out.formUnion(fields(in: sub)) }
+        }
+        return out
+    }
+
+    private static func fields(in nodes: [MenuNode]) -> Set<String> {
+        var out: Set<String> = []
+        for node in nodes {
+            if case .field(let placeholder, _) = node { out.insert(placeholder) }
+            if case .submenu(_, let items, _) = node { out.formUnion(fields(in: items)) }
+        }
+        return out
+    }
+
     /// macOS 14's section header, a small bold label; a plain label before it.
     static func header(_ title: String) -> NSMenuItem {
         if #available(macOS 14.0, *) { return NSMenuItem.sectionHeader(title: title) }
