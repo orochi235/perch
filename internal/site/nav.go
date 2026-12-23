@@ -2,7 +2,11 @@
 // A page's menu previews are run, not drawn: see internal/preview.
 package site
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/yuin/goldmark/ast"
+)
 
 // Section is one heading in the sidebar.
 type Section struct {
@@ -21,9 +25,10 @@ type Page struct {
 	Section string
 	Sub     []Sub
 
-	markdown string
+	markdown []byte
+	doc      ast.Node // markdown, parsed; its nodes point into markdown
 	blocks   []*block
-	anchors  []string
+	anchors  []string // the id of every heading in doc
 	html     string
 }
 

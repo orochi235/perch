@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -14,16 +13,16 @@ type Site struct {
 	Root     string
 	Sections []*Section
 	pages    []*Page
-	anchors  map[string]*Page // "docs/schema.md#icon-assets" -> the page holding it
-	images   []string         // repo paths of the images pages show
-	perchBin string           // built once, for the usage text the commands page quotes
-	perchDir string           // holds perchBin, until clean
+	anchors  map[string][]*Page // "docs/schema.md#icon-assets" -> the pages with that heading
+	images   []string           // repo paths of the images pages show
+	perchBin string             // built once, for the usage text the commands page quotes
+	perchDir string             // holds perchBin, until clean
 }
 
 // Load reads every page named in the nav, splitting docs/schema.md into the
 // pages that quote from it.
 func Load(root string) (*Site, error) {
-	s := &Site{Root: root, Sections: nav(), anchors: map[string]*Page{}}
+	s := &Site{Root: root, Sections: nav(), anchors: map[string][]*Page{}}
 	sources := map[string]string{}
 
 	for _, section := range s.Sections {
@@ -42,13 +41,13 @@ func Load(root string) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			p.markdown, p.blocks = extractFences(body, line)
-			p.anchors = headings(p.markdown)
+			p.parse(body, line)
 			if err := checkSubs(p); err != nil {
 				return nil, err
 			}
 			for _, a := range p.anchors {
-				s.anchors[p.Source+"#"+a] = p
+				key := p.Source + "#" + a
+				s.anchors[key] = append(s.anchors[key], p)
 			}
 			s.pages = append(s.pages, p)
 		}
@@ -173,25 +172,8 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 	return nil
 }
 
-var headingLine = regexp.MustCompile(`(?m)^#{1,4} +(.+)$`)
-
-func headings(md string) []string {
-	var out []string
-	lines := strings.Split(md, "\n")
-	fenced := inFence(lines)
-	for i, line := range lines {
-		if fenced[i] {
-			continue
-		}
-		if m := headingLine.FindStringSubmatch(line); m != nil {
-			out = append(out, anchor(m[1]))
-		}
-	}
-	return out
-}
-
-// anchor is goldmark's heading id for the same text, which is what a link
-// written against GitHub's rendering also lands on.
+// anchor is the slug nav.go names a schema.md section by. A link's fragment is
+// matched against the page's own heading ids instead: see Page.parse.
 func anchor(text string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(text)) {

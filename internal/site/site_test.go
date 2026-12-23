@@ -33,6 +33,33 @@ func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
 	}
 }
 
+// A server may be reading the last good site from out.
+func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
+	parent := t.TempDir()
+	out := filepath.Join(parent, "_site")
+	front := filepath.Join(out, "index.html")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(front, []byte("good"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkout := t.TempDir()
+	s := pageOf("[gone](#gone)\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.publish(checkout, out); err == nil || !strings.Contains(err.Error(), "#gone") {
+		t.Errorf("publish = %v, want the broken link named", err)
+	}
+	if body, err := os.ReadFile(front); err != nil || string(body) != "good" {
+		t.Errorf("the last site's front page is %q, %v", body, err)
+	}
+	if left, _ := os.ReadDir(parent); len(left) != 1 {
+		t.Errorf("the failed build is left beside out: %v", left)
+	}
+}
+
 func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
 	out := t.TempDir()
 	for _, name := range []string{"index.html", "site.css"} {
@@ -175,14 +202,49 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	if from == nil {
 		t.Fatal("schema.md publishes no page")
 	}
-	if got := s.rewrite(from, "#icon-assets"); got != "../menubar/icons/#icon-assets" {
-		t.Errorf("an anchor to another page resolves to %q", got)
+	for link, want := range map[string]string{
+		"#icon-assets": "../menubar/icons/#icon-assets",
+		// Files the site does not publish are read on GitHub.
+		"superpowers/specs/2026-09-05-perch-design.md": repo + "/blob/main/docs/superpowers/specs/2026-09-05-perch-design.md",
+		"../README.md?plain=1#install":                 repo + "/blob/main/README.md?plain=1#install",
+	} {
+		if got, err := s.rewrite(from, link); err != nil || got != want {
+			t.Errorf("%s resolves to %q, %v, want %q", link, got, err, want)
+		}
 	}
-	if got := s.rewrite(from, "superpowers/specs/2026-09-05-perch-design.md"); !strings.HasPrefix(got, repo+"/blob/main/") {
-		t.Errorf("a file the site does not publish resolves to %q", got)
+}
+
+// Two sections of schema.md may each have a heading of the same name.
+func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
+	watch := &Page{URL: "menubar/watch/", Source: "docs/schema.md"}
+	menu := &Page{URL: "menubar/menu/", Source: "docs/schema.md"}
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]*Page{"docs/schema.md#usage": {watch, menu}}}
+	for _, link := range []string{"#usage", "schema.md#usage"} {
+		if got, err := s.rewrite(watch, link); err != nil || got != "#usage" {
+			t.Errorf("%s from watch resolves to %q, %v, want its own heading", link, got, err)
+		}
 	}
-	if got := s.rewrite(from, "../README.md?plain=1#install"); got != repo+"/blob/main/README.md?plain=1#install" {
-		t.Errorf("a heading in a file the site does not publish resolves to %q", got)
+	_, err := s.rewrite(guide, "schema.md#usage")
+	if err == nil || !strings.Contains(err.Error(), "menubar/watch/, menubar/menu/") {
+		t.Errorf("a link to either heading: err = %v, want both pages named", err)
+	}
+}
+
+// The page's ids are goldmark's, so the index a link resolves against is too.
+func TestAnchorsAreTheIdsThePageIsGiven(t *testing.T) {
+	s := pageOf("Set below\n=========\n\n## a_b\n\n## Same\n\n## Same\n\n```sh\n# not one\n```\n")
+	if err := s.render(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	p := s.pages[0]
+	if got := strings.Join(p.anchors, " "); got != "set-below a-b same same-1" {
+		t.Errorf("anchors are %q", got)
+	}
+	for _, a := range p.anchors {
+		if !strings.Contains(p.html, `id="`+a+`"`) {
+			t.Errorf("no id %q in:\n%s", a, p.html)
+		}
 	}
 }
 
@@ -203,6 +265,31 @@ func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
 	write("index.html", `<a href="gone.css?v=2">`)
 	if err := checkLinks(out); err == nil || !strings.Contains(err.Error(), "gone.css?v=2") {
 		t.Errorf("checkLinks = %v, want gone.css?v=2 named", err)
+	}
+}
+
+func TestCheckLinksFollowsALinkToItsHeading(t *testing.T) {
+	out := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		path := filepath.Join(out, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("guide/index.html", `<h1 id="signing">Signing</h1><a href="../#here">`)
+	write("index.html", `<h1 id="here">Here</h1><a href="#here"><a href="#top"><a href="guide/#signing">`)
+	if err := checkLinks(out); err != nil {
+		t.Error(err)
+	}
+	for _, link := range []string{"#gone", "guide/#gone"} {
+		write("index.html", `<h1 id="here">Here</h1><a href="`+link+`">`)
+		if err := checkLinks(out); err == nil || !strings.Contains(err.Error(), "index.html → "+link) {
+			t.Errorf("checkLinks = %v, want %s named", err, link)
+		}
 	}
 }
 
@@ -271,8 +358,8 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.markdown, p.blocks = extractFences(markdown, 1)
-	return &Site{pages: []*Page{p}, anchors: map[string]*Page{}}
+	p.parse(markdown, 1)
+	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
 }
 
 const exampleApp = "app: {name: a, id: dev.a, icon: circle, interval: 5s}\n"
@@ -290,6 +377,16 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 	}
 	if err := pageOf("```yaml\n" + exampleApp + "menu: [{text: Hello}]\n```\n").render(t.TempDir()); err != nil {
 		t.Errorf("a good example: %v", err)
+	}
+}
+
+func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
+	src := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
+	s := pageOf("")
+	s.pages[0].parse(src, 101) // as a section schema.md has further down
+	err := s.render(t.TempDir())
+	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
+		t.Errorf("render = %v, want the second state's line", err)
 	}
 }
 

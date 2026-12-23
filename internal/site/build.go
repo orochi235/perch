@@ -26,7 +26,8 @@ import (
 var assets embed.FS
 
 // Build renders the site from the repo at root into out, replacing the site
-// already there. It refuses an out holding anything else.
+// already there once the new one is whole and its links hold. It refuses an out
+// holding anything else.
 func Build(root, out string) error {
 	if err := checkReplaceable(out); err != nil {
 		return err
@@ -39,14 +40,41 @@ func Build(root, out string) error {
 	if err := s.render(root); err != nil {
 		return err
 	}
-	if err := s.write(root, out); err != nil {
+	return s.publish(root, out)
+}
+
+// publish writes the site beside out and moves it there only once its links
+// hold, so a build that fails leaves the last good site being served.
+func (s *Site) publish(root, out string) error {
+	out = filepath.Clean(out)
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	return checkLinks(out)
+	work, err := os.MkdirTemp(filepath.Dir(out), filepath.Base(out)+".tmp-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+
+	built, old := filepath.Join(work, "new"), filepath.Join(work, "old")
+	if err := s.write(root, built); err != nil {
+		return err
+	}
+	if err := checkLinks(built); err != nil {
+		return err
+	}
+	if err := os.Rename(out, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(built, out); err != nil {
+		_ = os.Rename(old, out)
+		return err
+	}
+	return nil
 }
 
 // checkReplaceable refuses an out that holds anything but an earlier build,
-// since write deletes it whole: a mistyped -o could take the docs it reads or
+// since publish deletes it whole: a mistyped -o could take the docs it reads or
 // the checkout. A build is known by its front page and stylesheet, which no
 // source directory holds together.
 func checkReplaceable(out string) error {
@@ -174,7 +202,7 @@ func (j previewJob) run(r preview.Renderer) error {
 	for _, fence := range j.block.states {
 		state, err := preview.ParseState(fence.name, []byte(fence.body), j.spec)
 		if err != nil {
-			return fmt.Errorf("%s: %w", where, err)
+			return fmt.Errorf("%s: %w", fence.where(j.page), err)
 		}
 		states = append(states, state)
 	}
@@ -183,7 +211,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: %w", where, err)
 	}
 	if missing := figure.MissingSymbols(frames); len(missing) > 0 {
-		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg",
+		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg, its secondary layer marked as symbols.go says",
 			where, strings.Join(missing, ", "))
 	}
 	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.yaml, frames)
@@ -262,19 +290,15 @@ type navLink struct {
 	Sub     []navLink
 }
 
+// write writes every page and asset into out, a directory of its own.
 func (s *Site) write(root, out string) error {
 	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"title": titleHTML, "plain": plainTitle}).ParseFS(assets, "assets/layout.html")
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(out); err != nil {
-		return err
-	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	// The stylesheet and then the front page go first: checkReplaceable knows a
-	// build by them, so one that fails on a later page can still be built over.
 	if err := s.writeAssets(root, out); err != nil {
 		return err
 	}
@@ -404,12 +428,21 @@ func (s *Site) writeAssets(root, out string) error {
 	return nil
 }
 
-var href = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
+var (
+	href   = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
+	idAttr = regexp.MustCompile(`\sid="([^"]+)"`)
+)
 
-// checkLinks reads the built site back and follows every link that stays on it.
-// A page moved in the nav otherwise leaves a link that only a reader finds.
+// checkLinks reads the built site back and follows every link that stays on it,
+// to the heading it names as well as the file. A page moved in the nav, or a
+// heading renamed, otherwise leaves a link that only a reader finds.
 func checkLinks(out string) error {
-	var broken []string
+	type page struct {
+		path  string
+		links [][]string
+	}
+	var pages []page
+	ids := map[string]map[string]bool{} // by the path of the page holding them
 	err := filepath.Walk(out, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || filepath.Ext(path) != ".html" {
 			return err
@@ -418,20 +451,31 @@ func checkLinks(out string) error {
 		if err != nil {
 			return err
 		}
-		for _, m := range href.FindAllStringSubmatch(string(body), -1) {
-			target, ok := resolve(out, path, m[1])
-			if !ok {
-				continue
-			}
-			if _, err := os.Stat(target); err != nil {
-				rel, _ := filepath.Rel(out, path)
-				broken = append(broken, fmt.Sprintf("%s → %s", rel, m[1]))
-			}
+		pages = append(pages, page{path, href.FindAllStringSubmatch(string(body), -1)})
+		ids[path] = map[string]bool{}
+		for _, m := range idAttr.FindAllStringSubmatch(string(body), -1) {
+			ids[path][html.UnescapeString(m[1])] = true
 		}
 		return nil
 	})
 	if err != nil {
 		return err
+	}
+
+	var broken []string
+	for _, p := range pages {
+		for _, m := range p.links {
+			target, frag, ok := resolve(p.path, m[1])
+			if !ok {
+				continue
+			}
+			_, err := os.Stat(target)
+			// A browser takes #top to the top of any page.
+			if held, isPage := ids[target]; err != nil || isPage && frag != "" && frag != "top" && !held[frag] {
+				rel, _ := filepath.Rel(out, p.path)
+				broken = append(broken, fmt.Sprintf("%s → %s", rel, m[1]))
+			}
+		}
 	}
 	if len(broken) > 0 {
 		return fmt.Errorf("the built site has links to nothing:\n  %s", strings.Join(broken, "\n  "))
@@ -439,17 +483,19 @@ func checkLinks(out string) error {
 	return nil
 }
 
-// resolve turns one link into the file it wants, or reports that it leaves the
-// site.
-func resolve(out, from, link string) (string, bool) {
+// resolve turns one link into the file it wants and the id in it, or reports
+// that it leaves the site.
+func resolve(from, link string) (target, frag string, ok bool) {
 	u, ok := relativeLink(html.UnescapeString(link))
-	if !ok || u.Path == "" {
-		return "", false
+	if !ok {
+		return "", "", false
 	}
-	path := u.Path
-	target := filepath.Join(filepath.Dir(from), filepath.FromSlash(path))
-	if strings.HasSuffix(path, "/") || filepath.Ext(path) == "" {
+	if u.Path == "" {
+		return from, u.Fragment, true
+	}
+	target = filepath.Join(filepath.Dir(from), filepath.FromSlash(u.Path))
+	if strings.HasSuffix(u.Path, "/") || filepath.Ext(u.Path) == "" {
 		target = filepath.Join(target, "index.html")
 	}
-	return target, true
+	return target, u.Fragment, true
 }

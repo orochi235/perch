@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"fmt"
 	"html"
 	"net/url"
 	"path/filepath"
@@ -14,24 +15,42 @@ import (
 	"github.com/yuin/goldmark/parser"
 	gohtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
 
 	"github.com/orochi235/perch/v2/internal/site/figure"
 )
 
 const repo = "https://github.com/orochi235/perch"
 
+var md = goldmark.New(
+	goldmark.WithExtensions(extension.Table),
+	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	goldmark.WithRendererOptions(gohtml.WithUnsafe()),
+)
+
+// parse reads the markdown p publishes, which starts on line first of its
+// source. The anchors come from the tree that is rendered, so a link resolved
+// against them lands on an id the page has.
+func (p *Page) parse(src string, first int) {
+	body, blocks := extractFences(src, first)
+	p.markdown, p.blocks = []byte(body), blocks
+	p.doc = md.Parser().Parse(text.NewReader(p.markdown))
+	p.anchors = nil
+	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if h, ok := n.(*ast.Heading); ok && entering {
+			if id, ok := h.AttributeString("id"); ok {
+				p.anchors = append(p.anchors, string(id.([]byte)))
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
 func (s *Site) renderMarkdown(p *Page) error {
-	md := goldmark.New(
-		goldmark.WithExtensions(extension.Table),
-		goldmark.WithParserOptions(
-			parser.WithAutoHeadingID(),
-			parser.WithASTTransformers(util.Prioritized(&links{site: s, page: p}, 100)),
-		),
-		goldmark.WithRendererOptions(gohtml.WithUnsafe()),
-	)
+	if err := s.rewriteLinks(p); err != nil {
+		return err
+	}
 	var out bytes.Buffer
-	if err := md.Convert([]byte(p.markdown), &out); err != nil {
+	if err := md.Renderer().Render(&out, p.markdown, p.doc); err != nil {
 		return err
 	}
 	// A table can be wider than a phone, so it scrolls in a box of its own.
@@ -43,23 +62,22 @@ func (s *Site) renderMarkdown(p *Page) error {
 	return nil
 }
 
-// links sends every relative link somewhere that exists on the site, and
+// rewriteLinks sends every relative link somewhere that exists on the site, and
 // everything else to the file on GitHub. An image is published with the page.
-type links struct {
-	site *Site
-	page *Page
-}
-
-func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+func (s *Site) rewriteLinks(p *Page) error {
+	return ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
 		case *ast.Link:
-			n.Destination = []byte(t.site.rewrite(t.page, string(n.Destination)))
+			dest, err := s.rewrite(p, string(n.Destination))
+			if err != nil {
+				return ast.WalkStop, err
+			}
+			n.Destination = []byte(dest)
 		case *ast.Image:
-			n.Destination = []byte(t.site.publishImage(t.page, string(n.Destination)))
+			n.Destination = []byte(s.publishImage(p, string(n.Destination)))
 		}
 		return ast.WalkContinue, nil
 	})
@@ -67,31 +85,40 @@ func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 
 // rewrite resolves one link written for a reader of the markdown. An anchor
 // into a schema.md section that is now its own page is the case that matters:
-// the text is unchanged and the target moved.
-func (s *Site) rewrite(p *Page, dest string) string {
+// the text is unchanged and the target moved. A heading the linking page has
+// itself wins over the same one on another page of its source; one that only
+// several other pages have is an error, since the link could mean any of them.
+func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	u, ok := relativeLink(dest)
 	if !ok {
-		return dest
+		return dest, nil
 	}
-	path, frag := u.Path, u.Fragment
-
-	if path == "" {
-		if target, ok := s.anchors[p.Source+"#"+frag]; ok && target != p {
-			return p.linkTo(target) + "#" + frag
-		}
-		return dest
+	source, frag := p.Source, u.Fragment
+	if u.Path != "" {
+		source = filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	}
+	fragment := (&url.URL{Fragment: frag}).String()
 
-	source := filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), path))
-	if frag != "" {
-		if target, ok := s.anchors[source+"#"+frag]; ok {
-			return p.linkTo(target) + "#" + frag
+	targets := s.anchors[source+"#"+frag]
+	switch {
+	case slices.Contains(targets, p):
+		return fragment, nil
+	case len(targets) == 1:
+		return p.linkTo(targets[0]) + fragment, nil
+	case len(targets) > 1:
+		var urls []string
+		for _, t := range targets {
+			urls = append(urls, t.URL)
 		}
+		return "", fmt.Errorf("%s links to %s, a heading on several pages: %s; rename one, so the link can say which it means",
+			p.Source, dest, strings.Join(urls, ", "))
+	case u.Path == "":
+		return dest, nil
 	}
 	if target := s.pageFor(source); target != nil {
-		return p.linkTo(target) + (&url.URL{Fragment: frag}).String()
+		return p.linkTo(target) + fragment, nil
 	}
-	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String()
+	return repo + "/blob/main/" + (&url.URL{Path: source, RawQuery: u.RawQuery, Fragment: frag}).String(), nil
 }
 
 // publishImage queues the file an image shows for writeAssets to copy, at its
