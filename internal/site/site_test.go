@@ -186,6 +186,23 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 	}
 }
 
+// The page's ids are goldmark's, so the index a link resolves against is too.
+func TestAnchorsAreTheIdsThePageIsGiven(t *testing.T) {
+	s := pageOf("Set below\n=========\n\n## a_b\n\n## Same\n\n## Same\n\n```sh\n# not one\n```\n")
+	if err := s.render(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	p := s.pages[0]
+	if got := strings.Join(p.anchors, " "); got != "set-below a-b same same-1" {
+		t.Errorf("anchors are %q", got)
+	}
+	for _, a := range p.anchors {
+		if !strings.Contains(p.html, `id="`+a+`"`) {
+			t.Errorf("no id %q in:\n%s", a, p.html)
+		}
+	}
+}
+
 func TestCheckLinksReadsALinkAsAURL(t *testing.T) {
 	out := t.TempDir()
 	write := func(name, body string) {
@@ -271,7 +288,7 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.markdown, p.blocks = extractFences(markdown, 1)
+	p.parse(markdown, 1)
 	return &Site{pages: []*Page{p}, anchors: map[string]*Page{}}
 }
 

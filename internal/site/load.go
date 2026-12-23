@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -42,8 +41,7 @@ func Load(root string) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			p.markdown, p.blocks = extractFences(body, line)
-			p.anchors = headings(p.markdown)
+			p.parse(body, line)
 			if err := checkSubs(p); err != nil {
 				return nil, err
 			}
@@ -173,25 +171,8 @@ func (s *Site) checkSchemaIsPublished(src string) error {
 	return nil
 }
 
-var headingLine = regexp.MustCompile(`(?m)^#{1,4} +(.+)$`)
-
-func headings(md string) []string {
-	var out []string
-	lines := strings.Split(md, "\n")
-	fenced := inFence(lines)
-	for i, line := range lines {
-		if fenced[i] {
-			continue
-		}
-		if m := headingLine.FindStringSubmatch(line); m != nil {
-			out = append(out, anchor(m[1]))
-		}
-	}
-	return out
-}
-
-// anchor is goldmark's heading id for the same text, which is what a link
-// written against GitHub's rendering also lands on.
+// anchor is the slug nav.go names a schema.md section by. A link's fragment is
+// matched against the page's own heading ids instead: see Page.parse.
 func anchor(text string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(text)) {

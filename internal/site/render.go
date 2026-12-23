@@ -14,24 +14,40 @@ import (
 	"github.com/yuin/goldmark/parser"
 	gohtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
 
 	"github.com/orochi235/perch/v2/internal/site/figure"
 )
 
 const repo = "https://github.com/orochi235/perch"
 
+var md = goldmark.New(
+	goldmark.WithExtensions(extension.Table),
+	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	goldmark.WithRendererOptions(gohtml.WithUnsafe()),
+)
+
+// parse reads the markdown p publishes, which starts on line first of its
+// source. The anchors come from the tree that is rendered, so a link resolved
+// against them lands on an id the page has.
+func (p *Page) parse(src string, first int) {
+	body, blocks := extractFences(src, first)
+	p.markdown, p.blocks = []byte(body), blocks
+	p.doc = md.Parser().Parse(text.NewReader(p.markdown))
+	p.anchors = nil
+	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if h, ok := n.(*ast.Heading); ok && entering {
+			if id, ok := h.AttributeString("id"); ok {
+				p.anchors = append(p.anchors, string(id.([]byte)))
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
 func (s *Site) renderMarkdown(p *Page) error {
-	md := goldmark.New(
-		goldmark.WithExtensions(extension.Table),
-		goldmark.WithParserOptions(
-			parser.WithAutoHeadingID(),
-			parser.WithASTTransformers(util.Prioritized(&links{site: s, page: p}, 100)),
-		),
-		goldmark.WithRendererOptions(gohtml.WithUnsafe()),
-	)
+	s.rewriteLinks(p)
 	var out bytes.Buffer
-	if err := md.Convert([]byte(p.markdown), &out); err != nil {
+	if err := md.Renderer().Render(&out, p.markdown, p.doc); err != nil {
 		return err
 	}
 	// A table can be wider than a phone, so it scrolls in a box of its own.
@@ -43,23 +59,18 @@ func (s *Site) renderMarkdown(p *Page) error {
 	return nil
 }
 
-// links sends every relative link somewhere that exists on the site, and
+// rewriteLinks sends every relative link somewhere that exists on the site, and
 // everything else to the file on GitHub. An image is published with the page.
-type links struct {
-	site *Site
-	page *Page
-}
-
-func (t *links) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+func (s *Site) rewriteLinks(p *Page) {
+	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
 		case *ast.Link:
-			n.Destination = []byte(t.site.rewrite(t.page, string(n.Destination)))
+			n.Destination = []byte(s.rewrite(p, string(n.Destination)))
 		case *ast.Image:
-			n.Destination = []byte(t.site.publishImage(t.page, string(n.Destination)))
+			n.Destination = []byte(s.publishImage(p, string(n.Destination)))
 		}
 		return ast.WalkContinue, nil
 	})
