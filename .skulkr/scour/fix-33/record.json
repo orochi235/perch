@@ -1,0 +1,46 @@
+{
+ "run": 33,
+ "areas": [
+  {
+   "area": "celswift",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/lower.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Consecutive negations are erased before operand types are checked (scour): fixed 439f0f4. `ParseCEL` now reads an even run of `!` or `-` as the nested spelling, using cel-go's own lexer, so strings and comments are left alone.",
+       "sha": "439f0f4"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour33-celswift-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7678638000000001,
+     "minutes": 11.08645
+    }
+   ]
+  }
+ ],
+ "commit": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+ "on": "main",
+ "started": "2026-12-23T04:22:32.896Z"
+}
