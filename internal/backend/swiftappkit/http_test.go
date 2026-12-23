@@ -59,6 +59,10 @@ print("ok ok=\(ok.ok) status=\(ok.status) out=\(ok.out)")
 let bad = Watcher.http(base + "/bad")
 print("bad ok=\(bad.ok) status=\(bad.status) out=\(bad.out)")
 
+// A 200 whose body never finished arriving is not a working endpoint.
+let broken = Watcher.http(base + "/broken")
+print("broken ok=\(broken.ok) status=\(broken.status)")
+
 print("empty=\(Watcher.http("").ok)|\(Watcher.http("").status)")
 
 // A closed port answers immediately; the widget must not sit on it.
@@ -93,6 +97,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		w.WriteHeader(500)
 		_, _ = w.Write([]byte("boom"))
 	})
+	mux.HandleFunc("/broken", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100000")
+		_, _ = w.Write(make([]byte, 50000))
+	})
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(8 * time.Second):
@@ -125,6 +133,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	want := []string{
 		`ok ok=true status=200 out={"jobs":[]}`,
 		"bad ok=false status=500 out=boom",
+		"broken ok=false status=200",
 		"empty=false|0",
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",

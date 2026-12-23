@@ -480,11 +480,11 @@ enum Watcher {
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
-        URLSession.shared.dataTask(with: request) { data, response, _ in
+        URLSession.shared.dataTask(with: request) { data, response, error in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
-                    outcome.ok = (200..<300).contains(http.statusCode)
+                    outcome.ok = error == nil && (200..<300).contains(http.statusCode)
                 }
                 if let data { outcome.out = String(data: data, encoding: .utf8) ?? "" }
             }
