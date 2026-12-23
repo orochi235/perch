@@ -46,13 +46,14 @@ func OutletMark(n *yaml.Node, path string) (string, bool, error) {
 	if IsNull(v) {
 		return "", true, nil
 	}
-	if v.Kind != yaml.ScalarNode {
-		return "", false, fmt.Errorf("%s: an outlet's name is a string", path)
-	}
-	if err := CheckOutletName(path, v.Value); err != nil {
+	name, err := String(v, path+".outlet")
+	if err != nil {
 		return "", false, err
 	}
-	return OutletKey(v.Value), true, nil
+	if err := CheckOutletName(path, name); err != nil {
+		return "", false, err
+	}
+	return OutletKey(name), true, nil
 }
 
 func IsNull(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Tag == "!!null" }

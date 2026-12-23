@@ -194,6 +194,17 @@ func TestErrorsNameWhereTheAuthorWroteIt(t *testing.T) {
 	}
 }
 
+func TestAnOutletMayBeNamedFalseInQuotes(t *testing.T) {
+	src := fakeTemplates{"named": "watch:\n  w: {exists: /tmp}\nmenu:\n  \"false\": [{text: placed}]\nstatus:\n  \"false\": [{when: self.w.ok, dim: true}]\n"}
+	s, err := ParseWith([]byte(useHead+"use: {a: {named: }}\nmenu: [outlet: \"false\", {text: after}]\nstatus: [outlet: \"false\"]\n"), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(s.Menu); !slices.Equal(got[:2], []string{"placed", "after"}) || len(s.Status) != 1 {
+		t.Errorf("menu = %v, status = %v", got, s.Status)
+	}
+}
+
 func TestOutletRefusals(t *testing.T) {
 	src := fakeTemplates{
 		"frag":      fragTemplate,
@@ -281,6 +292,18 @@ func TestOutletRefusals(t *testing.T) {
 		"a file outlet with an invalid name": {
 			"menu:\n  - outlet: a-b\n",
 			`menu[0]: "a-b" is not an outlet name`,
+		},
+		"a file outlet named by a bare boolean": {
+			"menu:\n  - outlet: false\n",
+			`menu[0].outlet: want a string, got true or false; quote it: "false"`,
+		},
+		"a status outlet named by a bare boolean": {
+			"status:\n  - outlet: true\n",
+			`status[0].outlet: want a string, got true or false; quote it: "true"`,
+		},
+		"a file outlet with an empty name": {
+			"menu:\n  - outlet: \"\"\n",
+			`menu[0]: "" is not an outlet name`,
 		},
 		"an outlet with another key": {
 			"menu:\n  - {outlet: x, text: y}\n",
