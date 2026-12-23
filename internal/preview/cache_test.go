@@ -135,7 +135,6 @@ func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 	if got := renderCached(t, r, s); got != "cached" {
 		t.Fatalf("shows %q, want the cached preview", got)
 	}
-	r.prune()
 	for _, kept := range []string{used, recent, foreign} {
 		if _, err := os.Stat(kept); err != nil {
 			t.Errorf("%s was deleted: %v", filepath.Base(kept), err)

@@ -350,8 +350,8 @@ func sampleKeys(w spec.Watch) []string {
 // Renderer runs previews. CacheDir, where set, keeps each compiled preview
 // under the hash of the Swift it came from: a site is rebuilt far more often
 // than its emitted Swift changes, and every compile is a swiftc run. The cache only
-// saves those runs, so an entry that cannot run is compiled again. Compiling a
-// new one deletes those unused for keepUnused.
+// saves those runs, so an entry that cannot run is compiled again. Every
+// Render deletes those unused for keepUnused.
 type Renderer struct {
 	CacheDir string
 }
@@ -372,7 +372,9 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 	entry := ""
 	if r.CacheDir != "" {
 		entry = filepath.Join(r.CacheDir, sourceHash(files))
-		if hit(entry) {
+		found := hit(entry)
+		r.prune()
+		if found {
 			// Another build may have deleted it since, or it may have been built
 			// for another machine, so one that cannot run is compiled again.
 			if frames, err := run(entry, in); !cannotRun(err) {
@@ -391,8 +393,8 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		return nil, err
 	}
 	// A cache that cannot be written is no reason to fail a build.
-	if entry != "" && publish(bin, entry) == nil {
-		r.prune()
+	if entry != "" {
+		_ = publish(bin, entry)
 	}
 	return run(bin, in)
 }
