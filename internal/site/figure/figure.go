@@ -277,6 +277,8 @@ func actionText(a preview.Action) string {
 		return a.Agent.Verb + "s " + a.Agent.Label
 	case a.Window != "":
 		return a.Window + "s the window"
+	case a.Swift:
+		return "runs the app's own Swift"
 	default:
 		return "runs " + strings.Join(a.Run, " ")
 	}

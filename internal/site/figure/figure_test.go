@@ -137,6 +137,12 @@ func TestAWindowItemSaysWhatItDoes(t *testing.T) {
 	}
 }
 
+func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
+	if got := actionText(preview.Action{Swift: true}); got != "runs the app's own Swift" {
+		t.Errorf("a swift: item says %q", got)
+	}
+}
+
 func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 	got := iconHTML(Art{Root: "../", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
 	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {

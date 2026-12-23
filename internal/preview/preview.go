@@ -72,6 +72,7 @@ type Action struct {
 	Post   *Post    `json:"post,omitempty"`
 	Agent  *Agent   `json:"agent,omitempty"`
 	Window string   `json:"window,omitempty"` // the verb: open, close or reload
+	Swift  bool     `json:"swift,omitempty"`  // hand-written Swift, which a frame cannot say more about
 	Quit   bool     `json:"quit,omitempty"`
 }
 
