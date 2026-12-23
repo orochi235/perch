@@ -16,14 +16,21 @@ import (
 // into the markdown instead: a markdown HTML block ends at the first blank
 // line, and code has blank lines in it.
 type block struct {
-	lang   string
-	code   string
-	help   string
-	yaml   string
+	kind   blockKind
+	text   string // the code, the menubar.yaml, or the command to quote help for
+	lang   string // of a codeBlock
 	line   int
-	states []stateFence
+	states []stateFence // of a specBlock
 	html   string
 }
+
+type blockKind int
+
+const (
+	codeBlock blockKind = iota
+	specBlock           // a whole menubar.yaml
+	helpBlock
+)
 
 type stateFence struct {
 	name string
@@ -64,11 +71,11 @@ func takeFences(doc ast.Node, src []byte, first int) []*block {
 			continue // a state, taken with the file above it
 		}
 		info, body := fenceText(f, src)
-		b := &block{line: below(f)}
+		b := &block{text: body, line: below(f)}
 		kind, rest := splitInfo(info)
 		switch {
 		case kind == "yaml" && rest == "":
-			b.yaml = body
+			b.kind = specBlock
 			for {
 				state, ok := f.NextSibling().(*ast.FencedCodeBlock)
 				if !ok {
@@ -85,11 +92,11 @@ func takeFences(doc ast.Node, src []byte, first int) []*block {
 		case kind == "state", kind == "yaml" && rest == "template":
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
-			b.lang, b.code = "yaml", body
+			b.lang = "yaml"
 		case kind == "help" && rest != "":
-			b.help = rest
+			b.kind, b.text = helpBlock, rest
 		default:
-			b.lang, b.code = info, body
+			b.lang = info
 		}
 		blocks = append(blocks, b)
 		f.Parent().ReplaceChild(f.Parent(), f, &blockNode{block: b})

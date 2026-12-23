@@ -110,9 +110,9 @@ func (s *Site) render(root string) error {
 	}
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
-			switch {
-			case b.yaml != "":
-				sp, err := buildable(root, b.yaml)
+			switch b.kind {
+			case specBlock:
+				sp, err := buildable(root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
@@ -125,15 +125,15 @@ func (s *Site) render(root string) error {
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, dark: dark})
 					continue
 				}
-				b.html = codeHTML("yaml", b.yaml)
-			case b.help != "":
-				text, err := s.help(root, b.help)
+				b.html = codeHTML("yaml", b.text)
+			case helpBlock:
+				text, err := s.help(root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", p.Source, err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
-			default:
-				b.html = codeHTML(b.lang, b.code)
+			case codeBlock:
+				b.html = codeHTML(b.lang, b.text)
 			}
 		}
 	}
@@ -216,7 +216,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		return fmt.Errorf("%s: no look-alike for SF Symbol %s; add internal/site/figure/symbols/<name>.svg, its secondary layer marked as symbols.go says",
 			where, strings.Join(missing, ", "))
 	}
-	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.yaml, frames)
+	j.block.html = figure.HTML(figure.Art{Root: j.page.root(), Dark: j.dark}, j.block.text, frames)
 	return nil
 }
 

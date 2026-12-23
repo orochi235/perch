@@ -92,7 +92,7 @@ func TestAFileIsOneBlockWithTheStatesBelowIt(t *testing.T) {
 	if len(p.blocks) != 1 {
 		t.Fatalf("got %d blocks, want the file and its states as one", len(p.blocks))
 	}
-	if got := p.blocks[0].yaml; got != "app: {}" {
+	if got := p.blocks[0].text; got != "app: {}" {
 		t.Errorf("file is %q", got)
 	}
 	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false" {
@@ -109,14 +109,14 @@ func TestAFileWithNoStatesBelowItHasNone(t *testing.T) {
 
 func TestATemplateIsShownAsCode(t *testing.T) {
 	blocks := pageOf("```yaml template\nparams: {}\n```\n").pages[0].blocks
-	if len(blocks) != 1 || blocks[0].yaml != "" || blocks[0].lang != "yaml" || blocks[0].code != "params: {}" {
+	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
 	}
 }
 
 func TestOnlyAStateFenceIsAState(t *testing.T) {
 	blocks := pageOf("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n").pages[0].blocks
-	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].code != "select 1" {
+	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1" {
 		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
 	}
 }
@@ -127,7 +127,7 @@ func TestAShorterFenceStaysInsideALongerOne(t *testing.T) {
 	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
 	for _, mark := range []string{"````", "~~~"} {
 		s := pageOf(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].code != inner {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner {
 			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "<p>after</p>") {
@@ -142,7 +142,7 @@ func TestAFenceStaysInItsListItem(t *testing.T) {
 		"a wide marker, whose content sits past three spaces": "10.  item\n\n     ```sh\n     if x; then\n       y\n     ```\n",
 	} {
 		s := pageOf(md)
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].code != "if x; then\n  y" {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y" {
 			t.Errorf("%s: blocks are %+v", name, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "</code></pre>\n</li>") {
@@ -428,11 +428,13 @@ const exampleApp = "app: {name: a, id: dev.a, icon: circle, interval: 5s}\n"
 
 // A reader copies an example whether or not the page draws it.
 func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
-	for name, tail := range map[string]string{
-		"a misspelled key":       "menu: [{txet: Hello}]\n",
-		"an unknown watch named": "menu: [{text: \"{{nope.out}}\"}]\n",
+	for name, md := range map[string]string{
+		"a misspelled key":       "```yaml\n" + exampleApp + "menu: [{txet: Hello}]\n```\n",
+		"an unknown watch named": "```yaml\n" + exampleApp + "menu: [{text: \"{{nope.out}}\"}]\n```\n",
+		"an empty file":          "```yaml\n```\n",
+		"an empty file, drawn":   "```yaml\n```\n\n```state up\n```\n",
 	} {
-		err := pageOf("```yaml\n" + exampleApp + tail + "```\n").render(t.TempDir())
+		err := pageOf(md).render(t.TempDir())
 		if err == nil || !strings.Contains(err.Error(), "docs/guide/page.md:2") {
 			t.Errorf("%s: render = %v, want the example refused where it is", name, err)
 		}
