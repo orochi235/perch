@@ -139,6 +139,14 @@ func TestADotIsDrawnOnArtwork(t *testing.T) {
 	}
 }
 
+// The app cuts a gap in the icon only for a dot that shows.
+func TestADotAtNoOpacityLeavesTheIconWhole(t *testing.T) {
+	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Symbol: "circle"}, Tint: &preview.Tint{Color: "teal", Style: "dot", Size: "small", Corner: "top-left"}}})
+	if strings.Contains(got, `class="dotted"`) {
+		t.Errorf("a clear dot is still drawn: %s", got)
+	}
+}
+
 func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
 	for _, c := range []struct {
 		color string

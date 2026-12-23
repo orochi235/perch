@@ -309,7 +309,8 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   content: "";
   position: absolute;
   border-radius: 50%;
-  background: var(--tint);
+  /* The app cuts the icon away under the dot, so a faint one shows the bar. */
+  background: linear-gradient(var(--tint), var(--tint)), var(--tinted-bg);
   box-shadow: 0 0 0 1.5px var(--tinted-bg);
 }
 .dot-small .dotted::after { width: 4px; height: 4px; }
