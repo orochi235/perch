@@ -78,15 +78,22 @@ const body = `{
           {"required": ["exists"]},
           {"required": ["launchagent"]}
         ],
+        "not": {"anyOf": [
+          {"required": ["plist"], "properties": {"plist": {"minLength": 1}}, "not": {"required": ["launchagent"]}},
+          {"required": ["timeout"], "properties": {"timeout": {"minLength": 1}}, "not": {"required": ["run"]}},
+          {"required": ["json"], "properties": {"json": {"enum": [true]}}, "anyOf": [{"required": ["exists"]}, {"required": ["launchagent"]}]},
+          {"required": ["shape"], "not": {"required": ["json"]}},
+          {"required": ["shape", "json"], "properties": {"json": {"enum": [false]}}}
+        ]},
         "properties": {
           "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
-          "exists": {"type": "string", "description": "Path; binds .ok only."},
+          "exists": {"type": "string", "minLength": 1, "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
           "plist": {"type": "string", "description": "Where the LaunchAgent file is; defaults to ~/Library/LaunchAgents/<label>.plist. Needs launchagent."},
           "timeout": {"$ref": "#/definitions/duration", "description": "How long the command may run before it is stopped, e.g. 2m. Defaults to 1m. Needs run."},
-          "json": {"type": "boolean", "description": "Decode the output into .data."},
-          "shape": {"$ref": "#/definitions/shape"}
+          "json": {"type": "boolean", "description": "Decode the output into .data. Needs run or http."},
+          "shape": {"$ref": "#/definitions/shape", "description": "What the output looks like: string, int, double, bool, any, objects, and [T]. Needs json: true."}
         }
       }
     },
@@ -412,6 +419,10 @@ func spareParams(s map[string]any) {
 	branches, _ := s["anyOf"].([]any)
 	for _, b := range branches {
 		spareParams(b.(map[string]any))
+	}
+	// A not inside a not says what the item needs, which a hole may be.
+	if not, ok := s["not"].(map[string]any); ok {
+		acceptParamsWithin(not)
 	}
 }
 

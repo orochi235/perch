@@ -329,22 +329,13 @@ func TestSchemasAreSoundDraft07(t *testing.T) {
 // A field one value would refuse is not refused for a ${param}, which may be
 // filled with another.
 func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
-	doc := templateDecoded(t)
-	for src, want := range map[string]bool{
+	templateTakes(t, "definitions.templateMenu", map[string]bool{
 		`[{text: a, badges: [{text: b, plain: true, bg: "${bg}"}]}]`:    true,
 		`[{text: a, badges: [{text: b, plain: "${plain}", bg: teal}]}]`: true,
 		`[{text: a, badges: [{text: b, plain: true, bg: teal}]}]`:       false,
 		`[{text: a, header: "${heading}", run: [x]}]`:                   true,
 		`[{text: a, header: true, run: [x]}]`:                           false,
-	} {
-		var items any
-		if err := yaml.Unmarshal([]byte(src), &items); err != nil {
-			t.Fatal(err)
-		}
-		if got := takes(t, doc, walk(t, doc, "definitions.templateMenu"), items); got != want {
-			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
-		}
-	}
+	})
 }
 
 func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
@@ -372,6 +363,45 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
+	for _, watch := range []string{
+		`{run: [x], timeout: 2m, json: true, shape: {n: int}}`,
+		`{http: "http://x", json: true, shape: {n: int}}`,
+		`{http: "http://x", timeout: 2m}`,
+		`{exists: /tmp/x, timeout: 2m}`,
+		`{launchagent: dev.a.x, timeout: 2m}`,
+		`{exists: /tmp/x}`,
+		`{exists: ""}`,
+		`{exists: /tmp/x, json: true}`,
+		`{exists: /tmp/x, json: false}`,
+		`{launchagent: dev.a.x, json: true}`,
+		`{launchagent: dev.a.x, json: false}`,
+		`{launchagent: dev.a.x, plist: ~/x.plist}`,
+		`{run: [x], plist: ~/x.plist}`,
+		`{run: [x], plist: ""}`,
+		`{run: [x], shape: {n: int}}`,
+		`{run: [x], json: false, shape: {n: int}}`,
+	} {
+		agreeOnFile(t, watch, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+watch: {w: `+watch+`}
+`)
+	}
+}
+
+// A qualifier of one kind of watch may be a ${param} filled with nothing, or
+// with the value the kind needs.
+func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {
+	templateTakes(t, "properties.watch.additionalProperties", map[string]bool{
+		`{run: [x], json: "${json}", shape: {n: int}}`:    true,
+		`{exists: /tmp/x, json: "${json}"}`:               true,
+		`{exists: /tmp/x, plist: "${plist}"}`:             true,
+		`{exists: /tmp/x, timeout: "${timeout}"}`:         true,
+		`{exists: /tmp/x, json: true}`:                    false,
+		`{run: [x], shape: {n: int}, timeout: "${long}"}`: false,
+	})
+}
+
 // agreeOnItem checks one menu item, written as YAML, in an otherwise good file.
 func agreeOnItem(t *testing.T, item string) {
 	t.Helper()
@@ -381,12 +411,34 @@ watch: {worker: {launchagent: dev.a.worker}}
 window: {url: "http://localhost:4747"}
 menu: [` + item + `]
 `
+	agreeOnFile(t, item, src)
+}
+
+// agreeOnFile checks a whole menubar.yaml, reported as value.
+func agreeOnFile(t *testing.T, value, src string) {
+	t.Helper()
 	var doc map[string]any
 	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
-		t.Fatalf("%s: %v", item, err)
+		t.Fatalf("%s: %v", value, err)
 	}
 	schema := decoded(t)
-	agree(t, item, func(string) bool { return takes(t, schema, schema, doc) }, src)
+	agree(t, value, func(string) bool { return takes(t, schema, schema, doc) }, src)
+}
+
+// templateTakes checks which values, written as YAML, the part of the template
+// schema at path takes.
+func templateTakes(t *testing.T, path string, values map[string]bool) {
+	t.Helper()
+	doc := templateDecoded(t)
+	for src, want := range values {
+		var v any
+		if err := yaml.Unmarshal([]byte(src), &v); err != nil {
+			t.Fatal(err)
+		}
+		if got := takes(t, doc, walk(t, doc, path), v); got != want {
+			t.Errorf("%s: the template schema takes it = %v, want %v", src, got, want)
+		}
+	}
 }
 
 func agree(t *testing.T, value string, allowed func(string) bool, doc string) {
