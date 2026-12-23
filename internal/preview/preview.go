@@ -136,8 +136,8 @@ type State struct {
 // ParseState reads the YAML of one state fence against the spec it belongs to.
 func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 	st := State{Name: name, Watches: map[string]Sample{}}
-	var doc []entry
-	if err := unmarshal(src, &doc); err != nil {
+	doc, err := unmarshal(src)
+	if err != nil {
 		return st, fmt.Errorf("state %q: %w", name, err)
 	}
 	record := func(key string, w spec.Watch, v value) error {
@@ -150,9 +150,12 @@ func ParseState(name string, src []byte, s *spec.Spec) (State, error) {
 	}
 	for _, entry := range doc {
 		if u, ok := useNamed(s, entry.key); ok {
+			if !entry.value.isMapping() {
+				return st, fmt.Errorf("state %q: use %s: want a mapping of its watches (%s)", name, entry.key, joinOr(namesOf(u.Watches), "no watches"))
+			}
 			fields, err := entry.value.fields()
 			if err != nil {
-				return st, fmt.Errorf("state %q: use %s: want a mapping of its watches (%s)", name, entry.key, joinOr(namesOf(u.Watches), "no watches"))
+				return st, fmt.Errorf("state %q: use %s: %w", name, entry.key, err)
 			}
 			for _, f := range fields {
 				w, ok := watchIn(u.Watches, f.key)
@@ -254,9 +257,12 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 		return s, nil
 	}
 	keys := sampleKeys(w)
+	if !v.isMapping() {
+		return s, fmt.Errorf("want a mapping of %s", strings.Join(keys, ", "))
+	}
 	fields, err := v.fields()
 	if err != nil {
-		return s, fmt.Errorf("want a mapping of %s", strings.Join(keys, ", "))
+		return s, err
 	}
 	for _, f := range fields {
 		if !slices.Contains(keys, f.key) {

@@ -157,6 +157,56 @@ func TestParseStateReadsAnAliasAsWhatItPointsAt(t *testing.T) {
 	}
 }
 
+const mergeDoc = `
+app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
+watch:
+  first: {run: [a]}
+  second: {run: [b]}
+use:
+  daemon:
+    service: {label: dev.example.daemon}
+menu:
+  - outlet
+  - {text: Quit, quit: true}
+`
+
+func TestParseStateMergesAsYAMLDoes(t *testing.T) {
+	s := parse(t, mergeDoc)
+	failed := func(st State, watch string, code int) {
+		t.Helper()
+		got := st.Watches[watch]
+		if got.Code == nil || *got.Code != code || got.Err == nil || *got.Err != "offline" {
+			t.Errorf("%s: %s = %+v, want code %d and err offline", st.Name, watch, got, code)
+		}
+	}
+	running := func(st State) {
+		t.Helper()
+		got := st.Watches["daemon.agent"]
+		if got.Running == nil || !*got.Running || got.Pid == nil || *got.Pid != 42 {
+			t.Errorf("%s: daemon.agent = %+v, want it running with pid 42", st.Name, got)
+		}
+	}
+
+	sample := state(t, s, "sample", "first: &failed {code: 1, err: offline}\nsecond: {<<: *failed, code: 2}\n")
+	failed(sample, "first", 1)
+	failed(sample, "second", 2)
+	running(state(t, s, "use", "daemon: {<<: {agent: {running: true, pid: 42}}}\n"))
+	top := state(t, s, "top", "<<: {first: {code: 1, err: offline}, daemon: {agent: {running: true, pid: 42}}}\nsecond: {code: 2, err: offline}\n")
+	failed(top, "first", 1)
+	failed(top, "second", 2)
+	running(top)
+}
+
+func TestParseStateSaysWhatAMergeTakes(t *testing.T) {
+	s := parse(t, mergeDoc)
+	for _, src := range []string{"<<: 3", "first: {<<: 3}", "daemon: {<<: 3}", "daemon: {agent: {<<: 3}}"} {
+		_, err := ParseState("x", []byte(src), s)
+		if err == nil || !strings.Contains(err.Error(), "<< merges a mapping or a list of mappings") {
+			t.Errorf("%s: err = %v, want it to say what << takes", src, err)
+		}
+	}
+}
+
 func TestRenderShowsWhatTheStatusItemAndMenuSay(t *testing.T) {
 	s := parse(t, jobs)
 	out := `{"nodes": [{"name": "studio", "up": true}], "jobs": [{"id": "j1", "node": "studio", "cmd": "render"}, {"id": "j2", "node": "studio", "cmd": "encode"}]}`

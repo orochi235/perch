@@ -22,30 +22,29 @@ type value struct {
 	n *yaml.Node
 }
 
-func unmarshal(src []byte, into *[]entry) error {
+func unmarshal(src []byte) ([]entry, error) {
 	root, err := node.Document(src)
 	if err != nil || root == nil {
-		return err
+		return nil, err
 	}
-	if root.Kind != yaml.MappingNode {
-		return fmt.Errorf("want a mapping of watch names to what one poll returned")
+	v := value{n: root}
+	if !v.isMapping() {
+		return nil, fmt.Errorf("want a mapping of watch names to what one poll returned")
 	}
-	for i := 0; i+1 < len(root.Content); i += 2 {
-		*into = append(*into, entry{
-			key:   root.Content[i].Value,
-			value: value{n: root.Content[i+1]},
-		})
-	}
-	return nil
+	return v.fields()
 }
 
+func (v value) isMapping() bool { return v.n.Kind == yaml.MappingNode }
+
+// fields are a mapping's keys, with what it merges in.
 func (v value) fields() ([]entry, error) {
-	if v.n.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("want a mapping")
+	entries, err := node.Entries(v.n)
+	if err != nil {
+		return nil, err
 	}
-	var out []entry
-	for i := 0; i+1 < len(v.n.Content); i += 2 {
-		out = append(out, entry{key: v.n.Content[i].Value, value: value{n: v.n.Content[i+1]}})
+	out := make([]entry, len(entries))
+	for i, e := range entries {
+		out[i] = entry{key: e.Key, value: value{n: e.Value}}
 	}
 	return out, nil
 }

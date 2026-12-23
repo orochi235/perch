@@ -59,15 +59,36 @@ func jsonValue(n *yaml.Node) (any, error) {
 	return v, err
 }
 
-// jsonObject keys a mapping by each key's written text. A key written in it
-// beats one merged in with <<, and an earlier merge source beats a later one.
 func jsonObject(n *yaml.Node) (map[string]any, error) {
-	out := make(map[string]any, len(n.Content)/2)
+	entries, err := Entries(n)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]any, len(entries))
+	for _, e := range entries {
+		if out[e.Key], err = jsonValue(e.Value); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// Entry is one key of a mapping, as its written text, and the key's value.
+type Entry struct {
+	Key   string
+	Value *yaml.Node
+}
+
+// Entries lists a mapping's keys, whose aliases are resolved: those written in
+// it, in order, then those it merges in with <<. A written key beats a merged
+// one, and an earlier merge source beats a later one.
+func Entries(n *yaml.Node) ([]Entry, error) {
+	out := make([]Entry, 0, len(n.Content)/2)
 	var merged []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]
 		if k.Kind != yaml.ScalarNode {
-			return nil, errors.New("a key is itself a list or a mapping, and a JSON key is a string")
+			return nil, errors.New("a key is itself a list or a mapping, and has to be plain text")
 		}
 		if isMerge(k) {
 			// ResolveAliases has refused a second one.
@@ -77,23 +98,27 @@ func jsonObject(n *yaml.Node) (map[string]any, error) {
 			}
 			continue
 		}
-		val, err := jsonValue(v)
-		if err != nil {
-			return nil, err
-		}
-		out[k.Value] = val
+		out = append(out, Entry{Key: k.Value, Value: v})
+	}
+	if len(merged) == 0 {
+		return out, nil
+	}
+	seen := make(map[string]bool, len(out))
+	for _, e := range out {
+		seen[e.Key] = true
 	}
 	for _, m := range merged {
 		if m.Kind != yaml.MappingNode {
 			return nil, errors.New("<< merges a mapping or a list of mappings, and nothing else")
 		}
-		from, err := jsonObject(m)
+		from, err := Entries(m)
 		if err != nil {
 			return nil, err
 		}
-		for k, v := range from {
-			if _, ok := out[k]; !ok {
-				out[k] = v
+		for _, e := range from {
+			if !seen[e.Key] {
+				seen[e.Key] = true
+				out = append(out, e)
 			}
 		}
 	}
