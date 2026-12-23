@@ -174,7 +174,7 @@ func (j previewJob) run(r preview.Renderer) error {
 	for _, fence := range j.block.states {
 		state, err := preview.ParseState(fence.name, []byte(fence.body), j.spec)
 		if err != nil {
-			return fmt.Errorf("%s: %w", where, err)
+			return fmt.Errorf("%s: %w", fence.where(j.page), err)
 		}
 		states = append(states, state)
 	}

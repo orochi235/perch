@@ -353,6 +353,16 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 	}
 }
 
+func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
+	src := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
+	s := pageOf("")
+	s.pages[0].parse(src, 101) // as a section schema.md has further down
+	err := s.render(t.TempDir())
+	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
+		t.Errorf("render = %v, want the second state's line", err)
+	}
+}
+
 func TestRenderFindsTheRepoTemplates(t *testing.T) {
 	checkout := t.TempDir()
 	dir := filepath.Join(checkout, "menubar", "templates")

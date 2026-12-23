@@ -24,12 +24,16 @@ type block struct {
 type stateFence struct {
 	name string
 	body string
+	line int
 }
 
 func (b *block) placeholder() string { return fmt.Sprintf("<!--perch-block-%d-->", b.id) }
 
 // where is the block's place in its source, for an error to name.
 func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.line) }
+
+// where is the state's own place in its source.
+func (f stateFence) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, f.line) }
 
 // extractFences rewrites src with every fenced block replaced by a placeholder.
 // A yaml fence directly followed by state fences is one block: the file, and
@@ -51,7 +55,7 @@ func extractFences(src string, first int) (string, []*block) {
 		switch {
 		case kind == "yaml" && rest == "":
 			b.yaml = body
-			end = collectStates(lines, end, b)
+			end = collectStates(lines, end, first, b)
 		case kind == "state", kind == "yaml" && rest == "template":
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
@@ -69,8 +73,8 @@ func extractFences(src string, first int) (string, []*block) {
 }
 
 // collectStates takes the state fences following a yaml fence, across blank
-// lines but nothing else.
-func collectStates(lines []string, from int, b *block) int {
+// lines but nothing else. first is the source line lines starts on.
+func collectStates(lines []string, from, first int, b *block) int {
 	end := from
 	for i := from + 1; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "" {
@@ -82,7 +86,7 @@ func collectStates(lines []string, from int, b *block) int {
 			return end
 		}
 		body, stop := f.body(lines, i)
-		b.states = append(b.states, stateFence{name: name, body: body})
+		b.states = append(b.states, stateFence{name: name, body: body, line: first + i + 1})
 		i, end = stop, stop
 	}
 	return end
