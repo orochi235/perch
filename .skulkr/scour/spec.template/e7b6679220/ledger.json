@@ -1,0 +1,241 @@
+{
+ "area": "spec.template",
+ "commit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+ "files": [
+  "internal/spec/template/outlets.go",
+  "internal/spec/template/params.go",
+  "internal/spec/template/shipped/shipped.go",
+  "internal/spec/template/source.go",
+  "internal/spec/template/state.go",
+  "internal/spec/template/use.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1485412,
+   "minutes": 1.5777666666666668,
+   "at": "2026-12-18T21:19:18.269Z",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.1996229,
+   "minutes": 2.0309833333333334,
+   "at": "2026-12-18T21:21:21.041Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.25909750000000004,
+   "minutes": 2.3791,
+   "at": "2026-12-18T21:23:52.476Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "An empty default outlet hides an invalid submenu condition",
+   "where": "internal/spec/template/outlets.go:190 (expandMenuOutlets)",
+   "severity": "medium",
+   "scenario": "A submenu has `when: flleet.ok` and contains only a default outlet. With no use supplying items, expansion drops the parent before CEL lowering, so the build accepts the misspelled watch. Adding an unrelated use that fills the outlet makes the same condition fail the build.",
+   "fix": [
+    "internal/spec/spec.go",
+    "internal/backend/swiftappkit/render/menu.go"
+   ],
+   "size": "design",
+   "cause": "pruning before expression validation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A quoted empty state condition silently becomes the fallback",
+   "where": "internal/spec/template/state.go:37 (ParseStates)",
+   "severity": "medium",
+   "scenario": "Write the last state as `- ready: \"\"`, or give it a quoted parameter expression whose argument is empty. The parser records the same condition as for YAML null, and Swift emits an unconditional fallback. The schema requires the fallback to have no value and an explicit condition to be a valid expression.",
+   "size": "function",
+   "cause": "empty condition and absent condition share the same representation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/spec/template/state.go"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "A directory named after a shipped template prevents using that template",
+   "where": "internal/spec/template/source.go:43 (repoTemplates.Template)",
+   "severity": "low",
+   "scenario": "Keep a directory named `Service.yaml` under `menubar/templates`, then use the shipped `service`. The directory triggers a shadowing error although discovery skips directories and there is no repo template file to shadow the shipped one.",
+   "size": "line",
+   "cause": "lookup checks directories as candidates",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Template parsing silently ignores additional YAML documents",
+   "where": "internal/spec/template/use.go:90 (expandUse)",
+   "severity": "medium",
+   "scenario": "A repo template has a valid watch in its first document and an intended menu after a YAML `---`. Using it builds with the watch alone. Even a misspelled menu key in the second document goes unreported, since only the first document ever reaches strict decoding.",
+   "size": "function",
+   "cause": "single-document unmarshal discards trailing documents",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "internal/spec/template/use.go"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "An empty outlet fragment is reported as both filled and unfilled",
+   "where": "internal/spec/template/outlets.go:118 (group)",
+   "severity": "low",
+   "scenario": "The app declares `- outlet: controls` and its one use provides `menu: {controls: []}`. The build says no use fills the controls outlet and then says the uses fill controls. Empty lists contribute no entries, so the error should describe the empty fragment or omit it from the outlets reported as filled.",
+   "size": "line",
+   "cause": "the diagnostic counts fragment names while validation counts entries",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A repo template symlink can make builds depend on a file outside the repo",
+   "where": "internal/spec/template/source.go:56 (repoTemplates.Template)",
+   "severity": "medium",
+   "scenario": "Commit `menubar/templates/health.yaml` as a symlink to a shared template elsewhere on the developer's Mac and use `health`. The local build reads the external file, while CI fails if the target is absent or builds different menu behavior if the target differs. The template source promises to read only within the repo.",
+   "fix": [
+    "internal/spec/template/source.go",
+    "internal/project/project.go"
+   ],
+   "size": "function",
+   "cause": "following symlinks without checking the resolved path",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Template parameters accept YAML scalar types excluded by the schema",
+   "where": "internal/spec/template/params.go:31 (bindParams)",
+   "severity": "low",
+   "scenario": "Declare `params: {noun: 2026-12-18}` with an unquoted YAML timestamp, or pass that scalar as the shipped service's `noun`. The binder accepts the timestamp's raw spelling and displays it as text. The allowed parameter types are string, number and boolean, so an author must quote a date intended as a string. The argument branch has the same kind-only check.",
+   "fix": [
+    "internal/spec/template/params.go"
+   ],
+   "size": "function",
+   "cause": "accepting scalar nodes without checking their YAML tags",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A missing-template error can recommend a shipped template that the same source refuses",
+   "where": "internal/spec/template/source.go:84 (repoTemplates.Names)",
+   "severity": "low",
+   "scenario": "With a leftover `menubar/templates/Service.yaml`, misspell `service` as `servce`. The error lists `service` among the available templates. Correcting the spelling then fails because lookup rejects the case-insensitive collision. The list should contain usable names or report the collision directly.",
+   "fix": [
+    "internal/spec/template/source.go"
+   ],
+   "size": "function",
+   "cause": "listing shipped names before checking repo collisions",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  }
+ ],
+ "lines": 798
+}

@@ -1,0 +1,395 @@
+{
+ "area": "spec.node",
+ "commit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+ "files": [
+  "internal/spec/node/alias.go",
+  "internal/spec/node/name.go",
+  "internal/spec/node/number.go",
+  "internal/spec/node/outlet.go",
+  "internal/spec/node/strict.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.13993070000000002,
+   "minutes": 2.0872166666666665,
+   "at": "2026-12-18T21:19:15.684Z",
+   "findings": 8
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.23448149999999998,
+   "minutes": 2.61555,
+   "at": "2026-12-18T21:21:59.798Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2142888,
+   "minutes": 1.75505,
+   "at": "2026-12-18T21:23:58.258Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2338617,
+   "minutes": 1.4569666666666667,
+   "at": "2026-12-18T21:25:26.009Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Whitespace lets an out-of-range numeric literal bypass validation",
+   "where": "internal/spec/node/number.go:21 (Number)",
+   "severity": "low",
+   "scenario": "`indent: \" 20 \"` skips the literal range check because ParseFloat receives the surrounding spaces. CEL parses it as 20 and the generated menu clamps it to 15. The equivalent `indent: 20` correctly fails the build.",
+   "size": "line",
+   "cause": "numeric parsing uses untrimmed text",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A boolean can select an outlet whose name happens to spell true or false",
+   "where": "internal/spec/node/outlet.go:49 (OutletMark)",
+   "severity": "low",
+   "scenario": "A template defines the string outlet name `\"false\"` and the consuming menu writes `- outlet: false`. The boolean is accepted and the template entries appear there even though the outlet takes a string name.",
+   "size": "function",
+   "cause": "scalar kind checked without string tag",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "internal/spec/node/outlet.go",
+    "internal/spec/template/outlets.go"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "POST bodies with numeric mapping keys fail to build",
+   "where": "internal/spec/node/strict.go:21 (JSON)",
+   "severity": "medium",
+   "scenario": "A POST body written as `{200: ok, 404: missing}` decodes to a map with interface keys, which encoding/json rejects. The documented YAML body should reach the server as a JSON object with string keys.",
+   "size": "function",
+   "cause": "generic YAML map representation passed directly to JSON encoder",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "internal/spec/node/strict.go"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "Plain dates change value when sent in a POST body",
+   "where": "internal/spec/node/strict.go:21 (JSON)",
+   "severity": "medium",
+   "scenario": "A POST body such as `{date: 2026-12-18}` becomes a JSON string containing `2026-12-18T00:00:00Z`. A date-only API field receives a timestamp instead of the written date.",
+   "size": "function",
+   "cause": "YAML timestamp decoding followed by time.Time JSON marshaling",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Strict decoding silently removes null arguments from command arrays",
+   "where": "internal/spec/node/strict.go:45 (Strict)",
+   "severity": "medium",
+   "scenario": "A menu action with `run: [tool, --profile, null, list]` passes decoding because yaml.v3 omits null elements when decoding into []string. The generated action runs `tool --profile list` instead of rejecting a non-string argv element at build time.",
+   "size": "design",
+   "cause": "known-field validation relies on coercive YAML decoding for element types",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "internal/spec/node/strict.go",
+    "internal/spec/watch/watch.go",
+    "internal/spec/menu/menu.go"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "A documented app filename containing a backslash is rejected",
+   "where": "internal/spec/node/name.go:92 (CheckAppName)",
+   "severity": "low",
+   "scenario": "`name: 'Team\\Ops'` is one path component on macOS under the documented app-name rule. Validation rejects it as a path separator before the bundle can be generated.",
+   "size": "line",
+   "cause": "path separator check includes the Windows separator",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "fix": [
+    "internal/spec/node/name.go"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "A literal zero font size cannot select the documented menu default",
+   "where": "internal/spec/node/number.go:25 (Number)",
+   "severity": "medium",
+   "scenario": "A row with `size: 0` fails with “outside 6 to 32” even though the schema says zero or less leaves the row at the menu's size. A CEL ternary returning zero reaches the existing runtime default.",
+   "fix": [
+    "internal/spec/menu/look.go",
+    "internal/spec/node/number.go"
+   ],
+   "size": "function",
+   "cause": "contiguous literal range excludes the default-size sentinel",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Duplicate keys written through aliases point to the anchor twice",
+   "where": "internal/spec/node/alias.go:63 (aliasResolver.resolve)",
+   "severity": "low",
+   "scenario": "Write `&label text: First` and then `*label : Second` on separate lines in the same menu-item mapping. The duplicate-key diagnostic gives the anchor's line for both entries, so it fails to identify the duplicate's location.",
+   "size": "line",
+   "cause": "diagnostic uses resolved key location",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Hexadecimal literals bypass the menu number range check",
+   "where": "internal/spec/node/number.go:21 (Number)",
+   "severity": "low",
+   "scenario": "A row with `indent: 0x10` bypasses the 0–15 build-time range check. Go's ParseFloat rejects this spelling, CEL lowers the hex integer to 16, and the runtime silently clamps the indent to 15. Decimal `indent: 16` is refused.",
+   "fix": [
+    "internal/spec/node/number.go",
+    "internal/celswift/lower.go"
+   ],
+   "size": "function",
+   "cause": "the validator and CEL recognize different numeric literal spellings",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A scalar window size is diagnosed as needing a mapping",
+   "where": "internal/spec/node/strict.go:99 (want)",
+   "severity": "low",
+   "scenario": "With `window: {url: \"http://localhost:4747/\", size: 1024}`, the parser says it wants a mapping. The corrective syntax is a list of two numbers, such as `[1024, 768]`.",
+   "fix": [
+    "internal/spec/node/strict.go"
+   ],
+   "size": "line",
+   "cause": "the friendly type table omits the window size's integer slice",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Duplicate detection conflates a merge directive with a literal POST key",
+   "where": "internal/spec/node/alias.go:62 (resolve)",
+   "severity": "low",
+   "scenario": "A POST body written as `{<<: *defaults, \"<<\": incoming}`, where `defaults` is an anchored mapping of ordinary request fields, fails with a duplicate-key error. YAML treats the first key as a merge directive and the second as a literal field. The JSON body should contain the inherited fields and the literal `\"<<\"` field.",
+   "fix": [
+    "internal/spec/node/alias.go"
+   ],
+   "size": "line",
+   "cause": "duplicate detection compares the scalar text and ignores the merge tag",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A NUL in app.name passes validation but cannot name an executable",
+   "where": "internal/spec/node/name.go:90 (CheckAppName)",
+   "severity": "low",
+   "scenario": "A YAML double-quoted app name containing the escape `\\0` passes identity validation. Install uses the decoded name in the bundle and executable paths, which cannot contain NUL. Build should reject the name at identity validation.",
+   "fix": [
+    "internal/spec/node/name.go"
+   ],
+   "size": "line",
+   "cause": "path-component validation omits NUL",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "The alias budget rejects large documents that contain no aliases",
+   "where": "internal/spec/node/alias.go:36 (aliasResolver.resolve)",
+   "severity": "low",
+   "scenario": "A widget generated from a catalog supplies a static POST body with 50,000 ID-to-value entries. The ordinary keys and values consume the entire 100,000-node budget before the body is parsed, and the diagnostic blames alias expansion even though the spec has no anchors or aliases. The expansion limit should measure expansion.",
+   "fix": [
+    "internal/spec/node/alias.go"
+   ],
+   "size": "function",
+   "cause": "source nodes and expanded copies share one budget",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Window sizes with fractional dimensions are silently truncated",
+   "where": "internal/spec/node/strict.go:45 (Strict)",
+   "severity": "low",
+   "scenario": "`window.size: [1024.5, 768]` passes the build and emits a 1024-point width. The integer contract in the editor schema rejects that width. The Go decoder casts the YAML float to int before window validation can see the fraction.",
+   "fix": [
+    "internal/spec/window.go"
+   ],
+   "size": "function",
+   "cause": "permissive scalar conversion loses the fraction before validation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "lines": 417
+}

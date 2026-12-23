@@ -1,0 +1,406 @@
+{
+ "run": 30,
+ "areas": [
+  {
+   "area": "spec",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+     "defects": [
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "docs/schema.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] zoom bounds can leave out Actual Size's 1.0 (scour): fixed 2a2749d",
+       "sha": "2a2749d"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour30-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 51,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.18130456,
+     "minutes": 0.7272125
+    }
+   ]
+  },
+  {
+   "area": "spec.look",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/badge.go",
+        "internal/schema/schema.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] listed badges reject holes in `at` and `plain` (scour): fixed ab59567. `plain` takes exactly one hole holding a condition; a string-valued hole or two holes is refused.",
+       "sha": "ab59567"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour30-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 51,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.18130456,
+     "minutes": 0.7272125
+    }
+   ]
+  },
+  {
+   "area": "spec.menu",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go",
+        "internal/spec/menu/menu.go",
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit.go",
+        "internal/spec/menu/menu.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] an empty shortcut builds and disappears (scour): fixed 0ad5212. A template's `key: \"${key}\"` filled with nothing is now refused too.",
+       "sha": "0ad5212"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] an empty search placeholder changes the kind of row (scour): fixed f9911d2. The docs-site figures had the same mistake, and it is fixed there too. A template item with `field: \"${hint}\"` beside `text:` is now always refused, as it is a field whatever the hint holds.",
+       "sha": "f9911d2"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] quit buttons silently drop menu item keys (scour): fixed 28e2c36. `quit: false` and an empty `each:`, `field:` and the like on a button are now refused, as the schema already did.",
+       "sha": "28e2c36"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour30-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 51,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.54391368,
+     "minutes": 2.1816375
+    }
+   ]
+  },
+  {
+   "area": "spec.node",
+   "ledgerCommit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/alias.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/alias.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/alias.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/strict.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/strict.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/strict.go",
+        "internal/spec/watch/watch.go",
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/name.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/name.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/number.go",
+        "internal/celswift/lower.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/outlet.go",
+        "internal/spec/template/outlets.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] the alias budget rejects long documents with no aliases (scour): fixed ca285af",
+       "sha": "ca285af"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] a merge directive collides with a quoted `\"<<\"` key (scour): fixed e41b124",
+       "sha": "e41b124"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] a duplicate key written through an alias is reported on the anchor's line (scour): fixed 0277ed2",
+       "sha": "0277ed2"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] POST bodies with numeric keys fail to build (scour): fixed 7a69d77",
+       "sha": "7a69d77"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] plain dates in a POST body become timestamps (scour): fixed 7a69d77",
+       "sha": "7a69d77"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] null arguments are dropped from command arrays (scour): fixed 5ff256c. This covers `run:` on menu items, quit buttons and watches, the only lists of strings the parser takes.",
+       "sha": "5ff256c"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] a NUL in `app.name` passes validation (scour): fixed 0b9590d",
+       "sha": "0b9590d"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] a backslash in `app.name` is rejected (scour): fixed 0b9590d. `internal/project/paths_test.go` still expected the refusal; 98c2f0b corrects it.",
+       "sha": "0b9590d"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] hexadecimal literals bypass the number range check (scour): fixed 8f42382",
+       "sha": "8f42382"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] a bare boolean selects an outlet named `true` or `false` (scour): fixed 9f36f44",
+       "sha": "9f36f44"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour30-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 51,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8130456,
+     "minutes": 7.272125000000001
+    }
+   ]
+  },
+  {
+   "area": "spec.template",
+   "ledgerCommit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/source.go",
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/outlets.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go",
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] a directory named after a shipped template blocks it (scour): fixed 908dbf2",
+       "sha": "908dbf2"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] a template symlink can read a file outside the repo (scour): fixed 8591e48. A `menubar/templates` that is itself a link out, or a broken link, is refused for any `use:`, shipped templates included.",
+       "sha": "8591e48"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] the missing-template error recommends a refused shipped template (scour): fixed 908dbf2",
+       "sha": "908dbf2"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] an empty outlet fragment is reported as both filled and unfilled (scour): fixed 17adf29",
+       "sha": "17adf29"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] an unfilled outlet hides a submenu's invalid condition (scour): fixed d10ea41. The submenu's label, look and icon file are checked too. By its ruling this also settles spec D11, which was not in this batch.",
+       "sha": "d10ea41"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour30-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 51,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9065228,
+     "minutes": 3.6360625000000004
+    }
+   ]
+  }
+ ],
+ "commit": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T03:36:11.880Z"
+}
