@@ -115,12 +115,6 @@ var (
 	wrongType    = regexp.MustCompile("cannot unmarshal !!(\\w+)(?: `[^`]*`)? into (\\S+)")
 )
 
-var goTypes = map[string]string{
-	"string": "a string",
-	"bool":   "true or false",
-	"int":    "a number",
-}
-
 var yamlTags = map[string]string{
 	"seq": "a list", "map": "a mapping", "str": "a string",
 	"int": "a number", "float": "a number", "bool": "true or false", "null": "nothing",
@@ -149,11 +143,19 @@ func readable(err error) string {
 	return msg
 }
 
-// want names what one of the parser's own structs takes. Everything not in
-// goTypes is a struct, so it takes a mapping of keys.
+// want names what a field of the Go type takes. A type that is neither a scalar
+// nor a slice is a struct or a map, so it takes a mapping of keys.
 func want(goType string) string {
-	if s, ok := goTypes[goType]; ok {
-		return s
+	if strings.HasPrefix(goType, "[]") {
+		return "a list"
+	}
+	switch strings.TrimRight(goType, "0123456789") {
+	case "string":
+		return "a string"
+	case "bool":
+		return "true or false"
+	case "int", "uint", "float":
+		return "a number"
 	}
 	return "a mapping"
 }

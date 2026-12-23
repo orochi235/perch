@@ -30,6 +30,17 @@ menu: [{text: Quit, quit: yes please}]
 app: {name: a, id: b, icon: c, interval: 1s}
 menu: [{text: Quit, post: "http://x"}]
 `, "want a mapping, got a string"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s}
+window: {url: "http://x", zoom: {min: 0.5, max: 2, step: [0.1]}}
+`, "window.zoom: want a number, got a list"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s}
+window: {url: "http://x", zoom: {min: abc, max: 2, step: 0.1}}
+`, "window.zoom: want a number, got a string"},
+		{`
+app: {name: a, id: b, icon: c, interval: 1s, quit: [{confirm: Quit now, buttons: Quit}]}
+`, "app.quit[0]: want a list, got a string"},
 	}
 	for _, c := range cases {
 		got := parseErr(t, c.doc)
