@@ -1,0 +1,72 @@
+{
+ "run": 28,
+ "areas": [
+  {
+   "area": "install",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Reload treats a failed launchctl probe as proof the label is gone (scour): fixed 2ee1f62. Only `launchctl print` exiting 113 counts as gone. Any other failure keeps polling, and the last probe error is reported when the tries run out.",
+       "sha": "2ee1f62"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Reinstalling an agent disabled at login stops it and fails to restart it (scour): fixed 65f00a1. A disabled label is enabled, bootstrapped and disabled again, even when bootstrap fails. If the disabled state can't be read, it tries the bootstrap anyway and reports both errors if that fails. Tested with a fake launchctl only, because a live run would write to this Mac's launchd disabled database.",
+       "sha": "65f00a1"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Bundle replacement can discard the previous app if publication fails (scour): fixed 1c91386. The old bundle is set aside on the same volume, deleted last, and put back if the rename fails. There is one exception to \"leave nothing behind\": if putting it back also fails and nothing is at the destination, the old app is kept and the error names its path, since it is the only copy.",
+       "sha": "1c91386"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour28-install-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5215079999999999,
+     "minutes": 2.3058666666666667
+    }
+   ]
+  }
+ ],
+ "commit": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
+ "on": "main",
+ "started": "2026-12-23T03:16:48.734Z"
+}

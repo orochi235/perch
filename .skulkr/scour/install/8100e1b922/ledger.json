@@ -5,6 +5,7 @@
   "internal/install/bundle.go",
   "internal/install/icns.go",
   "internal/install/launchctl.go",
+  "internal/install/owner.go",
   "internal/install/plist.go"
  ],
  "occasions": [
@@ -289,5 +290,15 @@
    }
   }
  ],
- "lines": 386
+ "lines": 386,
+ "reviewAt": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+ "fixMoves": [
+  {
+   "run": 6,
+   "after": 3,
+   "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "to": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+   "changed": true
+  }
+ ]
 }
