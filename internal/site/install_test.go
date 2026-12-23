@@ -1,0 +1,163 @@
+package site
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// putFile writes a file and the directories above it.
+func putFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// putSite makes dir a built site whose front page is front.
+func putSite(t *testing.T, dir, front string) {
+	t.Helper()
+	putFile(t, filepath.Join(dir, marker), "")
+	putFile(t, filepath.Join(dir, "index.html"), front)
+}
+
+func wantFile(t *testing.T, path, want string) {
+	t.Helper()
+	if body, err := os.ReadFile(path); err != nil || string(body) != want {
+		t.Errorf("%s is %q, %v, want %q", path, body, err, want)
+	}
+}
+
+// withMoves replaces the moves an install makes until the test ends.
+func withMoves(t *testing.T, ren, exch func(a, b string) error) {
+	t.Helper()
+	wasRename, wasExchange := rename, exchange
+	rename, exchange = ren, exch
+	t.Cleanup(func() { rename, exchange = wasRename, wasExchange })
+}
+
+// linkedSite has the pages the layout links to, so its links hold.
+func linkedSite() *Site {
+	s := pageOf("text\n")
+	for _, url := range []string{"menubar/", "recipes/launchagent/"} {
+		p := pageOf("text\n").pages[0]
+		p.URL = url
+		s.pages = append(s.pages, p)
+	}
+	return s
+}
+
+func unsupported(_, _ string) error { return errors.ErrUnsupported }
+
+// swapWays runs a test with the system's own exchange, and with the renames a
+// volume without one gets.
+func swapWays(t *testing.T, test func(t *testing.T)) {
+	t.Run("exchange", test)
+	t.Run("renames", func(t *testing.T) {
+		withMoves(t, os.Rename, unsupported)
+		test(t)
+	})
+}
+
+func TestInstallReplacesABuildWhereverItIs(t *testing.T) {
+	swapWays(t, func(t *testing.T) {
+		parent := t.TempDir()
+		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+		for _, front := range []string{"first", "second"} {
+			putSite(t, built, front)
+			if err := install(built, out); err != nil {
+				t.Fatal(err)
+			}
+			wantFile(t, filepath.Join(out, "index.html"), front)
+			_ = os.RemoveAll(built)
+		}
+	})
+}
+
+// The previews take long enough to compile for someone to put files in out.
+func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
+	swapWays(t, func(t *testing.T) {
+		parent := t.TempDir()
+		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+		putSite(t, built, "new")
+		putFile(t, filepath.Join(out, "notes.md"), "mine")
+		err := install(built, out)
+		if err == nil || !strings.Contains(err.Error(), out+" is not empty and not a built site") {
+			t.Errorf("install = %v, want %s refused", err, out)
+		}
+		if stranded := (*strandedError)(nil); errors.As(err, &stranded) {
+			t.Errorf("the files are back, but install says to keep %s", stranded.work)
+		}
+		wantFile(t, filepath.Join(out, "notes.md"), "mine")
+	})
+}
+
+// A server on out must never find it missing.
+func TestInstallSwapsInOneStepWhereTheSystemCan(t *testing.T) {
+	parent := t.TempDir()
+	built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+	putSite(t, built, "new")
+	putSite(t, out, "old")
+	if err := exchange(built, out); errors.Is(err, errors.ErrUnsupported) {
+		t.Skip("no exchange on this volume")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, filepath.Join(out, "index.html"), "new")
+	wantFile(t, filepath.Join(built, "index.html"), "old")
+}
+
+// Another build can take out between the renames, and then neither this one nor
+// the site it moved aside fits there.
+func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
+	parent, checkout := t.TempDir(), t.TempDir()
+	out := filepath.Join(parent, "_site")
+	putSite(t, out, "old")
+	withMoves(t, func(from, to string) error {
+		err := os.Rename(from, to)
+		if from == out {
+			putSite(t, out, "another build's")
+		}
+		return err
+	}, unsupported)
+
+	s := linkedSite()
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	err := s.publish(checkout, out)
+	left, _ := filepath.Glob(out + ".tmp-*")
+	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
+		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
+	}
+	wantFile(t, filepath.Join(left[0], "new.old", "index.html"), "old")
+}
+
+func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
+	parent, checkout := t.TempDir(), t.TempDir()
+	out := filepath.Join(parent, "_site")
+	putFile(t, filepath.Join(out, "notes.md"), "mine")
+	swaps := 0
+	withMoves(t, os.Rename, func(a, b string) error {
+		if swaps++; swaps > 1 {
+			return errors.New("disk trouble")
+		}
+		aside := a + ".aside"
+		return errors.Join(os.Rename(a, aside), os.Rename(b, a), os.Rename(aside, b))
+	})
+	s := linkedSite()
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	err := s.publish(checkout, out)
+	left, _ := filepath.Glob(out + ".tmp-*")
+	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
+		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
+	}
+	wantFile(t, filepath.Join(left[0], "new", "notes.md"), "mine")
+}

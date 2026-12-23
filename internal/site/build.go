@@ -44,8 +44,9 @@ func Build(root, out string) error {
 }
 
 // publish writes the site beside out and moves it there only once its links
-// hold, so a build that fails leaves the last good site being served.
-func (s *Site) publish(root, out string) error {
+// hold, so a build that fails leaves the last good site being served. The
+// directory it works in goes with it, unless that holds something of the user's.
+func (s *Site) publish(root, out string) (err error) {
 	out = filepath.Clean(out)
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
@@ -54,23 +55,20 @@ func (s *Site) publish(root, out string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(work)
+	defer func() {
+		if kept := (*strandedError)(nil); !errors.As(err, &kept) {
+			_ = os.RemoveAll(work)
+		}
+	}()
 
-	built, old := filepath.Join(work, "new"), filepath.Join(work, "old")
+	built := filepath.Join(work, "new")
 	if err := s.write(root, built); err != nil {
 		return err
 	}
 	if err := checkLinks(built); err != nil {
 		return err
 	}
-	if err := os.Rename(out, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := os.Rename(built, out); err != nil {
-		_ = os.Rename(old, out)
-		return err
-	}
-	return nil
+	return install(built, out)
 }
 
 // marker is the file a build leaves at the root of its output, and nothing else
@@ -80,15 +78,18 @@ const marker = ".perch-site"
 // checkReplaceable refuses an out that holds anything but an earlier build,
 // since publish deletes it whole: a mistyped -o could take the docs it reads,
 // the checkout, or a site someone wrote by hand.
-func checkReplaceable(out string) error {
-	entries, err := os.ReadDir(out)
+func checkReplaceable(out string) error { return checkHolds(out, out) }
+
+// checkHolds is checkReplaceable for what was at out and is now at dir.
+func checkHolds(dir, out string) error {
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := os.Lstat(filepath.Join(out, marker)); err != nil {
+	if _, err := os.Lstat(filepath.Join(dir, marker)); err != nil {
 		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, marker)
 	}
 	return nil
