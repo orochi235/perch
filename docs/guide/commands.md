@@ -1,7 +1,9 @@
 # Commands
 
 Every command takes `-C <dir>` to work somewhere other than the current
-directory. All of them read the `menubar.yaml` at the root of that directory.
+directory. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
+the root of that directory, and `init` writes it. `shape` and `schema` need no
+`menubar.yaml`: they run commands and take relative paths from there.
 
 ## `perch init`
 
@@ -40,7 +42,8 @@ restarts it.
 
 ## `perch uninstall`
 
-Unload the agent, and remove both the plist and the app.
+Unload the agent, and remove both the plist and the app. If launchd will not
+let go of the agent, or cannot be asked, nothing is removed.
 
 ```help uninstall
 ```
@@ -49,7 +52,9 @@ Unload the agent, and remove both the plist and the app.
 
 Run a command once, or read JSON files you already have, and print the `shape:`
 declaration for what came back. Both flags repeat, and several samples merge
-into one shape.
+into one shape. `--from` takes quotes and backslashes the way a shell does, for
+an argument with a space in it, but runs no shell: a pipe or a `$VAR` reaches the
+command as written.
 
 ```help shape
 ```

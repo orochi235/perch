@@ -4,22 +4,32 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
 )
 
+// appOf is the app a project builds, before its artwork is looked for.
+func appOf(p *project.Project) install.App {
+	return install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
+}
+
+// executable is where an app's binary is in its bundle.
+func executable(bundle string, app install.App) string {
+	return filepath.Join(bundle, "Contents", "MacOS", app.Executable)
+}
+
 // bundleApp compiles the project's Swift into an .app at dest. A signal caught
 // while it compiles stops it before dest is replaced.
-func bundleApp(p *project.Project, dest string, e *env, s *stops) (install.App, error) {
-	app := install.App{Name: p.Spec.App.Name, ID: p.Spec.App.ID, Executable: p.Spec.App.Name, Identity: p.Spec.App.Sign}
+func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stops) error {
 	sources, err := p.SwiftSources()
 	if err != nil {
-		return app, err
+		return err
 	}
 	icon, err := findAppIcon(p)
 	if err != nil {
-		return app, err
+		return err
 	}
 	if icon != "" {
 		app.IconFile = "AppIcon"
@@ -29,7 +39,7 @@ func bundleApp(p *project.Project, dest string, e *env, s *stops) (install.App, 
 		compile = install.SwiftC
 	}
 	fmt.Fprintln(e.out, "compiling…")
-	return app, install.BuildBundle(install.BundleOpts{
+	return install.BuildBundle(install.BundleOpts{
 		App:     app,
 		Sources: sources,
 		Dest:    dest,

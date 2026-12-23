@@ -30,7 +30,7 @@ const usage = `perch generates a macOS menu bar app from a menubar.yaml.
   perch shape         run a command once and write its shape declaration
   perch schema        write the JSON Schema for menubar.yaml, or with -template for a template file
 
-Flags come after the command; -C sets the project directory.
+Flags come after the command; -C sets the directory to work in.
 `
 
 // env is everything a command reaches the outside world through, so a test can
@@ -164,6 +164,22 @@ func flags(name string) (*flag.FlagSet, *string) {
 	return fs, dir
 }
 
+// flagsAnywhere is flags for a command that needs no project: its -C is only
+// where its relative paths start.
+func flagsAnywhere(name string) (*flag.FlagSet, *string) {
+	fs := newFlags(name)
+	dir := fs.String("C", ".", "directory to work in")
+	return fs, dir
+}
+
+// under is path as a command started in dir would read it.
+func under(dir, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(dir, path)
+}
+
 // emit loads the project and rewrites menubar/Generated/.
 func emit(dir string, e *env) (*project.Project, error) {
 	p, err := project.Load(dir)
@@ -214,14 +230,15 @@ func runRun(args []string, e *env) error {
 	defer os.RemoveAll(tmp)
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
-	app, err := bundleApp(p, dest, e, s)
+	app := appOf(p)
+	err = bundleApp(p, app, dest, e, s)
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
 	if err != nil {
 		return err
 	}
-	bin := filepath.Join(dest, "Contents", "MacOS", app.Executable)
+	bin := executable(dest, app)
 	fmt.Fprintf(e.out, "running %s (ctrl-c to stop)\n", bin)
 	return e.run(bin, s)
 }
@@ -245,12 +262,19 @@ func runInstall(args []string, e *env) error {
 	}
 
 	s := catchStops()
-	app, err := bundleApp(p, bundle, e, s)
-	s.release()
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
+	defer s.release()
+	// Staged first, so a plist that cannot be written fails the install while
+	// the app already there still stands.
+	app := appOf(p)
+	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH()))
 	if err != nil {
+		return err
+	}
+	defer os.Remove(staged)
+	if err := bundleApp(p, app, bundle, e, s); err != nil {
+		if stop := s.caught(); stop != nil {
+			return stop
+		}
 		return err
 	}
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
@@ -259,14 +283,16 @@ func runInstall(args []string, e *env) error {
 	_ = os.Chtimes(bundle, now, now)
 	fmt.Fprintf(e.out, "  %s\n", bundle)
 
-	if err := os.MkdirAll(filepath.Dir(plistPath), 0o755); err != nil {
-		return err
-	}
-	bin := filepath.Join(bundle, "Contents", "MacOS", app.Executable)
-	if err := os.WriteFile(plistPath, []byte(install.AgentPlist(app.ID, bin, install.InstallPATH())), 0o644); err != nil {
+	if err := os.Rename(staged, plistPath); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "  %s\n", plistPath)
+	// A stop too late to keep the old app still leaves the new one and its
+	// plist agreeing.
+	s.release()
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
@@ -294,7 +320,11 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	if err := e.launchctl().Bootout(p.Spec.App.ID); err != nil {
+	was, err := install.Unload(e.launchctl(), p.Spec.App.ID)
+	if err != nil {
+		return fmt.Errorf("nothing was removed: %w", err)
+	}
+	if !was {
 		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
 	}
 	installed := []string{plistPath, bundle}
@@ -319,9 +349,9 @@ func (r *repeated) String() string     { return strings.Join(*r, ", ") }
 func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 
 func runShape(args []string, e *env) error {
-	fs := newFlags("shape")
+	fs, dir := flagsAnywhere("shape")
 	var from, samples repeated
-	fs.Var(&from, "from", "command to run once, as argv (no shell); repeatable")
+	fs.Var(&from, "from", "command to run once, as argv: quotes and backslashes group words, but no shell runs and nothing is expanded; repeatable")
 	fs.Var(&samples, "sample", "JSON file to read instead of running a command; repeatable")
 	if err := parse(fs, args, e); err != nil {
 		return err
@@ -332,18 +362,21 @@ func runShape(args []string, e *env) error {
 
 	var docs [][]byte
 	for _, cmd := range from {
-		argv := strings.Fields(cmd)
+		argv, err := splitArgv(cmd)
+		if err != nil {
+			return fmt.Errorf("--from: %w in %s", err, cmd)
+		}
 		if len(argv) == 0 {
 			return fmt.Errorf("--from: empty; it takes the argv of a command")
 		}
-		out, err := runOnce(argv)
+		out, err := runOnce(*dir, argv)
 		if err != nil {
 			return fmt.Errorf("running %s: %w", cmd, err)
 		}
 		docs = append(docs, out)
 	}
 	for _, path := range samples {
-		out, err := os.ReadFile(path)
+		out, err := os.ReadFile(under(*dir, path))
 		if err != nil {
 			return err
 		}
@@ -361,11 +394,12 @@ func runShape(args []string, e *env) error {
 	return nil
 }
 
-// runOnce captures a sample. stderr goes into the error because a command that
+// runOnce captures a sample from a command started in dir. stderr goes into the error because a command that
 // prints its complaint there is the usual reason shape has nothing to read.
-func runOnce(argv []string) ([]byte, error) {
+func runOnce(dir string, argv []string) ([]byte, error) {
 	var stderr bytes.Buffer
 	c := exec.Command(argv[0], argv[1:]...)
+	c.Dir = dir
 	c.Stderr = &stderr
 	out, err := c.Output()
 	if err != nil {
@@ -378,7 +412,7 @@ func runOnce(argv []string) ([]byte, error) {
 }
 
 func runSchema(args []string, e *env) error {
-	fs := newFlags("schema")
+	fs, dir := flagsAnywhere("schema")
 	out := fs.String("o", "", "write to a file instead of stdout")
 	template := fs.Bool("template", false, "write the schema for a template file instead")
 	if err := parse(fs, args, e); err != nil {
@@ -392,5 +426,5 @@ func runSchema(args []string, e *env) error {
 		fmt.Fprint(e.out, body)
 		return nil
 	}
-	return os.WriteFile(*out, []byte(body), 0o644)
+	return os.WriteFile(under(*dir, *out), []byte(body), 0o644)
 }

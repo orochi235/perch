@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -360,6 +361,62 @@ func TestInstallStopsAtAFailedCompile(t *testing.T) {
 	}
 }
 
+// The agent runs whatever is in the bundle at its next launch, so an install
+// that cannot write the plist has to fail with the old app still there.
+func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
+	agents := func(h *harness) string { return filepath.Join(h.home, "Library", "LaunchAgents") }
+	for name, lock := range map[string]func(t *testing.T, h *harness){
+		"read-only directory": func(t *testing.T, h *harness) {
+			if err := os.Chmod(agents(h), 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(agents(h), 0o755) })
+		},
+		"locked plist": func(t *testing.T, h *harness) {
+			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
+			if out, err := exec.Command("chflags", "uchg", plist).CombinedOutput(); err != nil {
+				t.Skipf("chflags: %v: %s", err, out)
+			}
+			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			lock(t, h)
+			h.env.compile = func(_ []string, out string) error { return os.WriteFile(out, []byte("NEWER"), 0o755) }
+			if got := h.run("install"); got != 1 {
+				t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+			}
+			bin, err := os.ReadFile(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto"))
+			if err != nil || string(bin) != "BINARY" {
+				t.Errorf("installed binary = %q, %v; want the old one", bin, err)
+			}
+			if len(h.loaded) != 1 {
+				t.Errorf("bootstrapped %v, want only the first install's", h.loaded)
+			}
+		})
+	}
+}
+
+// Whatever becomes of an install, the plist it staged is not left behind.
+func TestInstallLeavesNoStagedPlist(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	if got := h.run("install"); got != 1 {
+		t.Fatalf("status = %d, want 1", got)
+	}
+	left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents"))
+	if err != nil || len(left) != 1 || left[0].Name() != "dev.onto.menubar.plist" {
+		t.Errorf("LaunchAgents holds %v, %v; want only the plist", left, err)
+	}
+}
+
 func TestUninstallRemovesBothArtifactsAndBootsOut(t *testing.T) {
 	h := newHarness(t, exampleSpec)
 	if got := h.run("install"); got != 0 {
@@ -395,6 +452,32 @@ func TestUninstallSucceedsWhenNothingWasLoaded(t *testing.T) {
 	}
 	if !strings.Contains(h.stdout(), "was not loaded") {
 		t.Errorf("stdout = %q, want it to say the label was not loaded", h.stdout())
+	}
+}
+
+// Without an answer from launchd the agent may still be running, so its files
+// stay for another try.
+func TestUninstallRemovesNothingWhenLaunchctlCannotRun(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.out.Reset()
+	h.env.launchd = nil
+	t.Setenv("PATH", t.TempDir())
+	if got := h.run("uninstall"); got != 1 {
+		t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+	}
+	for _, path := range []string{
+		filepath.Join(h.home, "Applications", "onto.app"),
+		filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist"),
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+	if h.stdout() != "" {
+		t.Errorf("stdout = %q, want nothing claimed", h.stdout())
 	}
 }
 
@@ -494,7 +577,7 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 	if err := os.WriteFile(second, []byte(`{"pruned": 3}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := run([]string{"shape", "-sample", sample, "-sample", second, "-from", `echo {"extra":true}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-sample", sample, "-sample", second, "-from", `echo '{"extra":true}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	for _, field := range []string{"jobs:", "pruned: int", "extra: bool"} {
@@ -504,11 +587,37 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 	}
 }
 
+// -C is git's: the command works as if it had been started there.
+func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("widget/sample.json", `{"a": 1}`)
+	h.write("widget/from here.json", `{"b": 1}`)
+	t.Chdir(h.dir)
+	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", `cat "from here.json"`}, h.env); got != 0 {
+		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
+	}
+	for _, field := range []string{"a: int", "b: int"} {
+		if !strings.Contains(h.stdout(), field) {
+			t.Errorf("stdout = %q, want it to include %q", h.stdout(), field)
+		}
+	}
+	if got := run([]string{"schema", "-C", "widget", "-o", "out.json"}, h.env); got != 0 {
+		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if _, err := os.Stat(filepath.Join(h.dir, "widget", "out.json")); err != nil {
+		t.Errorf("no schema in the directory given: %v", err)
+	}
+	// An absolute path is itself wherever the command starts.
+	if got := run([]string{"shape", "-C", "widget", "-sample", filepath.Join(h.dir, "widget", "sample.json")}, h.env); got != 0 {
+		t.Errorf("absolute sample: status = %d, want 0\n%s", got, h.stderr())
+	}
+}
+
 // The block is meant to be pasted under a watch, so it comes out indented by
 // the two spaces that puts it at.
 func TestShapeIndentsForPasting(t *testing.T) {
 	h := newHarness(t, "")
-	if got := run([]string{"shape", "-from", `echo {"a":{"b":1}}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-from", `echo '{"a":{"b":1}}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	want := "shape:\n  a: {b: int}\n"
@@ -519,7 +628,7 @@ func TestShapeIndentsForPasting(t *testing.T) {
 	// A block that does not fit on one line is indented under its own key, so
 	// every line past the first still lands under a watch at two spaces.
 	h.out.Reset()
-	if got := run([]string{"shape", "-from", `echo {"a":{"b":{"c":1}},"d":2}`}, h.env); got != 0 {
+	if got := run([]string{"shape", "-from", `echo '{"a":{"b":{"c":1}},"d":2}'`}, h.env); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
 	want = "shape:\n  a:\n    b: {c: int}\n  d: int\n"

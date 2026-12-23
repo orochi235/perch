@@ -58,6 +58,24 @@ func Reload(lc Launchctl, label, plist string, w Wait) error {
 	}
 }
 
+// Unload stops an agent and reports whether launchd had it. A bootout that
+// failed is an agent that was not loaded only when launchd says so; otherwise it
+// may still be running, and that is an error.
+func Unload(lc Launchctl, label string) (was bool, err error) {
+	failed := lc.Bootout(label)
+	if failed == nil {
+		return true, nil
+	}
+	loaded, err := lc.Loaded(label)
+	if err != nil {
+		return false, fmt.Errorf("cannot tell whether launchd still holds %s: %w", label, errors.Join(failed, err))
+	}
+	if loaded {
+		return true, fmt.Errorf("launchd still holds %s: %w", label, failed)
+	}
+	return false, nil
+}
+
 // bootstrap starts an agent, even one turned off at login. launchd refuses to
 // bootstrap a disabled label, so that one is enabled for the bootstrap and
 // disabled again after, which leaves it running.
@@ -108,7 +126,7 @@ func (c *CLI) Loaded(label string) (bool, error) {
 }
 
 func (c *CLI) Bootout(label string) error {
-	return exec.Command("launchctl", "bootout", c.domain()+"/"+label).Run()
+	return c.run("bootout", c.domain()+"/"+label)
 }
 
 func (c *CLI) Bootstrap(plist string) error {
