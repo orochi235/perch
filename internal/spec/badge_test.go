@@ -67,6 +67,10 @@ func TestAPlainBadgeTakesNoBackground(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no pill to fill") {
 		t.Errorf("err = %v", err)
 	}
+	s = parse(t, badgeHead+"menu: [{text: a, badges: [{text: x, plain: '{{true}}', bg: teal}]}]\n")
+	if b := s.Menu[0].Badges.List[0]; b.Plain != "true" || b.BG != "teal" {
+		t.Errorf("a condition beside a bg = %+v", b)
+	}
 }
 
 func TestABadgesSideAndPlainTakeHoles(t *testing.T) {

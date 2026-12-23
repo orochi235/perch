@@ -106,7 +106,8 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if err != nil {
 		return Badge{}, err
 	}
-	if plain == "true" && bg != "" {
+	// {{true}} is a condition like any other, and those may sit beside a bg.
+	if plain == "true" && raw.Plain.ShortTag() == "!!bool" && bg != "" {
 		return Badge{}, fmt.Errorf("%s.bg: a plain: badge is a run of text with no pill to fill", path)
 	}
 	if blank(&raw.At) {
