@@ -55,18 +55,25 @@ func (r *aliasResolver) resolve(n *yaml.Node, at string) (*yaml.Node, error) {
 	// Re-encoded in flow style, a blank value comes back as "" rather than null.
 	out.Style &^= yaml.FlowStyle
 	out.Content = make([]*yaml.Node, len(n.Content))
-	lines := map[string]int{}
+	// Keys compare by text, since 200 and "200" are one key in JSON. Only a <<
+	// that merges is apart from a "<<" that is a key like any other.
+	type key struct {
+		text  string
+		merge bool
+	}
+	lines := map[key]int{}
 	for i, c := range n.Content {
 		sub, err := r.resolve(c, childPath(n, i, at, out.Content))
 		if err != nil {
 			return nil, err
 		}
 		if n.Kind == yaml.MappingNode && i%2 == 0 && sub.Kind == yaml.ScalarNode {
-			if first, ok := lines[sub.Value]; ok {
+			k := key{sub.Value, isMerge(sub)}
+			if first, ok := lines[k]; ok {
 				return nil, fmt.Errorf("%s%q is written twice in one mapping, on lines %d and %d", prefix(at), sub.Value, first, c.Line)
 			}
 			// Where the key is written, which for an alias is not its anchor.
-			lines[sub.Value] = c.Line
+			lines[k] = c.Line
 		}
 		out.Content[i] = sub
 	}

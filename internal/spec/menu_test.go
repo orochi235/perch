@@ -86,7 +86,8 @@ func TestParseActionVerbs(t *testing.T) {
 // what was written has to survive that too.
 func TestAPostBodyIsSentAsWritten(t *testing.T) {
 	for body, want := range map[string]string{
-		`{200: ok, date: 2026-12-18}`: `{"200":"ok","date":"2026-12-18"}`,
+		`{200: ok, date: 2026-12-18}`:              `{"200":"ok","date":"2026-12-18"}`,
+		`{<<: {a: 1, b: 1}, "<<": incoming, b: 2}`: `{"<<":"incoming","a":1,"b":2}`,
 	} {
 		items := menuOf(t, "  - {text: P, post: {url: 'http://x/y', body: "+body+"}}\n")
 		if got := items[0].Action.PostBody; got != want {
