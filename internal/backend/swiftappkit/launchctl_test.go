@@ -114,7 +114,18 @@ let started = Date()
 begin("a", .restart)
 print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first?.contains("two seconds") == true)")
 `, `a.restart=false prompt=true says=true`},
-	// more
+	// A choice made while Start is still running outlasts Start putting the old
+	// setting back, and a slow job does not hold up another.
+	{"overlapping actions", `
+on("a.disabled", "a.slow")
+begin("a", .start)
+Thread.sleep(forTimeInterval: 0.3)
+begin("a", .enable)
+begin("b", .start)
+print(settle(3))
+print("a loaded=\(has("a.loaded")) disabled=\(has("a.disabled"))")
+`, `b.start=true,a.start=true,a.enable=true
+a loaded=true disabled=false`},
 }
 
 func TestAgentActionsWhenLaunchdMisbehaves(t *testing.T) {

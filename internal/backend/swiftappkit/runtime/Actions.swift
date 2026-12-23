@@ -90,11 +90,22 @@ enum Act {
         }.resume()
     }
 
+    /// One serial queue per label, so an action chosen while another is still
+    /// running on that agent takes effect after it. Main thread only.
+    private static var agentQueues: [String: DispatchQueue] = [:]
+
+    private static func agentQueue(_ label: String) -> DispatchQueue {
+        if let queue = agentQueues[label] { return queue }
+        let queue = DispatchQueue(label: "perch.agent." + label, qos: .userInitiated)
+        agentQueues[label] = queue
+        return queue
+    }
+
     /// The three things perch will do to a LaunchAgent. The verbs are the
     /// modern ones: `load`/`unload` also write launchd's disabled database,
     /// which is a second effect nobody asking for Start is asking for.
     static func agent(label: String, plist: String, verb: LaunchAgentVerb, then done: @escaping Done) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        agentQueue(label).async {
             let outcome: RunOutcome
             switch verb {
             case .start:
