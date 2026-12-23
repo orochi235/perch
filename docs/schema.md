@@ -129,6 +129,12 @@ the capital K from every app.
 A key is named by where it sits on a US keyboard, so on another layout `cmd+z`
 is whatever key is in the US Z's place.
 
+With a [`window:`](#window), a shortcut its menus use is refused, because the
+hotkey would take it even with the window in front: `cmd+q`, `cmd+opt+q`,
+`cmd+w`, `cmd+r`, `cmd+m`, `cmd+h`, `cmd+opt+h`, `cmd+z`, `cmd+shift+z`,
+`cmd+x`, `cmd+c`, `cmd+v` and `cmd+a`, and with `zoom:` also `cmd+0`, `cmd+-`
+and `cmd+shift+=`.
+
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
 holds the shortcut, the system refuses it: the app runs without one and writes

@@ -1,9 +1,11 @@
 package swiftappkit
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -111,6 +113,53 @@ func TestWindowAppCompiles(t *testing.T) {
 	}
 	if len(out) > 0 {
 		t.Errorf("the emitted window app compiles with warnings:\n%s", out)
+	}
+}
+
+const shortcutsProbe = `
+import AppKit
+
+_ = NSApplication.shared
+final class Actions: NSObject, WindowActions {
+    func closeWindow() {}
+    func reloadWindow() {}
+    func zoomIn() {}
+    func zoomOut() {}
+    func actualSize() {}
+    func requestQuit() {}
+}
+let actions = Actions()
+for zoom in [false, true] {
+    MainMenu.install(appName: "probe", canZoom: zoom, mirror: MenuMirror(nodes: { [] }, repoll: {}), target: actions)
+    for item in NSApp.mainMenu!.items.compactMap(\.submenu).flatMap(\.items) where !item.keyEquivalent.isEmpty {
+        let mods = item.keyEquivalentModifierMask
+        // A + is typed with shift, on the key named =.
+        let plus = item.keyEquivalent == "+"
+        let names = [mods.contains(.control) ? "ctrl" : nil, mods.contains(.option) ? "opt" : nil,
+                     mods.contains(.shift) || plus ? "shift" : nil, mods.contains(.command) ? "cmd" : nil]
+        print(zoom, (names.compactMap { $0 } + [plus ? "=" : item.keyEquivalent]).joined(separator: "+"))
+    }
+}
+`
+
+// The spec refuses an app.hotkey the main menu binds, from its own list of them.
+func TestTheSpecKnowsEveryMainMenuShortcut(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildWindowProbe(t, shortcutsProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	got := strings.Fields(strings.ReplaceAll(string(out), " ", ":"))
+	var want []string
+	for _, w := range []spec.Window{{}, {Zoom: &spec.Zoom{}}} {
+		for _, s := range w.Shortcuts() {
+			want = append(want, fmt.Sprintf("%t:%s", w.Zoom != nil, s.Keys))
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the main menu binds %v\nthe spec lists %v", got, want)
 	}
 }
 

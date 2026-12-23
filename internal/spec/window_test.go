@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/orochi235/perch/v2/internal/spec/menu"
@@ -119,6 +120,28 @@ func TestZoomMayStopAtActualSize(t *testing.T) {
 	for _, zoom := range []string{"{min: 1, max: 2, step: 0.1}", "{min: 0.5, max: 1, step: 0.1}"} {
 		if _, err := Parse([]byte("app: {name: w, id: dev.example.w, icon: gear, interval: 5s}\nwindow: {url: \"http://x/\", zoom: " + zoom + "}\n")); err != nil {
 			t.Errorf("%s: %v", zoom, err)
+		}
+	}
+}
+
+// The system hands a hotkey its keys before the window's menu sees them.
+func TestAWindowRefusesAHotkeyItsMenuUses(t *testing.T) {
+	parse := func(hotkey, window string) error {
+		_, err := Parse([]byte("app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: " + hotkey + "}\n" + window))
+		return err
+	}
+	const plain, zoomed = "window: {url: \"http://x/\"}\n", "window: {url: \"http://x/\", zoom: {min: 0.5, max: 2, step: 0.1}}\n"
+	for _, tc := range []struct{ hotkey, window, want string }{
+		{"cmd+q", plain, "app.hotkey: cmd+q is Close Window"},
+		{"opt+cmd+q", plain, "app.hotkey: opt+cmd+q is Quit"},
+		{"cmd+shift+=", zoomed, "app.hotkey: shift+cmd+= is Zoom In"},
+		{"cmd+shift+=", plain, ""},
+		{"cmd+shift+q", plain, ""},
+		{"cmd+q", "", ""},
+	} {
+		err := parse(tc.hotkey, tc.window)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%s with %q: got %v, want %q", tc.hotkey, tc.window, err, tc.want)
 		}
 	}
 }

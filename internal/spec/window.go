@@ -107,6 +107,52 @@ func parseWindowSize(n *yaml.Node) (width, height int, err error) {
 	return size[0], size[1], nil
 }
 
+// WindowShortcut is a shortcut the window's main menu answers, and its command.
+type WindowShortcut struct {
+	Keys    Hotkey
+	Command string
+}
+
+// Shortcuts is every shortcut the window's main menu answers. The backend's
+// MainMenu binds the same ones, and a test there holds the two together.
+func (w *Window) Shortcuts() []WindowShortcut {
+	cmd := func(key string) Hotkey { return Hotkey{Cmd: true, Key: key} }
+	out := []WindowShortcut{
+		{cmd("h"), "Hide"},
+		{Hotkey{Cmd: true, Opt: true, Key: "h"}, "Hide Others"},
+		{Hotkey{Cmd: true, Opt: true, Key: "q"}, "Quit"},
+		{cmd("w"), "Close"},
+		{cmd("q"), "Close Window"},
+		{cmd("z"), "Undo"},
+		{Hotkey{Cmd: true, Shift: true, Key: "z"}, "Redo"},
+		{cmd("x"), "Cut"},
+		{cmd("c"), "Copy"},
+		{cmd("v"), "Paste"},
+		{cmd("a"), "Select All"},
+		{cmd("r"), "Reload"},
+		{cmd("m"), "Minimize"},
+	}
+	if w.Zoom != nil {
+		out = append(out,
+			WindowShortcut{cmd("0"), "Actual Size"},
+			// The menu says +, which is typed with shift.
+			WindowShortcut{Hotkey{Cmd: true, Shift: true, Key: "="}, "Zoom In"},
+			WindowShortcut{cmd("-"), "Zoom Out"})
+	}
+	return out
+}
+
+// checkHotkey refuses an app.hotkey the window's main menu needs: the system
+// hands it to the hotkey first, so the command would never see it.
+func (w *Window) checkHotkey(h Hotkey) error {
+	for _, s := range w.Shortcuts() {
+		if s.Keys == h {
+			return fmt.Errorf("app.hotkey: %s is %s in the window's menu, and a hotkey takes it from every app, this one included; pick another", h, s.Command)
+		}
+	}
+	return nil
+}
+
 func (w *Window) validate() error {
 	if w.URL == "" {
 		return fmt.Errorf("window.url: required (the page the window loads)")
