@@ -1,0 +1,126 @@
+{
+ "run": 32,
+ "areas": [
+  {
+   "area": "spec.watch",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+     "defects": [
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go",
+        "internal/spec/watch/validate.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/watch.go",
+        "internal/spec/watch/validate.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] `json: false` accepted on `exists` and `launchagent` watches (scour): fixed b0451d7",
+       "sha": "b0451d7"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] YAML scalars coerced into argv and paths (scour): fixed b0451d7. `exists: false` and other unquoted numbers or booleans are refused with a hint to quote them. The null argv half is in 06a6ffe. Unquoted numbers and booleans in `run:` stay accepted, as the ruling says.",
+       "sha": "b0451d7"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] null argv elements disappear (scour): fixed 06a6ffe. The new `node.Strings` helper also reads `run:` on menu items and quit buttons, and names the position, such as `watch.w.run[2]`.",
+       "sha": "06a6ffe"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] empty kind values bypass the exactly-one-kind check (scour): fixed b0451d7",
+       "sha": "b0451d7"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] empty qualifiers bypass kind restrictions and the timeout check (scour): fixed b0451d7. The schema and docs/schema.md now say the same.",
+       "sha": "b0451d7"
+      },
+      {
+       "id": "D10",
+       "verdict": "not a defect",
+       "line": "[D10] watch names like `_1` emit invalid Swift (scour): not a defect (no longer applies). 34f821c keeps a name's leading underscores in its type names. A throwaway spec with a shaped watch `_1`, and another with a use `_1`, both passed `swiftc` typechecking. The existing `underscoredNames` typecheck test covers the same rule.",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "not a defect",
+       "line": "[D7] shape fields shadow the types their decoder uses (scour): not a defect (no longer applies). 223ee7c aliases hidden built-in types and keeps generated type names clear of declared names. A throwaway spec passed `swiftc` typechecking with fields named `String`, `Int`, `Double`, `Bool`, `JSONValue`, `Swift`, `CodingKeys` and a nested struct's generated name, lists included. The existing `shadowedTypes` test covers most of these.",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour32-spec.watch-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0781114,
+     "minutes": 7.4173
+    }
+   ]
+  }
+ ],
+ "commit": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+ "on": "main",
+ "started": "2026-12-23T03:54:55.834Z"
+}

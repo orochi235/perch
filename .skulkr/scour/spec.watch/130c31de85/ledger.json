@@ -1,0 +1,316 @@
+{
+ "area": "spec.watch",
+ "commit": "130c31de8590e030bdcb060701ca555df657e319",
+ "files": [
+  "internal/spec/watch/shape.go",
+  "internal/spec/watch/validate.go",
+  "internal/spec/watch/watch.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.15669770000000002,
+   "minutes": 1.091,
+   "at": "2026-12-18T21:25:05.667Z",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.18712620000000002,
+   "minutes": 2.4617,
+   "at": "2026-12-18T21:27:40.054Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2144693,
+   "minutes": 2.08485,
+   "at": "2026-12-18T21:29:51.544Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Empty kind values bypass the exactly-one-kind check",
+   "where": "internal/spec/watch/watch.go:105 (watchFromRaw)",
+   "severity": "medium",
+   "scenario": "A watch with `{run: [uptime], http: \"\"}` builds and polls uptime. The spec carries two kind keys and should fail to build, just as it would if the HTTP value were nonempty.",
+   "fix": [
+    "internal/spec/watch/watch.go"
+   ],
+   "size": "function",
+   "cause": "kind selection counts nonzero decoded values instead of keys",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Empty qualifier values bypass kind restrictions and timeout validation",
+   "where": "internal/spec/watch/watch.go:121 (watchFromRaw)",
+   "severity": "medium",
+   "scenario": "`{exists: /tmp/ready, timeout: \"\", plist: \"\"}` builds even though neither qualifier is allowed on an exists watch. On a run watch `timeout: \"\"` silently selects one minute even though an explicitly supplied timeout must be a duration.",
+   "fix": [
+    "internal/spec/watch/watch.go",
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "function",
+   "cause": "empty qualifiers and omitted qualifiers have the same representation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Unsupported json qualifiers are accepted when set to false",
+   "where": "internal/spec/watch/validate.go:52 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "`{exists: /tmp/ready, json: false}` and `{launchagent: dev.example.worker, json: false}` build and silently ignore the qualifier. The schema restricts the json key to run and HTTP watches and explicitly says supplying it on an exists watch is an error.",
+   "fix": [
+    "internal/spec/watch/watch.go",
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "function",
+   "cause": "boolean value is checked without tracking key presence",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "HTTP watches accept endpoints without a scheme",
+   "where": "internal/spec/watch/validate.go:41 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "`http: localhost:8080/health` builds. The string is sent unchanged through watchCall to Watcher.http, where URLSession cannot perform an HTTP GET from it. A missing scheme in a static endpoint should fail the build.",
+   "fix": [
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "function",
+   "cause": "HTTP endpoint is never validated",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Run watches accept an empty executable name",
+   "where": "internal/spec/watch/validate.go:49 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "`run: [\"\", \"--json\"]` passes the length check and emits a poll that calls /usr/bin/env with an empty command name every time. The malformed argv should fail the build.",
+   "fix": [
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "line",
+   "cause": "only the argv length is checked",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Null argv elements disappear before validation",
+   "where": "internal/spec/watch/watch.go:79 (Parse)",
+   "severity": "medium",
+   "scenario": "`run: [printf, '%s:%s', , ready]` can be written with an explicit `null` in place of the empty slot: `run: [printf, '%s:%s', null, ready]`. yaml.v3 skips the null when decoding into []string, so the app passes ready as the first format argument and prints `ready:`. The list should fail to build because one element is not a string.",
+   "fix": [
+    "internal/spec/watch/watch.go"
+   ],
+   "size": "function",
+   "cause": "decoding into []string discards null elements",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Shape field names can shadow the types used by their Swift decoder",
+   "where": "internal/spec/watch/validate.go:82 (validateType)",
+   "severity": "medium",
+   "scenario": "A shape with `{String: string}` accepts String as a field and emits a property named String, followed by a decoding initializer that uses `c.decode(String.self, forKey: .String)`. The unqualified String in that expression resolves to the instance property and Swift cannot use its value as a metatype. The documented identifier should work even when it matches a Swift type name.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ],
+   "size": "function",
+   "cause": "emitted decoder refers to types by unqualified names in instance scope",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Duplicate watch names are accepted and reach Swift as duplicate properties",
+   "where": "internal/spec/watch/watch.go:76 (Parse)",
+   "severity": "medium",
+   "scenario": "Write two `health:` entries under `watch:`, one for the old endpoint and one for the new endpoint. The watch block is decoded as a YAML node, and Parse appends both entries. Validation records the names without checking whether it already saw one. The backend keys result types by watch name and emits a result property for each entry, so the generated Swift contains duplicate properties. The build should reject the repeated name, including inside a template.",
+   "fix": [
+    "internal/spec/watch/watch.go"
+   ],
+   "size": "function",
+   "cause": "the manual mapping walk skips duplicate-key checks",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Duplicate shape fields are accepted and reach Swift as duplicate properties and coding keys",
+   "where": "internal/spec/watch/shape.go:85 (parseType)",
+   "severity": "medium",
+   "scenario": "While updating a shape, leave both `shape: {count: int, count: string}` entries in the mapping. The shape is decoded as a YAML node, and parseType appends both fields. validateType checks each independently, and emitObjects declares two properties and two coding-key cases called count. The build should identify the duplicate shape field before emitting Swift.",
+   "fix": [
+    "internal/spec/watch/shape.go"
+   ],
+   "size": "function",
+   "cause": "the shape mapping walk skips duplicate-key checks",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Watch names beginning with an underscore and digit pass validation but generate invalid Swift",
+   "where": "internal/spec/watch/validate.go:43 (Validate)",
+   "severity": "medium",
+   "scenario": "Name a top-level watch `_1`, which satisfies the documented identifier rule and passes CheckName. NameStructs sends the name through Exported, which strips the underscore and uses `1Result` as the result type. The emitted Swift cannot compile. The backend should preserve a valid identifier for this documented input.",
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ],
+   "size": "function",
+   "cause": "source-name normalization can remove the leading identifier character",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "YAML scalar coercion turns invalid watch inputs into argv and paths instead of rejecting them",
+   "where": "internal/spec/watch/watch.go:57 (rawWatch)",
+   "severity": "medium",
+   "scenario": "`run: [echo, null, ready]` silently loses the null element when yaml.v3 decodes the sequence into strings. `exists: false` is accepted and polls the path `false` because yaml.v3 decodes the boolean scalar's text into the Go string. Both should fail the documented string checks during the build.",
+   "fix": [
+    "internal/spec/watch/watch.go"
+   ],
+   "size": "function",
+   "cause": "permissive Go string decoding substitutes for YAML tag validation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 350
+}
