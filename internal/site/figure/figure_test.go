@@ -132,6 +132,18 @@ func TestStateButtonsSayWhichIsShown(t *testing.T) {
 	}
 }
 
+func TestEachOfSeveralFramesNamesItsState(t *testing.T) {
+	got := HTML(Art{}, "", []preview.Frame{{State: "up"}, {State: "down"}})
+	for _, want := range []string{`data-frame="0"><p class="frame-state">up</p>`, `data-frame="1"><p class="frame-state">down</p>`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in:\n%s", want, got)
+		}
+	}
+	if one := HTML(Art{}, "", []preview.Frame{{State: "up"}}); strings.Contains(one, "frame-state") {
+		t.Errorf("a lone frame is named twice, by its caption too:\n%s", one)
+	}
+}
+
 func TestADotIsDrawnOnArtwork(t *testing.T) {
 	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {

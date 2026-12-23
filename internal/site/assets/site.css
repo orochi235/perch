@@ -230,6 +230,12 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .preview .file pre { margin: 0; }
 .built { position: sticky; top: 84px; }
 
+/* Without the script nothing can switch states, so every one shows, named. */
+:root:not(.js) .states { display: none; }
+.js .frame:not(.is-on), .js .frame-state { display: none; }
+.frame-state { margin: 0 0 6px; font-size: 12px; color: var(--ink-soft); }
+:root:not(.js) .frame + .frame { margin-top: 20px; }
+
 .states { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 
 .state {
@@ -245,9 +251,6 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 
 .state:hover { color: var(--ink); }
 .state[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-
-.frame { display: none; }
-.frame.is-on { display: block; }
 
 /* The bar and the item in it are a fixed height, because the real menu bar is:
    switching state tabs must not move the menu below it. */

@@ -43,6 +43,10 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
+		if len(frames) > 1 {
+			// Its button names it, but a page whose script is blocked has no buttons.
+			b.WriteString(`<p class="frame-state">` + html.EscapeString(f.State) + `</p>`)
+		}
 		b.WriteString(barHTML(art, f))
 		b.WriteString(menuHTML(art, f.Menu, f.Gutter))
 		b.WriteString(`</div>`)
