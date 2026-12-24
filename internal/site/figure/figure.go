@@ -82,6 +82,9 @@ func barHTML(art Art, f preview.Frame) string {
 	if wrapped {
 		b.WriteString(`<span class="chip">`)
 	}
+	if f.Face.Tint != nil && f.Face.Tint.Style == "chip" {
+		art.ink = tintInk(f.Face.Tint)
+	}
 	icon := iconHTML(art, f.Face.Icon)
 	if f.Face.Tint != nil && f.Face.Tint.Style == "dot" && f.Face.Tint.Alpha > 0 {
 		// An <img> has no ::after to draw the dot with.

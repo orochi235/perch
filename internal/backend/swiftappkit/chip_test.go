@@ -57,6 +57,98 @@ func TestStatusItemKeepsItsLayoutWhileTheMenuIsOpen(t *testing.T) {
 	}
 }
 
+const linesProbe = `
+import AppKit
+
+let button = NSStatusBarButton(frame: .zero)
+func shown(_ badge: String, _ wrap: Tint.Wrap, _ icon: NSImage) -> String {
+    let tint = Tint(color: "teal", alpha: 1, style: .chip, size: .small, corner: .bottomRight, wrap: wrap)
+    StatusButton.paint(icon, tint: tint, badge: badge, dim: false, menuOpen: false, on: button)
+    return "\(button.image!.size) \(button.title)"
+}
+let icon = MenuIcon.symbol("tray.full").image()!
+for wrap in [Tint.Wrap.icon, .all] {
+    print(wrap, ["3\n4", "3 \r\n\n  4", "3 4\n"].allSatisfy { shown($0, wrap, icon) == shown("3 4", wrap, icon) })
+}
+let line = NSAttributedString(string: "4", attributes: [.font: NSFont.menuBarFont(ofSize: 0)]).size().height
+_ = shown("4", .all, NSImage(size: NSSize(width: 6, height: 4), flipped: false) { _ in true })
+print("holds a line", button.image!.size.height >= line)
+`
+
+// A watch can print its count over two lines, and the bar has room for one.
+func TestABadgeIsOneLine(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, linesProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "icon true\nall true\nholds a line true\n"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+const spokenProbe = `
+import AppKit
+
+let button = NSStatusBarButton(frame: .zero)
+let icon = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Inbox")!
+for (style, wrap) in [(Tint.Style.dot, Tint.Wrap.icon), (.glyph, .icon), (.accent, .icon), (.chip, .icon), (.chip, .all)] {
+    for badge in ["", "4"] {
+        StatusButton.paint(icon, tint: Tint(color: "teal", alpha: 1, style: style, size: .small, corner: .bottomRight, wrap: wrap),
+                           badge: badge, dim: false, menuOpen: false, on: button)
+        print(style, wrap, "[\(button.accessibilityLabel() ?? "")] [\(button.accessibilityTitle() ?? "")]")
+    }
+}
+print("the app's own", icon.accessibilityDescription!)
+`
+
+// A count drawn into the chip is still a count to VoiceOver, said once, and
+// every style keeps what the icon is called.
+func TestATintedIconStillSaysWhatItShows(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, spokenProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := ""
+	for _, style := range []string{"dot", "glyph", "accent", "chip"} {
+		want += style + " icon [Inbox] []\n" + style + " icon [Inbox] [ 4]\n"
+	}
+	want += "chip all [Inbox] []\nchip all [Inbox, 4] []\nthe app's own Inbox\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+const displayProbe = `
+import AppKit
+
+let menu = NSMenu()
+var draws: [Bool] = []
+let observers = StatusButton.follow({ menu }) { draws.append($0) }
+let center = NSWorkspace.shared.notificationCenter
+let moved = Notification.Name("NSWorkspaceActiveDisplayDidChangeNotification")
+center.post(name: moved, object: nil)
+NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+center.post(name: moved, object: nil)
+observers.forEach { $0.remove() }
+center.post(name: moved, object: nil)
+print(draws)
+`
+
+// Focus can move to a window of the same app on another display, whose menu
+// bar becomes the active one with no app activating.
+func TestTheStatusItemRedrawsAsTheActiveDisplayChanges(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, displayProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "[false, true, true]\n"; got != want {
+		t.Errorf("redraws: got %s, want %s", got, want)
+	}
+}
+
 const inkProbe = `
 import AppKit
 
@@ -201,12 +293,21 @@ func drawn(_ image: NSImage, in name: NSAppearance.Name) -> String {
 }
 let dot = Tint(color: "teal", alpha: 1, style: .dot, size: .small, corner: .bottomRight)
 let glyph = Tint(color: "teal", alpha: 1, style: .glyph, size: .small, corner: .bottomRight)
+func chip(_ color: String, _ alpha: CGFloat) -> Tint {
+    Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight)
+}
 for name in ["both", "one"] {
     let image = MenuIcon.asset(name).menuImage()!
     print("\(name) \(image.size) template \(image.isTemplate)")
     // The same image each time: one drawing must not settle the next.
     for (what, image) in [("plain", image), ("dot", dot.apply(to: image)), ("glyph", glyph.apply(to: image))] {
         print(what, drawn(image, in: .aqua), drawn(image, in: .darkAqua), drawn(image, in: .aqua))
+    }
+    // A patch that hides the bar is what the artwork is on, until the menu opens.
+    for (what, tint) in [("black", chip("#000000", 1)), ("white", chip("#ffffff", 1)), ("faint", chip("#000000", 0.3)),
+                         ("open", chip("#000000", 1).shown(menuOpen: true))] {
+        let image = tint.apply(to: image)
+        print(what, "chip", drawn(image, in: .aqua), drawn(image, in: .darkAqua), drawn(image, in: .aqua))
     }
 }
 `
@@ -237,13 +338,188 @@ func TestDarkArtworkFollowsWhatItIsDrawnOn(t *testing.T) {
 plain light dark light
 dot light dark light
 glyph light dark light
+black chip dark dark dark
+white chip light light light
+faint chip light dark light
+open chip light dark light
 one (32.0, 16.0) template false
 plain light light light
 dot light light light
 glyph light light light
+black chip light light light
+white chip light light light
+faint chip light light light
+open chip light light light
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+const patchInkProbe = `
+import AppKit
+
+/// The ink drawn on a patch, or WRONG where the other would contrast more with
+/// the patch, or where the patch is not this appearance's shade of the color.
+func reads(_ image: NSImage, on color: String, in name: NSAppearance.Name) -> String {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    func luminance(_ c: NSColor) -> CGFloat {
+        let s = c.usingColorSpace(.sRGB)!
+        func l(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * l(s.redComponent) + 0.7152 * l(s.greenComponent) + 0.0722 * l(s.blueComponent)
+    }
+    let patch = luminance(rep.colorAt(x: 3, y: rep.pixelsHigh / 2)!)
+    var shade: CGFloat = 0
+    view.appearance!.performAsCurrentDrawingAppearance { shade = luminance(Tint.base(color)!) }
+    guard abs(patch - shade) < 0.02 else { return "WRONG" }
+    var far = patch
+    for x in 0..<rep.pixelsWide {
+        for y in 0..<rep.pixelsHigh {
+            guard let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.99 else { continue }
+            if abs(luminance(c) - patch) > abs(far - patch) { far = luminance(c) }
+        }
+    }
+    let white = 1.05 / (patch + 0.05) > (patch + 0.05) / 0.05
+    return (far > patch) == white ? (white ? "white" : "black") : "WRONG"
+}
+let font = NSFont.menuFont(ofSize: 0)
+var inks: [String: Set<String>] = [:]
+for color in ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"] {
+    let chip = Tint(color: color, alpha: 1, style: .chip, size: .small, corner: .bottomRight, wrap: .all)
+    for (what, image) in [
+        ("icon", MenuIcon.colored("square.fill", fg: "", bg: color).menuImage()!),
+        ("chip", chip.apply(to: MenuIcon.symbol("square.fill").image()!, badge: "8")),
+        ("pill", Badges.pill(MenuBadge(text: "8", symbol: "square.fill", bg: color), font: font)),
+    ] {
+        // The same image each time: one drawing must not settle the next.
+        let got = [NSAppearance.Name.aqua, .darkAqua, .aqua].map { reads(image, on: color, in: $0) }
+        if got.contains("WRONG") { print(color, what, got) }
+        inks[color, default: []].formUnion(got)
+    }
+}
+print("some color changes ink", inks.values.contains { $0.count == 2 })
+`
+
+// A system color is another shade in a dark menu than in a light one, and its
+// ink is the one that reads on the shade drawn.
+func TestASystemColorsInkFollowsTheShadeDrawn(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, patchInkProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "some color changes ink true\n"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+const maskProbe = `
+import AppKit
+
+/// What is drawn in the middle of an image, and over the whole of its left edge.
+func drawn(_ image: NSImage, in name: NSAppearance.Name) -> String {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    func at(_ x: Int) -> String {
+        let c = rep.colorAt(x: x, y: rep.pixelsHigh / 2)!.usingColorSpace(.sRGB)!
+        return c.alphaComponent < 0.5 ? "clear" : c.redComponent > 0.8 ? "white" : c.redComponent < 0.2 ? "black" : "other"
+    }
+    return "\(at(rep.pixelsWide / 2)) on \(at(2))"
+}
+// A black square in a clear margin, as a custom template icon is.
+let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
+                           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+NSColor.black.setFill()
+NSRect(x: 8, y: 8, width: 16, height: 16).fill()
+NSGraphicsContext.restoreGraphicsState()
+let mask = NSImage(size: NSSize(width: 16, height: 16))
+mask.addRepresentation(rep)
+mask.isTemplate = true
+for (style, color, alpha) in [(Tint.Style.dot, "teal", 1), (.chip, "#202020", 1), (.chip, "#ffe066", 1), (.chip, "#202020", 0)] as [(Tint.Style, String, CGFloat)] {
+    let image = Tint(color: color, alpha: alpha, style: style, size: .small, corner: .topRight).apply(to: mask)
+    print(style, color, alpha, drawn(image, in: .aqua), "/", drawn(image, in: .darkAqua))
+}
+for style in [Tint.Style.glyph, .accent] {
+    print(style, Tint(color: "teal", alpha: 1, style: style, size: .small, corner: .topRight).apply(to: mask).isTemplate)
+}
+print("template still", mask.isTemplate)
+`
+
+// A PerchKit app's icon can be a template of its own, which has no symbol layers
+// to color: its strokes still read on what they are drawn on, and where a style
+// cannot color it, macOS goes on tinting it.
+func TestATemplateMaskTakesTheInkASymbolWould(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, maskProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := `dot teal 1.0 black on clear / white on clear
+chip #202020 1.0 white on black / white on black
+chip #ffe066 1.0 black on white / black on white
+chip #202020 0.0 black on clear / white on clear
+glyph true
+accent true
+template still true
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+const faintGlyphProbe = `
+import AppKit
+
+/// The strongest red and the strongest alpha anywhere in an image.
+func strongest(_ image: NSImage, in name: NSAppearance.Name) -> (red: CGFloat, alpha: CGFloat) {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.appearance = NSAppearance(named: name)
+    view.image = image
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    var red: CGFloat = 0, alpha: CGFloat = 0
+    for x in 0..<rep.pixelsWide {
+        for y in 0..<rep.pixelsHigh {
+            guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+            alpha = max(alpha, c.alphaComponent)
+            if c.alphaComponent > 0.4 { red = max(red, c.redComponent - c.blueComponent) }
+        }
+    }
+    return (red, alpha)
+}
+let plain = MenuIcon.symbol("externaldrive.badge.xmark").image()!
+for style in [Tint.Style.glyph, .accent] {
+    for name in [NSAppearance.Name.aqua, .darkAqua] {
+        let drawn = [0, 0.5, 0.99, 1].map { alpha in
+            strongest(Tint(color: "#ff0000", alpha: alpha, style: style, size: .small, corner: .topRight).apply(to: plain), in: name)
+        }
+        print(style, "visible", drawn.allSatisfy { $0.alpha > 0.8 },
+              "red at 0", drawn[0].red > 0.05, "more at 0.5", drawn[1].red > 0.3, "and at 1", drawn[3].red > drawn[1].red + 0.2,
+              "no jump", abs(drawn[3].red - drawn[2].red) < 0.05)
+    }
+}
+`
+
+// Opacity says how strong the color is, and an expression can take it to 0: the
+// icon goes back to the bar's text color rather than going away.
+func TestAFaintGlyphStaysVisible(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, faintGlyphProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	line := " visible true red at 0 false more at 0.5 true and at 1 true no jump true\n"
+	if got, want := string(out), strings.Repeat("glyph"+line, 2)+strings.Repeat("accent"+line, 2); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -252,7 +528,7 @@ import AppKit
 
 func look(_ color: String, _ alpha: CGFloat, menu: Bool = true) -> String {
     let tint = Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight, menu: menu)
-    return MenuGlass.appearance(for: tint)?.name.rawValue ?? "system"
+    return MenuGlass.appearance(for: tint, over: NSAppearance(named: .aqua)!)?.name.rawValue ?? "system"
 }
 print(look("#116C80", 0.85), look("#ffe066", 0.85), look("#116C80", 0.35), look("#116C80", 0.85, menu: false))
 `
@@ -298,10 +574,47 @@ for (name, menu) in [("red", red), ("plain", plain), ("other", other)] {
     NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window)
     print("\(name) tinted \(glass.tintColor != nil) \(window.appearance?.name.rawValue ?? "system")")
 }
+
+// One window, with an appearance of AppKit's, used for each menu in turn.
+let mixed = NSMenu()
+var mixedTint: Tint?
+let observers = MenuGlass.follow({ mixed }) { mixedTint }
+let (window, glass) = popup()
+window.appearance = NSAppearance(named: .vibrantLight)
+func say(_ what: String) { print("\(what) tinted \(glass.tintColor != nil) \(window.appearance?.name.rawValue ?? "system")") }
+func update() { NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window) }
+func show(_ what: String, _ menu: NSMenu, then: () -> Void = {}) {
+    NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+    update()
+    say(what)
+    then()
+    NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+}
+func tint(_ color: String, _ alpha: CGFloat) -> Tint {
+    Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight, menu: true)
+}
+show("reused red", red)
+show("reused other", other)
+show("reused plain", plain)
+show("no tint", mixed)
+mixedTint = tint("#a50a22", 0.3)
+show("faint", mixed)
+mixedTint = tint("#a50a22", 1)
+show("strong", mixed) {
+    mixedTint = nil
+    update()
+    say("turned off")
+    mixedTint = tint("#a50a22", 1)
+    update()
+    say("turned on")
+}
+observers.forEach { $0.remove() }
+say("removed")
 `
 
 // Two tinted status items in one app each tint their own menu, and neither
-// touches the other's or a menu that is not a status item's.
+// touches the other's or a menu that is not a status item's, even one drawn
+// later in the same window.
 func TestEachStatusItemTintsOnlyItsOwnMenu(t *testing.T) {
 	requireAqua(t)
 	out, err := exec.Command(buildProbe(t, menuGlassProbe)).CombinedOutput()
@@ -311,7 +624,16 @@ func TestEachStatusItemTintsOnlyItsOwnMenu(t *testing.T) {
 	if string(out) == "skip\n" {
 		t.Skip("menus have no glass before macOS 26")
 	}
-	want := "red tinted true NSAppearanceNameDarkAqua\nplain tinted false system\nother tinted false system\n"
+	want := "red tinted true NSAppearanceNameDarkAqua\nplain tinted false system\nother tinted false system\n" + `reused red tinted true NSAppearanceNameDarkAqua
+reused other tinted false NSAppearanceNameVibrantLight
+reused plain tinted false NSAppearanceNameVibrantLight
+no tint tinted false NSAppearanceNameVibrantLight
+faint tinted true NSAppearanceNameVibrantLight
+strong tinted true NSAppearanceNameDarkAqua
+turned off tinted false NSAppearanceNameVibrantLight
+turned on tinted true NSAppearanceNameDarkAqua
+removed tinted false NSAppearanceNameVibrantLight
+`
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
@@ -356,6 +678,51 @@ func TestPerchKitFollowsALateMenuAndClearsABadge(t *testing.T) {
 	}
 }
 
+const perchKitOpenProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    defer { NSStatusBar.system.removeStatusItem(item) }
+    let button = item.button!
+    button.image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: nil)
+    func patch() -> String {
+        let rep = NSBitmapImageRep(data: button.image!.tiffRepresentation!)!
+        return rep.colorAt(x: 1, y: rep.pixelsHigh / 2)!.alphaComponent > 0.1 ? "patch" : "clear"
+    }
+    let first = NSMenu(), second = NSMenu()
+    first.addItem(withTitle: "probe", action: nil, keyEquivalent: "")
+    item.menu = first
+    let timer = Timer(timeInterval: 0.1, repeats: false) { _ in
+        MainActor.assumeIsolated {
+            item.perchTint(color: "teal", style: .chip)
+            print("tinted while open", patch())
+            item.menu = second
+            first.cancelTrackingWithoutAnimation()
+        }
+    }
+    RunLoop.main.add(timer, forMode: .eventTracking)
+    button.performClick(nil)
+    print("closed", patch())
+    NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: second)
+    print("second open", patch())
+    item.menu = first
+    item.perchTint(color: "teal", style: .chip)
+    print("replaced", patch())
+    NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: second)
+    print("second closed", patch())
+}
+`
+
+// The menu that is open is the one that opened: a tint can first be asked for
+// while it is, and the item can be given another before it closes.
+func TestPerchKitKnowsWhichMenuIsOpen(t *testing.T) {
+	want := "tinted while open clear\nclosed patch\nsecond open clear\nreplaced clear\nsecond closed patch\n"
+	if got := runPerchKitProbe(t, perchKitOpenProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 const perchKitTitleProbe = `
 import AppKit
 
@@ -364,9 +731,16 @@ MainActor.assumeIsolated {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         defer { NSStatusBar.system.removeStatusItem(item) }
         let button = item.button!
-        func say(_ what: String) { print("\(what) [\(button.title)]") }
+        let position = button.imagePosition
+        func say(_ what: String) {
+            print("\(what) [\(button.title)]\(button.imagePosition == position ? "" : " hidden")")
+        }
         button.image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: nil)
         button.title = title
+        item.perchTint(color: "teal")
+        say("dot")
+        item.perchTint(color: "teal", style: .chip)
+        say("bare chip")
         item.perchTint(color: "teal", style: .chip, wrap: .all)
         say("chip")
         item.perchTint(color: nil)
@@ -378,19 +752,95 @@ MainActor.assumeIsolated {
         NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
         item.perchTint(color: "teal", badge: "12")
         say("badge")
+        item.perchTint(color: "teal", badge: "")
+        say("no badge")
         item.perchTint(color: nil)
         say("cleared")
     }
 }
 `
 
-// Clearing a tint gives the app back the title it set, spaces and all.
+// The title is the app's: a tint writes over it only to show a badge, and
+// clearing the tint gives it back, spaces and all.
 func TestPerchKitClearsATintBackToTheAppsTitle(t *testing.T) {
 	want := ""
 	for _, title := range []string{"Ready", "  Ready "} {
-		want += "chip []\ncleared [" + title + "]\nopen [" + title + "]\nbadge [ 12]\ncleared [" + title + "]\n"
+		held := " [" + title + "]"
+		want += "dot" + held + "\nbare chip" + held + "\nchip" + held + " hidden\ncleared" + held + "\nopen" + held +
+			"\nbadge [ 12]\nno badge" + held + " hidden\ncleared" + held + "\n"
 	}
 	if got := runPerchKitProbe(t, perchKitTitleProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+const perchKitOwnProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    defer { NSStatusBar.system.removeStatusItem(item) }
+    let button = item.button!, menu = NSMenu(), position = button.imagePosition
+    item.menu = menu
+    let icon = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Inbox")!
+    button.image = icon
+    @MainActor func chip(_ badge: String? = nil) -> CGFloat {
+        item.perchTint(color: "teal", style: .chip, wrap: .all, badge: badge)
+        return button.image!.size.width
+    }
+    func openAndClose() {
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+        NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+    }
+
+    let bare = chip()
+    button.title = "Ready"
+    print("on the chip", chip() > bare, "and there alone", button.intrinsicContentSize.width < chip() + 10)
+    print("said once", button.accessibilityLabel() ?? "", "[\(button.accessibilityTitle() ?? "")]")
+    _ = chip("4")
+    print("badge said once", button.accessibilityLabel() ?? "", "[\(button.accessibilityTitle() ?? "")]")
+    button.title = ""
+    print("title cleared", chip() == bare)
+    item.perchTint(color: nil)
+    print("stays cleared [\(button.title)]", button.image === icon, button.imagePosition == position)
+
+    let title = NSAttributedString(string: "Ready", attributes: [.font: NSFont.boldSystemFont(ofSize: 9), .foregroundColor: NSColor.red])
+    button.attributedTitle = title
+    for badge in [nil, "4"] as [String?] {
+        _ = chip(badge)
+        item.perchTint(color: "teal", badge: badge)
+        openAndClose()
+        item.perchTint(color: nil)
+        print("attributed title kept", button.attributedTitle.isEqual(to: title))
+    }
+
+    button.alphaValue = 0.4
+    item.perchTint(color: "teal")
+    openAndClose()
+    print("faded", button.alphaValue < 0.41)
+    item.perchTint(color: nil)
+    print("alpha kept", abs(button.alphaValue - 0.4) < 0.001)
+    button.alphaValue = 0.7
+    openAndClose()
+    print("left alone", abs(button.alphaValue - 0.7) < 0.001)
+}
+`
+
+// perchTint draws over the button, and everything on it is still the app's to
+// change while tinted and to have back after.
+func TestPerchKitLeavesTheAppItsButton(t *testing.T) {
+	want := `on the chip true and there alone true
+said once Inbox, Ready []
+badge said once Inbox, 4 []
+title cleared true
+stays cleared [] true true
+attributed title kept true
+attributed title kept true
+faded true
+alpha kept true
+left alone true
+`
+	if got := runPerchKitProbe(t, perchKitOwnProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

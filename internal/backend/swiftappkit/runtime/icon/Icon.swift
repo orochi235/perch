@@ -162,7 +162,35 @@ public struct Tint {
     /// The system colors are dynamic, so they shift between a light and a dark
     /// menu bar; a hex color is the same on both.
     var color: NSColor {
-        (Tint.base(name) ?? .labelColor).withAlphaComponent(min(max(alpha, 0), 1))
+        let base = Tint.base(name) ?? .labelColor
+        // withAlphaComponent settles a system color for the appearance it is called in.
+        return base.type == .catalog ? NSColor(name: nil) { color(in: $0) } : base.withAlphaComponent(strength)
+    }
+
+    /// The color as `look` draws it, settled.
+    func color(in look: NSAppearance) -> NSColor {
+        var color = Tint.base(name) ?? .labelColor
+        look.performAsCurrentDrawingAppearance { color = color.usingColorSpace(.sRGB) ?? color }
+        return color.withAlphaComponent(strength)
+    }
+
+    private var strength: CGFloat { min(max(alpha, 0), 1) }
+
+    /// The color a glyph's strokes are drawn in. They are all there is of the
+    /// icon, so a fainter tint is nearer the bar's text color, not nearer clear.
+    var stroke: NSColor {
+        let strength = strength
+        guard strength < 1, let base = Tint.base(name) else { return color }
+        return NSColor(name: nil) { look in
+            var mixed = base
+            look.performAsCurrentDrawingAppearance {
+                guard let from = NSColor.labelColor.usingColorSpace(.sRGB), let to = base.usingColorSpace(.sRGB) else { return }
+                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * strength }
+                mixed = NSColor(srgbRed: mix(from.redComponent, to.redComponent), green: mix(from.greenComponent, to.greenComponent),
+                                blue: mix(from.blueComponent, to.blueComponent), alpha: mix(from.alphaComponent, to.alphaComponent))
+            }
+            return mixed
+        }
     }
 
     /// What a chip's icon and badge are drawn in. A patch strong enough to hide
@@ -173,13 +201,32 @@ public struct Tint {
         return Tint.ink(on: c)
     }
 
-    /// White or black, whichever has the higher WCAG contrast against `color`.
-    /// The site's figures hold the same rule, in internal/site/figure/tint.go.
+    /// White or black, whichever reads on `color`. A system color is another
+    /// shade in a dark menu bar or menu than in a light one, so its ink is
+    /// settled as it is drawn, with the color itself.
     static func ink(on color: NSColor) -> NSColor {
-        guard let c = color.usingColorSpace(.sRGB) else { return .labelColor }
+        guard color.type == .catalog else { return takesWhite(color, in: .currentDrawing()) ? .white : .black }
+        return NSColor(name: nil) { takesWhite(color, in: $0) ? .white : .black }
+    }
+
+    /// The appearance of what is drawn on this tint, over something of
+    /// appearance `look`: dark where the ink is white, light where it is black,
+    /// and nil where the tint is too faint to hide what is behind it.
+    func cover(over look: NSAppearance) -> NSAppearance? {
+        guard alpha >= Tint.coversBar, let c = Tint.base(name) else { return nil }
+        return NSAppearance(named: Tint.takesWhite(c, in: look) ? .darkAqua : .aqua)
+    }
+
+    /// Whether white has a higher WCAG contrast than black against `color` as
+    /// `look` draws it. The site's figures hold the same rule, in
+    /// internal/site/figure/tint.go.
+    private static func takesWhite(_ color: NSColor, in look: NSAppearance) -> Bool {
+        var resolved: NSColor?
+        look.performAsCurrentDrawingAppearance { resolved = color.usingColorSpace(.sRGB) }
+        guard let c = resolved else { return false }
         func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         let luminance = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
-        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05 ? .white : .black
+        return 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05
     }
 
     static let coversBar: CGFloat = 0.6
@@ -226,17 +273,25 @@ public struct Tint {
     /// A tinted image is color, not a template, so a symbol's own strokes are
     /// drawn in the label color to keep following the bar's appearance. glyph
     /// and accent recolor a symbol's layers; an image with none is left plain.
+    /// `plain` is the app's own, so it is never changed.
     func apply(to plain: NSImage, badge: String = "") -> NSImage {
         switch style {
         case .glyph:
-            return Tint.untemplated(plain.withSymbolConfiguration(.init(hierarchicalColor: color))) ?? plain
+            return Tint.recolored(plain, .init(hierarchicalColor: stroke)) ?? plain
         case .accent:
-            return Tint.untemplated(plain.withSymbolConfiguration(.init(paletteColors: [.labelColor, color]))) ?? plain
+            return Tint.recolored(plain, .init(paletteColors: [.labelColor, stroke])) ?? plain
         case .dot:
-            return dot(plain.withSymbolConfiguration(.init(hierarchicalColor: .labelColor)) ?? plain)
+            let image = dot(Tint.inked(plain, .labelColor) ?? plain)
+            image.accessibilityDescription = plain.accessibilityDescription
+            return image
         case .chip:
-            return chip(plain.withSymbolConfiguration(.init(hierarchicalColor: ink)) ?? plain,
-                        badge: wrap == .all ? badge : "")
+            let inked = Tint.inked(plain, ink)
+            let badge = wrap == .all ? badge : ""
+            let image = chip(inked ?? plain, artwork: inked == nil, badge: badge)
+            // A badge in the image is not the button's title, so VoiceOver has it from here.
+            let said = [plain.accessibilityDescription ?? "", badge].filter { !$0.isEmpty }
+            image.accessibilityDescription = said.isEmpty ? nil : said.joined(separator: ", ")
+            return image
         }
     }
 
@@ -248,6 +303,31 @@ public struct Tint {
         var clear = self
         clear.alpha = 0
         return clear
+    }
+
+    /// A symbol in other colors, or nil for an image that is no symbol, which
+    /// AppKit hands back as it was.
+    static func recolored(_ plain: NSImage, _ colors: NSImage.SymbolConfiguration) -> NSImage? {
+        guard let image = plain.withSymbolConfiguration(colors), image !== plain else { return nil }
+        return untemplated(image)
+    }
+
+    /// A symbol, or a template that is only a mask, drawn in one color. Nil for
+    /// artwork, which has colors of its own.
+    static func inked(_ plain: NSImage, _ ink: NSColor) -> NSImage? {
+        if let symbol = recolored(plain, .init(hierarchicalColor: ink)) { return symbol }
+        guard plain.isTemplate else { return nil }
+        return untemplated(NSImage(size: plain.size, flipped: false) { rect in
+            // In a layer of its own, so the ink lands on the mask and not on
+            // whatever this is drawn over.
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.beginTransparencyLayer(in: rect, auxiliaryInfo: nil)
+            plain.draw(in: rect)
+            ink.setFill()
+            rect.fill(using: .sourceIn)
+            context.endTransparencyLayer()
+            return true
+        })
     }
 
     static func untemplated(_ image: NSImage?) -> NSImage? {
@@ -281,17 +361,25 @@ public struct Tint {
 
     /// The icon on a rounded patch of the color, and the badge beside it on the
     /// same patch when there is one.
-    func chip(_ icon: NSImage, badge: String = "") -> NSImage {
+    func chip(_ icon: NSImage, artwork: Bool, badge: String = "") -> NSImage {
         let pad = NSSize(width: 4, height: 2), gap: CGFloat = 3, color = color
         let font = NSFont.menuBarFont(ofSize: 0)
         let label = NSAttributedString(string: badge, attributes: [.font: font, .foregroundColor: ink])
         let text = badge.isEmpty ? .zero : label.size()
         let width = icon.size.width + 2 * pad.width + (badge.isEmpty ? 0 : gap + ceil(text.width))
-        let size = NSSize(width: width, height: icon.size.height + 2 * pad.height)
+        // An icon can be shorter than the line of text beside it.
+        let size = NSSize(width: width, height: max(icon.size.height + 2 * pad.height, ceil(text.height)))
         return Tint.untemplated(NSImage(size: size, flipped: false) { rect in
             color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-            icon.draw(in: NSRect(origin: NSPoint(x: pad.width, y: pad.height), size: icon.size))
+            let art = NSRect(origin: NSPoint(x: pad.width, y: (size.height - icon.size.height) / 2), size: icon.size)
+            // Artwork picks its variant by the patch it is on. An ink goes by
+            // the patch already, in the appearance the patch is drawn in.
+            if artwork, let cover = cover(over: .currentDrawing()) {
+                cover.performAsCurrentDrawingAppearance { icon.draw(in: art) }
+            } else {
+                icon.draw(in: art)
+            }
             if !badge.isEmpty {
                 label.draw(at: NSPoint(x: pad.width + icon.size.width + gap, y: (rect.height - text.height) / 2))
             }
@@ -319,14 +407,20 @@ enum Prefs {
 struct Observer {
     private let center: NotificationCenter
     private let token: NSObjectProtocol
+    private let removed: () -> Void
 
+    /// `removed` puts back whatever the callback changed that outlives it.
     init(_ name: Notification.Name, from center: NotificationCenter = .default, queue: OperationQueue? = nil,
-         _ call: @escaping (Notification) -> Void) {
+         removed: @escaping () -> Void = {}, _ call: @escaping (Notification) -> Void) {
         self.center = center
+        self.removed = removed
         token = center.addObserver(forName: name, object: nil, queue: queue) { call($0) }
     }
 
-    func remove() { center.removeObserver(token) }
+    func remove() {
+        center.removeObserver(token)
+        removed()
+    }
 }
 
 // MARK: - Status button
@@ -335,38 +429,71 @@ enum StatusButton {
     /// Draws an icon, tinted, with its badge, on the status item's button.
     static func paint(_ image: NSImage?, tint: Tint?, badge: String, dim: Bool, menuOpen: Bool,
                       on button: NSStatusBarButton) {
-        let tint = tint?.shown(menuOpen: menuOpen)
-        let drawn = image.map { tint?.apply(to: $0, badge: badge) ?? $0 }
+        let badge = oneLine(badge)
+        let (drawn, onChip) = icon(image, tint: tint, badge: badge, menuOpen: menuOpen)
         button.image = drawn
         button.alphaValue = MenuIcon.alpha(of: drawn, on: button)
         button.appearsDisabled = dim
-        // With no image there is no chip to hold the badge.
-        let onChip = drawn != nil && tint?.wrapsBadge == true
-        button.title = badge.isEmpty || onChip ? "" : " " + badge
+        button.title = onChip ? "" : title(badge)
     }
 
-    /// Calls back as the menu opens and closes, and when another app becomes
-    /// active: an image's inactive-bar fade is worked out at draw time, so it
-    /// has to be redrawn when the thing it is worked out from moves. The menu
-    /// is asked for each time, so one attached later is still followed. An app
-    /// that outlives its status item removes what this returns.
+    /// The icon as it is drawn, and whether it carries the badge: with no image
+    /// there is no chip to hold one.
+    static func icon(_ image: NSImage?, tint: Tint?, badge: String, menuOpen: Bool) -> (NSImage?, onChip: Bool) {
+        guard let image else { return (nil, false) }
+        guard let tint = tint?.shown(menuOpen: menuOpen) else { return (image, false) }
+        return (tint.apply(to: image, badge: badge), tint.wrapsBadge)
+    }
+
+    /// A badge as the button's title, spaced from the icon.
+    static func title(_ badge: String) -> String { badge.isEmpty ? "" : " " + badge }
+
+    /// The bar is one line high, so a badge is too.
+    static func oneLine(_ badge: String) -> String {
+        guard badge.contains(where: \.isNewline) else { return badge }
+        return badge.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// AppKit posts this as the menu bar in use moves to another display, once
+    /// NSScreen.main has moved. It is not declared, so a macOS that stops
+    /// posting it leaves an item's fade as it was until another app activates.
+    static let activeDisplayDidChange = Notification.Name("NSWorkspaceActiveDisplayDidChangeNotification")
+
+    /// Calls back as the menu opens and closes, and when another app or another
+    /// display becomes active: an image's inactive-bar fade is worked out at
+    /// draw time, so it has to be redrawn when the thing it is worked out from
+    /// moves. The menu
+    /// is asked for each time, so one attached later is still followed, and
+    /// `showing` is one already open. An app that outlives its status item
+    /// removes what this returns.
     @discardableResult
-    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
-        var open = false
-        return track(menu) { open = $0; redraw(open) } + [
-            Observer(NSWorkspace.didActivateApplicationNotification, from: NSWorkspace.shared.notificationCenter,
-                     queue: .main) { _ in redraw(open) },
-        ]
+    static func follow(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                       _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
+        var open = showing != nil
+        return track(menu, showing: showing) { open = $0; redraw(open) }
+            + [NSWorkspace.didActivateApplicationNotification, activeDisplayDidChange].map {
+                Observer($0, from: NSWorkspace.shared.notificationCenter, queue: .main) { _ in redraw(open) }
+            }
     }
 
-    /// Calls back as the menu opens and closes.
-    static func track(_ menu: @escaping () -> NSMenu?, _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
-        [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)].map { name, open in
-            Observer(name) { note in
-                guard let tracked = note.object as? NSMenu, tracked === menu() else { return }
-                change(open)
-            }
-        }
+    /// Calls back as the menu opens and closes. The one that closes is the one
+    /// that opened, whatever menu the item has been given since.
+    static func track(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                      _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
+        var tracked = showing
+        return [
+            Observer(NSMenu.didBeginTrackingNotification) { note in
+                guard let begun = note.object as? NSMenu, begun === menu() else { return }
+                tracked = begun
+                change(true)
+            },
+            Observer(NSMenu.didEndTrackingNotification) { note in
+                guard let ended = note.object as? NSMenu, ended === tracked else { return }
+                tracked = nil
+                change(false)
+            },
+        ]
     }
 }
 
@@ -380,20 +507,33 @@ enum MenuGlass {
     /// Runs before each menu window first draws, submenus included, so the
     /// tint never arrives a frame late. A popup window does not say whose menu
     /// it draws, so it is taken as this menu's, or one of its submenus', only
-    /// while this menu is the one open. Returns as StatusButton.follow does.
+    /// while this menu is the one open. AppKit can use a window again for
+    /// another menu, so what the tint covered goes back as the next menu opens:
+    /// any sooner, and this one would lose its tint while it fades out. Returns
+    /// as StatusButton.follow does.
     @discardableResult
-    static func follow(_ menu: @escaping () -> NSMenu?, _ tint: @escaping () -> Tint?) -> [Observer] {
+    static func follow(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                       _ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
         guard #available(macOS 26, *) else { return [] }
-        var open = false
-        return StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification) { note in
+        var open = showing != nil, tinted: [TintedWindow] = []
+        func restore() {
+            tinted.forEach { $0.restore() }
+            tinted = []
+        }
+        return [Observer(NSMenu.didBeginTrackingNotification) { _ in
+            if !open { restore() }
+        }] + StatusButton.track(menu, showing: showing) { open = $0 } + [Observer(NSWindow.didUpdateNotification, removed: restore) { note in
             guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
-            let t = tint()
-            let color = t?.menu == true ? t?.color : nil
-            if glass.tintColor != color { glass.tintColor = color }
-            let look = appearance(for: t)
-            if window.appearance?.name != look?.name { window.appearance = look }
+            guard let tint = tint(), tint.menu else { return restore() }
+            if let known = tinted.first(where: { $0.window === window }) {
+                known.draw(tint)
+            } else {
+                let new = TintedWindow(window, glass)
+                tinted.append(new)
+                new.draw(tint)
+            }
         }]
         #else
         return []
@@ -402,16 +542,47 @@ enum MenuGlass {
 
     /// A menu tinted strongly enough to hide the glass takes the chip's ink, so
     /// its text reads on the tint rather than on the bar's light or dark.
-    static func appearance(for tint: Tint?) -> NSAppearance? {
+    static func appearance(for tint: Tint?, over look: NSAppearance) -> NSAppearance? {
         guard let tint, tint.menu else { return nil }
-        switch tint.ink {
-        case .white: return NSAppearance(named: .darkAqua)
-        case .black: return NSAppearance(named: .aqua)
-        default: return nil
-        }
+        return tint.cover(over: look)
     }
 
     #if compiler(>=6.2)
+    /// A menu's window, with what AppKit gave it beside what the tint put there.
+    @available(macOS 26, *)
+    private final class TintedWindow {
+        private(set) weak var window: NSWindow?
+        private weak var glass: NSGlassEffectView?
+        private let appearance: NSAppearance?, color: NSColor?
+        /// The light or dark the menu had with no tint, which picks the shade of
+        /// a system color. Read again under the tint, it would be the tint's own.
+        private let look: NSAppearance
+        private var put: (appearance: NSAppearance?, color: NSColor?)
+
+        init(_ window: NSWindow, _ glass: NSGlassEffectView) {
+            self.window = window
+            self.glass = glass
+            appearance = window.appearance
+            color = glass.tintColor
+            look = window.effectiveAppearance
+            put = (appearance, color)
+        }
+
+        func draw(_ tint: Tint) { set(MenuGlass.appearance(for: tint, over: look) ?? appearance, tint.color(in: look)) }
+
+        /// Leaves alone what AppKit has set since.
+        func restore() {
+            set(window?.appearance?.name == put.appearance?.name ? appearance : window?.appearance,
+                glass?.tintColor == put.color ? color : glass?.tintColor)
+        }
+
+        private func set(_ appearance: NSAppearance?, _ color: NSColor?) {
+            if window?.appearance?.name != appearance?.name { window?.appearance = appearance }
+            if glass?.tintColor != color { glass?.tintColor = color }
+            put = (appearance, color)
+        }
+    }
+
     @available(macOS 26, *)
     private static func glass(in view: NSView?) -> NSGlassEffectView? {
         guard let view else { return nil }

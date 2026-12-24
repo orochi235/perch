@@ -306,12 +306,12 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   background: var(--tinted-bg);
   color: var(--ink);
 }
-.tint-glyph .icon { color: var(--tint); }
+.tint-glyph .icon { color: var(--tint-stroke, var(--tint)); }
 /* AppKit draws a hierarchical symbol's secondary layer at half strength, and
    the app draws every colored symbol that way but an accent's, which has a
    second color instead. */
 .is-tinted .icon .secondary, .icon[style] .secondary, .pill .secondary, .run .secondary { opacity: .5; }
-.tint-accent .icon .secondary { stroke: var(--tint); opacity: 1; }
+.tint-accent .icon .secondary { stroke: var(--tint-stroke, var(--tint)); opacity: 1; }
 .tint-chip .icon { box-sizing: content-box; padding: 1px 3px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 3px; background: var(--tint); }
 .tint-chip .chip .icon { padding: 0; background: none; }
