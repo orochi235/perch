@@ -243,6 +243,14 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: ["", --refresh]}`,
 		`{text: a, run: [x, ""]}`,
 		`{text: a, run: [x, ~]}`,
+		`{text: a, run: [sleep, 5, 0.5, true]}`,
+		`{text: a, run: [5]}`,
+		`{text: a, run: [true]}`,
+		`{text: a, run: [~, x]}`,
+		`{text: a, run: [x, [y]]}`,
+		`{text: a, run: ["a\0b"]}`,
+		`{text: a, run: [printf, "a\0b"]}`,
+		`{text: a, run: [LANG=C, 5]}`,
 		`{text: a, run: [LANG=C]}`,
 		`{text: a, run: [LANG=C, TZ=UTC]}`,
 		`{text: a, run: [LANG=C, ""]}`,
@@ -698,6 +706,16 @@ app: {name: a, id: dev.a, icon: circle, interval: 1s}
 status: [{`+look+`}]
 `)
 	}
+}
+
+func TestTemplateArgvAllowsAParam(t *testing.T) {
+	templateTakes(t, "definitions.argv", map[string]bool{
+		`["${tool}"]`:            true,
+		`[sleep, "${seconds}"]`:  true,
+		`["${tool}", ~]`:         false,
+		`["${tool}", "a\0b"]`:    false,
+		`[LANG=C, "${tool}", 5]`: true,
+	})
 }
 
 func TestTemplateTintsAllowAParam(t *testing.T) {
