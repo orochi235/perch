@@ -407,14 +407,20 @@ enum Prefs {
 struct Observer {
     private let center: NotificationCenter
     private let token: NSObjectProtocol
+    private let removed: () -> Void
 
+    /// `removed` puts back whatever the callback changed that outlives it.
     init(_ name: Notification.Name, from center: NotificationCenter = .default, queue: OperationQueue? = nil,
-         _ call: @escaping (Notification) -> Void) {
+         removed: @escaping () -> Void = {}, _ call: @escaping (Notification) -> Void) {
         self.center = center
+        self.removed = removed
         token = center.addObserver(forName: name, object: nil, queue: queue) { call($0) }
     }
 
-    func remove() { center.removeObserver(token) }
+    func remove() {
+        center.removeObserver(token)
+        removed()
+    }
 }
 
 // MARK: - Status button
@@ -481,20 +487,32 @@ enum MenuGlass {
     /// Runs before each menu window first draws, submenus included, so the
     /// tint never arrives a frame late. A popup window does not say whose menu
     /// it draws, so it is taken as this menu's, or one of its submenus', only
-    /// while this menu is the one open. Returns as StatusButton.follow does.
+    /// while this menu is the one open. AppKit can use a window again for
+    /// another menu, so what the tint covered goes back as the next menu opens:
+    /// any sooner, and this one would lose its tint while it fades out. Returns
+    /// as StatusButton.follow does.
     @discardableResult
     static func follow(_ menu: @escaping () -> NSMenu?, _ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
         guard #available(macOS 26, *) else { return [] }
-        var open = false
-        return StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification) { note in
+        var open = false, tinted: [TintedWindow] = []
+        func restore() {
+            tinted.forEach { $0.restore() }
+            tinted = []
+        }
+        return [Observer(NSMenu.didBeginTrackingNotification) { _ in
+            if !open { restore() }
+        }] + StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification, removed: restore) { note in
             guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
-            let t = tint()
-            let color = t?.menu == true ? t?.color(in: NSApplication.shared.effectiveAppearance) : nil
-            if glass.tintColor != color { glass.tintColor = color }
-            let look = appearance(for: t, over: NSApplication.shared.effectiveAppearance)
-            if window.appearance?.name != look?.name { window.appearance = look }
+            guard let tint = tint(), tint.menu else { return restore() }
+            if let known = tinted.first(where: { $0.window === window }) {
+                known.draw(tint)
+            } else {
+                let new = TintedWindow(window, glass)
+                tinted.append(new)
+                new.draw(tint)
+            }
         }]
         #else
         return []
@@ -509,6 +527,41 @@ enum MenuGlass {
     }
 
     #if compiler(>=6.2)
+    /// A menu's window, with what AppKit gave it beside what the tint put there.
+    @available(macOS 26, *)
+    private final class TintedWindow {
+        private(set) weak var window: NSWindow?
+        private weak var glass: NSGlassEffectView?
+        private let appearance: NSAppearance?, color: NSColor?
+        /// The light or dark the menu had with no tint, which picks the shade of
+        /// a system color. Read again under the tint, it would be the tint's own.
+        private let look: NSAppearance
+        private var put: (appearance: NSAppearance?, color: NSColor?)
+
+        init(_ window: NSWindow, _ glass: NSGlassEffectView) {
+            self.window = window
+            self.glass = glass
+            appearance = window.appearance
+            color = glass.tintColor
+            look = window.effectiveAppearance
+            put = (appearance, color)
+        }
+
+        func draw(_ tint: Tint) { set(MenuGlass.appearance(for: tint, over: look) ?? appearance, tint.color(in: look)) }
+
+        /// Leaves alone what AppKit has set since.
+        func restore() {
+            set(window?.appearance?.name == put.appearance?.name ? appearance : window?.appearance,
+                glass?.tintColor == put.color ? color : glass?.tintColor)
+        }
+
+        private func set(_ appearance: NSAppearance?, _ color: NSColor?) {
+            if window?.appearance?.name != appearance?.name { window?.appearance = appearance }
+            if glass?.tintColor != color { glass?.tintColor = color }
+            put = (appearance, color)
+        }
+    }
+
     @available(macOS 26, *)
     private static func glass(in view: NSView?) -> NSGlassEffectView? {
         guard let view else { return nil }

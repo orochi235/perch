@@ -574,10 +574,47 @@ for (name, menu) in [("red", red), ("plain", plain), ("other", other)] {
     NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window)
     print("\(name) tinted \(glass.tintColor != nil) \(window.appearance?.name.rawValue ?? "system")")
 }
+
+// One window, with an appearance of AppKit's, used for each menu in turn.
+let mixed = NSMenu()
+var mixedTint: Tint?
+let observers = MenuGlass.follow({ mixed }) { mixedTint }
+let (window, glass) = popup()
+window.appearance = NSAppearance(named: .vibrantLight)
+func say(_ what: String) { print("\(what) tinted \(glass.tintColor != nil) \(window.appearance?.name.rawValue ?? "system")") }
+func update() { NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: window) }
+func show(_ what: String, _ menu: NSMenu, then: () -> Void = {}) {
+    NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+    update()
+    say(what)
+    then()
+    NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+}
+func tint(_ color: String, _ alpha: CGFloat) -> Tint {
+    Tint(color: color, alpha: alpha, style: .chip, size: .small, corner: .bottomRight, menu: true)
+}
+show("reused red", red)
+show("reused other", other)
+show("reused plain", plain)
+show("no tint", mixed)
+mixedTint = tint("#a50a22", 0.3)
+show("faint", mixed)
+mixedTint = tint("#a50a22", 1)
+show("strong", mixed) {
+    mixedTint = nil
+    update()
+    say("turned off")
+    mixedTint = tint("#a50a22", 1)
+    update()
+    say("turned on")
+}
+observers.forEach { $0.remove() }
+say("removed")
 `
 
 // Two tinted status items in one app each tint their own menu, and neither
-// touches the other's or a menu that is not a status item's.
+// touches the other's or a menu that is not a status item's, even one drawn
+// later in the same window.
 func TestEachStatusItemTintsOnlyItsOwnMenu(t *testing.T) {
 	requireAqua(t)
 	out, err := exec.Command(buildProbe(t, menuGlassProbe)).CombinedOutput()
@@ -587,7 +624,16 @@ func TestEachStatusItemTintsOnlyItsOwnMenu(t *testing.T) {
 	if string(out) == "skip\n" {
 		t.Skip("menus have no glass before macOS 26")
 	}
-	want := "red tinted true NSAppearanceNameDarkAqua\nplain tinted false system\nother tinted false system\n"
+	want := "red tinted true NSAppearanceNameDarkAqua\nplain tinted false system\nother tinted false system\n" + `reused red tinted true NSAppearanceNameDarkAqua
+reused other tinted false NSAppearanceNameVibrantLight
+reused plain tinted false NSAppearanceNameVibrantLight
+no tint tinted false NSAppearanceNameVibrantLight
+faint tinted true NSAppearanceNameVibrantLight
+strong tinted true NSAppearanceNameDarkAqua
+turned off tinted false NSAppearanceNameVibrantLight
+turned on tinted true NSAppearanceNameDarkAqua
+removed tinted false NSAppearanceNameVibrantLight
+`
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
