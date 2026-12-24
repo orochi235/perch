@@ -37,6 +37,61 @@
    "at": "2026-12-18T21:42:12.340Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.1837051,
+   "minutes": 0.9095,
+   "at": "2026-12-23T14:02:17.980Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.1957998,
+   "minutes": 0.8756,
+   "at": "2026-12-23T14:03:10.803Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1891986,
+   "minutes": 0.8694833333333334,
+   "at": "2026-12-23T14:04:03.548Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.18770569999999998,
+   "minutes": 0.7282166666666667,
+   "at": "2026-12-23T14:04:47.522Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.1869816,
+   "minutes": 0.8660666666666667,
+   "at": "2026-12-23T14:05:39.878Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -275,7 +330,357 @@
      3
     ]
    }
+  },
+  {
+   "id": "D11",
+   "claim": "A tinted menu window can carry its tint into a different menu",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:389 (MenuGlass.follow)",
+   "severity": "medium",
+   "scenario": "In a PerchKit app, tint one status item's menu and leave a second status item entirely unmanaged. Close the tinted menu and open the other one. If AppKit reuses the popup window, its glass color and forced appearance can carry over because the observer stops writing as soon as the first menu closes. The other menu should use its normal glass and appearance.",
+   "size": "design",
+   "cause": "popup window properties are mutated without restoring them at the end of tracking",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A high-opacity chip does not choose dark artwork for its own background",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:284 (Tint.chip)",
+   "severity": "medium",
+   "scenario": "On a light menu bar, use an asset with dark strokes in its base PNG and light strokes in its dark PNG. Set a black chip with opacity 1. The chip draws the base PNG against black because the asset callback at line 108 sees the bar's light appearance. The artwork should use its dark variant on the black patch and switch back to the bar's appearance when the patch clears.",
+   "size": "function",
+   "cause": "chip drawing inherits the surrounding appearance when it draws the asset over its own opaque patch",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Moving focus between displays inside one app leaves a colored status item faded incorrectly",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:354 (StatusButton.follow)",
+   "severity": "medium",
+   "scenario": "With separate menu bars on two displays, switch between two windows of the same foreground app on different displays. The active menu bar moves while the frontmost application stays the same, so the workspace activation observer does not recompute the colored item's alpha. A PerchKit status item can keep its old fade until a different app activates or its menu opens or closes.",
+   "size": "function",
+   "cause": "redraw observes app activation but alpha depends on the active screen",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Replacing the menu while it tracks can leave the chip permanently clear",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:363 (StatusButton.track)",
+   "severity": "medium",
+   "scenario": "A hand-written app replaces its status item's menu from a command in the current menu. If the old menu ends tracking after the replacement, its end notification fails the identity check against the new menu. The next redraw still treats the menu as open and the chip stays clear until a matching tracking cycle completes.",
+   "size": "function",
+   "cause": "end tracking compares against the current menu instead of the menu whose begin was accepted",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "A title explicitly cleared under a wrapped chip comes back when tint is cleared",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:76 (TintPainter.paint)",
+   "severity": "medium",
+   "scenario": "Set the title to \"Ready\", then apply a chip with wrap .all and no explicit badge. PerchKit blanks the button title and draws \"Ready\" in the chip. Now set the title to \"\" and call perchTint again as documented. The chip still shows \"Ready\", and clearing the tint puts \"Ready\" back on the button. An explicit empty badge serves the badge use case, but the documented title update path cannot clear the saved title.",
+   "size": "design",
+   "cause": "comparing the current title string with the last rendered string cannot detect a write of the same value",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "First applying a chip during menu tracking draws its patch over the open-menu highlight",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:78 (TintPainter.paint)",
+   "severity": "low",
+   "scenario": "A PerchKit app first calls perchTint with a chip while its menu is already tracking, for example from a main-thread update delivered in the tracking loop. Both observers are registered after the begin notification and the painter starts with menuOpen false. The patch stays colored over the open item and any requested menu tint misses the current opening.",
+   "size": "design",
+   "cause": "initial tracking state is derived solely from future begin and end notifications",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "Clearing tint does not restore a button's attributed title",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:74 (TintPainter.paint)",
+   "severity": "low",
+   "scenario": "Set the AppKit button's attributedTitle to an attributed \"Ready\" with a custom font or color, apply a chip with wrap .all, then call perchTint(color: nil). The plain title string comes back without the attributes originally supplied by the caller.",
+   "size": "function",
+   "cause": "the painter captures and restores only the plain title string",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A wrapped chip badge disappears from the status item's accessible text",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:345 (StatusButton.paint)",
+   "severity": "medium",
+   "scenario": "A generated inbox app uses the documented chip with `wrap: all` and reports four unread messages. The count exists only as pixels inside a newly drawn NSImage with no accessibility description, and the button title is cleared. A screen reader has no count to announce, although the same badge outside the chip is button text.",
+   "size": "function",
+   "cause": "rasterizing the badge drops its text semantics",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Clearing PerchKit tint leaves the app's button opacity overridden",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:87 (TintPainter.paint)",
+   "severity": "medium",
+   "scenario": "A handwritten app uses `button.alphaValue = 0.4` for its own disabled or paused state, applies a tint, then calls `perchTint(color: nil)`. Both calls go through StatusButton.paint, which assigns 1 on the active display instead of composing with or restoring the app's 0.4. Subsequent menu and activation notifications still repaint and overwrite any opacity the app sets after clearing.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+   ],
+   "size": "design",
+   "cause": "painter owns the button's opacity without tracking the underlying value or releasing it",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A PerchKit dot rewrites the title even when no badge is supplied",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:78 (TintPainter.paint)",
+   "severity": "low",
+   "scenario": "A handwritten app sets `button.title = \"  Ready \"` and calls `perchTint(color: \"teal\")`. The existing title is trimmed and replaced with `\" Ready\"` although the dot only needs to change the image and the caller supplied no replacement badge. The same path affects a chip with `wrap: .icon`, whose title stays outside the chip.",
+   "size": "function",
+   "cause": "the existing title is treated as generated badge text even when drawn outside the icon",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "A colored symbol chooses contrast before it knows the menu appearance",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:55 (MenuIcon.colored)",
+   "severity": "low",
+   "scenario": "A light app opens a strongly tinted dark menu containing a symbol with only a dynamic system background such as `red`. The runtime picks a fixed black or white glyph from the background as resolved when the menu image is constructed. The background is then resolved again in the image drawing callback under the menu's appearance. A background whose light and dark variants fall on opposite sides of the contrast threshold gets the wrong ink.",
+   "size": "function",
+   "cause": "contrast calculation and dynamic background drawing use different appearance contexts",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ]
+  },
+  {
+   "id": "D22",
+   "claim": "A glyph tint at zero opacity hides the status symbol",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:232 (Tint.apply)",
+   "severity": "medium",
+   "scenario": "Set a tray icon's tint to `{color: teal, style: glyph, opacity: 0}`, or let a valid opacity expression reach zero. The parser accepts it and the emitter forwards zero. The runtime gives every symbol layer a transparent paint and disables template rendering. A setting for the tint's opacity can therefore make the status icon disappear entirely.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ],
+   "size": "function",
+   "cause": "tint opacity is applied to the replacement ink without retaining the original glyph",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Wrapped multiline status badges are clipped",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:290 (Tint.chip)",
+   "severity": "medium",
+   "scenario": "Set a chip to wrap all and use a status badge expression that reads the output of a watch printing two lines of counts. The emitter passes the text through, and the drawing code measures its height but allocates only the icon height plus four points. It centers the taller text in that shorter image, clipping the badge whose content the spec asks it to render.",
+   "size": "function",
+   "cause": "chip height ignores measured text height",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A menu that opts out of tint loses its explicit appearance",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:396 (MenuGlass.follow)",
+   "severity": "low",
+   "scenario": "In a generated app, enable menu tint only on a failure status rule. On the healthy path the observer is still registered and forces any tracked popup's explicit appearance to nil and its glass tint to nil, including any appearance AppKit set for the popup. The no-tint path should leave AppKit's presentation alone and restore any settings perch previously overrode.",
+   "size": "function",
+   "cause": "no saved appearance or ownership check for glass overrides",
+   "confidence": "likely",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "PerchKit dots and chips lose the foreground of custom template icons",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:229 (Tint.apply)",
+   "severity": "medium",
+   "scenario": "Set the button image to a custom black template mask and call the documented PerchKit tint API with a teal dot or chip. The non-symbol image cannot take the symbol configuration, so the drawing handler paints the original mask's pixels into a non-template image. On a dark bar the icon can disappear into the background, and on an opaque dark chip it misses the white foreground selected for the badge.",
+   "size": "function",
+   "cause": "the fallback draws template source pixels without applying the chosen foreground",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 451
+ "lines": 451,
+ "reviewAt": "f526c6a84f07172d6fe03097a7d78af79903bbe8",
+ "fixMoves": [
+  {
+   "run": 31,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+   "to": "f526c6a84f07172d6fe03097a7d78af79903bbe8",
+   "kept": 1
+  }
+ ]
 }

@@ -1,0 +1,229 @@
+{
+ "run": 74,
+ "areas": [
+  {
+   "area": "swift.runtime.icon",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+        "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] A colored symbol picks its contrast before the menu's appearance is known (scour): fixed 22dd972",
+       "sha": "22dd972"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] PerchKit dots and chips lose the foreground of custom template icons (scour): fixed 546c334. A `glyph` or `accent` tint also cleared the template flag on the app's own image, and that is fixed too.",
+       "sha": "546c334"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] A glyph tint at zero opacity hides the symbol (scour): fixed 0e77a7f. `accent`, docs/schema.md and the site figure are changed to match.",
+       "sha": "0e77a7f"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] A high-opacity chip does not pick dark artwork for its own background (scour): fixed 22dd972. The site figure had the same fault, so its status item now picks artwork by the chip too.",
+       "sha": "22dd972"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] Wrapped multiline status badges are clipped (scour): fixed 6d25b24. The badge is folded to one line, as the ruling directs.",
+       "sha": "6d25b24"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] A wrapped chip badge disappears from the accessible text (scour): fixed feb71a0",
+       "sha": "feb71a0"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] Moving focus between displays inside one app leaves the fade wrong (scour): fixed c65468b. On a three-display Mac, macOS posted the undeclared notification when focus moved between two windows of one app, and `NSScreen.main` had already changed.",
+       "sha": "c65468b"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] Replacing the menu while it tracks leaves the chip clear (scour): fixed 709c331",
+       "sha": "709c331"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] A tinted menu window carries its tint into a different menu (scour): fixed 82b37b8",
+       "sha": "82b37b8"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] A menu that opts out of tint loses its explicit appearance (scour): fixed 82b37b8",
+       "sha": "82b37b8"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] Clearing the tint does not restore an attributed title (scour): fixed c01e1be",
+       "sha": "c01e1be"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] A title cleared under a wrapped chip comes back (scour): fixed c01e1be. One limit remains: if the app sets a property to exactly what perch drew there, such as a title of `\" 12\"` while badge `12` is showing, perch can't tell the two apart. Clearing the tint then restores the earlier value.",
+       "sha": "c01e1be"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] First applying a chip during menu tracking draws over the highlight (scour): fixed 709c331. Checked with a menu that was really open: AppKit does highlight the button.",
+       "sha": "709c331"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] A PerchKit dot rewrites the title with no badge supplied (scour): fixed c01e1be",
+       "sha": "c01e1be"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] Clearing the tint leaves the app's button opacity overridden (scour): fixed c01e1be",
+       "sha": "c01e1be"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour74-swift.runtime.icon-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.3144348000000003,
+     "minutes": 15.766316666666667
+    }
+   ]
+  }
+ ],
+ "commit": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+ "on": "main",
+ "started": "2026-12-23T23:48:03.790Z"
+}
