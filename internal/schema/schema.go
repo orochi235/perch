@@ -81,7 +81,7 @@ const body = `{
             "additionalProperties": false,
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit on the last rule."},
-              "confirm": {"type": "string", "description": "The question. {{ }} holes are CEL."},
+              "confirm": {"type": "string", "minLength": 1, "description": "The question. {{ }} holes are CEL."},
               "detail": {"type": "string", "description": "The smaller text under it. {{ }} holes are CEL."},
               "buttons": {
                 "type": "array",
@@ -97,7 +97,7 @@ const body = `{
                     {"required": ["agent", "swift"]}
                   ]},
                   "properties": {
-                    "text": {"type": "string"},
+                    "text": {"type": "string", "minLength": 1},
                     "run": {"$ref": "#/definitions/argv"},
                     "open": {"type": "string", "pattern": "\\S"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
