@@ -12,13 +12,16 @@ import (
 // menuGen hands out unique local names so nested submenus and each: loops do
 // not shadow one another.
 type menuGen struct {
-	b      *swift.Buf
-	n      int
+	b *swift.Buf
+	n int
+	// written counts the submenus and fields, which each take a number that says
+	// at run time which item a row was drawn from.
+	written int
+	// rows is the label of each each: row around the item being written, in Swift.
+	rows   []string
 	spec   *spec.Spec
 	file   *celswift.Env
 	scopes map[string]*celswift.Env
-	// rows is the label of each each: row around the item being written, in Swift.
-	rows []string
 	// preview empties swift: actions, whose methods a preview is built without.
 	preview bool
 	hooks   []hook
@@ -72,6 +75,15 @@ func (g *menuGen) envFor(scope string) *celswift.Env {
 func (g *menuGen) name(prefix string) string {
 	g.n++
 	return fmt.Sprintf("%s%d", prefix, g.n)
+}
+
+// origin numbers the item being written, as the runtime's Origin.
+func (g *menuGen) origin() string {
+	g.written++
+	if len(g.rows) > 0 {
+		return fmt.Sprintf(".each(%d, rows: [%s])", g.written, strings.Join(g.rows, ", "))
+	}
+	return fmt.Sprintf(".once(%d)", g.written)
 }
 
 func emitMenu(b *swift.Buf, s *spec.Spec, e *celswift.Env, scopes map[string]*celswift.Env, preview bool) (string, error) {
@@ -218,12 +230,12 @@ func (g *menuGen) body(it spec.Item, into string, e *celswift.Env, path string) 
 	}
 
 	if len(it.Menu) > 0 {
-		sub := g.name("sub")
+		sub, origin := g.name("sub"), g.origin()
 		g.b.Line("var %s: [MenuNode] = []", sub)
 		if err := g.items(it.Menu, sub, e, it.Scope); err != nil {
 			return err
 		}
-		g.b.Line("%s.append(.submenu(%s, %s%s))", into, title, sub, look)
+		g.b.Line("%s.append(.submenu(%s, %s%s, origin: %s))", into, title, sub, look, origin)
 		return nil
 	}
 
@@ -276,9 +288,7 @@ func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string)
 	if err != nil {
 		return err
 	}
-	// q is this field's alone, so it says which one this is.
-	id := strings.Join(append([]string{celswift.SwiftString(q)}, g.rows...), ", ")
-	g.b.Line("%s.append(.field(%s, id: [%s], { %s in %s }))", into, placeholder, id, q, action)
+	g.b.Line("%s.append(.field(%s, { %s in %s }, origin: %s))", into, placeholder, q, action, g.origin())
 	return nil
 }
 

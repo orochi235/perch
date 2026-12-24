@@ -1,0 +1,250 @@
+{
+ "run": 71,
+ "areas": [
+  {
+   "area": "swift.runtime.window",
+   "ledgerCommit": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b542508509f417d7988bdab65c5213332ef90cec",
+     "defects": [
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/aqua_test.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/hotkey_test.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go",
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/window.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "`[D16]` target=\"_blank\" links do nothing (scour): fixed effdf62. http, https and mailto links open in the default browser, and only on a click. A form that POSTs to a new tab is opened in the browser as a plain GET.",
+       "sha": "effdf62"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "`[D13]` retry and reload can reuse a cached response (scour): fixed d26e087. The ledger's exact case does not reproduce: WebKit already refetches when the same URL is loaded twice. The bug does occur when a followed link fails and the reopen goes back to a cached start page, so that is the case tested.",
+       "sha": "d26e087"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "`[D12]` canceling a committed load counts as a failed page (scour): fixed 04fd60a. Same rule as D9, so both failure callbacks now use one helper.",
+       "sha": "04fd60a"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "`[D11]` two `Hotkey`s share one event ID (scour): fixed cde0e20",
+       "sha": "cde0e20"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "`[D15]` `app.hotkey` can take the window's own shortcuts (scour): fixed 5e76f5a. It is refused at build, and a test ties the spec's list to the real main menu. Zoom In is refused as `cmd+shift+=` only, because AppKit does not match plain `cmd+=` to it.",
+       "sha": "5e76f5a"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "`[D14]` Reload loads the start page, not the page shown (scour): fixed d26e087",
+       "sha": "d26e087"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "`[D17]` an open Status menu keeps outdated actions after a poll (scour): fixed 0659dc6. While that menu is open, each poll renders the menu a second time, as the ruling's design implies. AppKit may also fill the menu without opening it, and polls then redraw it until it next closes.",
+       "sha": "0659dc6"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour71-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3418837,
+     "minutes": 9.937416666666667
+    }
+   ]
+  },
+  {
+   "area": "swift.runtime.menu",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b542508509f417d7988bdab65c5213332ef90cec",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Field.swift"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Field.swift"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/Preview.swift",
+        "internal/backend/swiftappkit/runtime/menu/Field.swift",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/menu/Field.swift",
+        "internal/backend/swiftappkit/runtime/Preview.swift",
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "`[D17]` a poll replaces an open submenu of plain actions (scour): fixed 74cf48f. One case still replaces the submenu, as the ruling allows: an `each:` submenu with no field in it whose title changes.",
+       "sha": "74cf48f"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "`[D13]` reordering rows drops a search in progress (scour): fixed 74cf48f",
+       "sha": "74cf48f"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "`[D11]` a refreshed submenu opens with the keyboard on a later field (scour): fixed 3f85c1e. It has the same cause as D6, so the choice now happens in one place, as the menu opens.",
+       "sha": "3f85c1e"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "`[D16]` a field newly shown in a kept submenu opens without focus (scour): fixed 3f85c1e",
+       "sha": "3f85c1e"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "`[D10]` a poll can submit a search against the wrong repeated row (scour): fixed 74cf48f. Rows carry a number per written item instead of the ruling's `Item.Path()`, because a template item's path includes the project's absolute path, which would end up in committed Swift.",
+       "sha": "74cf48f"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "`[D14]` a changed placeholder discards the typed query (scour): fixed 74cf48f",
+       "sha": "74cf48f"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "`[D15]` a changed submenu title moves a query to another submenu (scour): fixed 74cf48f",
+       "sha": "74cf48f"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour71-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3418837,
+     "minutes": 9.937416666666667
+    }
+   ]
+  }
+ ],
+ "commit": "b542508509f417d7988bdab65c5213332ef90cec",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-23T23:16:43.736Z"
+}

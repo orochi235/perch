@@ -39,6 +39,61 @@
    "at": "2026-12-18T21:44:46.149Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.20393630000000001,
+   "minutes": 0.9581833333333334,
+   "at": "2026-12-23T14:07:42.687Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.19098389999999998,
+   "minutes": 0.8934833333333334,
+   "at": "2026-12-23T14:08:36.672Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1913083,
+   "minutes": 0.9994,
+   "at": "2026-12-23T14:09:36.914Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.19944270000000003,
+   "minutes": 1.0084166666666667,
+   "at": "2026-12-23T14:10:37.758Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.1688271,
+   "minutes": 0.7578,
+   "at": "2026-12-23T14:11:23.606Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -119,20 +174,26 @@
    "severity": "medium",
    "scenario": "A watch poll starts just before the user opens the status menu and begins typing a query. If its completion runs during menu tracking, the generated controller calls menuNeedsUpdate on the populated menu, and Draw.menu removes the active field and constructs an empty one. The query should survive until submission or closure.",
    "fix": [
-    "internal/backend/swiftappkit/main.go"
+    "internal/backend/swiftappkit/main.go",
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "unconditional rebuild on poll completion",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -220,7 +281,277 @@
      3
     ]
    }
+  },
+  {
+   "id": "D9",
+   "claim": "Pill badges delete leading and trailing line breaks and collapse consecutive breaks",
+   "where": "internal/backend/swiftappkit/runtime/menu/Badge.swift:37 (Badges.shown)",
+   "severity": "low",
+   "scenario": "A badge template renders a multiline status such as \"Ready\\n\\nRetrying\". The pill displays \"Ready Retrying\", although the schema says each line break is drawn as a space. A badge consisting only of a line break is dropped entirely.",
+   "size": "line",
+   "cause": "split omits empty subsequences",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A poll can submit a search against the wrong repeated row",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:185 (Draw.match)",
+   "severity": "high",
+   "scenario": "Use an each: list of records to make fields with the same \"Filter\" placeholder and run arguments containing both it.id and query. Type in the field for record A and let a poll insert record B before A. The old A field is matched to B, retains A's typed query, and gets B's submit closure. Enter runs the query against B. Matching should preserve the field's record identity or discard its text if identity cannot be established.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/Preview.swift",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift",
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+   ],
+   "size": "design",
+   "cause": "placeholders substitute for row identity during reconciliation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Refreshed submenus can reopen with the keyboard on a later field",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:175 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "Open the status menu with a submenu containing a fallback search field. While the status menu stays open, a poll makes an earlier conditional field appear in the same submenu. When that submenu opens, the fallback still has the autofocus flag and the earlier field has none. If a poll replaces the submenu's only field with one of another placeholder, neither field takes focus on reopen.",
+   "size": "function",
+   "cause": "autofocus is calculated from surviving items before insertion",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "Reopening a submenu keeps its previously typed search text",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:130 (Draw.item)",
+   "severity": "medium",
+   "scenario": "Open a submenu containing a field, type a query without submitting, move to a sibling row to close the submenu, then reopen the submenu while the status dropdown is still tracking. The submenu has the same FieldItem and search control, so the query remains. The schema says the text is gone the next time that menu opens. Only the top-level controller has a menuNeedsUpdate rebuild hook.",
+   "size": "design",
+   "cause": "submenu instances have no open or close lifecycle for fields",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "Reordering submenu rows during a refresh can discard an active search whose field still exists",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:159 (refresh)",
+   "severity": "medium",
+   "scenario": "An each list sorts jobs by recent activity. The open menu has Web then Docs submenus, both with search fields, and the user is typing in Web. A poll reverses their order. Matching Docs first drops Web from the reuse candidates, so refresh removes the existing Web submenu and recreates its field empty, despite Web still having the same title and field.",
+   "size": "design",
+   "cause": "reuse is limited to a forward-only subsequence",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "A search field whose placeholder changes during a poll is not matched to its old self, so the in-progress query is discarded",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:188 (Draw.match)",
+   "severity": "medium",
+   "scenario": "A single search field interpolates the current job count into its placeholder. While the user types, a poll changes that count. Matching the new placeholder against the old title fails, and refresh replaces the field, dropping its typed text and focus. The same search field should retain both while updating its placeholder and action.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift",
+    "internal/backend/swiftappkit/runtime/Preview.swift",
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+   ],
+   "size": "design",
+   "cause": "field identity derived from mutable placeholder",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A submenu title that changes during a poll can cause a query to be transferred to a different submenu",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:194 (Draw.match)",
+   "severity": "medium",
+   "scenario": "Each job opens a submenu titled with its name and a changing count, and each submenu contains a Filter logs field. A poll removes the first job and updates the second job's count. With no exact title match, the second job can inherit the first job's submenu and any query typed there, now bound to the second job. Only the second job's own field state should carry forward.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "design",
+   "cause": "submenu fallback matches unrelated rows by shared placeholders",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A field that newly becomes available in a retained submenu can open without keyboard focus",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:175 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "A submenu initially contains a focused field guarded by a condition and one nested submenu containing another field. A poll swaps the guarded field for a different one, leaving the nested submenu in place so the parent submenu is retained. The old field is removed, the focus scan finds no direct fields, and the replacement is inserted with takesFocus false. Opening that submenu while the top-level menu is still tracking leaves its first field unfocused.",
+   "size": "function",
+   "cause": "focus assignment precedes insertion and only considers surviving fields",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A poll replaces an open submenu that contains ordinary actions while the user is in it",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:148 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "With the documented Jobs menu open, a user pauses over a job's Logs and Kill submenu as a poll completes with the same jobs. The refresh removes the parent item and installs a different NSMenu with identical children, detaching the submenu the user was navigating. An unchanged open submenu should stay attached while its actions are refreshed.",
+   "size": "design",
+   "cause": "refresh only reuses submenus containing fields",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A whitespace-only search query never reaches its action",
+   "where": "internal/backend/swiftappkit/runtime/menu/Field.swift:41 (FieldItem.enter)",
+   "severity": "low",
+   "scenario": "A user types one space in a field wired to a literal text search via run and presses Enter → the menu stays open and the command never receives the space as its argument. The schema reserves this behavior for empty input and promises the text as typed for run.",
+   "size": "line",
+   "cause": "trimming before the emptiness check",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 387
+ "lines": 387,
+ "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+ "fixMoves": [
+  {
+   "run": 31,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+   "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "kept": 1
+  }
+ ]
 }

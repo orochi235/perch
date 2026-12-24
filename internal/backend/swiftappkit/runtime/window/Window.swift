@@ -11,7 +11,7 @@ struct ZoomConfig {
 
 /// One long-lived window whose WebView is hidden rather than destroyed, so
 /// reopening keeps scroll position and whatever the user had expanded.
-final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
+final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     private let url: URL
     private let windowTitle: String
     private let width: CGFloat
@@ -31,6 +31,9 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     /// Raised and lowered as the window appears and disappears, so the app only
     /// occupies the Dock while there is something to click on.
     var onVisibilityChange: ((Bool) -> Void)?
+
+    /// Opens a link the page wants in a new tab or window.
+    var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     init(url: String, title: String, width: Int, height: Int, zoom: ZoomConfig?, autosaveName: String) {
         self.url = URL(string: url) ?? URL(fileURLWithPath: "/")
@@ -60,8 +63,12 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
             present(window)
             return
         }
-        let webView = WKWebView(frame: .zero)
+        let configuration = WKWebViewConfiguration()
+        // A new window here is a browser tab, which only a click may open.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -83,10 +90,18 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
         present(window)
     }
 
-    /// Always a fresh load rather than reload(), which does nothing when the
-    /// first navigation failed and left no back-forward entry to reload.
-    func load() {
-        webView?.load(URLRequest(url: url))
+    /// Loads the window's own page: the first load, and the retry on reopening,
+    /// which is the way back from a link that went nowhere.
+    private func load() { request(url) }
+
+    /// Fetches the page being shown again, or the window's own when none is.
+    func reload() { request(webView?.url ?? url) }
+
+    /// Always a fresh load rather than WebKit's reload(), which does nothing when
+    /// the first navigation failed and left no back-forward entry to reload. The
+    /// cache is passed over: it can hold the very error being retried.
+    private func request(_ url: URL) {
+        webView?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
     func hide() {
@@ -127,6 +142,19 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
         return false
     }
 
+    // MARK: - WKUIDelegate
+
+    /// The app has one window, and following the link in it would lose the page,
+    /// so a link that asks for another goes to the browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
+           ["http", "https", "mailto"].contains(scheme) {
+            openInBrowser(url)
+        }
+        return nil
+    }
+
     // MARK: - WKNavigationDelegate
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -148,29 +176,35 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        pageFailed = true
+        // One stopped partway stays as didCommit judged it.
+        if !isCancellation(error) { pageFailed = true }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if !isCancellation(error) { pageFailed = true }
+    }
+
+    /// Whether a navigation ended because it was canceled, or turned into
+    /// something other than a page, such as a link to a download (WebKit's 102,
+    /// which has no public name). Neither says anything about what is shown.
+    private func isCancellation(_ error: Error) -> Bool {
         let error = error as NSError
-        // Canceled, or turned into something other than a page, such as a link
-        // to a download (WebKit's 102, which has no public name).
-        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
-        if error.domain == "WebKitErrorDomain" && error.code == 102 { return }
-        pageFailed = true
+        return error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
+            || error.domain == "WebKitErrorDomain" && error.code == 102
     }
 }
 
-/// Rebuilds the mirrored menu from the last poll every time it opens, and
-/// redraws it when a poll lands while it is open, so the menu bar and the status item cannot disagree about what is possible. It
+/// Rebuilds the mirrored menu from the last poll every time it opens, and redraws
+/// it when one lands while it is open, so the menu bar and the status item cannot
+/// disagree about what is possible. It
 /// leaves shortcuts out: AppKit matches the main menu's all the time, so one
 /// here would work with no menu open, and over the window's own.
 final class MenuMirror: NSObject, NSMenuDelegate {
     private let nodes: () -> [MenuNode]
     private let gutter: Bool
     private let repoll: () -> Void
-    /// The menu last opened, which may still be.
-    private weak var menu: NSMenu?
+    /// The menu, while it is open.
+    private weak var open: NSMenu?
 
     init(nodes: @escaping () -> [MenuNode], gutter: Bool = true, repoll: @escaping () -> Void) {
         self.nodes = nodes
@@ -179,13 +213,16 @@ final class MenuMirror: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        self.menu = menu
         Draw.menu(nodes(), into: menu, gutter: gutter, shortcuts: false, repoll: repoll)
+        open = menu
     }
 
+    func menuDidClose(_ menu: NSMenu) { open = nil }
+
+    /// Called when a poll lands.
     func refresh() {
-        guard let menu else { return }
-        Draw.refresh(nodes(), into: menu, gutter: gutter, shortcuts: false, repoll: repoll)
+        guard let open else { return }
+        Draw.refresh(nodes(), into: open, gutter: gutter, shortcuts: false, repoll: repoll)
     }
 }
 

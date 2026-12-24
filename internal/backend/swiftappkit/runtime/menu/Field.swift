@@ -8,21 +8,22 @@ import AppKit
 /// menu; an empty or blank field does nothing.
 final class FieldItem: NSMenuItem {
     let field = NSSearchField()
-    /// Which field this is, as MenuNode.field has it.
-    let id: [String]
-    /// What Enter does. A poll that lands while the menu is open replaces it.
-    var submit: (String) -> Void
-    /// Whether the field takes the keyboard as its menu opens. One in a menu
-    /// can, so whoever fills the menu says which.
-    var takesFocus: Bool {
+    let origin: Origin
+    /// What Enter does with the text.
+    private(set) var make: (String) -> MenuAction
+    private var repoll: () -> Void
+    /// Whether the field takes the keyboard as it comes on screen. OpeningFocus
+    /// says so, for one field of a menu that is opening.
+    fileprivate(set) var takesFocus: Bool {
         get { host.focus != nil }
         set { host.focus = newValue ? field : nil }
     }
     private let host = FocusView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
 
-    init(placeholder: String, id: [String], submit: @escaping (String) -> Void) {
-        self.id = id
-        self.submit = submit
+    init(placeholder: String, origin: Origin, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+        self.origin = origin
+        self.make = make
+        self.repoll = repoll
         super.init(title: placeholder, action: nil, keyEquivalent: "")
         field.placeholderString = placeholder
         field.sendsWholeSearchString = true
@@ -39,9 +40,12 @@ final class FieldItem: NSMenuItem {
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("not supported") }
 
-    /// Changes what an empty field says, keeping what is typed and the keyboard.
-    func rename(_ placeholder: String) {
-        guard title != placeholder else { return }
+    /// Takes on what a poll that lands while the menu is open says of the field,
+    /// leaving the text and the keyboard alone.
+    func update(placeholder: String, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+        self.make = make
+        self.repoll = repoll
+        guard placeholder != title else { return }
         title = placeholder
         field.placeholderString = placeholder
     }
@@ -50,16 +54,39 @@ final class FieldItem: NSMenuItem {
         let text = field.stringValue
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         menu?.cancelTracking()
-        submit(text)
+        Act.perform(make(text)) { [repoll] _ in repoll() }
+    }
+}
+
+/// Gives the keyboard to the first field a menu holds as it opens. A field a poll
+/// brings later was not there to be chosen, so it takes nothing from whatever has
+/// the keyboard. Every submenu has the shared one as its delegate.
+final class OpeningFocus: NSObject, NSMenuDelegate {
+    static let shared = OpeningFocus()
+
+    static func choose(in menu: NSMenu) {
+        var chosen = false
+        for case let field as FieldItem in menu.items {
+            field.takesFocus = !chosen
+            chosen = true
+        }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { Self.choose(in: menu) }
+
+    func menuDidClose(_ menu: NSMenu) {
+        for case let field as FieldItem in menu.items { field.takesFocus = false }
     }
 }
 
 private final class FocusView: NSView {
+    /// The field, while it is to take the keyboard: once, on reaching a window.
     weak var focus: NSView?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window, let focus else { return }
+        self.focus = nil
         // The menu's window takes first responder only once tracking has begun.
         DispatchQueue.main.async { window.makeFirstResponder(focus) }
     }

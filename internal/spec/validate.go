@@ -43,6 +43,9 @@ func (s *Spec) validate() error {
 		if err := s.Window.validate(); err != nil {
 			return err
 		}
+		if err := s.Window.checkHotkey(s.App.Hotkey); err != nil {
+			return err
+		}
 	}
 	seen := map[string]bool{}
 	for _, w := range s.Watches {

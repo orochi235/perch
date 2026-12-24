@@ -12,7 +12,7 @@ const fieldProbe = `
 import AppKit
 
 var got: [String] = []
-let item = FieldItem(placeholder: "Search", id: ["search"]) { got.append($0) }
+let item = FieldItem(placeholder: "Search", origin: .once(1), make: { q in .swift({ got.append(q) }) }, repoll: {})
 print("placeholder=\(item.field.placeholderString ?? "")")
 for text in ["", "   ", "a&b c"] {
     item.field.stringValue = text
@@ -23,7 +23,7 @@ print("encoded=\(Act.urlQuery("a&b c+d#e=é/?"))")
 print("json=\(Act.jsonEscaped("say \"hi\" \\ é\n\u{1}"))")
 
 let menu = NSMenu()
-Draw.menu([.field("Find", id: ["find"], { q in .open("x:" + q) })], into: menu, repoll: {})
+Draw.menu([.field("Find", { q in .open("x:" + q) }, origin: .once(1))], into: menu, repoll: {})
 print("drawn=\(menu.items.first is FieldItem)")
 `
 
@@ -50,13 +50,13 @@ import AppKit
 
 var ran: [String] = []
 func nodes(_ poll: Int) -> [MenuNode] {
-    let find = { (name: String) in
-        MenuNode.field("Find", id: [name], { q in .swift({ ran.append("\(name)\(poll):\(q)") }) })
+    let find = { (name: String, n: Int) in
+        MenuNode.field("Find", { q in .swift({ ran.append("\(name)\(poll):\(q)") }) }, origin: .once(n))
     }
-    var out: [MenuNode] = [.item("poll \(poll)", nil), .field("Search", id: ["top"], { q in .swift({ ran.append("top\(poll):\(q)") }) })]
-    if poll == 1 { out.append(.submenu("web", [find("web")])) }
-    out.append(.submenu("docs", [.item("row \(poll)", nil), find("docs")]))
-    out.append(.submenu("Jobs (\(poll))", [.field("Grep", id: ["jobs"], { q in .swift({ ran.append("jobs\(poll):\(q)") }) })]))
+    var out: [MenuNode] = [.item("poll \(poll)", nil), .field("Search", { q in .swift({ ran.append("top\(poll):\(q)") }) }, origin: .once(1))]
+    if poll == 1 { out.append(.submenu("web", [find("web", 3)], origin: .once(2))) }
+    out.append(.submenu("docs", [.item("row \(poll)", nil), find("docs", 5)], origin: .once(4)))
+    out.append(.submenu("Jobs (\(poll))", [.field("Grep", { q in .swift({ ran.append("jobs\(poll):\(q)") }) }, origin: .once(7))], origin: .once(6)))
     out.append(.item("last \(poll)", nil))
     if poll == 2 { out.insert(.separator, at: 1) }
     return out
@@ -84,19 +84,36 @@ Draw.menu(nodes(2), into: menu, repoll: {})
 print("reopened=[\((item("Search", menu) as! FieldItem).field.stringValue)]")
 
 func claims() -> String { menu.items.map { "\($0.title):\(($0 as! FieldItem).takesFocus)" }.joined(separator: " ") }
-func named(_ names: [String]) -> [MenuNode] { names.map { .field($0, id: [$0], { _ in .swift({}) }) } }
+func named(_ names: [String]) -> [MenuNode] { names.map { .field($0, { _ in .swift({}) }, origin: .once(Int($0.utf8.first!))) } }
 Draw.menu(named(["a", "b"]), into: menu, repoll: {})
 Draw.refresh(named(["new", "a", "b"]), into: menu, repoll: {})
 print(claims())
-Draw.refresh(named(["new", "b"]), into: menu, repoll: {})
-print(claims())
+
+func more(_ inner: [MenuNode]) -> [MenuNode] { [.submenu("More", inner, origin: .once(1))] }
+var subs: [String] = []
+func poll(_ inner: [MenuNode], open: Bool = false) {
+    Draw.refresh(more(inner), into: menu, repoll: {})
+    let sub = menu.items[0].submenu!
+    if !open { sub.delegate!.menuWillOpen!(sub) }
+    subs.append(sub.items.compactMap { ($0 as? FieldItem).map { "\($0.title):\($0.takesFocus)" } }.joined(separator: " "))
+    if !open { sub.delegate!.menuDidClose!(sub) }
+}
+let deep = MenuNode.submenu("Deep", named(["z"]), origin: .once(2))
+Draw.menu(more(named(["b"])), into: menu, repoll: {})
+poll(named(["b"]))
+poll(named(["a", "b"]))
+poll(named(["c"]))
+poll(named(["c"]) + [deep])
+poll(named(["d"]) + [deep])
+poll(named(["e", "d"]) + [deep], open: true)
+print(subs.joined(separator: "\n"))
 `
 
 const identityProbe = `
 import AppKit
 
-func find(_ placeholder: String, _ id: String..., then name: String) -> MenuNode {
-    .field(placeholder, id: id, { q in .swift({ print("  \(name) ran \(q)") }) })
+func find(_ placeholder: String, _ origin: Origin, then name: String) -> MenuNode {
+    .field(placeholder, { q in .swift({ print("  \(name) ran \(q)") }) }, origin: origin)
 }
 func all(_ menu: NSMenu) -> [FieldItem] {
     menu.items.flatMap { ($0 as? FieldItem).map { [$0] } ?? $0.submenu.map(all) ?? [] }
@@ -111,16 +128,20 @@ func poll(_ what: String, _ before: [MenuNode], _ after: [MenuNode]) {
 }
 func both(_ what: String, _ before: [MenuNode], _ after: [MenuNode]) {
     poll(what, before, after)
-    poll(what + ", in a submenu", [.submenu("More", before)], [.submenu("More", after)])
+    poll(what + ", in a submenu", [.submenu("More", before, origin: .once(9))], [.submenu("More", after, origin: .once(9))])
 }
-both("counting", [find("1 job", "a", then: "old")], [find("2 jobs", "a", then: "new")])
-both("one goes", [find("Search", "a", then: "a"), find("Search", "b", then: "b")], [find("Search", "b", then: "b")])
-both("one replaces", [find("Search", "a", then: "a")], [find("Search", "b", then: "b")])
-func rows(_ names: String...) -> [MenuNode] { names.map { find($0, "a", $0, then: $0) } }
+both("counting", [find("1 job", .once(1), then: "old")], [find("2 jobs", .once(1), then: "new")])
+both("one goes", [find("Search", .once(1), then: "a"), find("Search", .once(2), then: "b")], [find("Search", .once(2), then: "b")])
+both("one replaces", [find("Search", .once(1), then: "a")], [find("Search", .once(2), then: "b")])
+func rows(_ names: String...) -> [MenuNode] { names.map { find($0, .each(1, rows: [$0]), then: $0) } }
 both("a row goes", rows("web", "docs"), rows("docs", "api"))
 both("a twin goes", rows("web", "web", "docs"), rows("web", "docs"))
-func menus(_ names: String...) -> [MenuNode] { names.map { .submenu($0, [find("Grep", "a", $0, then: $0)]) } }
+func menus(_ names: String...) -> [MenuNode] { menus(1, names) }
+func menus(_ poll: Int, _ names: [String]) -> [MenuNode] {
+    names.map { .submenu($0, [find("Grep \(poll)", .each(2, rows: [$0]), then: $0)], origin: .each(1, rows: [$0])) }
+}
 poll("a submenu row goes", menus("web", "docs"), menus("docs", "api"))
+poll("a submenu row counts", menus(1, ["web", "docs"]), menus(2, ["docs", "web"]))
 `
 
 // What is typed stays with the field it was typed in, whatever that field's
@@ -148,8 +169,11 @@ a twin goes ["web|web", "docs|docs"]
   docs ran text2
 a twin goes, in a submenu ["web|web", "docs|docs"]
   docs ran text2
-a submenu row goes ["Grep|Grep", "Grep|Grep"]
+a submenu row goes ["Grep 1|Grep 1", "Grep 1|Grep 1"]
   docs ran text1
+a submenu row counts ["Grep 2|Grep 2", "Grep 2|Grep 2"]
+  docs ran text1
+  web ran text0
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
@@ -166,13 +190,13 @@ menu:
     text: "{{it.name}}"
     menu: [{text: "Files ({{w.data.n}})", menu: [{field: "Search {{w.data.n}}", run: [x, "{{query}}"]}]}]
 `)["PerchRender.swift"]
-	if want := `id: ["query4", "\(it1.name)"], {`; !strings.Contains(r, want) {
+	if want := `}, origin: .each(3, rows: ["\(it1.name)"]))`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 }
 
-// One field at a time takes the keyboard, and one a poll brings does not take it
-// from the field that has it.
+// One field at a time takes the keyboard, the first there as its menu opens, and
+// one a poll brings to an open menu does not take it from the field that has it.
 func TestAPollLeavesTypedTextInAnOpenMenu(t *testing.T) {
 	out, err := exec.Command(buildProbe(t, refreshProbe)).CombinedOutput()
 	if err != nil {
@@ -184,7 +208,114 @@ kept=true true true
 top2:a docs2:c jobs2:d
 reopened=[]
 new:false a:true b:false
-new:true b:false
+b:true
+a:true b:false
+c:true
+c:true
+d:true
+e:false d:false
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// rowsProbe polls a menu whose rows change what they read, come, go and move,
+// with text in their fields: what it prints is where the text went. The menu says
+// a row is highlighted, as one is whose submenu is open, and counts the rows taken
+// out of it.
+const rowsProbe = `
+import AppKit
+
+final class Watched: NSMenu {
+    var lit: NSMenuItem?
+    var removed: [NSMenuItem] = []
+    override var highlightedItem: NSMenuItem? { lit }
+    override func removeItem(_ item: NSMenuItem) {
+        removed.append(item)
+        super.removeItem(item)
+    }
+}
+var menu = Watched()
+func draw(_ nodes: [MenuNode]) { menu = Watched(); Draw.menu(nodes, into: menu, repoll: {}) }
+func poll(_ nodes: [MenuNode]) { Draw.refresh(nodes, into: menu, repoll: {}) }
+func fields(_ menu: NSMenu) -> [FieldItem] {
+    menu.items.flatMap { ($0 as? FieldItem).map { [$0] } ?? $0.submenu.map(fields) ?? [] }
+}
+func type() { for f in fields(menu) { f.field.stringValue = f.make("").parts.last! } }
+func texts() -> String {
+    menu.items.map { item in
+        let held = (item as? FieldItem).map { [$0] } ?? item.submenu.map(fields) ?? []
+        return "\(item.title)[\(held.map(\.field.stringValue).joined(separator: ","))]"
+    }.joined(separator: " ")
+}
+func find(_ name: String, _ origin: Origin, _ does: String) -> MenuNode { .field(name, { q in .run(["find", q, does]) }, origin: origin) }
+func rows(_ ids: [String]) -> [MenuNode] { ids.map { find("Filter", .each(1, rows: ["Filter"]), $0) } }
+func jobs(_ named: [(String, String)]) -> [MenuNode] {
+    named.map { .submenu($0.0, [find("Filter", .each(2, rows: [$0.0]), $0.1)], origin: .each(1, rows: [$0.0])) }
+}
+
+draw([find("1 job", .once(1), "a")]); type()
+poll([find("2 jobs", .once(1), "b")])
+print("counting:", texts(), (menu.items[0] as! FieldItem).field.placeholderString!)
+
+func counted(_ n: Int) -> [MenuNode] {
+    [.submenu("Web (\(n))", [find("Find", .once(2), "web")], origin: .once(1)),
+     .submenu("Docs (\(n))", [find("Find", .once(4), "docs")], origin: .once(3))]
+}
+draw(counted(1)); type()
+poll(Array(counted(2).reversed()))
+print("titles:", texts())
+
+draw(rows(["a", "b"])); type(); poll(rows(["new", "a", "b"])); print("arrives:", texts())
+draw(rows(["a", "b"])); type(); poll(rows(["b"])); print("leaves:", texts())
+draw(rows(["a"])); type(); poll(rows(["b"])); print("swapped:", texts())
+draw(rows(["a", "b", "c"])); type(); poll(rows(["c", "a", "b"])); print("reordered:", texts())
+
+draw(jobs([("web", "w"), ("docs", "d")])); type()
+menu.lit = menu.items[0]
+let lit = menu.items[0], open = lit.submenu!
+poll(jobs([("docs", "d"), ("web", "w")]))
+print("submenus:", texts(), menu.items[1] === lit && lit.submenu === open, menu.removed.contains { $0 === lit })
+draw(jobs([("web 1", "w"), ("docs 1", "d")])); type(); poll(jobs([("docs 2", "d"), ("web 2", "w")])); print("retitled:", texts())
+draw(jobs([("web", "w"), ("web", "x")])); type(); poll(jobs([("web", "x")])); print("alike:", texts())
+draw(jobs([("web", "w")])); type(); poll(jobs([("web", "x")])); print("other job:", texts())
+
+func acts(_ ids: [String]) -> [MenuNode] { ids.map { .submenu($0, [.item("Kill \($0)", .run(["kill", $0]))], origin: .each(1, rows: [$0])) } }
+draw(acts(["a", "b"]))
+let sub = menu.items[1].submenu!
+poll(acts(["new", "a", "b"]))
+print("actions:", menu.items[2].submenu === sub, sub.items.map(\.title), menu.removed.count)
+
+func files(_ n: Int) -> [MenuNode] {
+    [.submenu("web", [.submenu("Files (\(n))", [find("Find", .each(3, rows: ["web"]), "\(n)")], origin: .each(2, rows: ["web"]))],
+              origin: .each(1, rows: ["web"]))]
+}
+draw(files(1)); type()
+let inner = menu.items[0].submenu!.items[0]
+poll(files(2))
+print("counted inside:", texts(), menu.items[0].submenu!.items[0] === inner, inner.title)
+`
+
+// A row keeps its place on screen and its typed text through a poll, whatever it
+// comes to say, and no row's text ends up on another's action.
+func TestAPollKeepsEachRowItsOwn(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, rowsProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `counting: 2 jobs[a] 2 jobs
+titles: Docs (2)[docs] Web (2)[web]
+arrives: Filter[] Filter[a] Filter[b]
+leaves: Filter[b]
+swapped: Filter[]
+reordered: Filter[c] Filter[a] Filter[b]
+submenus: docs[d] web[w] true false
+retitled: docs 2[d] web 2[w]
+alike: web[]
+other job: web[]
+actions: true ["Kill b"] 0
+counted inside: web[] true Files (2)
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
@@ -206,18 +337,19 @@ let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLeng
 status.button?.title = "probe"
 let menu = NSMenu()
 Draw.menu([
-    .field("Search", id: ["Search"], { q in .swift({ print("submitted=\(q)"); exit(0) }) }),
+    .field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) }, origin: .once(1)),
     .item("A label long enough to make the menu much wider than a search field", nil),
-    .field("Second", id: ["Second"], { _ in .swift({}) }),
-    .submenu("More", [.field("Inner", id: ["Inner"], { _ in .swift({}) }), .field("Inner second", id: ["Inner second"], { _ in .swift({}) })]),
+    .field("Second", { _ in .swift({}) }, origin: .once(2)),
+    .submenu("More", [.field("Inner", { _ in .swift({}) }, origin: .once(4)), .field("Inner second", { _ in .swift({}) }, origin: .once(5))], origin: .once(3)),
 ], into: menu, repoll: {})
 status.menu = menu
 
 let check = Timer(timeInterval: 0.5, repeats: false) { _ in
     let field = (menu.items[0] as! FieldItem).field
     let editor = field.currentEditor()
-    let inner = menu.items[3].submenu!.items
-    print("claims=\(([menu.items[0], menu.items[2]] + inner).map { ($0 as! FieldItem).takesFocus })")
+    let more = menu.items[3].submenu!
+    more.delegate!.menuWillOpen!(more)
+    print("claims=\(([menu.items[0], menu.items[2]] + more.items).map { ($0 as! FieldItem).takesFocus })")
     print("focused=\(editor != nil && field.window?.firstResponder === editor)")
     let host = field.superview!
     print("fills=\(host.frame.width > 400 && field.frame.maxX == host.bounds.maxX - 14)")
@@ -231,14 +363,68 @@ DispatchQueue.main.async { status.button?.performClick(nil) }
 app.run()
 `
 
-// With several fields, the first in the menu has the keyboard, and the first in
-// a submenu takes it there.
+// With several fields, the first in the menu has the keyboard, its claim spent,
+// and the first in a submenu takes it there.
 func TestFieldTakesFocusWhenTheMenuOpens(t *testing.T) {
 	requireAqua(t)
 	requireScreen(t)
 	bin := buildProbe(t, fieldFocusProbe)
 	out, _ := exec.Command(bin).CombinedOutput()
-	if want := "claims=[true, false, true, false]\nfocused=true\nfills=true\nsubmitted=a&b c\n"; string(out) != want {
+	if want := "claims=[false, false, true, false]\nfocused=true\nfills=true\nsubmitted=a&b c\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// submenuFocusProbe opens a submenu of an open menu with the arrow keys, posted to
+// the app itself, after a poll put a field in it ahead of the one it had.
+const submenuFocusProbe = `
+import AppKit
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+status.button?.title = "probe"
+let menu = NSMenu()
+func field(_ name: String, _ n: Int) -> MenuNode { .field(name, { _ in .swift({}) }, origin: .once(n)) }
+func more(_ inner: [MenuNode]) -> [MenuNode] { [.submenu("More", inner, origin: .once(1))] }
+Draw.menu(more([field("Old", 2)]), into: menu, repoll: {})
+status.menu = menu
+
+func after(_ seconds: Double, _ body: @escaping () -> Void) {
+    RunLoop.main.add(Timer(timeInterval: seconds, repeats: false) { _ in body() }, forMode: .common)
+}
+func press(_ code: UInt16, _ key: Int) {
+    let text = String(UnicodeScalar(key)!)
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+        app.postEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: text,
+            charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!, atStart: false)
+    }
+}
+func state() -> String {
+    menu.items[0].submenu!.items.map { item in
+        let f = (item as! FieldItem).field
+        return "\(item.title):\(f.window != nil):\(f.currentEditor() != nil)"
+    }.joined(separator: " ")
+}
+after(0.5) { Draw.refresh(more([field("New", 3), field("Old", 2)]), into: menu, repoll: {}) }
+after(1) { press(125, NSDownArrowFunctionKey) }
+after(1.5) { print("lit=\(menu.highlightedItem?.title ?? "none")"); press(124, NSRightArrowFunctionKey) }
+after(2.5) {
+    print(state())
+    let sub = menu.items[0].submenu!
+    Draw.refresh(more([field("Newer", 4), field("New", 3), field("Old", 2)]) + [.item("x", nil)], into: menu, repoll: {})
+    after(0.5) { print(state(), menu.items[0].submenu === sub); exit(0) }
+}
+after(10) { print("timeout"); exit(1) }
+DispatchQueue.main.async { status.button?.performClick(nil) }
+app.run()
+`
+
+func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
+	requireScreen(t)
+	out, _ := exec.Command(buildProbe(t, submenuFocusProbe)).CombinedOutput()
+	if want := "lit=More\nNew:true:true Old:true:false\nNewer:true:false New:true:true Old:true:false true\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
@@ -264,8 +450,8 @@ menu:
 func TestFieldLowersToAClosureOverTheText(t *testing.T) {
 	r := emit(t, fieldDoc)["PerchRender.swift"]
 	for _, want := range []string{
-		`.field("Search GitHub", id: ["query1"], { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") })`,
-		`.field("Find job", id: ["query2"], { query2 in .run(["onto", "find", "\(query2)"]) })`,
+		`.field("Search GitHub", { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") }, origin: .once(1))`,
+		`.field("Find job", { query2 in .run(["onto", "find", "\(query2)"]) }, origin: .once(2))`,
 		`.field("Grep \(`,
 	} {
 		if !strings.Contains(r, want) {
@@ -279,7 +465,7 @@ func TestAFieldWithNoPlaceholderIsStillAField(t *testing.T) {
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
 menu: [{field: "", run: [onto, find, "{{query}}"]}]
 `)["PerchRender.swift"]
-	if want := `.field("", id: ["query1"], { query1 in .run(["onto", "find", "\(query1)"]) })`; !strings.Contains(r, want) {
+	if want := `.field("", { query1 in .run(["onto", "find", "\(query1)"]) }, origin: .once(1))`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 }
