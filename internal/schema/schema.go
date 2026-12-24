@@ -29,6 +29,16 @@ const (
 		`\"([^\"\\\\]|\\\\[\\s\\S])*\"|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|[rR]\"[^\"]*\\\\\"|[rR]\"\"\"(\"{0,2}[^\"])*\\\\\"\"\"`
 )
 
+// The parts of an http URL's authority, as net/url takes them and
+// node.CheckHTTPURL limits them, spelled as hole is. urlUser and urlHost match
+// one character or escape.
+const (
+	urlUser = `[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2}`
+	urlHost = `[^\\x00-\\x20\\x7f/?#@:\\[{}|\\\\^\\x60%]|%(25|[89A-Fa-f][0-9A-Fa-f])`
+	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25[^/?#@\\]\\x00-\\x20]+)?\\]`
+	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
+)
+
 const body = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "menubar.yaml",
@@ -195,8 +205,8 @@ const body = `{
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
     "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "pattern": "\\S"}], "additionalItems": {"type": "string"}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^([^={]|\\{[^={]|` + hole + `)*\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it."},
-    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?(\\[[^/?#@\\]]+\\]|[^/?#@:\\s\\[][^/?#@:]*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
-    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + hole + `|[^/?#{])*@)?(\\[[^/?#@\\]]+\\]|(` + hole + `|[^/?#@:\\s\\[{])(` + hole + `|[^/?#@:{])*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*` + hole + `"}]},
+    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + urlUser + `)*@)?(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
+    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|(` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*` + hole + `"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
