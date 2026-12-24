@@ -348,8 +348,9 @@ const body = `{
 `
 
 // paramHole is a string holding a ${param}. A template's every scalar value is
-// filled before it is parsed, so any of them may be one.
-var paramHole = map[string]any{"type": "string", "pattern": `\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
+// filled before it is parsed, so any of them may be one. A $ ahead of it escapes
+// it, however many there are: $${param} and $$${param} are both filled with none.
+var paramHole = map[string]any{"type": "string", "pattern": `(^|[^$])\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
 
 // TemplateJSON is the schema for a template file. It is cut from JSON rather
 // than written again, so a watch, state, rule or item means the same in both.
