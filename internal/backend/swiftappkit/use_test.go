@@ -232,7 +232,7 @@ func TestItemsCrossBetweenATemplatesScopeAndTheFiles(t *testing.T) {
 	if m == nil {
 		t.Fatalf("Render.swift has no submenu var declared just before the default.list.data loop:\n%s", render)
 	}
-	if want := fmt.Sprintf(`.submenu("pid \(String(results.default.default.pid))", %s)`, m[1]); !strings.Contains(render, want) {
+	if want := fmt.Sprintf(`.submenu("pid \(String(results.default.default.pid))", %s, origin: .once(`, m[1]); !strings.Contains(render, want) {
 		t.Errorf("Render.swift is missing %q:\n%s", want, render)
 	}
 

@@ -12,12 +12,16 @@ final class Hotkey {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private let fire: () -> Void
-    private static let id = EventHotKeyID(signature: OSType(0x7065_7263), id: 1) // "perc"
+    /// Every shortcut's press reaches every handler, so each has its own number.
+    private let id: EventHotKeyID
+    private static var last: UInt32 = 0
 
     /// nil when the system refuses the combination, as it does one another app
     /// already holds.
     init?(key: Int, modifiers: Int, fire: @escaping () -> Void) {
         self.fire = fire
+        Self.last += 1
+        id = EventHotKeyID(signature: OSType(0x7065_7263), id: Self.last) // "perc"
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let me = Unmanaged.passUnretained(self).toOpaque()
         let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
@@ -26,14 +30,15 @@ final class Hotkey {
             var id = EventHotKeyID()
             guard let me,
                   GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
-                  id.signature == Hotkey.id.signature, id.id == Hotkey.id.id
+                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr
             else { return OSStatus(eventNotHandledErr) }
-            Unmanaged<Hotkey>.fromOpaque(me).takeUnretainedValue().press()
+            let hotkey = Unmanaged<Hotkey>.fromOpaque(me).takeUnretainedValue()
+            guard id.signature == hotkey.id.signature, id.id == hotkey.id.id else { return OSStatus(eventNotHandledErr) }
+            hotkey.press()
             return noErr
         }, 1, &pressed, me, &handler)
         guard installed == noErr,
-              RegisterEventHotKey(UInt32(key), UInt32(modifiers), Self.id, GetApplicationEventTarget(), 0, &ref) == noErr
+              RegisterEventHotKey(UInt32(key), UInt32(modifiers), id, GetApplicationEventTarget(), 0, &ref) == noErr
         else { return nil }
     }
 

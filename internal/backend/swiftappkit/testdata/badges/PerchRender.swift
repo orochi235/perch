@@ -62,7 +62,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     for it2 in results.m.data.rows {
         var sub4: [MenuNode] = []
         sub4.append(.item("Open", .open("https://example.com")))
-        menu.append(.submenu("\(it2.text)", sub4, look: Look(badges: it2.badges.map { badge3 in MenuBadge(text: badge3.text, symbol: badge3.symbol, bg: badge3.bg, plain: badge3.plain) }, size: Double(((it2.state == "up") ? 15 : 0)))))
+        menu.append(.submenu("\(it2.text)", sub4, look: Look(badges: it2.badges.map { badge3 in MenuBadge(text: badge3.text, symbol: badge3.symbol, bg: badge3.bg, plain: badge3.plain) }, size: Double(((it2.state == "up") ? 15 : 0))), origin: .each(1, rows: ["\(it2.text)"])))
     }
     menu.append(.item("Loose", nil, look: Look(badges: results.loose.data["badges"].asArray.map { badge5 in MenuBadge(text: badge5["text"].asString, symbol: badge5["symbol"].asString, fg: badge5["fg"].asString, bg: badge5["bg"].asString, at: badge5["at"].asString, plain: badge5["plain"].asBool) }, size: Double(14))))
     menu.append(.item("Quit", .quit))

@@ -130,6 +130,12 @@ the capital K from every app.
 A key is named by where it sits on a US keyboard, so on another layout `cmd+z`
 is whatever key is in the US Z's place.
 
+With a [`window:`](#window), a shortcut its menus use is refused, because the
+hotkey would take it even with the window in front: `cmd+q`, `cmd+opt+q`,
+`cmd+w`, `cmd+r`, `cmd+m`, `cmd+h`, `cmd+opt+h`, `cmd+z`, `cmd+shift+z`,
+`cmd+x`, `cmd+c`, `cmd+v` and `cmd+a`, and with `zoom:` also `cmd+0`, `cmd+-`
+and `cmd+shift+=`.
+
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
 holds the shortcut, the system refuses it: the app runs without one and writes
@@ -552,8 +558,9 @@ menu ⌘C does not work inside the window at all. ⌘Q closes the window; quitti
 moves to ⌥⌘Q, because for a menu-bar-first app ⌘Q otherwise costs the status
 item and its polling.
 
-The mirrored menu is rebuilt from the last poll every time it opens, and redrawn
-when a poll lands while it is open, the same way the status menu is, so the two cannot disagree about what is possible. It
+The mirrored menu is rebuilt from the last poll every time it opens, and brought
+up to date when a poll lands while it is open, the same way the status menu is,
+so the two cannot disagree about what is possible. It
 leaves out each item's [`key:`](#indent-subtitle-and-key), which works only
 while the status item's own menu is open.
 
@@ -563,7 +570,9 @@ What the window does is fixed, because each one is a trap:
 |---|---|
 | Close hides, never destroys | Reopening keeps scroll position and whatever was expanded |
 | A reopen reloads only if the last load failed | Held open across a server restart the page is dead HTML; reloading every time throws away the state the row above buys. An HTTP status outside 200–299 is a failure; a navigation that was canceled, or became a download, is not, because the page before it is still there |
-| A load is always fresh, never `reload()` | `reload()` does nothing when the first navigation failed and left no history entry |
+| Reload fetches the page being shown; a reopen after a failure loads `url` | Reload keeps you on the link you followed, and closing and reopening gets you out of a dead one |
+| A load is always fresh, never `reload()` or the cache | `reload()` does nothing when the first navigation failed and left no history entry, and the cache can hold the error being retried |
+| A link for a new tab or window opens in the default browser | There is one window, and following the link in it would lose the page. Only `http`, `https` and `mailto` links open, and only on a click, so a page cannot open tabs by itself |
 | Presenting deminiaturizes first | `orderOut` does not clear the miniaturized flag, so a window hidden while minimized has no tile to come back from |
 | The Dock icon follows the window | Raised before activating, or the activation lands on an app with no tile |
 
@@ -683,6 +692,10 @@ menu:
 that menu opens. Enter fires the item's action with what was typed bound as
 `query`, then closes the menu and re-polls like any other action. Enter on an
 empty field does nothing, and the text is gone the next time the menu opens.
+A poll that lands while the menu is open leaves the text alone, but clears it in
+a field under an `each:` when no row's action is still the one it was typed for.
+A `swift:` action does not say what it does, so there the row is known by its
+label, and the text is cleared when that is gone or another row gains or loses it.
 An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
 
 ```yaml

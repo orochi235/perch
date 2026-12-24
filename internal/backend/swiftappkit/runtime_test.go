@@ -235,7 +235,7 @@ func show(_ nodes: [MenuNode]) -> String {
         case .separator: return "-"
         case .item(let t, _, let look): return t + (look.badges.isEmpty ? "" : "{" + look.badges.map(\.text).joined() + "}")
         case .toggle(let t, let on, _, _): return (on ? "✓" : "") + t
-        case .submenu(let t, let items, let look):
+        case .submenu(let t, let items, let look, _):
             let mark = if case .symbol(let name)? = look.icon { "[" + name + "]" } else { "" }
             return t + mark + "(" + show(items) + ")"
         case .field(let t, _, _): return "[" + t + "]"
@@ -249,11 +249,11 @@ print("leading=\(show(tidy([.separator, .item("a", nil)])))")
 print("trailing=\(show(tidy([.item("a", nil), .separator])))")
 print("run=\(show(tidy([.item("a", nil), .separator, .separator, .separator, .item("b", nil)])))")
 print("kept=\(show(tidy([.item("a", nil), .separator, .item("b", nil)])))")
-print("nested=\(show(tidy([.submenu("s", [.separator, .item("x", nil), .separator]), .separator])))")
-print("icon=\(show(tidy([.submenu("s", [.item("x", nil)], look: Look(icon: .symbol("gear")))])))")
-print("emptied=\(show(tidy([.submenu("s", [.separator]), .item("b", nil)])))")
-print("header=\(show(tidy([.submenu("h", [.item("x", nil)], look: Look(header: true)), .item("a", .quit, look: Look(header: true)), .submenu("s", [.item("y", nil)])])))")
-print("badged=\(show(tidy([.submenu("s", [.separator], look: Look(badges: [MenuBadge(text: "x")]))])))")
+print("nested=\(show(tidy([.submenu("s", [.separator, .item("x", nil), .separator], origin: .once(1)), .separator])))")
+print("icon=\(show(tidy([.submenu("s", [.item("x", nil)], look: Look(icon: .symbol("gear")), origin: .once(1))])))")
+print("emptied=\(show(tidy([.submenu("s", [.separator], origin: .once(1)), .item("b", nil)])))")
+print("header=\(show(tidy([.submenu("h", [.item("x", nil)], look: Look(header: true), origin: .once(1)), .item("a", .quit, look: Look(header: true)), .submenu("s", [.item("y", nil)], origin: .once(2))])))")
+print("badged=\(show(tidy([.submenu("s", [.separator], look: Look(badges: [MenuBadge(text: "x")]), origin: .once(1))])))")
 `
 
 func TestSeparatorsWithNothingBesideThemAreDropped(t *testing.T) {
@@ -457,7 +457,7 @@ Draw.menu([
     .item("plain", nil),
     .item("label", nil, look: Look(icon: .symbol("gearshape"))),
     .item("action", .quit, look: Look(icon: .symbol("power"))),
-    .submenu("sub", [.item("inner", nil, look: Look(icon: .symbol("star")))], look: Look(icon: .symbol("folder"))),
+    .submenu("sub", [.item("inner", nil, look: Look(icon: .symbol("star")))], look: Look(icon: .symbol("folder")), origin: .once(1)),
 ], into: menu, repoll: {})
 for item in menu.items { print(describe(item)) }
 if let inner = menu.items.last?.submenu?.items.first { print(describe(inner)) }

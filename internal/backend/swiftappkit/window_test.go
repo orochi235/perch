@@ -1,9 +1,11 @@
 package swiftappkit
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -72,6 +74,16 @@ func TestWindowAppBuildsTheWindowAndMainMenu(t *testing.T) {
 	}
 }
 
+func TestAPollRedrawsTheMirroredMenu(t *testing.T) {
+	watch := "watch: {up: {run: [\"true\"]}}\n"
+	if main := emit(t, windowDoc+watch)["main.swift"]; !strings.Contains(main, "self.mirror?.refresh()") {
+		t.Errorf("a poll leaves the Status menu as it was:\n%s", main)
+	}
+	if main := emit(t, noWindowDoc+watch)["main.swift"]; strings.Contains(main, "mirror") {
+		t.Errorf("an app with no window: has a mirrored menu:\n%s", main)
+	}
+}
+
 func TestNoWindowAppMentionsNoWindow(t *testing.T) {
 	main := emit(t, noWindowDoc)["main.swift"]
 	for _, unwanted := range []string{"WebWindow", "MainMenu", "setActivationPolicy(.regular)"} {
@@ -114,12 +126,59 @@ func TestWindowAppCompiles(t *testing.T) {
 	}
 }
 
+const shortcutsProbe = `
+import AppKit
+
+_ = NSApplication.shared
+final class Actions: NSObject, WindowActions {
+    func closeWindow() {}
+    func reloadWindow() {}
+    func zoomIn() {}
+    func zoomOut() {}
+    func actualSize() {}
+    func requestQuit() {}
+}
+let actions = Actions()
+for zoom in [false, true] {
+    MainMenu.install(appName: "probe", canZoom: zoom, mirror: MenuMirror(nodes: { [] }, repoll: {}), target: actions)
+    for item in NSApp.mainMenu!.items.compactMap(\.submenu).flatMap(\.items) where !item.keyEquivalent.isEmpty {
+        let mods = item.keyEquivalentModifierMask
+        // A + is typed with shift, on the key named =.
+        let plus = item.keyEquivalent == "+"
+        let names = [mods.contains(.control) ? "ctrl" : nil, mods.contains(.option) ? "opt" : nil,
+                     mods.contains(.shift) || plus ? "shift" : nil, mods.contains(.command) ? "cmd" : nil]
+        print(zoom, (names.compactMap { $0 } + [plus ? "=" : item.keyEquivalent]).joined(separator: "+"))
+    }
+}
+`
+
+// The spec refuses an app.hotkey the main menu binds, from its own list of them.
+func TestTheSpecKnowsEveryMainMenuShortcut(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildWindowProbe(t, shortcutsProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	got := strings.Fields(strings.ReplaceAll(string(out), " ", ":"))
+	var want []string
+	for _, w := range []spec.Window{{}, {Zoom: &spec.Zoom{}}} {
+		for _, s := range w.Shortcuts() {
+			want = append(want, fmt.Sprintf("%t:%s", w.Zoom != nil, s.Keys))
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the main menu binds %v\nthe spec lists %v", got, want)
+	}
+}
+
 const mirrorProbe = `
 import AppKit
 
 let nodes: [MenuNode] = [
     .item("Refresh", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
-    .submenu("More", [.item("Quit", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+    .submenu("More", [.item("Quit", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))], origin: .once(1)),
 ]
 func keys(_ menu: NSMenu) -> [String] {
     menu.items.flatMap { [$0.keyEquivalent] + ($0.submenu.map(keys) ?? []) }
@@ -128,16 +187,32 @@ let own = NSMenu(), mirrored = NSMenu()
 Draw.menu(nodes, into: own, repoll: {})
 MenuMirror(nodes: { nodes }, repoll: {}).menuNeedsUpdate(mirrored)
 print(keys(own), keys(mirrored))
+
+var loaded = true
+let live = MenuMirror(nodes: {
+    [.item(loaded ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "s", modifiers: [.command]))),
+     .submenu("More", [.item(loaded ? "Restart" : "Off", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command])))], origin: .once(1))]
+}, repoll: {})
+func titles(_ menu: NSMenu) -> [String] { menu.items.flatMap { [$0.title] + ($0.submenu.map(titles) ?? []) } }
+live.menuNeedsUpdate(mirrored)
+loaded = false
+live.refresh()
+print(titles(mirrored), keys(mirrored))
+live.menuDidClose(mirrored)
+loaded = true
+live.refresh()
+print(titles(mirrored)[0])
 `
 
 // key: works while the status item's menu is open. AppKit matches the main
-// menu's shortcuts all the time, so the copy there carries none.
-func TestTheMirroredMenuHasNoShortcuts(t *testing.T) {
+// menu's shortcuts all the time, so the copy there carries none, and a poll that
+// lands while it is open changes what it offers without bringing them back.
+func TestTheMirroredMenuFollowsThePollWithoutShortcuts(t *testing.T) {
 	out, err := exec.Command(buildWindowProbe(t, mirrorProbe)).CombinedOutput()
 	if err != nil {
 		t.Fatalf("the probe died: %v\n%s", err, out)
 	}
-	if want := `["r", "", "q"] ["", "", ""]` + "\n"; string(out) != want {
+	if want := `["r", "", "q"] ["", "", ""]` + "\n" + `["Start", "More", "Off"] ["", "", ""]` + "\nStart\n"; string(out) != want {
 		t.Errorf("got %s, want %s", out, want)
 	}
 }
@@ -149,8 +224,8 @@ var turn = 1
 func nodes() -> [MenuNode] {
     [
         .item(turn == 1 ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
-        .field("Search", id: ["Search"], { _ in .quit }),
-        .submenu("More", [.field("Find", id: ["Find"], { _ in .quit }), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))]),
+        .field("Search", { _ in .quit }, origin: .once(1)),
+        .submenu("More", [.field("Find", { _ in .quit }, origin: .once(3)), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))], origin: .once(2)),
     ]
 }
 func show(_ menu: NSMenu) -> String {

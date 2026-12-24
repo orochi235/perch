@@ -41,7 +41,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
         if !(it2.header) {
             sub3.append(.item("Open", .run(["echo", "open"])))
         }
-        menu.append(.submenu("\(it2.text)", sub3, look: Look(size: Double((it2.header ? 15 : 0)), weight: "\((it2.header ? "bold" : ""))", indent: Double((it2.header ? 0 : it2.depth)), subtitle: "\(it2.note)", header: it2.header)))
+        menu.append(.submenu("\(it2.text)", sub3, look: Look(size: Double((it2.header ? 15 : 0)), weight: "\((it2.header ? "bold" : ""))", indent: Double((it2.header ? 0 : it2.depth)), subtitle: "\(it2.note)", header: it2.header), origin: .each(1, rows: ["\(it2.text)"])))
         first1 = false
     }
     menu.append(.item("Reload", .run(["echo", "reload"]), look: Look(enabled: results.m.ok, key: KeyCombo(key: "r", modifiers: [.command]))))
@@ -50,7 +50,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     menu.append(.item("Inert but live", nil, look: Look(enabled: true)))
     var sub4: [MenuNode] = []
     sub4.append(.item("Inside", .run(["echo", "inside"])))
-    menu.append(.submenu("More", sub4, look: Look(gutter: false)))
+    menu.append(.submenu("More", sub4, look: Look(gutter: false), origin: .once(2)))
     menu.append(.item("Quit", .quit))
     return tidy(menu)
 }

@@ -115,11 +115,11 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     case .toggle(let title, let on, let action, let l):
         out = ["title": title, "on": on, "action": encoded(action)]
         look = l
-    case .submenu(let title, let items, let l):
+    case .submenu(let title, let items, let l, _):
         out = ["title": title, "items": items.map { encoded($0) }]
         if !l.gutter { out["gutter"] = false }
         look = l
-    case .field(let placeholder, _, let make):
+    case .field(let placeholder, let make, _):
         return ["field": placeholder, "action": encoded(make("query"))]
     }
     if let icon = look.icon { out["icon"] = encoded(icon) }

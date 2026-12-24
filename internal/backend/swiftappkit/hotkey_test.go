@@ -56,7 +56,7 @@ app.setActivationPolicy(.accessory)
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 status.button?.title = "probe"
 let menu = NSMenu()
-Draw.menu([.field("Search", id: ["Search"], { q in .swift({ print("submitted=\(q)"); exit(0) }) })], into: menu, repoll: {})
+Draw.menu([.field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) }, origin: .once(1))], into: menu, repoll: {})
 status.menu = menu
 
 let mods = cmdKey | optionKey | controlKey | shiftKey
@@ -94,7 +94,8 @@ func TestHotkeyOpensTheMenuIntoTheField(t *testing.T) {
 }
 
 // foreignHotkeyProbe sends the application the events Carbon sends for a press:
-// one for a shortcut some hand-written code registered, then perch's own.
+// one for a shortcut some hand-written code registered, then perch's own, then
+// one each for perch's and a second made with the same type.
 const foreignHotkeyProbe = `
 import AppKit
 import Carbon.HIToolbox
@@ -114,6 +115,14 @@ func send(_ signature: Int, _ number: UInt32) -> OSStatus {
 print("foreign=\(send(0x6F74_6872, 1) == OSStatus(eventNotHandledErr)) fired=\(fired)")
 print("second=\(send(0x7065_7263, 2) == OSStatus(eventNotHandledErr)) fired=\(fired)")
 print("own=\(send(0x7065_7263, 1) == noErr) fired=\(fired)")
+
+var other = 0
+let second = Hotkey(key: kVK_F17, modifiers: cmdKey | optionKey | controlKey | shiftKey) { other += 1 }
+print("both=\(hotkey != nil && second != nil)")
+_ = send(0x7065_7263, 2)
+print("fired=\(fired) other=\(other)")
+_ = send(0x7065_7263, 1)
+print("fired=\(fired) other=\(other)")
 `
 
 // An app's own Sources/ can register a shortcut too, and both arrive at the
@@ -128,7 +137,8 @@ func TestHotkeyLeavesOtherShortcutsAlone(t *testing.T) {
 		{Name: "Hotkey.swift", Body: hotkeySwift},
 		{Name: "main.swift", Body: []byte(foreignHotkeyProbe)}})
 	out, _ := exec.Command(bin).CombinedOutput()
-	if want := "registered=true\nforeign=true fired=0\nsecond=true fired=0\nown=true fired=1\n"; string(out) != want {
+	if want := "registered=true\nforeign=true fired=0\nsecond=true fired=0\nown=true fired=1\n" +
+		"both=true\nfired=1 other=1\nfired=2 other=1\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
