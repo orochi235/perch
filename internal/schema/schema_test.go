@@ -347,6 +347,22 @@ func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
 	}
 }
 
+// A literal means the same quoted or not, so a range holds for both.
+func TestSchemaAgreesWithTheParserOnQuotedNumbers(t *testing.T) {
+	for _, v := range []string{
+		"", " ", "0", "-0", "-0.0", "+0", "0.5", "-0.5", ".5", "-3", "1", "1.0", "1.25", "2", "5.99", "5.99999999999999999999",
+		"6", "+6", "006", " 12 ", "15", "15.0", "15.5", "16", "32", "32.0", "32.", "32.5", "32.00000000000000000001", "33", "36", "+36", "100",
+		"nan", "NaN", "-nan", "inf", "-Inf", "+infinity", "info", "worker.ok ? 40 : 12", "40 - worker.pid",
+	} {
+		q := strconv.Quote(v)
+		agreeOnItem(t, `{text: a, size: `+q+`}`)
+		agreeOnItem(t, `{text: a, indent: `+q+`}`)
+		agreeOnFile(t, "opacity: "+q, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, tint: {color: teal, opacity: `+q+`}}
+`)
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
 	does := append([]string{`quit: true`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...)
 	for i, one := range does {
@@ -522,6 +538,8 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{field: "${hint}", run: [x]}]`:                                true,
 		`[{field: "${hint}", text: a}]`:                                 false,
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
+		`[{text: a, size: "${size}", indent: "${depth}"}]`:              true,
+		`[{text: a, size: "36"}]`:                                       false,
 	})
 }
 

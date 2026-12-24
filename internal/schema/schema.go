@@ -39,6 +39,16 @@ const (
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
 )
 
+// The pieces of a quoted number out of its range, which each number-or-expression
+// field refuses as it would the number unquoted, spelled as hole is. They know
+// only plain decimals, and stop at the digits a float64 can tell apart, so what
+// they miss is left to the build and nothing it takes is refused.
+const (
+	fraction  = `\\.[0-9]{0,12}[1-9][0-9]*`
+	negative  = `-0*([1-9][0-9]{0,99}(\\.[0-9]*)?|` + fraction + `)`
+	notFinite = `[nN][aA][nN]|[+-]?[iI][nN][fF]([iI][nN][iI][tT][yY])?`
+)
+
 const body = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "menubar.yaml",
@@ -245,7 +255,7 @@ const body = `{
             "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits, on style dot only. Default bottom-right."},
             "wrap": {"enum": ["icon", "all"], "description": "What a chip covers, on style chip only: the icon, or the icon and the badge. Default icon."},
             "menu": {"type": "boolean", "description": "Tint the dropdown's glass too, in the same color and opacity. Default false."},
-            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S"}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
+            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*(([2-9]|[1-9][0-9]{1,99})(\\.[0-9]*)?|1` + fraction + `)|` + notFinite + `)\\s*$"}}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
           }
         }
       ]
@@ -287,9 +297,9 @@ const body = `{
               "field": {"type": "string", "description": "A search field; this is its placeholder, which may be empty. Enter fires the item's run, open, post or swift with the typed text bound as query. It takes one of those, and no text, look, key, toggle or submenu. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|` + hole + `)+$"}}}]},
               "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^\\s*\\{\\{\\s*true\\s*\\}\\}\\s*$"}]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
-              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
+              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(\\+?0*([1-5](\\.[0-9]{0,14})?|` + fraction + `|(3[3-9]|[4-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|32` + fraction + `)|` + notFinite + `)\\s*$"}}]},
               "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "` + hole + `"}]},
-              "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
+              "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*((1[6-9]|[2-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|15` + fraction + `)|` + notFinite + `)\\s*$"}}]},
               "enabled": {"type": ["string", "boolean"], "pattern": "\\S", "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
               "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action or a toggle:, and not on a header, a submenu, or an each: item or anything in its submenu."},
