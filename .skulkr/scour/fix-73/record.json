@@ -1,0 +1,236 @@
+{
+ "run": 73,
+ "areas": [
+  {
+   "area": "schema",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+     "defects": [
+      {
+       "id": "D24",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema_test.go",
+        "internal/schema/schema.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] editor accepts a top-level toggle: with app.gutter false (scour): fixed f8733e6",
+       "sha": "f8733e6"
+      },
+      {
+       "id": "D41",
+       "verdict": "not a defect",
+       "line": "[D41] editor accepts whitespace-only conditions (scour): not a defect (no longer applies). `node.Condition` and `StateCondition` already refuse a blank condition, the schema's `when:` and state fields already require `\\S`, and `TestSchemaAgreesWithTheParserOnConditions` already tests `\" \"` in all four places.",
+       "sha": null
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] editor accepts blank quit prompts and button labels (scour): fixed 5857439",
+       "sha": "5857439"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] editor accepts template names perch refuses (scour): fixed 4c6f3c3",
+       "sha": "4c6f3c3"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] editor accepts status artwork with an incompatible inherited tint, either way round (scour): fixed f8733e6",
+       "sha": "f8733e6"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] editor rejects unquoted numbers and booleans in argv (scour): fixed 158da38",
+       "sha": "158da38"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] editor accepts NUL in argv (scour): fixed 158da38",
+       "sha": "158da38"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] URL check accepts bad authorities (scour): fixed 8058ce2. The two reported URLs were already refused at this commit. The same rule still let through spaces, holes, bad escapes and non-IPv6 brackets in the host or userinfo, and those are now refused.",
+       "sha": "8058ce2"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] editor rejects a multiline hole supplying a POST URL (scour): fixed 2a33746",
+       "sha": "2a33746"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] editor rejects holes with escaped quotes in asset names and plain badges (scour): fixed 2a33746. One hole pattern now serves the asset, plain, postURL, argv, color, weight and at patterns.",
+       "sha": "2a33746"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] badge description says symbol-only badges disappear (scour): fixed 600bb32",
+       "sha": "600bb32"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] editor accepts plain: \"{{ true }}\" beside a bg: (scour): fixed bb25ba8",
+       "sha": "bb25ba8"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] editor accepts blank size: and indent: (scour): fixed e74b87d",
+       "sha": "e74b87d"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] editor misses quoted out-of-range numbers in size:, indent: and opacity: (scour): fixed e74b87d. As ruled, exponents, hex and the like are left to the build. `\"-nan\"` is also left, because the parser takes it as an expression.",
+       "sha": "e74b87d"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] template schema reads an escaped `$${param}` as a hole (scour): fixed 874b21d",
+       "sha": "874b21d"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour73-schema-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6468126,
+     "minutes": 6.380883333333333
+    }
+   ]
+  }
+ ],
+ "commit": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+ "on": "main",
+ "started": "2026-12-23T23:37:57.383Z"
+}

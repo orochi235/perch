@@ -36,6 +36,61 @@
    "at": "2026-12-18T20:49:55.130Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.40773750000000003,
+   "minutes": 2.60325,
+   "at": "2026-12-23T13:59:12.788Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 16
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.32065340000000003,
+   "minutes": 2.0053666666666667,
+   "at": "2026-12-23T14:01:13.473Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 14
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.35500909999999997,
+   "minutes": 1.7306333333333335,
+   "at": "2026-12-23T14:02:57.711Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.32993459999999997,
+   "minutes": 2.012183333333333,
+   "at": "2026-12-23T14:04:58.813Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3061371,
+   "minutes": 1.6997333333333333,
+   "at": "2026-12-23T14:06:41.215Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 13
   }
  ],
  "defects": [
@@ -419,13 +474,23 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     4,
+     5,
+     6
     ]
-   }
+   },
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ]
   },
   {
    "id": "D17",
@@ -517,20 +582,25 @@
    "id": "D21",
    "claim": "Editor accepts window actions when no window is defined",
    "where": "internal/schema/schema.go:241 (JSON)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Remove the top-level window block while a nested menu item still says `window: open` → the editor accepts the remaining configuration, but validateAction reports that there is no window to open.",
    "size": "design",
    "cause": "menu schema does not depend on the enclosing window declaration",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4
     ]
-   }
+   },
+   "fix": [
+    "internal/schema/schema_test.go"
+   ]
   },
   {
    "id": "D22",
@@ -553,10 +623,561 @@
      3
     ]
    }
+  },
+  {
+   "id": "D23",
+   "claim": "Editor accepts blank quit prompts and button labels that the build rejects",
+   "where": "internal/schema/schema.go:46 (JSON, app.quit)",
+   "severity": "medium",
+   "scenario": "Set `quit: [{confirm: \"\"}]` under `app`, or set `buttons: [{text: \"\"}]` on a rule with a valid question. Both satisfy the schema's required string fields. The build rejects the former at `app.quit[0].confirm` and the latter at `app.quit[0].buttons[0].text` in `Spec.validateQuit`.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "required strings have no minimum length",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Editor accepts top-level toggles after their checkmark column is disabled",
+   "where": "internal/schema/schema.go:34 (JSON, app.gutter)",
+   "severity": "medium",
+   "scenario": "Declare a launchagent watch named `worker`, set `app.gutter: false`, and put `{toggle: worker.enabled}` directly in `menu`. The editor sees a valid menu item, but `Spec.validateItems` rejects it because its checkmark cannot be drawn. The same combination is already checked for a literal submenu.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "gutter and toggle constraint only checks submenus",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Editor accepts shortcuts in submenus repeated by each",
+   "where": "internal/schema/schema.go:251 (JSON, menu shortcut exclusion)",
+   "severity": "medium",
+   "scenario": "Use a parent with `each: jobs.data` where `data` is a declared list, and give its submenu `{text: Reload, run: [jobs], key: cmd+r}`. The schema checks the shortcut against the child alone, so it passes. `parseItems` carries the repeated context to the child and `checkLook` rejects a shortcut that every copy would share.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "design",
+   "cause": "recursive menu schema loses ancestor each context",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Editor rejects command arguments perch passes through as text",
+   "where": "internal/schema/schema.go:179 (JSON, argv)",
+   "severity": "medium",
+   "scenario": "Write `run: [sleep, 5]` for a watch or action. The editor rejects the second element as a number, but `node.Strings` deliberately keeps an unquoted number as written, and `node.CheckArgv` accepts the resulting string \"5\".",
+   "fix": [
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "argv schema requires a YAML string type for every scalar",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Editor accepts status artwork with an incompatible inherited tint",
+   "where": "internal/schema/schema.go:139 (JSON, status icon and tint exclusion)",
+   "severity": "medium",
+   "scenario": "Use an app symbol with `tint: {color: teal, style: glyph}`, then set `status: [{icon: {asset: busy}}]` with a valid PNG. The editor accepts the rule since the rule itself has no tint. Likewise it accepts a rule that sets glyph tint when the artwork is inherited from the app. `Spec.validate` combines overrides with the app defaults before calling `CheckTint` and rejects both.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "design",
+   "cause": "icon and tint compatibility only checked within one mapping",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Shared HTTP URL check accepts invalid ports and incomplete IPv6 hosts",
+   "where": "internal/schema/schema.go:180 (JSON, httpURL)",
+   "severity": "medium",
+   "scenario": "Set `window.url: \"http://localhost:abcd/\"` or use the same URL for an HTTP watch or literal POST action. The regex is satisfied by the first character of the host, while `CheckHTTPURL` rejects the malformed port when it parses the entire URL. A missing closing bracket in `http://[::1` passes the editor for the same reason.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "URL regex only tests a prefix of the authority",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Editor rejects CEL holes containing escaped quotes in asset names and plain badges",
+   "where": "internal/schema/schema.go:260 (JSON, menu asset and badge plain patterns)",
+   "severity": "medium",
+   "scenario": "With a string shape field `it.name`, write the asset string `{{ it.name == 'O\\'Reilly' ? 'book' : 'other' }}` as a YAML block scalar, or the badge plain string `{{ it.name == 'O\\'Reilly' }}`. The regexes treat the escaped apostrophe as a closing quote and reject the holes. `node.HoleEnd` skips the escape, so the asset name passes `FillHoles` validation or the condition passes `SoleHole`, and the emitter lowers the CEL comparison normally.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "hole regexes have no escape handling inside CEL strings",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Editor rejects a multiline CEL hole that supplies a POST URL",
+   "where": "internal/schema/schema.go:181 (JSON, postURL)",
+   "severity": "low",
+   "scenario": "Write a POST URL using a YAML literal block with `{{`, a line containing `'http://localhost:4747/reload'`, and then `}}`. `checkPostURL` accepts the whole hole before the scheme, and `LowerTemplate` can lower its string literal. The editor rejects it because the hole alternative uses a dot that cannot match line breaks.",
+   "fix": [
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "single-line regex for a multiline hole",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Editor accepts empty size and indent expressions that the parser rejects",
+   "where": "internal/schema/schema.go:262 (JSON, menu size and indent)",
+   "severity": "low",
+   "scenario": "Add `size: \"\"` or `indent: \" \"` to a labeled item. The schema accepts any string, while `node.Number` rejects a blank scalar. An author clearing a setting in the editor sees no inline error before the build fails.",
+   "fix": [
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "expression branches have no nonblank check",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Badge completion says symbol-only badges disappear when their text is empty",
+   "where": "internal/schema/schema.go:261 (JSON, badges description)",
+   "severity": "low",
+   "scenario": "Add `badges: [{symbol: network}]` or let a badge's text hole resolve to empty while keeping a known symbol. The editor description says a badge whose text resolves to nothing is not drawn. The schema itself accepts a symbol without text, and the renderer passes the symbol separately to the runtime, which draws the symbol-only badge.",
+   "size": "line",
+   "cause": "description omits the symbol when explaining badge visibility",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Editor accepts template names that perch refuses before looking for the file",
+   "where": "internal/schema/schema.go:124 (JSON, use entries)",
+   "severity": "medium",
+   "scenario": "Put `use: {worker: {my-service: {}}}` in the app file and name the repo template `my-service.yaml`. The use entry passes the schema, which limits the mapping to one key but never checks that key. `expandUse` calls `CheckTemplateName` before lookup and rejects the hyphen.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "template selector mapping has no propertyNames rule",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Editor accepts a literal plain badge condition with a background that the build refuses",
+   "where": "internal/schema/schema.go:261 (JSON, plain badge background exclusion)",
+   "severity": "low",
+   "scenario": "Write `badges: [{text: Ready, plain: \"{{ true }}\", bg: teal}]`. The schema accepts a hole as the value of `plain` and excludes a background only for YAML boolean true. `parsePlain` extracts the condition `true`, and `parseBadge` refuses the background just as it would for boolean true.",
+   "fix": [
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "background exclusion only recognizes the boolean spelling",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Template schema treats an escaped parameter marker as an unresolved value",
+   "where": "internal/schema/schema.go:306 (paramHole)",
+   "severity": "low",
+   "scenario": "Set a template's status rule to `when: \"true\"` and `tint: \"$${color}\"`. The color definition is widened for any string containing `${color}`, so the editor accepts it even if the template declares no parameters. The documented escape produces literal `${color}` during substitution, and `ParseTint` rejects the result as an invalid color. The same widening occurs in other fields requiring an enum or a pattern.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "parameter pattern also matches the escaped marker",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Editor misses quoted out-of-range numeric literals",
+   "where": "internal/schema/schema.go:262 (JSON, positional numbers and tint opacity)",
+   "severity": "low",
+   "scenario": "Put `size: \"36\"` or `indent: \"16\"` on an item, or `opacity: \"1.25\"` in a tint mapping. The editor accepts each string through the CEL branch. The parser recognizes quoted numeric literals as literal values and applies the same bounds as for an unquoted number, so the build rejects them.",
+   "fix": [
+    "internal/schema/schema_test.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "design",
+   "cause": "unrestricted string alternatives bypass numeric bounds",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Editor accepts rule lists (quit prompts, state lists, status rules) with an unconditional fallback before later rules",
+   "where": "internal/schema/schema.go:39 (JSON)",
+   "severity": "medium",
+   "scenario": "`quit: [{confirm: Quit now}, {when: worker.loaded, confirm: Stop worker?}]` passes because the array contains a bare rule. The build rejects the bare rule before the last position. The same schema also accepts two bare rules.",
+   "size": "design",
+   "cause": "existence check without ordering",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Template editor rejects a separator whose value comes from a parameter",
+   "where": "internal/schema/schema.go:335 (TemplateJSON)",
+   "severity": "low",
+   "scenario": "A template with `params: {row: separator}` and `menu: {default: ['${row}']}` builds with a separator after scalar substitution. The template editor rejects the parameterized row because the bare item enum is inside a oneOf branch and acceptParamsWithin never widens that branch itself. Nested menu lists have the same problem.",
+   "size": "line",
+   "cause": "bare item variant bypasses parameter widening",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Editor accepts a gutter setting on an item whose submenu is empty",
+   "where": "internal/schema/schema.go:254 (JSON)",
+   "severity": "low",
+   "scenario": "An item with `text: Tools`, `menu: []` and `gutter: false` passes the editor and build. The schema dependency and parseLook both check that the menu key is present. No submenu opens, so the gutter setting has no effect even though it is defined only for a submenu the item opens.",
+   "fix": [
+    "internal/spec/menu/look.go"
+   ],
+   "size": "function",
+   "cause": "empty submenu treated as present for gutter",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Editor offers outlets in submenus repeated by each, which the build cannot place",
+   "where": "internal/schema/schema.go:273 (JSON)",
+   "severity": "low",
+   "scenario": "Put menu: [outlet] on an each item to reuse the service controls for each displayed row. The recursive editor schema accepts the outlet. template.menuMarks rejects it because the outlet would duplicate every use's items on every row.",
+   "fix": [
+    "internal/schema/schema.go"
+   ],
+   "size": "design",
+   "cause": "recursive menu schema loses repetition context",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Editor accepts whitespace-only conditions on menus, states, and quit prompts",
+   "where": "internal/schema/schema.go:43 (JSON)",
+   "severity": "low",
+   "scenario": "Use when: \" \" on a menu or quit rule, or put a named state with condition \" \" before the fallback. minLength accepts the condition, but CEL lowering rejects it because it contains no expression. Status rules already require a non-whitespace character.",
+   "fix": [
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "length check instead of nonblank check",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Editor accepts a boolean header that carries a shortcut or toggle",
+   "where": "internal/schema/schema.go:241 (JSON)",
+   "severity": "medium",
+   "scenario": "A row with `header: false`, `key: cmd+r`, and `run: [refresh]` passes the editor check because minLength does not constrain booleans. checkLook treats the explicit false as a header condition and rejects the shortcut. The same gap lets an explicitly false header accompany a toggle.",
+   "size": "line",
+   "cause": "string-only constraint inside a boolean-or-string condition",
+   "confidence": "sure",
+   "recurs": "D19",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Editor accepts a search field that carries a badge expression",
+   "where": "internal/schema/schema.go:250 (JSON)",
+   "severity": "medium",
+   "scenario": "A row with `field: Search`, `run: [search, \"{{query}}\"]`, and `badges: feed.data.badges` passes the editor check. The field exclusion checks minItems, which ignores strings. ParseBadges retains the expression and checkField rejects it because a field has no label for badges.",
+   "size": "line",
+   "cause": "array-only condition in the field's badge exclusion",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Editor accepts command arguments containing NUL",
+   "where": "internal/schema/schema.go:179 (JSON)",
+   "severity": "low",
+   "scenario": "A watch using YAML `run: [printf, \"a\\0b\"]` passes argv validation because the second argument is a string. CheckArgv rejects the decoded NUL because process arguments cannot carry it. The same schema also admits NULs in a nonblank command name and in action arguments.",
+   "size": "line",
+   "cause": "argv patterns omit NUL exclusion",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 450,
- "reviewAt": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
+ "reviewAt": "255509c7092f0d7926148f3f936b96dd0ee3999f",
  "fixMoves": [
   {
    "run": 1,
@@ -564,6 +1185,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
    "changed": true
+  },
+  {
+   "run": 24,
+   "after": 3,
+   "from": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
+   "to": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
+   "to": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+   "kept": 0.969
   }
  ]
 }
