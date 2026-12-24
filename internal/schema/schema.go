@@ -11,6 +11,44 @@ import (
 // where the two could drift, spec.Parse is the authority.
 func JSON() string { return body }
 
+// hole matches one whole {{ }} hole, as node.HoleEnd reads it: a }} inside a CEL
+// string does not close it, and a quote in a // comment opens no string. Every
+// pattern that knows of holes is built from it. It is spelled as it stands inside
+// a JSON string, and has no lookaround, which Go's regexp lacks. Where a string
+// marked raw holds a backslash, it can take a hole HoleEnd would not.
+const (
+	hole = `\\{\\{(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+
+	// holeLone is any run of } and / with neither doubled, up to a last }.
+	holeLone = `\\}?(/\\})*`
+	// holeNote is what follows the // of a comment.
+	holeNote = `([^\\n}]|\\}[^\\n}])*`
+	// holeString is a CEL string, single or triple quoted. One marked raw needs a
+	// form of its own only when it ends in a backslash.
+	holeString = `'([^'\\\\]|\\\\[\\s\\S])*'|'''('{0,2}([^'\\\\]|\\\\[\\s\\S]))*'''|[rR]'[^']*\\\\'|[rR]'''('{0,2}[^'])*\\\\'''|` +
+		`\"([^\"\\\\]|\\\\[\\s\\S])*\"|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|[rR]\"[^\"]*\\\\\"|[rR]\"\"\"(\"{0,2}[^\"])*\\\\\"\"\"`
+)
+
+// The parts of an http URL's authority, as net/url takes them and
+// node.CheckHTTPURL limits them, spelled as hole is. urlUser and urlHost match
+// one character or escape.
+const (
+	urlUser = `[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2}`
+	urlHost = `[^\\x00-\\x20\\x7f/?#@:\\[{}|\\\\^\\x60%]|%(25|[89A-Fa-f][0-9A-Fa-f])`
+	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25[^/?#@\\]\\x00-\\x20]+)?\\]`
+	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
+)
+
+// The pieces of a quoted number out of its range, which each number-or-expression
+// field refuses as it would the number unquoted, spelled as hole is. They know
+// only plain decimals, and stop at the digits a float64 can tell apart, so what
+// they miss is left to the build and nothing it takes is refused.
+const (
+	fraction  = `\\.[0-9]{0,12}[1-9][0-9]*`
+	negative  = `-0*([1-9][0-9]{0,99}(\\.[0-9]*)?|` + fraction + `)`
+	notFinite = `[nN][aA][nN]|[+-]?[iI][nN][fF]([iI][nN][iI][tT][yY])?`
+)
+
 const body = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "menubar.yaml",
@@ -18,12 +56,17 @@ const body = `{
   "type": "object",
   "required": ["app"],
   "additionalProperties": false,
+  "not": {"anyOf": [
+    {"required": ["app", "menu"], "properties": {"app": {"required": ["gutter"], "properties": {"gutter": {"enum": [false]}}}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}},
+    {"required": ["app", "status"], "properties": {"app": {"required": ["tint"], "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}, "status": {"contains": {"type": "object", "required": ["icon"], "not": {"required": ["tint"]}, "properties": {"icon": {"$ref": "#/definitions/artwork"}}}}}},
+    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}}
+  ]},
   "properties": {
     "app": {
       "type": "object",
       "required": ["name", "id", "icon", "interval"],
       "additionalProperties": false,
-      "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
+      "not": {"required": ["icon", "tint"], "properties": {"icon": {"$ref": "#/definitions/artwork"}, "tint": {"$ref": "#/definitions/symbolTint"}}},
       "properties": {
         "name": {"type": "string", "pattern": "^[^./\\x00][^/\\x00]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
@@ -125,7 +168,8 @@ const body = `{
         "type": "object",
         "minProperties": 1,
         "maxProperties": 1,
-        "additionalProperties": {"type": ["object", "null"], "additionalProperties": {"type": ["string", "number", "boolean"]}}
+        "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        "additionalProperties": {"type": ["object", "null"], "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}, "additionalProperties": {"type": ["string", "number", "boolean"]}}
       }
     },
     "status": {
@@ -136,7 +180,7 @@ const body = `{
           {
             "type": "object",
             "additionalProperties": false,
-            "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
+            "not": {"required": ["icon", "tint"], "properties": {"icon": {"$ref": "#/definitions/artwork"}, "tint": {"$ref": "#/definitions/symbolTint"}}},
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
@@ -176,10 +220,10 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
-    "argv": {"type": "array", "minItems": 1, "items": [{"type": "string", "pattern": "\\S"}], "additionalItems": {"type": "string"}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^([^={]|\\{[^={]|\\{\\{([^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})*\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it."},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^([^={]|\\{[^={]|` + hole + `)*\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it. An unquoted number or boolean is passed as written."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
-    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://([^/?#]*@)?(\\[[^/?#@\\]]+\\]|[^/?#@:\\s\\[][^/?#@:]*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
-    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#{])*@)?(\\[[^/?#@\\]]+\\]|(\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#@:\\s\\[{])(\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}|[^/?#@:{])*)(:(0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])|[0-9]*\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}([0-9]|\\{\\{([^}'\"]|\\}[^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*\\{\\{.*\\}\\}"}]},
+    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + urlUser + `)*@)?(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
+    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|(` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*` + hole + `"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
@@ -187,7 +231,7 @@ const body = `{
       "oneOf": [
         {"type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$"},
         {"$ref": "#/definitions/systemColor"},
-        {"type": "string", "pattern": "\\{\\{[\\s\\S]*\\}\\}"}
+        {"type": "string", "pattern": "` + hole + `"}
       ]
     },
     "tintColor": {
@@ -218,7 +262,7 @@ const body = `{
             "corner": {"enum": ["bottom-right", "bottom-left", "top-right", "top-left"], "description": "Where the dot sits, on style dot only. Default bottom-right."},
             "wrap": {"enum": ["icon", "all"], "description": "What a chip covers, on style chip only: the icon, or the icon and the badge. Default icon."},
             "menu": {"type": "boolean", "description": "Tint the dropdown's glass too, in the same color and opacity. Default false."},
-            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S"}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
+            "opacity": {"oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*(([2-9]|[1-9][0-9]{1,99})(\\.[0-9]*)?|1` + fraction + `)|` + notFinite + `)\\s*$"}}], "description": "The color's opacity from 0 to 1, or a CEL expression giving one. Replaces the chip's default 0.35; not beside a #rrggbbaa color, which sets it already."}
           }
         }
       ]
@@ -258,11 +302,11 @@ const body = `{
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
               "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
               "field": {"type": "string", "description": "A search field; this is its placeholder, which may be empty. Enter fires the item's run, open, post or swift with the typed text bound as query. It takes one of those, and no text, look, key, toggle or submenu. {{ }} holes are CEL."},
-              "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|\\{\\{([^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\})+$"}}}]},
-              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge whose text resolves to nothing is not drawn.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "\\{\\{[\\s\\S]*\\}\\}"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*\\{\\{([^}'\"]|'[^']*'|\"[^\"]*\")*\\}\\}\\s*$"}]}}}}]},
-              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string"}]},
-              "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "\\{\\{[\\s\\S]*\\}\\}"}]},
-              "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string"}]},
+              "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|` + hole + `)+$"}}}]},
+              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge is not drawn when its text resolves to nothing and it has no symbol macOS knows.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
+              "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(\\+?0*([1-5](\\.[0-9]{0,14})?|` + fraction + `|(3[3-9]|[4-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|32` + fraction + `)|` + notFinite + `)\\s*$"}}]},
+              "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "` + hole + `"}]},
+              "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*((1[6-9]|[2-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|15` + fraction + `)|` + notFinite + `)\\s*$"}}]},
               "enabled": {"type": ["string", "boolean"], "pattern": "\\S", "description": "CEL condition: whether the item is live. Default: live when it acts or opens a submenu."},
               "subtitle": {"type": "string", "description": "A smaller second line under the label (macOS 14 and later). {{ }} holes are CEL."},
               "key": {"$ref": "#/definitions/shortcut", "description": "A shortcut while the menu is open, like cmd+r. Only on an item with an action or a toggle:, and not on a header, a submenu, or an each: item or anything in its submenu."},
@@ -290,6 +334,8 @@ const body = `{
         ]
       }
     },
+    "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
+    "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
     "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
@@ -303,8 +349,9 @@ const body = `{
 `
 
 // paramHole is a string holding a ${param}. A template's every scalar value is
-// filled before it is parsed, so any of them may be one.
-var paramHole = map[string]any{"type": "string", "pattern": `\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
+// filled before it is parsed, so any of them may be one. A $ ahead of it escapes
+// it, however many there are: $${param} and $$${param} are both filled with none.
+var paramHole = map[string]any{"type": "string", "pattern": `(^|[^$])\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
 
 // TemplateJSON is the schema for a template file. It is cut from JSON rather
 // than written again, so a watch, state, rule or item means the same in both.

@@ -92,7 +92,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456"} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:abcd/", "http://[::1", "http://[fe80::1%25en0]/", "http://[1.2.3.4]/", "http://a b/", "http://{{w.host}}/", "http://a%20b/", "http://\u00e9.example/", "http://a b@host/", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -148,6 +148,13 @@ menu: [{text: Q, quit: true}]
 `)
 	}
 
+	for _, use := range []string{`service: {label: dev.a.x}`, `my-service: {label: dev.a.x}`, `../service: {label: dev.a.x}`, `9x: {}`, `"": {}`, `service: {label: dev.a.x, my-label: x}`} {
+		agreeOnFile(t, use, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+use: {worker: {`+use+`}}
+`)
+	}
+
 	stateName := nameRule(t, "properties", "state", "items", "propertyNames")
 	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_", "__", "_24h"} {
 		agree(t, name, stateName, `
@@ -184,6 +191,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
+		`{text: a, badges: [{text: b, plain: "{{ true }}", bg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: "{{ true }}", bg: ""}]}`,
+		`{text: a, badges: [{text: b, plain: "{{ false }}", bg: teal}]}`,
+		`{text: a, badges: [{text: b, plain: "{{ }}"}]}`,
 		`{text: a, badges: [{text: b, plain: true, fg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: false, bg: teal}]}`,
 		`{text: a, badges: [{text: b, at: "{{worker.ok ? 'start' : 'end'}}", plain: "{{worker.ok}}", bg: teal}]}`,
@@ -242,6 +253,14 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: ["", --refresh]}`,
 		`{text: a, run: [x, ""]}`,
 		`{text: a, run: [x, ~]}`,
+		`{text: a, run: [sleep, 5, 0.5, true]}`,
+		`{text: a, run: [5]}`,
+		`{text: a, run: [true]}`,
+		`{text: a, run: [~, x]}`,
+		`{text: a, run: [x, [y]]}`,
+		`{text: a, run: ["a\0b"]}`,
+		`{text: a, run: [printf, "a\0b"]}`,
+		`{text: a, run: [LANG=C, 5]}`,
 		`{text: a, run: [LANG=C]}`,
 		`{text: a, run: [LANG=C, TZ=UTC]}`,
 		`{text: a, run: [LANG=C, ""]}`,
@@ -265,6 +284,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://{{worker.ok ? 'a:1' : 'b/2'}}:4747/"}}`,
 		`{text: a, post: {url: "http://{{worker.label}}:4747/"}}`,
 		`{text: a, post: {url: "http://localhost:80{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:abcd/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://a b/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}@{{worker.label}}.local/"}}`,
+		`{text: a, post: {url: "http://[::{{worker.pid}}]/"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
@@ -303,6 +326,62 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{toggle: "!!worker.enabled"}`,
 	} {
 		agreeOnItem(t, item)
+	}
+}
+
+// Every field that takes a {{ }} hole takes the ones node.HoleEnd closes, however
+// the CEL in them is written.
+func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
+	for _, hole := range []string{
+		`{{ it.name == 'O\'Reilly' ? 'a' : 'b' }}`,
+		`{{ it.name == "say \"}}\"" ? 'a' : 'b' }}`,
+		"{{\n  'http://localhost:4747/reload'\n}}",
+		`{{ {'a': 'b'}['a'] }}`,
+		`{{ {'a': {'b': 'c'} }['a']['b'] }}`,
+		"{{ it.name // the author's\n }}",
+		"{{ it.name // the author's }}",
+		"{{ it.a / it.b }}",
+		`{{ '''it's }} here''' }}`,
+		`{{ """a "quoted" }}""" }}`,
+		`{{ r'C:\' }}`,
+		`{{ r"""\d\""" }}`,
+		`{{ 'left open }}`,
+		`{{ it.name }`,
+		`{{ it.name }}}`,
+		`{{ it.name }} b`,
+		"{{ it.name // the author's }}{{ it.name // the author's }}",
+	} {
+		q := strconv.Quote(hole)
+		for _, item := range []string{
+			`{text: a, icon: {asset: ` + q + `}}`,
+			`{text: a, icon: {symbol: b, fg: ` + q + `}}`,
+			`{text: a, weight: ` + q + `}`,
+			`{text: a, badges: [{text: b, at: ` + q + `}]}`,
+			`{text: a, badges: [{text: b, plain: ` + q + `}]}`,
+			`{text: a, post: {url: ` + q + `}}`,
+			`{text: a, post: {url: ` + strconv.Quote("http://localhost:"+hole+"/") + `}}`,
+		} {
+			agreeOnItem(t, item)
+		}
+	}
+	for _, run := range []string{`{{ 'O\'Reilly' }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
+		agreeOnItem(t, `{text: a, run: [`+strconv.Quote(run)+`]}`)
+	}
+}
+
+// A literal means the same quoted or not, so a range holds for both.
+func TestSchemaAgreesWithTheParserOnQuotedNumbers(t *testing.T) {
+	for _, v := range []string{
+		"", " ", "0", "-0", "-0.0", "+0", "0.5", "-0.5", ".5", "-3", "1", "1.0", "1.25", "2", "5.99", "5.99999999999999999999",
+		"6", "+6", "006", " 12 ", "15", "15.0", "15.5", "16", "32", "32.0", "32.", "32.5", "32.00000000000000000001", "33", "36", "+36", "100",
+		"nan", "NaN", "-nan", "inf", "-Inf", "+infinity", "info", "worker.ok ? 40 : 12", "40 - worker.pid",
+	} {
+		q := strconv.Quote(v)
+		agreeOnItem(t, `{text: a, size: `+q+`}`)
+		agreeOnItem(t, `{text: a, indent: `+q+`}`)
+		agreeOnFile(t, "opacity: "+q, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, tint: {color: teal, opacity: `+q+`}}
+`)
 	}
 }
 
@@ -389,6 +468,24 @@ func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnTheMenusGutter(t *testing.T) {
+	for _, gutter := range []string{`false`, `true`} {
+		for _, menu := range []string{
+			`[{toggle: worker.enabled}]`,
+			`[outlet, separator, {text: a}, {toggle: worker.enabled}]`,
+			`[{text: a, menu: [{toggle: worker.enabled}]}]`,
+			`[{text: a}]`,
+			`[]`,
+		} {
+			agreeOnFile(t, gutter+" "+menu, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, gutter: `+gutter+`}
+watch: {worker: {launchagent: dev.a.worker}}
+menu: `+menu+`
+`)
+		}
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -421,7 +518,8 @@ func TestTemplateScalarsAllowAParam(t *testing.T) {
 			"${label}": true, "dev.x.${name}": true, "dev.example.worker": true, "dev example": false,
 		},
 		"properties.watch.additionalProperties.properties.json": {"${decode}": true, "yes": false},
-		"definitions.tint":      {"${color}": true, "teal": true, "plaid": false},
+		"definitions.tint": {"${color}": true, "teal": true, "plaid": false,
+			"$${color}": false, "$$${color}": false, "$${a}${b}": true, "#${rgb}": true},
 		"definitions.iconColor": {"${color}": true, "teal": true, "#ff0000": true, "{{it.fg}}": true, "plaid": false},
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.weight": {"${emphasis}": true, "bold": true, "{{it.w}}": true, "chunky": false},
 		"definitions.templateMenu.items.anyOf.0.oneOf.1.properties.window": {"${verb}": true, "open": true, "shut": false},
@@ -485,6 +583,8 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{field: "${hint}", run: [x]}]`:                                true,
 		`[{field: "${hint}", text: a}]`:                                 false,
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
+		`[{text: a, size: "${size}", indent: "${depth}"}]`:              true,
+		`[{text: a, size: "36"}]`:                                       false,
 	})
 }
 
@@ -623,6 +723,8 @@ state: `+states+`
 		`[]`,
 		`[{confirm: Quit now}]`,
 		`[{confirm: " "}]`,
+		`[{confirm: ""}]`,
+		`[{confirm: Quit now, detail: ""}]`,
 		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
 		`[{when: w.ok, confirm: Stop it}]`,
 	} {
@@ -674,6 +776,38 @@ status: [{`+look+`}]
 	}
 }
 
+func TestTemplateArgvAllowsAParam(t *testing.T) {
+	templateTakes(t, "definitions.argv", map[string]bool{
+		`["${tool}"]`:            true,
+		`[sleep, "${seconds}"]`:  true,
+		`["${tool}", ~]`:         false,
+		`["${tool}", "a\0b"]`:    false,
+		`[LANG=C, "${tool}", 5]`: true,
+	})
+}
+
+// A status rule replaces the icon and the tint separately, so either can meet the
+// other's app-wide value.
+func TestSchemaAgreesWithTheParserOnInheritedLooks(t *testing.T) {
+	looks := []string{
+		`icon: circle`, `icon: {asset: o}`,
+		`tint: teal`, `tint: {color: teal, style: chip}`, `tint: {color: teal, style: glyph}`, `tint: {color: teal, style: accent}`,
+		`icon: {asset: o}, tint: {color: teal, style: dot}`, `icon: circle, tint: {color: teal, style: glyph}`,
+	}
+	for _, app := range []string{
+		`icon: circle`, `icon: {asset: o}`, `icon: {asset: o}, tint: {color: teal, style: chip}`,
+		`icon: circle, tint: teal`, `icon: circle, tint: {color: teal, style: glyph}`, `icon: circle, tint: {color: teal, style: accent}`,
+	} {
+		for _, rule := range looks {
+			agreeOnFile(t, app+" / "+rule, `
+app: {name: a, id: dev.a, interval: 1s, `+app+`}
+watch: {w: {run: [x]}}
+status: [outlet, {when: w.ok, dim: true}, {`+rule+`}]
+`)
+		}
+	}
+}
+
 func TestTemplateTintsAllowAParam(t *testing.T) {
 	templateTakes(t, "definitions.tint", map[string]bool{
 		`{color: "${color}", opacity: 0.5}`:               true,
@@ -688,7 +822,7 @@ func TestTemplateTintsAllowAParam(t *testing.T) {
 var actions = []string{`run: [x]`, `open: /tmp`, `post: {url: "http://x"}`, `agent: worker.stop`, `swift: Dash.show`}
 
 func TestSchemaAgreesWithTheParserOnQuitButtons(t *testing.T) {
-	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`, `{text: ""}`, `{text: " "}`, `{text: Cancel}`, `{text: " cancel "}`, `{text: Cancel Jobs}`}
+	buttons := []string{`{text: b}`, `{text: true}`, `{text: b, open: 2026}`, `{text: ""}`, `{text: ~}`, `{run: [x]}`, `{text: " "}`, `{text: Cancel}`, `{text: " cancel "}`, `{text: Cancel Jobs}`}
 	for i, one := range actions {
 		buttons = append(buttons, `{text: b, `+one+`}`)
 		for _, other := range actions[i+1:] {
