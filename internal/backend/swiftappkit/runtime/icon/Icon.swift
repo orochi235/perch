@@ -440,18 +440,24 @@ enum StatusButton {
             .filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    /// Calls back as the menu opens and closes, and when another app becomes
-    /// active: an image's inactive-bar fade is worked out at draw time, so it
-    /// has to be redrawn when the thing it is worked out from moves. The menu
+    /// AppKit posts this as the menu bar in use moves to another display, once
+    /// NSScreen.main has moved. It is not declared, so a macOS that stops
+    /// posting it leaves an item's fade as it was until another app activates.
+    static let activeDisplayDidChange = Notification.Name("NSWorkspaceActiveDisplayDidChangeNotification")
+
+    /// Calls back as the menu opens and closes, and when another app or another
+    /// display becomes active: an image's inactive-bar fade is worked out at
+    /// draw time, so it has to be redrawn when the thing it is worked out from
+    /// moves. The menu
     /// is asked for each time, so one attached later is still followed. An app
     /// that outlives its status item removes what this returns.
     @discardableResult
     static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
         var open = false
-        return track(menu) { open = $0; redraw(open) } + [
-            Observer(NSWorkspace.didActivateApplicationNotification, from: NSWorkspace.shared.notificationCenter,
-                     queue: .main) { _ in redraw(open) },
-        ]
+        return track(menu) { open = $0; redraw(open) }
+            + [NSWorkspace.didActivateApplicationNotification, activeDisplayDidChange].map {
+                Observer($0, from: NSWorkspace.shared.notificationCenter, queue: .main) { _ in redraw(open) }
+            }
     }
 
     /// Calls back as the menu opens and closes.

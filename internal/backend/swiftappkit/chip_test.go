@@ -120,6 +120,35 @@ func TestATintedIconStillSaysWhatItShows(t *testing.T) {
 	}
 }
 
+const displayProbe = `
+import AppKit
+
+let menu = NSMenu()
+var draws: [Bool] = []
+let observers = StatusButton.follow({ menu }) { draws.append($0) }
+let center = NSWorkspace.shared.notificationCenter
+let moved = Notification.Name("NSWorkspaceActiveDisplayDidChangeNotification")
+center.post(name: moved, object: nil)
+NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+center.post(name: moved, object: nil)
+observers.forEach { $0.remove() }
+center.post(name: moved, object: nil)
+print(draws)
+`
+
+// Focus can move to a window of the same app on another display, whose menu
+// bar becomes the active one with no app activating.
+func TestTheStatusItemRedrawsAsTheActiveDisplayChanges(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, displayProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "[false, true, true]\n"; got != want {
+		t.Errorf("redraws: got %s, want %s", got, want)
+	}
+}
+
 const inkProbe = `
 import AppKit
 
