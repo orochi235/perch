@@ -87,6 +87,39 @@ func TestABadgeIsOneLine(t *testing.T) {
 	}
 }
 
+const spokenProbe = `
+import AppKit
+
+let button = NSStatusBarButton(frame: .zero)
+let icon = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Inbox")!
+for (style, wrap) in [(Tint.Style.dot, Tint.Wrap.icon), (.glyph, .icon), (.accent, .icon), (.chip, .icon), (.chip, .all)] {
+    for badge in ["", "4"] {
+        StatusButton.paint(icon, tint: Tint(color: "teal", alpha: 1, style: style, size: .small, corner: .bottomRight, wrap: wrap),
+                           badge: badge, dim: false, menuOpen: false, on: button)
+        print(style, wrap, "[\(button.accessibilityLabel() ?? "")] [\(button.accessibilityTitle() ?? "")]")
+    }
+}
+print("the app's own", icon.accessibilityDescription!)
+`
+
+// A count drawn into the chip is still a count to VoiceOver, said once, and
+// every style keeps what the icon is called.
+func TestATintedIconStillSaysWhatItShows(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, spokenProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	want := ""
+	for _, style := range []string{"dot", "glyph", "accent", "chip"} {
+		want += style + " icon [Inbox] []\n" + style + " icon [Inbox] [ 4]\n"
+	}
+	want += "chip all [Inbox] []\nchip all [Inbox, 4] []\nthe app's own Inbox\n"
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const inkProbe = `
 import AppKit
 

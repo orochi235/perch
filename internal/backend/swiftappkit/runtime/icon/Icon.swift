@@ -281,10 +281,17 @@ public struct Tint {
         case .accent:
             return Tint.recolored(plain, .init(paletteColors: [.labelColor, stroke])) ?? plain
         case .dot:
-            return dot(Tint.inked(plain, .labelColor) ?? plain)
+            let image = dot(Tint.inked(plain, .labelColor) ?? plain)
+            image.accessibilityDescription = plain.accessibilityDescription
+            return image
         case .chip:
             let inked = Tint.inked(plain, ink)
-            return chip(inked ?? plain, artwork: inked == nil, badge: wrap == .all ? badge : "")
+            let badge = wrap == .all ? badge : ""
+            let image = chip(inked ?? plain, artwork: inked == nil, badge: badge)
+            // A badge in the image is not the button's title, so VoiceOver has it from here.
+            let said = [plain.accessibilityDescription ?? "", badge].filter { !$0.isEmpty }
+            image.accessibilityDescription = said.isEmpty ? nil : said.joined(separator: ", ")
+            return image
         }
     }
 
