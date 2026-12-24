@@ -429,15 +429,24 @@ enum StatusButton {
     /// Draws an icon, tinted, with its badge, on the status item's button.
     static func paint(_ image: NSImage?, tint: Tint?, badge: String, dim: Bool, menuOpen: Bool,
                       on button: NSStatusBarButton) {
-        let tint = tint?.shown(menuOpen: menuOpen), badge = oneLine(badge)
-        let drawn = image.map { tint?.apply(to: $0, badge: badge) ?? $0 }
+        let badge = oneLine(badge)
+        let (drawn, onChip) = icon(image, tint: tint, badge: badge, menuOpen: menuOpen)
         button.image = drawn
         button.alphaValue = MenuIcon.alpha(of: drawn, on: button)
         button.appearsDisabled = dim
-        // With no image there is no chip to hold the badge.
-        let onChip = drawn != nil && tint?.wrapsBadge == true
-        button.title = badge.isEmpty || onChip ? "" : " " + badge
+        button.title = onChip ? "" : title(badge)
     }
+
+    /// The icon as it is drawn, and whether it carries the badge: with no image
+    /// there is no chip to hold one.
+    static func icon(_ image: NSImage?, tint: Tint?, badge: String, menuOpen: Bool) -> (NSImage?, onChip: Bool) {
+        guard let image else { return (nil, false) }
+        guard let tint = tint?.shown(menuOpen: menuOpen) else { return (image, false) }
+        return (tint.apply(to: image, badge: badge), tint.wrapsBadge)
+    }
+
+    /// A badge as the button's title, spaced from the icon.
+    static func title(_ badge: String) -> String { badge.isEmpty ? "" : " " + badge }
 
     /// The bar is one line high, so a badge is too.
     static func oneLine(_ badge: String) -> String {

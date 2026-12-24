@@ -731,9 +731,16 @@ MainActor.assumeIsolated {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         defer { NSStatusBar.system.removeStatusItem(item) }
         let button = item.button!
-        func say(_ what: String) { print("\(what) [\(button.title)]") }
+        let position = button.imagePosition
+        func say(_ what: String) {
+            print("\(what) [\(button.title)]\(button.imagePosition == position ? "" : " hidden")")
+        }
         button.image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: nil)
         button.title = title
+        item.perchTint(color: "teal")
+        say("dot")
+        item.perchTint(color: "teal", style: .chip)
+        say("bare chip")
         item.perchTint(color: "teal", style: .chip, wrap: .all)
         say("chip")
         item.perchTint(color: nil)
@@ -745,19 +752,95 @@ MainActor.assumeIsolated {
         NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
         item.perchTint(color: "teal", badge: "12")
         say("badge")
+        item.perchTint(color: "teal", badge: "")
+        say("no badge")
         item.perchTint(color: nil)
         say("cleared")
     }
 }
 `
 
-// Clearing a tint gives the app back the title it set, spaces and all.
+// The title is the app's: a tint writes over it only to show a badge, and
+// clearing the tint gives it back, spaces and all.
 func TestPerchKitClearsATintBackToTheAppsTitle(t *testing.T) {
 	want := ""
 	for _, title := range []string{"Ready", "  Ready "} {
-		want += "chip []\ncleared [" + title + "]\nopen [" + title + "]\nbadge [ 12]\ncleared [" + title + "]\n"
+		held := " [" + title + "]"
+		want += "dot" + held + "\nbare chip" + held + "\nchip" + held + " hidden\ncleared" + held + "\nopen" + held +
+			"\nbadge [ 12]\nno badge" + held + " hidden\ncleared" + held + "\n"
 	}
 	if got := runPerchKitProbe(t, perchKitTitleProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+const perchKitOwnProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    defer { NSStatusBar.system.removeStatusItem(item) }
+    let button = item.button!, menu = NSMenu(), position = button.imagePosition
+    item.menu = menu
+    let icon = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Inbox")!
+    button.image = icon
+    @MainActor func chip(_ badge: String? = nil) -> CGFloat {
+        item.perchTint(color: "teal", style: .chip, wrap: .all, badge: badge)
+        return button.image!.size.width
+    }
+    func openAndClose() {
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu)
+        NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: menu)
+    }
+
+    let bare = chip()
+    button.title = "Ready"
+    print("on the chip", chip() > bare, "and there alone", button.intrinsicContentSize.width < chip() + 10)
+    print("said once", button.accessibilityLabel() ?? "", "[\(button.accessibilityTitle() ?? "")]")
+    _ = chip("4")
+    print("badge said once", button.accessibilityLabel() ?? "", "[\(button.accessibilityTitle() ?? "")]")
+    button.title = ""
+    print("title cleared", chip() == bare)
+    item.perchTint(color: nil)
+    print("stays cleared [\(button.title)]", button.image === icon, button.imagePosition == position)
+
+    let title = NSAttributedString(string: "Ready", attributes: [.font: NSFont.boldSystemFont(ofSize: 9), .foregroundColor: NSColor.red])
+    button.attributedTitle = title
+    for badge in [nil, "4"] as [String?] {
+        _ = chip(badge)
+        item.perchTint(color: "teal", badge: badge)
+        openAndClose()
+        item.perchTint(color: nil)
+        print("attributed title kept", button.attributedTitle.isEqual(to: title))
+    }
+
+    button.alphaValue = 0.4
+    item.perchTint(color: "teal")
+    openAndClose()
+    print("faded", button.alphaValue < 0.41)
+    item.perchTint(color: nil)
+    print("alpha kept", abs(button.alphaValue - 0.4) < 0.001)
+    button.alphaValue = 0.7
+    openAndClose()
+    print("left alone", abs(button.alphaValue - 0.7) < 0.001)
+}
+`
+
+// perchTint draws over the button, and everything on it is still the app's to
+// change while tinted and to have back after.
+func TestPerchKitLeavesTheAppItsButton(t *testing.T) {
+	want := `on the chip true and there alone true
+said once Inbox, Ready []
+badge said once Inbox, 4 []
+title cleared true
+stays cleared [] true true
+attributed title kept true
+attributed title kept true
+faded true
+alpha kept true
+left alone true
+`
+	if got := runPerchKitProbe(t, perchKitOwnProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
