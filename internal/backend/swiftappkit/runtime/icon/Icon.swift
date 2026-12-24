@@ -455,25 +455,36 @@ enum StatusButton {
     /// display becomes active: an image's inactive-bar fade is worked out at
     /// draw time, so it has to be redrawn when the thing it is worked out from
     /// moves. The menu
-    /// is asked for each time, so one attached later is still followed. An app
-    /// that outlives its status item removes what this returns.
+    /// is asked for each time, so one attached later is still followed, and
+    /// `showing` is one already open. An app that outlives its status item
+    /// removes what this returns.
     @discardableResult
-    static func follow(_ menu: @escaping () -> NSMenu?, _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
-        var open = false
-        return track(menu) { open = $0; redraw(open) }
+    static func follow(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                       _ redraw: @escaping (_ menuOpen: Bool) -> Void) -> [Observer] {
+        var open = showing != nil
+        return track(menu, showing: showing) { open = $0; redraw(open) }
             + [NSWorkspace.didActivateApplicationNotification, activeDisplayDidChange].map {
                 Observer($0, from: NSWorkspace.shared.notificationCenter, queue: .main) { _ in redraw(open) }
             }
     }
 
-    /// Calls back as the menu opens and closes.
-    static func track(_ menu: @escaping () -> NSMenu?, _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
-        [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)].map { name, open in
-            Observer(name) { note in
-                guard let tracked = note.object as? NSMenu, tracked === menu() else { return }
-                change(open)
-            }
-        }
+    /// Calls back as the menu opens and closes. The one that closes is the one
+    /// that opened, whatever menu the item has been given since.
+    static func track(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                      _ change: @escaping (_ open: Bool) -> Void) -> [Observer] {
+        var tracked = showing
+        return [
+            Observer(NSMenu.didBeginTrackingNotification) { note in
+                guard let begun = note.object as? NSMenu, begun === menu() else { return }
+                tracked = begun
+                change(true)
+            },
+            Observer(NSMenu.didEndTrackingNotification) { note in
+                guard let ended = note.object as? NSMenu, ended === tracked else { return }
+                tracked = nil
+                change(false)
+            },
+        ]
     }
 }
 
@@ -492,17 +503,18 @@ enum MenuGlass {
     /// any sooner, and this one would lose its tint while it fades out. Returns
     /// as StatusButton.follow does.
     @discardableResult
-    static func follow(_ menu: @escaping () -> NSMenu?, _ tint: @escaping () -> Tint?) -> [Observer] {
+    static func follow(_ menu: @escaping () -> NSMenu?, showing: NSMenu? = nil,
+                       _ tint: @escaping () -> Tint?) -> [Observer] {
         #if compiler(>=6.2) // the first toolchain with the macOS 26 SDK, where NSGlassEffectView is declared
         guard #available(macOS 26, *) else { return [] }
-        var open = false, tinted: [TintedWindow] = []
+        var open = showing != nil, tinted: [TintedWindow] = []
         func restore() {
             tinted.forEach { $0.restore() }
             tinted = []
         }
         return [Observer(NSMenu.didBeginTrackingNotification) { _ in
             if !open { restore() }
-        }] + StatusButton.track(menu) { open = $0 } + [Observer(NSWindow.didUpdateNotification, removed: restore) { note in
+        }] + StatusButton.track(menu, showing: showing) { open = $0 } + [Observer(NSWindow.didUpdateNotification, removed: restore) { note in
             guard open, let window = note.object as? NSWindow, String(describing: type(of: window)) == "NSPopupMenuWindow",
                   let glass = glass(in: window.contentView?.superview ?? window.contentView) else { return }
             guard let tint = tint(), tint.menu else { return restore() }

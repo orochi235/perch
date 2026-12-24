@@ -48,7 +48,6 @@ final class TintPainter {
     private var title = ""
     private var drawn: (image: NSImage?, title: String)?
     private var menuOpen = false
-    private var following = false
     private var observers: [Observer] = []
 
     private init(_ item: NSStatusItem) { self.item = item }
@@ -59,8 +58,17 @@ final class TintPainter {
         if let painter = objc_getAssociatedObject(item, &key) as? TintPainter { return painter }
         let painter = TintPainter(item)
         objc_setAssociatedObject(item, &key, painter, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        painter.observers = MenuGlass.follow({ [weak item] in item?.menu }) { [weak painter] in
+        // The first tint can come while the menu is open, which is when AppKit
+        // highlights a button that has one.
+        let showing = item.button?.isHighlighted == true ? item.menu : nil
+        painter.menuOpen = showing != nil
+        painter.observers = MenuGlass.follow({ [weak item] in item?.menu }, showing: showing) { [weak painter] in
             MainActor.assumeIsolated { painter?.shownTint }
+        } + StatusButton.follow({ [weak item] in item?.menu }, showing: showing) { [weak painter] open in
+            MainActor.assumeIsolated {
+                painter?.menuOpen = open
+                painter?.paint()
+            }
         }
         return painter
     }
@@ -75,15 +83,6 @@ final class TintPainter {
         if button.image !== drawn?.image { image = button.image }
         if button.title != drawn?.title { title = button.title }
         let badge = badgeGiven ?? title.trimmingCharacters(in: .whitespaces)
-        if !following {
-            following = true
-            observers += StatusButton.follow({ [weak item] in item?.menu }) { [weak self] open in
-                MainActor.assumeIsolated {
-                    self?.menuOpen = open
-                    self?.paint()
-                }
-            }
-        }
         StatusButton.paint(image, tint: shownTint, badge: badge, dim: button.appearsDisabled,
                            menuOpen: menuOpen, on: button)
         // With nothing drawn over it, the app's title goes back as it was.

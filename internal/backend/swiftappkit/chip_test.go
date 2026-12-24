@@ -678,6 +678,51 @@ func TestPerchKitFollowsALateMenuAndClearsABadge(t *testing.T) {
 	}
 }
 
+const perchKitOpenProbe = `
+import AppKit
+
+MainActor.assumeIsolated {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    defer { NSStatusBar.system.removeStatusItem(item) }
+    let button = item.button!
+    button.image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: nil)
+    func patch() -> String {
+        let rep = NSBitmapImageRep(data: button.image!.tiffRepresentation!)!
+        return rep.colorAt(x: 1, y: rep.pixelsHigh / 2)!.alphaComponent > 0.1 ? "patch" : "clear"
+    }
+    let first = NSMenu(), second = NSMenu()
+    first.addItem(withTitle: "probe", action: nil, keyEquivalent: "")
+    item.menu = first
+    let timer = Timer(timeInterval: 0.1, repeats: false) { _ in
+        MainActor.assumeIsolated {
+            item.perchTint(color: "teal", style: .chip)
+            print("tinted while open", patch())
+            item.menu = second
+            first.cancelTrackingWithoutAnimation()
+        }
+    }
+    RunLoop.main.add(timer, forMode: .eventTracking)
+    button.performClick(nil)
+    print("closed", patch())
+    NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: second)
+    print("second open", patch())
+    item.menu = first
+    item.perchTint(color: "teal", style: .chip)
+    print("replaced", patch())
+    NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: second)
+    print("second closed", patch())
+}
+`
+
+// The menu that is open is the one that opened: a tint can first be asked for
+// while it is, and the item can be given another before it closes.
+func TestPerchKitKnowsWhichMenuIsOpen(t *testing.T) {
+	want := "tinted while open clear\nclosed patch\nsecond open clear\nreplaced clear\nsecond closed patch\n"
+	if got := runPerchKitProbe(t, perchKitOpenProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 const perchKitTitleProbe = `
 import AppKit
 
