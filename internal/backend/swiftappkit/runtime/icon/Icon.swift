@@ -360,11 +360,12 @@ public struct Tint {
         let label = NSAttributedString(string: badge, attributes: [.font: font, .foregroundColor: ink])
         let text = badge.isEmpty ? .zero : label.size()
         let width = icon.size.width + 2 * pad.width + (badge.isEmpty ? 0 : gap + ceil(text.width))
-        let size = NSSize(width: width, height: icon.size.height + 2 * pad.height)
+        // An icon can be shorter than the line of text beside it.
+        let size = NSSize(width: width, height: max(icon.size.height + 2 * pad.height, ceil(text.height)))
         return Tint.untemplated(NSImage(size: size, flipped: false) { rect in
             color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-            let art = NSRect(origin: NSPoint(x: pad.width, y: pad.height), size: icon.size)
+            let art = NSRect(origin: NSPoint(x: pad.width, y: (size.height - icon.size.height) / 2), size: icon.size)
             // Artwork picks its variant by the patch it is on. An ink goes by
             // the patch already, in the appearance the patch is drawn in.
             if artwork, let cover = cover(over: .currentDrawing()) {
@@ -415,7 +416,7 @@ enum StatusButton {
     /// Draws an icon, tinted, with its badge, on the status item's button.
     static func paint(_ image: NSImage?, tint: Tint?, badge: String, dim: Bool, menuOpen: Bool,
                       on button: NSStatusBarButton) {
-        let tint = tint?.shown(menuOpen: menuOpen)
+        let tint = tint?.shown(menuOpen: menuOpen), badge = oneLine(badge)
         let drawn = image.map { tint?.apply(to: $0, badge: badge) ?? $0 }
         button.image = drawn
         button.alphaValue = MenuIcon.alpha(of: drawn, on: button)
@@ -423,6 +424,13 @@ enum StatusButton {
         // With no image there is no chip to hold the badge.
         let onChip = drawn != nil && tint?.wrapsBadge == true
         button.title = badge.isEmpty || onChip ? "" : " " + badge
+    }
+
+    /// The bar is one line high, so a badge is too.
+    static func oneLine(_ badge: String) -> String {
+        guard badge.contains(where: \.isNewline) else { return badge }
+        return badge.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// Calls back as the menu opens and closes, and when another app becomes

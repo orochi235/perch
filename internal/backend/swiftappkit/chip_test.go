@@ -57,6 +57,36 @@ func TestStatusItemKeepsItsLayoutWhileTheMenuIsOpen(t *testing.T) {
 	}
 }
 
+const linesProbe = `
+import AppKit
+
+let button = NSStatusBarButton(frame: .zero)
+func shown(_ badge: String, _ wrap: Tint.Wrap, _ icon: NSImage) -> String {
+    let tint = Tint(color: "teal", alpha: 1, style: .chip, size: .small, corner: .bottomRight, wrap: wrap)
+    StatusButton.paint(icon, tint: tint, badge: badge, dim: false, menuOpen: false, on: button)
+    return "\(button.image!.size) \(button.title)"
+}
+let icon = MenuIcon.symbol("tray.full").image()!
+for wrap in [Tint.Wrap.icon, .all] {
+    print(wrap, ["3\n4", "3 \r\n\n  4", "3 4\n"].allSatisfy { shown($0, wrap, icon) == shown("3 4", wrap, icon) })
+}
+let line = NSAttributedString(string: "4", attributes: [.font: NSFont.menuBarFont(ofSize: 0)]).size().height
+_ = shown("4", .all, NSImage(size: NSSize(width: 6, height: 4), flipped: false) { _ in true })
+print("holds a line", button.image!.size.height >= line)
+`
+
+// A watch can print its count over two lines, and the bar has room for one.
+func TestABadgeIsOneLine(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, linesProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("probe: %v\n%s", err, out)
+	}
+	if got, want := string(out), "icon true\nall true\nholds a line true\n"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 const inkProbe = `
 import AppKit
 

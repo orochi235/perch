@@ -517,7 +517,7 @@ last; anything after it is refused rather than left unreachable.
 | `icon` | An [SF Symbol](#sf-symbols) name, or `{asset: <name>}`. Replaces `app.icon`. |
 | `tint` | A [tint](#tint). Replaces `app.tint`. |
 | `dim` | `true` or `false`. Draws the status item dimmed. |
-| `badge` | A string: an expression, rendered as text beside the icon. |
+| `badge` | A string: an expression, rendered as text beside the icon. It is drawn on one line, so a line break becomes a space. |
 
 One rule may set several of them — an `icon:` and `dim:` together, say.
 
