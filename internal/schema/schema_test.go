@@ -148,6 +148,13 @@ menu: [{text: Q, quit: true}]
 `)
 	}
 
+	for _, use := range []string{`service: {label: dev.a.x}`, `my-service: {label: dev.a.x}`, `../service: {label: dev.a.x}`, `9x: {}`, `"": {}`, `service: {label: dev.a.x, my-label: x}`} {
+		agreeOnFile(t, use, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+use: {worker: {`+use+`}}
+`)
+	}
+
 	stateName := nameRule(t, "properties", "state", "items", "propertyNames")
 	for _, name := range []string{"init", "Type", "Protocol", "self", "package", "in", "widget", "_", "__", "_24h"} {
 		agree(t, name, stateName, `
