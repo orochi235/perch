@@ -449,6 +449,24 @@ func TestSchemaAgreesWithTheParserOnGutters(t *testing.T) {
 	}
 }
 
+func TestSchemaAgreesWithTheParserOnTheMenusGutter(t *testing.T) {
+	for _, gutter := range []string{`false`, `true`} {
+		for _, menu := range []string{
+			`[{toggle: worker.enabled}]`,
+			`[outlet, separator, {text: a}, {toggle: worker.enabled}]`,
+			`[{text: a, menu: [{toggle: worker.enabled}]}]`,
+			`[{text: a}]`,
+			`[]`,
+		} {
+			agreeOnFile(t, gutter+" "+menu, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, gutter: `+gutter+`}
+watch: {worker: {launchagent: dev.a.worker}}
+menu: `+menu+`
+`)
+		}
+	}
+}
+
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
@@ -743,6 +761,28 @@ func TestTemplateArgvAllowsAParam(t *testing.T) {
 		`["${tool}", "a\0b"]`:    false,
 		`[LANG=C, "${tool}", 5]`: true,
 	})
+}
+
+// A status rule replaces the icon and the tint separately, so either can meet the
+// other's app-wide value.
+func TestSchemaAgreesWithTheParserOnInheritedLooks(t *testing.T) {
+	looks := []string{
+		`icon: circle`, `icon: {asset: o}`,
+		`tint: teal`, `tint: {color: teal, style: chip}`, `tint: {color: teal, style: glyph}`, `tint: {color: teal, style: accent}`,
+		`icon: {asset: o}, tint: {color: teal, style: dot}`, `icon: circle, tint: {color: teal, style: glyph}`,
+	}
+	for _, app := range []string{
+		`icon: circle`, `icon: {asset: o}`, `icon: {asset: o}, tint: {color: teal, style: chip}`,
+		`icon: circle, tint: teal`, `icon: circle, tint: {color: teal, style: glyph}`, `icon: circle, tint: {color: teal, style: accent}`,
+	} {
+		for _, rule := range looks {
+			agreeOnFile(t, app+" / "+rule, `
+app: {name: a, id: dev.a, interval: 1s, `+app+`}
+watch: {w: {run: [x]}}
+status: [outlet, {when: w.ok, dim: true}, {`+rule+`}]
+`)
+		}
+	}
 }
 
 func TestTemplateTintsAllowAParam(t *testing.T) {

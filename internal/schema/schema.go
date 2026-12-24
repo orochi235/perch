@@ -56,12 +56,17 @@ const body = `{
   "type": "object",
   "required": ["app"],
   "additionalProperties": false,
+  "not": {"anyOf": [
+    {"required": ["app", "menu"], "properties": {"app": {"required": ["gutter"], "properties": {"gutter": {"enum": [false]}}}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}},
+    {"required": ["app", "status"], "properties": {"app": {"required": ["tint"], "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}, "status": {"contains": {"type": "object", "required": ["icon"], "not": {"required": ["tint"]}, "properties": {"icon": {"$ref": "#/definitions/artwork"}}}}}},
+    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}}
+  ]},
   "properties": {
     "app": {
       "type": "object",
       "required": ["name", "id", "icon", "interval"],
       "additionalProperties": false,
-      "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
+      "not": {"required": ["icon", "tint"], "properties": {"icon": {"$ref": "#/definitions/artwork"}, "tint": {"$ref": "#/definitions/symbolTint"}}},
       "properties": {
         "name": {"type": "string", "pattern": "^[^./\\x00][^/\\x00]*$", "description": "Bundle and executable name; one path component under ~/Applications."},
         "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Bundle identifier, e.g. dev.example.menubar."},
@@ -175,7 +180,7 @@ const body = `{
           {
             "type": "object",
             "additionalProperties": false,
-            "not": {"required": ["icon", "tint"], "properties": {"icon": {"type": "object", "required": ["asset"]}, "tint": {"type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}}}},
+            "not": {"required": ["icon", "tint"], "properties": {"icon": {"$ref": "#/definitions/artwork"}, "tint": {"$ref": "#/definitions/symbolTint"}}},
             "properties": {
               "when": {"type": "string", "pattern": "\\S", "description": "CEL condition; omit to always match."},
               "icon": {"description": "An SF Symbol name, or {asset: <name>} for a .png in menubar/Icons. It takes no {{ }} holes.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\{\\{"}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}}]},
@@ -328,6 +333,8 @@ const body = `{
         ]
       }
     },
+    "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
+    "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
     "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^\\s*true\\s*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
