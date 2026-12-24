@@ -291,6 +291,46 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 	}
 }
 
+// Every field that takes a {{ }} hole takes the ones node.HoleEnd closes, however
+// the CEL in them is written.
+func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
+	for _, hole := range []string{
+		`{{ it.name == 'O\'Reilly' ? 'a' : 'b' }}`,
+		`{{ it.name == "say \"}}\"" ? 'a' : 'b' }}`,
+		"{{\n  'http://localhost:4747/reload'\n}}",
+		`{{ {'a': 'b'}['a'] }}`,
+		`{{ {'a': {'b': 'c'} }['a']['b'] }}`,
+		"{{ it.name // the author's\n }}",
+		"{{ it.name // the author's }}",
+		"{{ it.a / it.b }}",
+		`{{ '''it's }} here''' }}`,
+		`{{ """a "quoted" }}""" }}`,
+		`{{ r'C:\' }}`,
+		`{{ r"""\d\""" }}`,
+		`{{ 'left open }}`,
+		`{{ it.name }`,
+		`{{ it.name }}}`,
+		`{{ it.name }} b`,
+		"{{ it.name // the author's }}{{ it.name // the author's }}",
+	} {
+		q := strconv.Quote(hole)
+		for _, item := range []string{
+			`{text: a, icon: {asset: ` + q + `}}`,
+			`{text: a, icon: {symbol: b, fg: ` + q + `}}`,
+			`{text: a, weight: ` + q + `}`,
+			`{text: a, badges: [{text: b, at: ` + q + `}]}`,
+			`{text: a, badges: [{text: b, plain: ` + q + `}]}`,
+			`{text: a, post: {url: ` + q + `}}`,
+			`{text: a, post: {url: ` + strconv.Quote("http://localhost:"+hole+"/") + `}}`,
+		} {
+			agreeOnItem(t, item)
+		}
+	}
+	for _, run := range []string{`{{ 'O\'Reilly' }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
+		agreeOnItem(t, `{text: a, run: [`+strconv.Quote(run)+`]}`)
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
 	does := append([]string{`quit: true`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...)
 	for i, one := range does {
