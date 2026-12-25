@@ -87,6 +87,9 @@ _ = Watcher.http(base + "/trickle", timeout: 1)
 
 print("polls=\(Watcher.http(base + "/count").out)\(Watcher.http(base + "/count").out)")
 
+let charsets = ["text/plain;charset=iso-8859-1", "text/plain;charset=utf-8", "text/plain", "text/plain;charset=nope"]
+print("charsets=\(charsets.map { Watcher.http(base + "/cafe?type=" + $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!).out })")
+
 func post(_ path: String, _ body: String) -> Bool {
     var posted = false
     Act.post(base + path, body: body) { _ in posted = true }
@@ -179,6 +182,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		w.Header().Set("Cache-Control", "max-age=60")
 		fmt.Fprint(w, polls.Add(1))
 	})
+	mux.HandleFunc("/cafe", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", r.FormValue("type"))
+		_, _ = w.Write([]byte("Caf\xe9"))
+	})
 	var landed []string
 	mux.HandleFunc("/moved", func(w http.ResponseWriter, r *http.Request) {
 		code, _ := strconv.Atoi(r.FormValue("code"))
@@ -214,6 +221,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",
 		"polls=12",
+		`charsets=["Café", "Caf�", "Caf�", "Caf�"]`,
 		"post repolled=true",
 		"bare repolled=true null repolled=true",
 		"moved=[false, false, true, true, true]",

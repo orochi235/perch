@@ -664,7 +664,7 @@ enum Watcher {
                     outcome.status = http.statusCode
                     outcome.ok = error == nil && (200..<300).contains(http.statusCode)
                 }
-                if let data { outcome.out = String(data: data, encoding: .utf8) ?? "" }
+                if let data { outcome.out = text(data, charset: response?.textEncodingName) }
             }
             done.signal()
         }
@@ -673,6 +673,18 @@ enum Watcher {
         // outlasts it. Cancelling ends it instead of leaving it to later polls.
         if done.wait(timeout: .now() + timeout) == .timedOut { task.cancel() }
         return box.current
+    }
+
+    /// A body in the charset its response names. One that names none, or one that
+    /// is not what the body is in, is read as UTF-8, and any byte that is not
+    /// UTF-8 as U+FFFD, as a command's output is.
+    private static func text(_ body: Data, charset: String?) -> String {
+        let named = charset.map { CFStringConvertIANACharSetNameToEncoding($0 as CFString) } ?? kCFStringEncodingInvalidId
+        if named != kCFStringEncodingInvalidId,
+           let text = String(data: body, encoding: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(named))) {
+            return text
+        }
+        return String(decoding: body, as: UTF8.self)
     }
 
     static func exists(_ path: String) -> Bool {
