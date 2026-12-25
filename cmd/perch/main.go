@@ -180,23 +180,32 @@ func under(dir, path string) string {
 	return filepath.Join(dir, path)
 }
 
-// emit loads the project and rewrites menubar/Generated/.
-func emit(dir string, e *env) (*project.Project, error) {
-	p, err := project.Load(dir)
+// emit loads the project and rewrites menubar/Generated/. No other build of the
+// project touches that until unlock is called, which a command that compiles it
+// does once it has.
+func emit(dir string, e *env) (p *project.Project, unlock func(), err error) {
+	p, err = project.Load(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	files, err := swiftappkit.New().Emit(p.Spec)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+		return nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+	}
+	unlock, err = p.Lock(func() {
+		fmt.Fprintln(e.out, "waiting for another build of this project…")
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	if err := p.WriteGenerated(files); err != nil {
-		return nil, err
+		unlock()
+		return nil, nil, err
 	}
 	for _, f := range files {
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
-	return p, nil
+	return p, unlock, nil
 }
 
 func runBuild(args []string, e *env) error {
@@ -204,10 +213,11 @@ func runBuild(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	p, unlock, err := emit(*dir, e)
 	if err != nil {
 		return err
 	}
+	defer unlock()
 	fmt.Fprintf(e.out, "built %s\n", p.Spec.App.Name)
 	return nil
 }
@@ -217,10 +227,11 @@ func runRun(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	p, unlock, err := emit(*dir, e)
 	if err != nil {
 		return err
 	}
+	defer unlock()
 	s := catchStops()
 	defer s.release()
 	tmp, err := os.MkdirTemp("", "perch-run-")
@@ -232,6 +243,7 @@ func runRun(args []string, e *env) error {
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
 	app := appOf(p)
 	err = bundleApp(p, app, dest, e, s)
+	unlock() // the app runs until Ctrl-C, and builds go on meanwhile
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
@@ -248,10 +260,11 @@ func runInstall(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	p, unlock, err := emit(*dir, e)
 	if err != nil {
 		return err
 	}
+	defer unlock()
 	bundle, err := p.BundlePath()
 	if err != nil {
 		return err
@@ -277,6 +290,7 @@ func runInstall(args []string, e *env) error {
 		}
 		return err
 	}
+	unlock()
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
 	// until the bundle's mtime moves.
 	now := time.Now()

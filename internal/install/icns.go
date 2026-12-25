@@ -15,6 +15,10 @@ var icnsSizes = []int{16, 32, 128, 256, 512}
 // into destICNS. iconutil insists on a directory named *.iconset, so the
 // scratch directory is made inside its own temp dir rather than beside dest.
 func BuildICNS(srcPNG, destICNS string) error {
+	src, err := pathArg(srcPNG)
+	if err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "perch-iconset-")
 	if err != nil {
 		return err
@@ -33,7 +37,7 @@ func BuildICNS(srcPNG, destICNS string) error {
 				name = fmt.Sprintf("icon_%dx%d@2x.png", size, size)
 			}
 			out, err := exec.Command("sips",
-				"-z", strconv.Itoa(px), strconv.Itoa(px), srcPNG,
+				"-z", strconv.Itoa(px), strconv.Itoa(px), src,
 				"--out", filepath.Join(iconset, name)).CombinedOutput()
 			if err != nil {
 				return fmt.Errorf("sips %dx%d: %w: %s", px, px, err, out)

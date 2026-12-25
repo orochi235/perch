@@ -108,6 +108,53 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 	}
 }
 
+// perch run -C ./-demo hands both tools paths led by the directory's own name.
+// swiftc and sips read a leading dash as an option, and swiftc reads @demo/x as
+// the arguments listed in demo/x, where there is one.
+func TestARelativeProjectPathIsNotReadAsAnOption(t *testing.T) {
+	requireIconTools(t)
+	if _, err := exec.LookPath("swiftc"); err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("demo", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"main.swift", "Greeting.swift"} {
+		if err := os.WriteFile(filepath.Join("demo", name), []byte("-not-an-option\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"-demo", "@demo"} {
+		t.Run(dir, func(t *testing.T) {
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// Two files, because swiftc's frontend reads the second its own way.
+			src, icon := filepath.Join(dir, "main.swift"), filepath.Join(dir, "AppIcon.png")
+			if err := os.WriteFile(src, []byte("print(greeting)\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			other := filepath.Join(dir, "Greeting.swift")
+			if err := os.WriteFile(other, []byte(`let greeting = "hi"`+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := t.TempDir()
+			if err := SwiftC([]string{src, other}, filepath.Join(out, "prog")); err != nil {
+				t.Errorf("SwiftC: %v", err)
+			}
+			made := filepath.Join(out, "made.png")
+			writeTestPNG(t, made, 64)
+			if err := os.Rename(made, icon); err != nil {
+				t.Fatal(err)
+			}
+			if err := BuildICNS(icon, filepath.Join(out, "app.icns")); err != nil {
+				t.Errorf("BuildICNS: %v", err)
+			}
+		})
+	}
+}
+
 // BuildBundle stages beside Dest rather than in the system temp dir, because
 // the last step is a rename and a rename across filesystems fails. A Dest whose
 // parent cannot be created has to surface as an error, not a panic.

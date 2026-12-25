@@ -776,11 +776,17 @@ menubar/templates/     authored; this repo's own templates, for use:
 The directory boundary is the whole of the drift story: nothing outside
 `Generated/` is ever overwritten, and nothing inside it is ever authored.
 Ejecting is moving a file across that line and deleting the YAML that made it.
+`menubar/` itself must be a directory: a build refuses one that is a link, since
+the `Generated/` it leads to is another directory's. To share Swift between
+repos, link only `menubar/Sources`.
 
 Every file in `Generated/` is named `Perch….swift`, except `main.swift`. swiftc
 takes no two files of one name, so give yours in `Sources/` any other.
 
 Generated Swift is committed, so the repo builds without perch installed.
+
+Builds of one project take turns: one started while another is still compiling
+says so and waits for it.
 
 ### Hooking the app from `Sources/`
 

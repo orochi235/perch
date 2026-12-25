@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -78,7 +79,7 @@ func TestMenuItemTakesAnIcon(t *testing.T) {
 	if got := s.Menu[1].Icon.Asset; got != "o-4" {
 		t.Errorf("menu[1].icon.asset = %q, want o-4", got)
 	}
-	icons := s.Icons()
+	icons := maps.Collect(s.Icons())
 	for path, want := range map[string]Icon{
 		"menu[0].icon":         {Symbol: "safari"},
 		"menu[1].icon":         {Asset: "o-4"},
@@ -109,7 +110,7 @@ func TestMenuItemIconTakesHoles(t *testing.T) {
 			s.Menu[0].Icon.Templated(), s.Menu[1].Icon.Templated(), s.Menu[2].Icon.Templated())
 	}
 	// Not known until the app polls, so there is nothing to check at build.
-	icons := s.Icons()
+	icons := maps.Collect(s.Icons())
 	if _, ok := icons["menu[0].icon"]; ok {
 		t.Errorf("Icons() holds the templated menu[0].icon")
 	}
@@ -166,8 +167,9 @@ func TestAStatusIconIsReportedWhereItWasWritten(t *testing.T) {
 	s := parse(t, "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"+
 		"use: {svc: {service: {label: dev.a.x}}}\n"+
 		"status: [{icon: {asset: gone}}]\n"+tail)
-	if got := s.Icons()["status[0].icon"].Asset; got != "gone" {
-		t.Errorf("status[0].icon = %q, want gone; Icons() = %v", got, s.Icons())
+	icons := maps.Collect(s.Icons())
+	if got := icons["status[0].icon"].Asset; got != "gone" {
+		t.Errorf("status[0].icon = %q, want gone; Icons() = %v", got, icons)
 	}
 }
 
