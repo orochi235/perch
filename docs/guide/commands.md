@@ -10,7 +10,8 @@ works from that directory too, so a relative path in a `run:` watch does.
 
 Write a starter `menubar.yaml` — an icon and one menu item, named after the
 directory — and `menubar.schema.json` beside it, for your editor. It refuses
-to overwrite a `menubar.yaml` that is already there.
+to overwrite a `menubar.yaml` that is already there, and leaves a
+`menubar.schema.json` that is already there alone.
 
 ```help init
 ```

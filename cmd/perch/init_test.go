@@ -107,6 +107,60 @@ func TestInitsAtOnceWriteOneSpec(t *testing.T) {
 	}
 }
 
+// A link that leads nowhere is still the project's spec, one yet to be put back.
+func TestInitRefusesABrokenSpecLinkBeforeWritingAnything(t *testing.T) {
+	h := newHarness(t, "")
+	if err := os.Symlink("local.yaml", filepath.Join(h.dir, project.SpecFile)); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 1 || !strings.Contains(h.stderr(), "already exists") {
+		t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	if left, err := os.ReadDir(h.dir); err != nil || len(left) != 1 {
+		t.Errorf("the project holds %v, %v; want only the link", left, err)
+	}
+}
+
+// A schema that is there may be customized, or shared through a link.
+func TestInitKeepsASchemaThatIsThere(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		h := newHarness(t, "")
+		path := schemaFile
+		if linked {
+			path = "shared/mine.json"
+		}
+		h.write(path, "{}")
+		if linked {
+			if err := os.Symlink(path, filepath.Join(h.dir, schemaFile)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := h.run("init"); got != 0 || !strings.Contains(h.stdout(), "perch schema -o "+schemaFile) {
+			t.Errorf("linked %v: status = %d, stdout = %q, stderr = %q, want it to say how to refresh the schema", linked, got, h.stdout(), h.stderr())
+		}
+		if body, err := os.ReadFile(filepath.Join(h.dir, path)); err != nil || string(body) != "{}" {
+			t.Errorf("linked %v: the schema is now %.60q, %v", linked, body, err)
+		}
+		if _, err := project.Load(h.dir); err != nil {
+			t.Errorf("linked %v: %v", linked, err)
+		}
+	}
+}
+
+// Written through, this link would leave JSON Schema where the spec goes.
+func TestInitRefusesASchemaLinkThatLeadsNowhere(t *testing.T) {
+	h := newHarness(t, "")
+	if err := os.Symlink(project.SpecFile, filepath.Join(h.dir, schemaFile)); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 1 || !strings.Contains(h.stderr(), schemaFile) {
+		t.Errorf("status = %d, stderr = %q, want it to name the link", got, h.stderr())
+	}
+	if left, err := os.ReadDir(h.dir); err != nil || len(left) != 1 {
+		t.Errorf("the project holds %v, %v; want only the link", left, err)
+	}
+}
+
 func TestInitCanBeRetriedAfterTheSchemaFails(t *testing.T) {
 	h := newHarness(t, "")
 	blocker := filepath.Join(h.dir, schemaFile)
