@@ -13,12 +13,21 @@ import Foundation
 typealias Done = (Bool) -> Void
 
 enum Act {
+    /// Hands the main thread the end of an action, or of a quit. Through the run
+    /// loop and not the main queue, which stands still while a quit waits if
+    /// terminate was called from a block on it.
+    static func onMain(_ body: @escaping () -> Void) {
+        let modes = [CFRunLoopMode.commonModes.rawValue, RunLoop.Mode.modalPanel.rawValue as CFString]
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), modes as CFArray, body)
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
     /// Every action completes, and the menu re-polls on completion so acting on
     /// it visibly changes it. A non-zero exit raises an alert naming the command.
     static func run(_ argv: [String], then done: @escaping Done) {
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome = Watcher.run(argv)
-            DispatchQueue.main.async {
+            onMain {
                 if !outcome.ok { alert(argv.joined(separator: " "), outcome.err) }
                 done(outcome.ok)
             }
@@ -100,7 +109,7 @@ enum Act {
             request.httpBody = body.data(using: .utf8)
         }
         posts.dataTask(with: request) { _, response, error in
-            DispatchQueue.main.async {
+            onMain {
                 let http = response as? HTTPURLResponse
                 let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
@@ -143,7 +152,7 @@ enum Act {
             case .disable:
                 outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
             }
-            DispatchQueue.main.async {
+            onMain {
                 if !outcome.ok { alert(verb.gerund + " " + label, outcome.err) }
                 done(outcome.ok)
             }
@@ -294,10 +303,9 @@ enum Quit {
         // exactly once, and a dropped reply hangs termination forever. A failed
         // action has been alerted, and cancels the quit. Always a turn later:
         // some actions finish before perform returns, and AppKit takes a reply
-        // only once it has been told to wait for one. On the run loop and not the
-        // main queue, which stands still if terminate was called from a block on it.
+        // only once it has been told to wait for one.
         Act.perform(action) { ok in
-            RunLoop.main.perform(inModes: [.common, .modalPanel]) { finish(ok) }
+            Act.onMain { finish(ok) }
         }
         return .terminateLater
     }

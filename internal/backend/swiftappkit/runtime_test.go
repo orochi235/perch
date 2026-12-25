@@ -376,6 +376,14 @@ print("hook \(answer(0)) ran=\(hooked)")
 print("fails \(answer(1))")
 print("quit \(answer(2))")
 print("cancel \(answer(3))")
+
+// A block on the main queue may be what quits, and nothing else on that queue
+// runs until it returns.
+var queued: String?
+DispatchQueue.main.async { queued = answer(1) }
+let until = Date().addingTimeInterval(15)
+while queued == nil && Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+print("queued \(queued ?? "never")")
 `
 
 func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
@@ -388,6 +396,7 @@ func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
 fails later early=0 replies=[false]
 quit now early=0 replies=[]
 cancel cancel early=0 replies=[]
+queued later early=0 replies=[false]
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
