@@ -114,6 +114,9 @@ print("past end=\([String]().at(0))|\([1, 2].at(-1))|\([[3]].at(5).count)|\([1, 
 let flood = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'"])
 print("flood ok=\(flood.ok) out=\(flood.out.count) said=\(flood.err.contains("stdout cut at"))")
 
+let drowned = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'; sleep 30"], timeout: 2)
+print("drowned notes=\(drowned.err.split(separator: "\n").map { $0.contains("cut at") ? "cut" : $0.contains("timeout") ? "timeout" : "?" })")
+
 // Whatever a watch prints reaches these, so neither may trap.
 print("huge int=\(JSONValue.parse("1e30").asInt)")
 print("huge string=\(JSONValue.parse("{\"v\": 1e30}")["v"].asString)")
@@ -222,6 +225,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"dynamic=20|20|false",
 		"past end=|0|0|2",
 		"flood ok=true out=4194304 said=true",
+		`drowned notes=["cut", "timeout"]`,
 		"huge int=0",
 		"huge string=1e+30",
 		"round string=2",

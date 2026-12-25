@@ -531,10 +531,11 @@ enum Watcher {
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
 
         var notes: [String] = []
-        if let timeout, termAt != nil { notes.append("perch: stopped after \(seconds(timeout)), its timeout") }
         for (i, name) in ["stdout", "stderr"].enumerated() where captured[i].dropped > 0 {
             notes.append("perch: \(name) cut at \(outputCap) bytes; \(captured[i].dropped) more dropped")
         }
+        // Last, where a menu showing the end of .err finds it.
+        if let timeout, termAt != nil { notes.append("perch: stopped after \(seconds(timeout)), its timeout") }
         // A wait status: the low seven bits are the signal, zero for an exit.
         let signal = status & 0x7f
         let code = termAt != nil ? -1 : Int(signal == 0 ? (status >> 8) & 0xff : signal)
