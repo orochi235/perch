@@ -74,7 +74,7 @@ func InferAll(docs [][]byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return renderObject(t), nil
+	return render(t), nil
 }
 
 func inferType(docs [][]byte) (*spec.Type, error) {
@@ -82,18 +82,44 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 		return nil, fmt.Errorf("need at least one sample")
 	}
 	var t *spec.Type
-	for _, doc := range docs {
+	var first string
+	for i, doc := range docs {
 		one, err := parseDocument(doc)
 		if err != nil {
 			return nil, err
 		}
+		// Below the root a disagreement widens to any. At the root that would
+		// throw away every other sample's fields, so say which sample differs.
+		root := rootName(one.Kind)
+		if i == 0 {
+			first = root
+		}
+		if root != first {
+			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; samples count every --from, then every --sample", i+1, root, first)
+		}
 		t = unify(t, one)
 	}
-	if t.Kind != spec.TypeObject {
-		return nil, fmt.Errorf("a shape describes an object; this command printed a %v", t.Kind)
+	if t.Kind == spec.TypeAny {
+		return nil, fmt.Errorf("a sample that is only null says nothing about the shape")
 	}
 	settle(t)
 	return t, nil
+}
+
+// rootName says what a whole sample was. Int and double share a name because
+// they widen to double, and any is what parse makes of a null.
+func rootName(k spec.TypeKind) string {
+	switch k {
+	case spec.TypeObject:
+		return "an object"
+	case spec.TypeList:
+		return "a list"
+	case spec.TypeInt, spec.TypeDouble:
+		return "a number"
+	case spec.TypeAny:
+		return "null"
+	}
+	return "a " + k.String()
 }
 
 // settle declares the elements of a list no sample put anything in as any. It
@@ -114,14 +140,18 @@ func settle(t *spec.Type) {
 	}
 }
 
-// renderObject writes the YAML body of a shape: block. An object with no fields
-// is written {} rather than as nothing at all: a command whose result set is
-// empty still has to yield a block that parses.
-func renderObject(t *spec.Type) string {
-	if len(t.Fields) == 0 {
-		return "{}\n"
-	}
+// render writes the YAML body of a shape: block, whatever its root is. An object
+// with no fields is written {} rather than as nothing at all: a command whose
+// result set is empty still has to yield a block that parses.
+func render(t *spec.Type) string {
 	var b strings.Builder
+	switch {
+	case t.Kind == spec.TypeList && !flowable(t):
+		writeElement(&b, t.Elem, 0)
+		return b.String()
+	case t.Kind != spec.TypeObject || len(t.Fields) == 0:
+		return flow(t) + "\n"
+	}
 	for _, f := range t.Fields {
 		writeField(&b, f, 0)
 	}

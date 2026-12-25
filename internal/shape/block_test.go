@@ -91,13 +91,41 @@ func TestInferRejectsTruncatedJSON(t *testing.T) {
 	}
 }
 
-// The document is what a command printed, so every non-object top level has to
-// say so rather than emit a shape: block the author cannot use.
-func TestInferRejectsEveryNonObjectDocument(t *testing.T) {
-	for _, doc := range []string{`3`, `"x"`, `true`, `null`, `[{"a": 1}]`} {
-		if got, err := Infer([]byte(doc)); err == nil {
-			t.Errorf("%s: want an error, inferred %q", doc, got)
+// shape: any says no more than leaving the shape out, so samples that are all
+// null have nothing to declare.
+func TestInferRejectsSamplesThatAreOnlyNull(t *testing.T) {
+	for _, docs := range [][][]byte{{[]byte(`null`)}, {[]byte(`null`), []byte(`null`)}} {
+		if got, err := InferAll(docs); err == nil {
+			t.Errorf("%q: want an error, inferred %q", docs, got)
 		}
+	}
+}
+
+// Samples whose roots differ cannot share a shape, and the author needs to know
+// which file to look at.
+func TestInferNamesTheSampleWhoseRootDiffers(t *testing.T) {
+	object, list, null := []byte(`{"a": 1}`), []byte(`[1]`), []byte(`null`)
+	for _, c := range []struct {
+		docs [][]byte
+		want string
+	}{
+		{[][]byte{object, list}, "sample 2 printed a list, but sample 1 printed an object"},
+		{[][]byte{list, object}, "sample 2 printed an object, but sample 1 printed a list"},
+		{[][]byte{object, object, null}, "sample 3 printed null, but sample 1 printed an object"},
+		{[][]byte{null, object}, "sample 2 printed an object, but sample 1 printed null"},
+	} {
+		got, err := InferAll(c.docs)
+		if err == nil {
+			t.Errorf("%q: want an error, inferred %q", c.docs, got)
+			continue
+		}
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q\n got %v\nwant %s", c.docs, err, c.want)
+		}
+	}
+	got, err := InferAll([][]byte{[]byte(`1`), []byte(`1.5`)})
+	if err != nil || got != "double\n" {
+		t.Errorf("an int and a double: got %q, %v, want double", got, err)
 	}
 }
 

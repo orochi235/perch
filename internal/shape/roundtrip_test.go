@@ -39,6 +39,11 @@ func TestInferredShapeSurvivesARoundTrip(t *testing.T) {
 		`{"xs": [{"a": [{"b": [1]}]}]}`,
 		`{"xs": []}`,
 		`{"deep": {"a": [{"b": {"c": [{"d": 1}]}}]}}`,
+		`[{"id": "j1"}]`,
+		`[[{"a": {"b": 1}}]]`,
+		`[]`,
+		`3`,
+		`"x"`,
 	} {
 		body, err := Infer([]byte(doc))
 		if err != nil {
@@ -50,7 +55,7 @@ func TestInferredShapeSurvivesARoundTrip(t *testing.T) {
 			t.Errorf("%s inferred:\n%s\nwhich perch build rejects: %v", doc, body, err)
 			continue
 		}
-		if again := renderObject(got); again != body {
+		if again := render(got); again != body {
 			t.Errorf("%s does not round-trip:\n first %q\nsecond %q", doc, body, again)
 		}
 	}
@@ -80,7 +85,7 @@ func FuzzInfer(f *testing.F) {
 		if err != nil {
 			return
 		}
-		body := renderObject(ty)
+		body := render(ty)
 		var back any
 		if err := yaml.Unmarshal([]byte(body), &back); err != nil {
 			t.Fatalf("inferred a shape that is not YAML:\ninput %q\nshape %q\nerror %v", doc, body, err)

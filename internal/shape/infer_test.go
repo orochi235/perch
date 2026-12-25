@@ -115,9 +115,25 @@ func TestInferNestedObjectUsesBlockStyle(t *testing.T) {
 	}
 }
 
-func TestInferRejectsANonObjectDocument(t *testing.T) {
-	if _, err := Infer([]byte(`[1, 2, 3]`)); err == nil {
-		t.Fatal("want an error: a shape describes an object, got nil")
+// A watch's data can be a list or a scalar, and shape: takes either.
+func TestInferWritesAListOrScalarRoot(t *testing.T) {
+	for doc, want := range map[string]string{
+		`[{"id": "j1"}]`:    "[{id: string}]\n",
+		`[[1], [2.5]]`:      "[[double]]\n",
+		`[]`:                "[any]\n",
+		`[{"a": {"b": 1}}]`: "-\n  a: {b: int}\n",
+		`3`:                 "int\n",
+		`"x"`:               "string\n",
+		`true`:              "bool\n",
+	} {
+		got, err := Infer([]byte(doc))
+		if err != nil {
+			t.Errorf("%s: %v", doc, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("%s\n got %q\nwant %q", doc, got, want)
+		}
 	}
 }
 
