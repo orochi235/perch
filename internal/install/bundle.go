@@ -17,7 +17,14 @@ type Compiler func(sources []string, out string) error
 
 // SwiftC compiles with the Swift toolchain on PATH.
 func SwiftC(sources []string, out string) error {
-	args := append([]string{"-O", "-o", out}, sources...)
+	args := []string{"-O", "-o", out}
+	for _, src := range sources {
+		arg, err := pathArg(src)
+		if err != nil {
+			return err
+		}
+		args = append(args, arg)
+	}
 	cmd := exec.Command("swiftc", args...)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
@@ -26,6 +33,11 @@ func SwiftC(sources []string, out string) error {
 	}
 	return nil
 }
+
+// pathArg is path as a command's argument: absolute, or a directory named -demo
+// reads as an option, and @demo as a file of arguments. A leading ./ is not
+// enough, since swiftc cleans it off before handing the path to its frontend.
+func pathArg(path string) (string, error) { return filepath.Abs(path) }
 
 // Signer signs a staged bundle. It is a function so a test can stand in for
 // codesign.
