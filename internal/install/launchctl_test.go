@@ -16,6 +16,7 @@ type fakeLaunchctl struct {
 	unanswered   int // probes that fail before one gets an answer
 	disabled     bool
 	refuse       error // what bootstrap fails with
+	unstoppable  error // what bootout fails with though the job is loaded
 	calls        []string
 }
 
@@ -40,7 +41,7 @@ func (f *fakeLaunchctl) Bootout(label string) error {
 	if !f.loaded {
 		return errors.New("no such process")
 	}
-	return nil
+	return f.unstoppable
 }
 
 func (f *fakeLaunchctl) Bootstrap(plist string) error {
@@ -99,6 +100,21 @@ func TestReloadChecksAgainAfterItsLastSleep(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 3}
 	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); err != nil {
 		t.Errorf("Reload: %v", err)
+	}
+}
+
+// launchctl's reason for not stopping a job is the only explanation there is
+// for a label that never comes free.
+func TestReloadSaysWhyTheOldJobWouldNotStop(t *testing.T) {
+	for name, unanswered := range map[string]int{"still loaded": 0, "launchd not answering": 100} {
+		t.Run(name, func(t *testing.T) {
+			refused := errors.New("Operation not permitted")
+			f := &fakeLaunchctl{loaded: true, releaseAfter: 100, unanswered: unanswered, unstoppable: refused}
+			err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
+			if !errors.Is(err, refused) {
+				t.Errorf("Reload: %v, want it to carry bootout's %q", err, refused)
+			}
+		})
 	}
 }
 
