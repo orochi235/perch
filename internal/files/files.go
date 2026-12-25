@@ -3,6 +3,7 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,10 +17,7 @@ import (
 func WithExt(dir, ext string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		if _, linkErr := os.Lstat(dir); linkErr == nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, checkAbsent(dir)
 	}
 	if err != nil {
 		return nil, err
@@ -31,4 +29,25 @@ func WithExt(dir, ext string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// checkAbsent says whether a path reported as not there is really absent, or
+// only behind a broken link: its own, or one to a directory above it. A broken
+// link is an error naming it.
+func checkAbsent(path string) error {
+	for {
+		_, err := os.Lstat(path)
+		if err == nil {
+			break
+		}
+		parent := filepath.Dir(path)
+		if !errors.Is(err, fs.ErrNotExist) || parent == path {
+			return err
+		}
+		path = parent
+	}
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("broken link: %w", err)
+	}
+	return nil
 }
