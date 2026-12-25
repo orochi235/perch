@@ -22,6 +22,7 @@ case $1 in
 print-disabled)
 	[ -e fail-lookup ] && exit 1
 	for f in *.disabled; do [ -e "$f" ] && echo "		\"${f%.disabled}\" => disabled"; done
+	[ -e slow-lookup ] && sleep 0.6
 	exit 0 ;;
 print)
 	[ -e slow-print ] && sleep 0.5
@@ -98,6 +99,34 @@ print(settle(1), "loaded=\(has("a.loaded")) alerts=\(alerts.count)")
 print("says=\(alerts.first?.contains("at login") == true && alerts.first?.contains("disable refused") == true)")
 `, `a.start=false loaded=true alerts=1
 says=true`},
+	// Start enables a disabled job for as long as launchd takes to bootstrap it.
+	// A poll in between says off, as it was and will be, and so does one that
+	// read the setting then and lands after it was put back.
+	{"a poll during Start", `
+func enabled() -> Bool { Watcher.launchAgent(label: "a", plist: "").enabled }
+on("a.disabled", "a.slow")
+print("before=\(enabled())")
+begin("a", .start)
+while has("a.disabled") { usleep(10_000) }
+print("during=\(enabled())")
+print(settle(1), "after=\(enabled())")
+reset()
+on("a.disabled", "a.slow")
+begin("a", .start)
+while has("a.disabled") { usleep(10_000) }
+Thread.sleep(forTimeInterval: 0.7)
+on("slow-lookup")
+let late = Launchd.lookUpDisabled("a")
+print(settle(1), "overlapping=\(late.map(String.init) ?? "discarded")")
+reset()
+on("a.disabled", "fail-disable")
+begin("a", .start)
+print(settle(1), "left on=\(enabled())")
+`, `before=false
+during=false
+a.start=true after=false
+a.start=true overlapping=discarded
+a.start=false left on=true`},
 	// A stop launchctl refused is why Restart failed, not a slow release. One
 	// refused because the job was already stopped is no failure.
 	{"a stop that failed", `

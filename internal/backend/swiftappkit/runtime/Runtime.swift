@@ -337,17 +337,36 @@ enum Launchd {
 
     /// Whether launchd's disabled database holds the label off, which is what
     /// keeps it from loading at login. A lookup that fails says nothing new, so
-    /// the last answer stands, and a label never answered for is enabled.
+    /// the last answer stands, and a label never answered for is enabled. One
+    /// enabled only while it is bootstrapped is still off.
     static func disabled(_ label: String) -> Bool {
-        lookUpDisabled(label) ?? answers.current[label] ?? false
+        if isLent(loans.current[label]) { return true }
+        return lookUpDisabled(label) ?? answers.current[label] ?? false
     }
 
-    /// What launchd says now, or nil when it did not answer: what a change to
-    /// the setting has to go by. A label it has no entry for is enabled. Older
+    /// How many times each disabled label has been enabled for a bootstrap or
+    /// put back, so an odd count is one enabled now.
+    private static let loans = Box<[String: Int]>([:])
+
+    private static func isLent(_ count: Int?) -> Bool { (count ?? 0) % 2 == 1 }
+
+    /// Runs body, which enables a disabled label and disables it again. Until it
+    /// returns the label counts as disabled, and no lookup that overlaps it is
+    /// believed. It ends even when disabling failed, so a poll then shows what
+    /// the setting was left at.
+    static func lending<T>(_ label: String, _ body: () -> T) -> T {
+        loans.mutate { $0[label, default: 0] += 1 }
+        defer { loans.mutate { $0[label, default: 0] += 1 } }
+        return body()
+    }
+
+    /// What launchd says now, or nil when it did not answer or answered while the
+    /// label was lent: what a change to the setting has to go by. A label it has no entry for is enabled. Older
     /// macOS writes `=> true` where 27 writes `=> disabled`.
     static func lookUpDisabled(_ label: String) -> Bool? {
+        let before = loans.current[label]
         let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10)
-        guard printed.ok else { return nil }
+        guard printed.ok, !isLent(before), loans.current[label] == before else { return nil }
         var disabled = false
         let key = "\"" + label + "\" => "
         for line in printed.out.split(separator: "\n") {
