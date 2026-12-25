@@ -58,7 +58,13 @@ func (e *Env) lowerIn(args []celast.Expr, src string) (value, error) {
 		if !sameType(list.typ.Elem, elem.typ) {
 			return value{}, fmt.Errorf("%q: in compares %s against a list of %s", src, describe(elem.typ), describe(list.typ.Elem))
 		}
-		return value{swift: list.swift + ".contains(" + elem.swift + ")", typ: typ(spec.TypeBool)}, nil
+		// Array.contains asks the element's ==, which is CEL's for everything
+		// but a String, alone or in a list.
+		method := ".contains("
+		if elem.typ.Kind == spec.TypeString || elem.typ.Kind == spec.TypeList {
+			method = ".holds("
+		}
+		return value{swift: list.swift + method + elem.swift + ")", typ: typ(spec.TypeBool)}, nil
 	case spec.TypeAny:
 		switch elem.typ.Kind {
 		case spec.TypeObject, spec.TypeList:

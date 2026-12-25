@@ -30,7 +30,9 @@ func TestLowerSupportedSubset(t *testing.T) {
 		{"fleet.data.count >= 1", "(fleet.data.count >= 1)"},
 		{"fleet.data.count < 1", "(fleet.data.count < 1)"},
 		{"fleet.data.count <= 1", "(fleet.data.count <= 1)"},
-		{`fleet.data.label == "idle"`, `(fleet.data.label == "idle")`},
+		{`fleet.data.label == "idle"`, `(fleet.data.label.order("idle") == 0)`},
+		{`fleet.data.label != "idle"`, `(fleet.data.label.order("idle") != 0)`},
+		{`fleet.data.label < "idle"`, `(fleet.data.label.order("idle") < 0)`},
 		// boolean operators
 		{"fleet.ok && plist.ok", "(fleet.ok && plist.ok)"},
 		{"fleet.ok || plist.ok", "(fleet.ok || plist.ok)"},
@@ -42,13 +44,13 @@ func TestLowerSupportedSubset(t *testing.T) {
 		{"size(fleet.data.jobs) == 0", "(fleet.data.jobs.count == 0)"},
 		{"fleet.data.label.size() > 0", "(fleet.data.label.unicodeScalars.count > 0)"},
 		// indexing
-		{`fleet.data.jobs[0].id == "x"`, `(fleet.data.jobs.at(0).id == "x")`},
+		{`fleet.data.jobs[0].id == "x"`, `(fleet.data.jobs.at(0).id.order("x") == 0)`},
 		// string functions
 		{`fleet.data.label.startsWith("id")`, `fleet.data.label.begins("id")`},
 		{`fleet.data.label.contains("dl")`, `fleet.data.label.includes("dl")`},
-		{`string(fleet.data.count) == "3"`, `(String(fleet.data.count) == "3")`},
+		{`string(fleet.data.count) == "3"`, `(String(fleet.data.count).order("3") == 0)`},
 		// in
-		{`"a" in fleet.data.tags`, `fleet.data.tags.contains("a")`},
+		{`"a" in fleet.data.tags`, `fleet.data.tags.holds("a")`},
 	}
 	for _, c := range cases {
 		got, err := e.LowerExpr(c.cel)

@@ -245,6 +245,16 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 	b.Line("init() {}")
 	b.Line("")
+	b.Line("static func == (a: %s, b: %s) -> Bool {", n.shape[t], n.shape[t])
+	b.In()
+	// The == Swift would write compares a string field by String's own.
+	for _, f := range t.Fields {
+		b.Line("guard %s.same(a.%s, b.%s) else { return false }", n.swiftType(f.Type), Decl(f.Name), Decl(f.Name))
+	}
+	b.Line("return true")
+	b.Out()
+	b.Line("}")
+	b.Line("")
 	// Swift refuses a raw type on an enum with no cases. The container is still
 	// asked for, since that is what refuses a value that is not an object.
 	if len(t.Fields) == 0 {

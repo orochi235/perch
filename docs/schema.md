@@ -751,6 +751,8 @@ What the typing settles:
 - `in` against a declared list requires the element type to match. Against an
   untyped list, it looks for a single value, not an object or a list: declared as
   one, the operand is refused, and untyped, it is never found.
+- Strings compare and order by Unicode code point, in `in` as well: `é` written
+  as one code point differs from `e` followed by a combining accent.
 - `size()` of a string counts Unicode code points.
 - `startsWith()` and `contains()` take strings. Any other declared type is
   refused; convert it with `string()` first.

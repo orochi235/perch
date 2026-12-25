@@ -64,16 +64,44 @@ extension JSONValue: Decodable {
 
 /// What reading past the end of a declared list gives instead of trapping: the
 /// element type's zero value, the same thing a missing field decodes to.
-protocol Blank { init() }
-extension String: Blank {}
+protocol Blank: Equatable {
+    init()
+    /// Whether two values are equal as CEL has it, which == is not for a String.
+    static func same(_ a: Self, _ b: Self) -> Bool
+}
+extension Blank {
+    static func same(_ a: Self, _ b: Self) -> Bool { a == b }
+}
+extension String: Blank {
+    static func same(_ a: String, _ b: String) -> Bool { a.order(b) == 0 }
+}
 extension Int: Blank {}
 extension Double: Blank {}
 extension Bool: Blank {}
-extension Array: Blank {}
+extension Array: Blank where Element: Blank {
+    static func same(_ a: [Element], _ b: [Element]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { Element.same($0, $1) }
+    }
+}
 
 extension Array where Element: Blank {
     func at(_ index: Int) -> Element { indices.contains(index) ? self[index] : Element() }
     func at(_ index: JSONValue) -> Element { index.wholeNumber.map { at($0) } ?? Element() }
+    func holds(_ element: Element) -> Bool { contains { Element.same($0, element) } }
+}
+
+/// CEL compares strings by code point. Swift's == and < take two spellings of
+/// one character, such as é and e with a combining accent, for the same text.
+extension String {
+    /// -1, 0 or 1. UTF-8 bytes order as the code points they encode.
+    func order(_ other: String) -> Int {
+        var rest = other.utf8.makeIterator()
+        for byte in utf8 {
+            guard let against = rest.next() else { return 1 }
+            if byte != against { return byte < against ? -1 : 1 }
+        }
+        return rest.next() == nil ? 0 : -1
+    }
 }
 
 /// CEL's string predicates match code points. Swift's contains and hasPrefix
@@ -91,8 +119,14 @@ extension JSONValue {
     init(_ v: String) { self = .string(v) }
 
     subscript(key: String) -> JSONValue {
-        if case .object(let o) = self { return o[key] ?? .null }
-        return .null
+        member(key) ?? .null
+    }
+
+    /// The value under key, or nil without one. A Dictionary finds a key by
+    /// String's ==, so the one it found may be another spelling.
+    private func member(_ key: String) -> JSONValue? {
+        guard case .object(let o) = self, let at = o.index(forKey: key), String.same(o[at].key, key) else { return nil }
+        return o[at].value
     }
 
     subscript(index: Int) -> JSONValue {
@@ -116,11 +150,11 @@ extension JSONValue {
         }
     }
 
-    /// How two untyped values order: numbers by value and strings by text.
+    /// How two untyped values order: numbers by value and strings by code point.
     /// Any other pair has no order, and nil makes every comparison false.
     func order(_ other: JSONValue) -> Int? {
         switch (self, other) {
-        case (.string(let a), .string(let b)): return a < b ? -1 : a == b ? 0 : 1
+        case (.string(let a), .string(let b)): return a.order(b)
         case (.int(let a), .int(let b)): return a < b ? -1 : a == b ? 0 : 1
         case (.int, .double), (.double, .int), (.double, .double):
             let a = asDouble, b = other.asDouble
@@ -131,10 +165,7 @@ extension JSONValue {
 
     /// Whether the document spells the key at all, even with null for a value,
     /// which the subscript cannot tell from a missing key.
-    func has(_ key: String) -> Bool {
-        if case .object(let o) = self { return o[key] != nil }
-        return false
-    }
+    func has(_ key: String) -> Bool { member(key) != nil }
 
     /// How this value orders against a whole number. A fraction is compared as
     /// it is, not rounded; anything else is read as asInt reads it.
@@ -149,9 +180,8 @@ extension JSONValue {
         switch (a, b) {
         case (.null, .null): return true
         case (.bool(let x), .bool(let y)): return x == y
-        case (.string(let x), .string(let y)): return x == y
         case (.array(let x), .array(let y)): return x == y
-        case (.object(let x), .object(let y)): return x == y
+        case (.object(let x), .object(let y)): return x.count == y.count && x.allSatisfy { b.member($0.key) == $0.value }
         default: return a.order(b) == 0
         }
     }
