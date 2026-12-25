@@ -48,6 +48,50 @@ func TestInferWidensIntAndDoubleToDouble(t *testing.T) {
 	}
 }
 
+// Past 2^53 a double skips ints, so an id or an epoch in nanoseconds would come
+// out as another number. any keeps its digits. Every order has to agree.
+func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
+	const big = "1760000000000000001"
+	for _, c := range []struct {
+		nums []string
+		want string
+	}{
+		{[]string{"1", "0.5", big}, "any"},
+		{[]string{"1", big, "0.5"}, "any"},
+		{[]string{"0.5", "1", big}, "any"},
+		{[]string{"0.5", big, "1"}, "any"},
+		{[]string{big, "1", "0.5"}, "any"},
+		{[]string{big, "0.5", "1"}, "any"},
+		{[]string{big, "1"}, "int"},
+		{[]string{"9007199254740992", "1.5"}, "double"},
+		{[]string{"9007199254740993", "1.5"}, "any"},
+		{[]string{"9223372036854775807", "1.5"}, "any"},
+		{[]string{"-9223372036854775808", "1.5"}, "double"},
+	} {
+		var across, objects [][]byte
+		for _, n := range c.nums {
+			across = append(across, []byte(`{"n": `+n+`}`))
+			objects = append(objects, []byte(`{"n": [{"at": `+n+`}]}`))
+		}
+		list := [][]byte{[]byte(`{"n": [` + strings.Join(c.nums, ", ") + `]}`)}
+		repeated := [][]byte{[]byte(`{"n": ` + strings.Join(c.nums, `, "n": `) + `}`)}
+		for _, in := range []struct {
+			docs [][]byte
+			want string
+		}{
+			{across, "n: " + c.want + "\n"},
+			{list, "n: [" + c.want + "]\n"},
+			{repeated, "n: " + c.want + "\n"},
+			{objects, "n: [{at: " + c.want + "}]\n"},
+		} {
+			got, err := InferAll(in.docs)
+			if err != nil || got != in.want {
+				t.Errorf("%q\n got %q, %v\nwant %q", in.docs, got, err, in.want)
+			}
+		}
+	}
+}
+
 // null carries no type, and a field that is sometimes null is exactly the one a
 // widget branches on, so it must widen rather than take the other sample's type.
 func TestInferTreatsNullAsAny(t *testing.T) {
