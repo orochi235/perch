@@ -158,13 +158,21 @@ enum Act {
     private static func restart(label: String, plist: String) -> RunOutcome {
         let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
         let deadline = Elapsed.now + 2
+        var unanswered: RunOutcome?
         while case let left = deadline - Elapsed.now, left > 0 {
-            // -1 is a look that timed out, which says nothing about the label.
-            let held = Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: left)
-            if !held.ok, held.code != -1 { return bootstrap(label: label, plist: plist) }
+            switch Launchd.lookUp(label, timeout: left) {
+            case .notLoaded: return bootstrap(label: label, plist: plist)
+            case .loaded: unanswered = nil
+            // -1 is a look this deadline cut short, which is no error to report.
+            case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
+            }
             Thread.sleep(forTimeInterval: 0.05)
         }
         guard stopped.ok else { return stopped }
+        if var failed = unanswered {
+            failed.err = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(failed.err)"
+            return failed
+        }
         return RunOutcome(
             ok: false, code: -1, out: "",
             err: "launchd still holds \(label) after two seconds, so it was not bootstrapped again."

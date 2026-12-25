@@ -25,7 +25,9 @@ print-disabled)
 	exit 0 ;;
 print)
 	[ -e slow-print ] && sleep 0.5
-	[ -e "$label.loaded" ] || exit 113 ;;
+	[ -e fail-print ] && { echo "print refused" >&2; exit 1; }
+	[ -e "$label.loaded" ] || exit 113
+	printf '\tstate = running\n\tpid = 42\n' ;;
 enable) rm -f "$label.disabled" ;;
 disable)
 	[ -e fail-disable ] && { echo "disable refused" >&2; exit 5; }
@@ -107,6 +109,22 @@ begin("a", .restart)
 print(settle(1), "loaded=\(has("a.loaded"))")
 `, `a.restart=false ["bootout refused\n"]
 a.restart=true loaded=true`},
+	// Only launchd saying it has no such label lets Restart bootstrap: any other
+	// failed look may be about a job still holding it.
+	{"a look that failed is not a job gone", `
+func look() -> String { let o = Watcher.launchAgent(label: "a", plist: ""); return "\(o.loaded) \(o.running) \(o.pid)" }
+on("a.loaded")
+print(look())
+on("fail-print")
+print(look())
+begin("a", .restart)
+print(settle(1), "says=\(alerts.first?.contains("print refused") == true) bootstrapped=\(log().contains { $0.hasPrefix("bootstrap") })")
+reset()
+print(look())
+`, `true true 42
+true true 42
+a.restart=false says=true bootstrapped=false
+false false 0`},
 	// The wait for launchd to let go is two seconds, whatever each look costs.
 	{"a slow launchd", `
 on("a.loaded", "held", "slow-print")

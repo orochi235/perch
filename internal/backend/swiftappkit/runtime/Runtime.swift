@@ -290,6 +290,48 @@ enum Launchd {
     /// launchctl is handed argv directly, with no shell to expand a tilde.
     static func expand(_ path: String) -> String { (path as NSString).expandingTildeInPath }
 
+    /// What launchctl print exits with for a label launchd does not have. Any
+    /// other failure is launchctl's own, and says nothing of the label.
+    private static let noSuchService = 113
+
+    enum Lookup {
+        /// launchd holds the label, and printed this about it.
+        case loaded(String)
+        case notLoaded
+        case noAnswer(RunOutcome)
+    }
+
+    static func lookUp(_ label: String, timeout: TimeInterval) -> Lookup {
+        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout)
+        if printed.ok { return .loaded(printed.out) }
+        return printed.code == noSuchService ? .notLoaded : .noAnswer(printed)
+    }
+
+    /// What launchd said of a label that a poll binds.
+    struct Job {
+        var loaded = false
+        var running = false
+        var pid = 0
+
+        init() {}
+
+        /// The top-level `state =` line says whether the job has a process, and
+        /// it is exactly one tab in: deeper ones describe the job's endpoints and
+        /// are active whether or not the job itself is.
+        init(printed: String) {
+            loaded = true
+            for line in printed.split(separator: "\n", omittingEmptySubsequences: false) {
+                guard line.hasPrefix("\t"), !line.hasPrefix("\t\t") else { continue }
+                let field = line.dropFirst()
+                if field.hasPrefix("state = ") { running = field.dropFirst(8) == "running" }
+                if field.hasPrefix("pid = ") { pid = Int(field.dropFirst(6)) ?? 0 }
+            }
+        }
+    }
+
+    /// The last answer each polled label got.
+    fileprivate static let jobs = Box<[String: Job]>([:])
+
     /// The last answer launchd gave for each label asked about.
     private static let answers = Box<[String: Bool]>([:])
 
@@ -508,22 +550,22 @@ enum Watcher {
 
     /// `launchctl print` exiting 0 says launchd knows the label, which is not
     /// the same as the job having a process: one that has run and exited is
-    /// still loaded. The top-level `state =` line is what separates the two,
-    /// and it is exactly one tab in — deeper ones describe the job's endpoints
-    /// and are active whether or not the job itself is.
+    /// still loaded. A lookup that fails says nothing new, so what the last one
+    /// found stands.
     static func launchAgent(label: String, plist: String) -> LaunchAgentOutcome {
         var o = LaunchAgentOutcome()
         o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
-        let printed = run(["launchctl", "print", Launchd.target(label)], timeout: 10)
-        o.loaded = printed.ok
-        guard printed.ok else { return o }
-        for line in printed.out.split(separator: "\n", omittingEmptySubsequences: false) {
-            guard line.hasPrefix("\t"), !line.hasPrefix("\t\t") else { continue }
-            let field = line.dropFirst()
-            if field.hasPrefix("state = ") { o.running = field.dropFirst(8) == "running" }
-            if field.hasPrefix("pid = ") { o.pid = Int(field.dropFirst(6)) ?? 0 }
+        var job = Launchd.Job()
+        switch Launchd.lookUp(label, timeout: 10) {
+        case .loaded(let printed): job = Launchd.Job(printed: printed)
+        case .notLoaded: break
+        case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
+        Launchd.jobs.mutate { $0[label] = job }
+        o.loaded = job.loaded
+        o.running = job.running
+        o.pid = job.pid
         return o
     }
 }
