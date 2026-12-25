@@ -89,11 +89,21 @@ print("tree code=\(tree.code) child gone=\(child > 0 && kill(child, 0) != 0)")
 
 // The child exits on SIGTERM but its own child ignores it, so the group still
 // needs the SIGKILL after the child is gone.
-let survivor = Watcher.run(["sh", "-c", "trap 'exit 0' TERM; (trap '' TERM; exec sleep 32) & echo $!; wait"], timeout: 0.3)
+let survivor = Watcher.run(["sh", "-c", "trap 'exit 0' TERM; (trap '' TERM; exec sleep 32) & echo $!; wait"], timeout: 1)
 let kept = pid_t(survivor.out.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
 usleep(200_000)
 print("survivor code=\(survivor.code) gone=\(kept > 0 && kill(kept, 0) != 0)")
 if kept > 0 { kill(kept, SIGKILL) }
+
+// A descendant that leaves for a session of its own is out of the group's reach.
+// One takes SIGTERM and the other ignores it.
+for (name, body) in [("polite", "exec sleep 33"), ("rude", "trap '' TERM; exec sleep 34")] {
+    let left = Watcher.run(["/usr/bin/perl", "-MPOSIX", "-e", "$|=1; if (my $p = fork) { print $p; waitpid $p, 0 } else { POSIX::setsid(); exec 'sh', '-c', $ARGV[0] }", body], timeout: 1)
+    let away = pid_t(left.out) ?? 0
+    usleep(200_000)
+    print("\(name) session code=\(left.code) gone=\(away > 0 && kill(away, 0) != 0)")
+    if away > 0 { kill(away, SIGKILL) }
+}
 
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
@@ -206,6 +216,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"orphan ok=true left=true prompt=true",
 		"tree code=-1 child gone=true",
 		"survivor code=-1 gone=true",
+		"polite session code=-1 gone=true",
+		"rude session code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",

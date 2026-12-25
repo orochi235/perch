@@ -200,6 +200,8 @@ app down, and the menu still opens.
 
 A `run` watch still going at its `timeout` is stopped, along with anything it
 started: `.ok` is false, `.code` is -1, and `.err` ends with a line saying so.
+Only a daemon is left, one that took a session of its own and whose parent has
+exited: nothing then says which command started it.
 Output past 4 MiB on either stream is dropped, and `.err` says that too. A poll
 that comes due while the last one is still out is skipped, so a slow command
 delays the next update instead of piling up. [Actions](#actions) have no

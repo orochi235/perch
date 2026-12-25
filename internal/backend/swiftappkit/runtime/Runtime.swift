@@ -395,9 +395,12 @@ enum Watcher {
     /// gives code 127, and one it cannot execute 126, as a shell does.
     ///
     /// The child leads its own process group, so a timeout stops everything it
-    /// started, even what outlives the child. A child that exits on its own
-    /// leaves its descendants a second to let go of its pipes, and then alone:
-    /// a poll does not wait on a daemon.
+    /// started, even what outlives the child, and with it any descendant that
+    /// left the group for one of its own. One that left the group and whose
+    /// parent had exited by then belongs to launchd, with nothing to say this
+    /// command started it, so it is left running. A child that exits on its own
+    /// leaves its descendants a second to let go of its pipes, and then alone: a
+    /// poll does not wait on a daemon.
     static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
@@ -489,11 +492,12 @@ enum Watcher {
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
+        var strays: [Started] = []
         while true {
             let open = fds.contains { $0.fd >= 0 }
-            // Once a timeout has begun, the group is stopped whether or not the
-            // child itself is still there to reap.
-            let stopping = termAt != nil && !killed && killpg(pid, 0) == 0
+            // Once a timeout has begun, the group and the strays are stopped
+            // whether or not the child itself is still there to reap.
+            let stopping = termAt != nil && !killed && (killpg(pid, 0) == 0 || strays.contains { $0.isRunning })
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
             // No wait runs past the timeout, or a command that ended after it would
             // be found finished instead of late.
@@ -513,10 +517,14 @@ enum Watcher {
             if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
             guard let timeout else { continue }
             if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
+                // Found before anything is signaled: the parents are what lead to them.
+                strays = Started.descendants(of: pid).filter { getpgid($0.pid) != pid }
                 killpg(pid, SIGTERM)
+                strays.forEach { $0.signal(SIGTERM) }
                 termAt = Elapsed.now
             } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
                 killpg(pid, SIGKILL)
+                strays.forEach { $0.signal(SIGKILL) }
                 killed = true
             }
         }
@@ -562,6 +570,56 @@ enum Watcher {
 
     private static func seconds(_ t: TimeInterval) -> String {
         t == t.rounded() ? "\(Int(t))s" : "\(t)s"
+    }
+
+    /// A process known by its pid and when it started, since the pid alone may be
+    /// another process's by the time it is signaled.
+    private struct Started {
+        let pid: pid_t
+        private let seconds: UInt64
+        private let microseconds: UInt64
+
+        /// Nil for a pid nothing runs under, a zombie's included.
+        private init?(_ pid: pid_t) {
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_status != UInt32(SZOMB) else { return nil }
+            self.pid = pid
+            seconds = info.pbi_start_tvsec
+            microseconds = info.pbi_start_tvusec
+        }
+
+        var isRunning: Bool {
+            guard let now = Started(pid) else { return false }
+            return now.seconds == seconds && now.microseconds == microseconds
+        }
+
+        func signal(_ number: Int32) {
+            if isRunning { kill(pid, number) }
+        }
+
+        /// Everything a process started that still has a living line of parents to it.
+        static func descendants(of pid: pid_t) -> [Started] {
+            var found: [Started] = []
+            var parents = [pid]
+            while let parent = parents.popLast() {
+                let children = children(of: parent).compactMap { Started($0) }
+                found += children
+                parents += children.map(\.pid)
+            }
+            return found
+        }
+
+        private static func children(of pid: pid_t) -> [pid_t] {
+            var room = 64
+            while true {
+                var pids = [pid_t](repeating: 0, count: room)
+                let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
+                // A full buffer may have left some out.
+                if count < room { return Array(pids.prefix(max(0, count))) }
+                room *= 2
+            }
+        }
     }
 
     private struct Capture {
