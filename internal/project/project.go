@@ -149,10 +149,10 @@ func checkPNG(file string) error {
 }
 
 // WriteGenerated replaces the generated directory outright, so a file the spec
-// no longer produces cannot linger. The new files are all written before the old
-// ones move, so a write that fails leaves the last build's in place. It touches
+// no longer produces cannot linger. The new files are all written before they
+// take the old ones' place, so a write that fails leaves the last build's there. It touches
 // nothing else, and refuses a menubar/ that is a link.
-func (p *Project) WriteGenerated(files []backend.File) (err error) {
+func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	dir := p.GeneratedDir()
 	menubar := filepath.Dir(dir)
 	if err := checkNotLinked(menubar); err != nil {
@@ -166,24 +166,48 @@ func (p *Project) WriteGenerated(files []backend.File) (err error) {
 	if err != nil {
 		return err
 	}
-	stranded := false
 	defer func() {
-		if !stranded {
+		if stranded := (*strandedError)(nil); !errors.As(err, &stranded) {
 			err = errors.Join(err, os.RemoveAll(tmp))
 		}
 	}()
 
 	// MkdirTemp's own directory is private to this user; the one kept is not.
-	next, last := filepath.Join(tmp, "next"), filepath.Join(tmp, "last")
+	next := filepath.Join(tmp, "next")
 	if err := os.Mkdir(next, 0o755); err != nil {
 		return err
 	}
-	for _, f := range files {
+	for _, f := range generated {
 		if err := os.WriteFile(filepath.Join(next, f.Name), f.Body, 0o644); err != nil {
 			return err
 		}
 	}
+	return publish(next, dir)
+}
 
+// publish puts next at dir in one step, so that dir is never missing, whenever
+// this is killed and whoever else is publishing. What was at dir is left beside
+// next, for the caller to delete.
+func publish(next, dir string) error {
+	err := exchange(next, dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err = os.Rename(next, dir); errors.Is(err, fs.ErrExist) {
+			err = exchange(next, dir) // another build made it meanwhile
+		}
+	}
+	if errors.Is(err, errors.ErrUnsupported) {
+		return publishInTwo(next, dir)
+	}
+	return err
+}
+
+// exchange is files.Exchange, for a test to take away.
+var exchange = files.Exchange
+
+// publishInTwo is publish for a volume that cannot exchange two directories:
+// dir is missing for the moment between two renames.
+func publishInTwo(next, dir string) error {
+	last := next + ".last"
 	moved := os.Rename(dir, last)
 	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
 		return moved
@@ -193,13 +217,18 @@ func (p *Project) WriteGenerated(files []backend.File) (err error) {
 			return err
 		}
 		if back := os.Rename(last, dir); back != nil {
-			stranded = true
-			return fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)
+			return &strandedError{fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)}
 		}
 		return err
 	}
 	return nil
 }
+
+// strandedError is a publish that left the last build's files where they are
+// the only copy.
+type strandedError struct{ error }
+
+func (e *strandedError) Unwrap() error { return e.error }
 
 // checkNotLinked refuses a menubar/ that is a link, wherever it leads: the
 // Generated/ in it is another directory's.
