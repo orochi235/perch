@@ -452,6 +452,12 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
 		},
+		"directory at the plist's path": func(t *testing.T, h *harness) {
+			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
+			if err := errors.Join(os.Remove(plist), os.Mkdir(plist, 0o755)); err != nil {
+				t.Fatal(err)
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, exampleSpec)
