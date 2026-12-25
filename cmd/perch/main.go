@@ -350,6 +350,9 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	if err := install.CheckAgent(plistPath); err != nil {
+		return fmt.Errorf("nothing was removed: %w", err)
+	}
 	was, err := install.Unload(e.launchctl(), p.Spec.App.ID)
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
@@ -357,16 +360,16 @@ func runUninstall(args []string, e *env) error {
 	if !was {
 		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
 	}
-	installed := []string{plistPath, bundle}
+	if err := os.Remove(plistPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	fmt.Fprintf(e.out, "  removed %s\n", plistPath)
 	if err := install.CheckOwner(bundle, p.Spec.App.ID); err != nil {
 		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
-		installed = []string{plistPath}
-	}
-	for _, path := range installed {
-		if err := os.RemoveAll(path); err != nil {
-			return err
-		}
-		fmt.Fprintf(e.out, "  removed %s\n", path)
+	} else if err := os.RemoveAll(bundle); err != nil {
+		return err
+	} else {
+		fmt.Fprintf(e.out, "  removed %s\n", bundle)
 	}
 	fmt.Fprintf(e.out, "%s is uninstalled\n", p.Spec.App.Name)
 	return nil

@@ -381,6 +381,7 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
 		},
+		"directory at the plist's path": func(t *testing.T, h *harness) { backupAtPlist(t, h) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, exampleSpec)
@@ -402,6 +403,46 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 				t.Errorf("bootstrapped %v, want only the first install's", h.loaded)
 			}
 		})
+	}
+}
+
+// backupAtPlist puts a directory holding a file where the plist goes, and
+// returns the file.
+func backupAtPlist(t *testing.T, h *harness) string {
+	t.Helper()
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	if err := os.RemoveAll(plist); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(plist, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(plist, "kept")
+	if err := os.WriteFile(kept, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// perch writes a plain file there, so a directory is the user's own, and
+// removing it would take whatever they keep in it.
+func TestUninstallRefusesADirectoryAtThePlistPath(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.booted = nil
+	kept := backupAtPlist(t, h)
+	if got := h.run("uninstall"); got != 1 || !strings.Contains(h.stderr(), "nothing was removed") {
+		t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	for _, path := range []string{kept, filepath.Join(h.home, "Applications", "onto.app")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+	if len(h.booted) != 0 {
+		t.Errorf("launchctl calls = %v, want the agent left loaded", h.booted)
 	}
 }
 
