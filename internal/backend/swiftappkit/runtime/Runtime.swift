@@ -123,7 +123,8 @@ extension JSONValue {
     }
 
     /// The value under key, or nil without one. A Dictionary finds a key by
-    /// String's ==, so the one it found may be another spelling.
+    /// String's ==, so the one it found may be another spelling, and it holds
+    /// only one of the two when a document has both.
     private func member(_ key: String) -> JSONValue? {
         guard case .object(let o) = self, let at = o.index(forKey: key), String.same(o[at].key, key) else { return nil }
         return o[at].value
@@ -331,22 +332,83 @@ enum Launchd {
     /// launchctl is handed argv directly, with no shell to expand a tilde.
     static func expand(_ path: String) -> String { (path as NSString).expandingTildeInPath }
 
+    /// What launchctl print exits with for a label launchd does not have. Any
+    /// other failure is launchctl's own, and says nothing of the label.
+    private static let noSuchService = 113
+
+    enum Lookup {
+        /// launchd holds the label, and printed this about it.
+        case loaded(String)
+        case notLoaded
+        case noAnswer(RunOutcome)
+    }
+
+    static func lookUp(_ label: String, timeout: TimeInterval) -> Lookup {
+        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout)
+        if printed.ok { return .loaded(printed.out) }
+        return printed.code == noSuchService ? .notLoaded : .noAnswer(printed)
+    }
+
+    /// What launchd said of a label that a poll binds.
+    struct Job {
+        var loaded = false
+        var running = false
+        var pid = 0
+
+        init() {}
+
+        /// The top-level `state =` line says whether the job has a process, and
+        /// it is exactly one tab in: deeper ones describe the job's endpoints and
+        /// are active whether or not the job itself is.
+        init(printed: String) {
+            loaded = true
+            for line in printed.split(separator: "\n", omittingEmptySubsequences: false) {
+                guard line.hasPrefix("\t"), !line.hasPrefix("\t\t") else { continue }
+                let field = line.dropFirst()
+                if field.hasPrefix("state = ") { running = field.dropFirst(8) == "running" }
+                if field.hasPrefix("pid = ") { pid = Int(field.dropFirst(6)) ?? 0 }
+            }
+        }
+    }
+
+    /// The last answer each polled label got.
+    fileprivate static let jobs = Box<[String: Job]>([:])
+
     /// The last answer launchd gave for each label asked about.
     private static let answers = Box<[String: Bool]>([:])
 
     /// Whether launchd's disabled database holds the label off, which is what
     /// keeps it from loading at login. A lookup that fails says nothing new, so
-    /// the last answer stands, and a label never answered for is enabled.
+    /// the last answer stands, and a label never answered for is enabled. One
+    /// enabled only while it is bootstrapped is still off.
     static func disabled(_ label: String) -> Bool {
-        lookUpDisabled(label) ?? answers.current[label] ?? false
+        if isLent(loans.current[label]) { return true }
+        return lookUpDisabled(label) ?? answers.current[label] ?? false
     }
 
-    /// What launchd says now, or nil when it did not answer: what a change to
-    /// the setting has to go by. A label it has no entry for is enabled. Older
+    /// How many times each disabled label has been enabled for a bootstrap or
+    /// put back, so an odd count is one enabled now.
+    private static let loans = Box<[String: Int]>([:])
+
+    private static func isLent(_ count: Int?) -> Bool { (count ?? 0) % 2 == 1 }
+
+    /// Runs body, which enables a disabled label and disables it again. Until it
+    /// returns the label counts as disabled, and no lookup that overlaps it is
+    /// believed. It ends even when disabling failed, so a poll then shows what
+    /// the setting was left at.
+    static func lending<T>(_ label: String, _ body: () -> T) -> T {
+        loans.mutate { $0[label, default: 0] += 1 }
+        defer { loans.mutate { $0[label, default: 0] += 1 } }
+        return body()
+    }
+
+    /// What launchd says now, or nil when it did not answer or answered while the
+    /// label was lent: what a change to the setting has to go by. A label it has no entry for is enabled. Older
     /// macOS writes `=> true` where 27 writes `=> disabled`.
     static func lookUpDisabled(_ label: String) -> Bool? {
+        let before = loans.current[label]
         let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10)
-        guard printed.ok else { return nil }
+        guard printed.ok, !isLent(before), loans.current[label] == before else { return nil }
         var disabled = false
         let key = "\"" + label + "\" => "
         for line in printed.out.split(separator: "\n") {
@@ -366,15 +428,17 @@ enum Watcher {
     /// printing neither stalls on a full pipe nor grows the app without bound.
     static let outputCap = 4 << 20
 
-    /// Runs argv directly — never a shell. /usr/bin/env performs the PATH
-    /// lookup, which a LaunchAgent's minimal environment would otherwise miss,
-    /// and sets what strings like LANG=C ahead of the command say to. The --
-    /// keeps it from reading a command that starts with a - as its own option.
+    /// Runs argv directly — never a shell. The command is looked up on PATH, and
+    /// strings like LANG=C ahead of it set variables for it. One it cannot find
+    /// gives code 127, and one it cannot execute 126, as a shell does.
     ///
     /// The child leads its own process group, so a timeout stops everything it
-    /// started, even what outlives the child. A child that exits on its own
-    /// leaves its descendants a second to let go of its pipes, and then alone:
-    /// a poll does not wait on a daemon.
+    /// started, even what outlives the child, and with it any descendant that
+    /// left the group for one of its own. One that left the group and whose
+    /// parent had exited by then belongs to launchd, with nothing to say this
+    /// command started it, so it is left running. A child that exits on its own
+    /// leaves its descendants a second to let go of its pipes, and then alone: a
+    /// poll does not wait on a daemon.
     static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
@@ -382,6 +446,9 @@ enum Watcher {
         if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
             return failed("perch: argument \(i) holds a NUL character, which no command can be given")
         }
+        let settings = argv.prefix(while: setsVariable)
+        let command = Array(argv[settings.count...])
+        guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
@@ -411,16 +478,44 @@ enum Watcher {
         sigemptyset(&none)
         posix_spawnattr_setsigmask(&attr, &none)
 
-        var cargs: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", "--"] + argv).map { strdup($0) } + [nil]
-        defer { cargs.forEach { free($0) } }
+        var path = getenv("PATH").map { String(cString: $0) }
+        var changed: [UnsafeMutablePointer<CChar>?] = []
+        defer { changed.forEach { free($0) } }
+        if !settings.isEmpty {
+            var variables = ProcessInfo.processInfo.environment
+            for setting in settings {
+                let halves = setting.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                variables[String(halves[0])] = String(halves[1])
+            }
+            path = variables["PATH"]
+            changed = variables.map { strdup($0.key + "=" + $0.value) } + [nil]
+        }
         var pid: pid_t = 0
-        let spawned = posix_spawn(&pid, "/usr/bin/env", &actions, &attr, &cargs, environ)
+        func start(_ file: String, _ args: [String]) -> Int32 {
+            var cargs = args.map { strdup($0) } + [nil]
+            defer { cargs.forEach { free($0) } }
+            guard !changed.isEmpty else { return posix_spawn(&pid, file, &actions, &attr, &cargs, environ) }
+            return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
+        }
+        var spawned = ENOENT
+        for file in files(named: command[0], on: path) {
+            var error = start(file, command)
+            // A script with no #! line is the shell's to run.
+            if error == ENOEXEC { error = start("/bin/sh", ["sh", file] + command.dropFirst()) }
+            // A later directory may hold one that runs.
+            if error == ENOENT || error == ENOTDIR { continue }
+            spawned = error
+            if error != EACCES { break }
+        }
         close(outFDs[1])
         close(errFDs[1])
         guard spawned == 0 else {
             close(outFDs[0])
             close(errFDs[0])
-            return failed(String(cString: strerror(spawned)))
+            var why = failed("perch: \(command[0]): \(String(cString: strerror(spawned)))\n")
+            // Too few processes or too little memory says nothing of the command.
+            if spawned != EAGAIN, spawned != ENOMEM { why.code = spawned == ENOENT ? 127 : 126 }
+            return why
         }
 
         // Both pipes drain at once. Reading one to EOF and then the other
@@ -435,16 +530,21 @@ enum Watcher {
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
+        var strays: [Started] = []
         while true {
             let open = fds.contains { $0.fd >= 0 }
-            // Once a timeout has begun, the group is stopped whether or not the
-            // child itself is still there to reap.
-            let stopping = termAt != nil && !killed && killpg(pid, 0) == 0
+            // Once a timeout has begun, the group and the strays are stopped
+            // whether or not the child itself is still there to reap.
+            let stopping = termAt != nil && !killed && (killpg(pid, 0) == 0 || strays.contains { $0.isRunning })
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
+            // No wait runs past the timeout, or a command that ended after it would
+            // be found finished instead of late.
+            var wait = open ? 0.05 : 0.02
+            if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
-                _ = poll(&fds, nfds_t(fds.count), 50)
+                _ = poll(&fds, nfds_t(fds.count), Int32((wait * 1000).rounded(.up)))
             } else {
-                usleep(20_000)
+                usleep(useconds_t(wait * 1_000_000))
             }
             for i in fds.indices where fds[i].fd >= 0 && fds[i].revents != 0 {
                 if !captured[i].drain(fds[i].fd) {
@@ -455,20 +555,25 @@ enum Watcher {
             if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
             guard let timeout else { continue }
             if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
+                // Found before anything is signaled: the parents are what lead to them.
+                strays = Started.descendants(of: pid).filter { getpgid($0.pid) != pid }
                 killpg(pid, SIGTERM)
+                strays.forEach { $0.signal(SIGTERM) }
                 termAt = Elapsed.now
             } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
                 killpg(pid, SIGKILL)
+                strays.forEach { $0.signal(SIGKILL) }
                 killed = true
             }
         }
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
 
         var notes: [String] = []
-        if let timeout, termAt != nil { notes.append("perch: stopped after \(seconds(timeout)), its timeout") }
         for (i, name) in ["stdout", "stderr"].enumerated() where captured[i].dropped > 0 {
             notes.append("perch: \(name) cut at \(outputCap) bytes; \(captured[i].dropped) more dropped")
         }
+        // Last, where a menu showing the end of .err finds it.
+        if let timeout, termAt != nil { notes.append("perch: stopped after \(seconds(timeout)), its timeout") }
         // A wait status: the low seven bits are the signal, zero for an exit.
         let signal = status & 0x7f
         let code = termAt != nil ? -1 : Int(signal == 0 ? (status >> 8) & 0xff : signal)
@@ -485,12 +590,75 @@ enum Watcher {
         )
     }
 
+    /// Whether a string ahead of the command sets a variable for it. One that
+    /// starts with a / is a path, so it is the command, whatever its name holds.
+    /// The parser's CheckArgv decides it the same way.
+    private static func setsVariable(_ arg: String) -> Bool { arg.utf8.contains(UInt8(ascii: "=")) && arg.utf8.first != UInt8(ascii: "/") }
+
+    /// Where a command may be: itself when it is a path, or in each directory of
+    /// PATH. posix_spawnp would look on the app's PATH, not one set for the command.
+    private static func files(named command: String, on path: String?) -> [String] {
+        if command.isEmpty { return [] }
+        if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
+        return (path ?? "/usr/bin:/bin").split(separator: ":", omittingEmptySubsequences: false).map { ($0.isEmpty ? "." : $0) + "/" + command }
+    }
+
     private static func failed(_ why: String) -> RunOutcome {
         RunOutcome(ok: false, code: -1, out: "", err: why)
     }
 
     private static func seconds(_ t: TimeInterval) -> String {
         t == t.rounded() ? "\(Int(t))s" : "\(t)s"
+    }
+
+    /// A process known by its pid and when it started, since the pid alone may be
+    /// another process's by the time it is signaled.
+    private struct Started {
+        let pid: pid_t
+        private let seconds: UInt64
+        private let microseconds: UInt64
+
+        /// Nil for a pid nothing runs under, a zombie's included.
+        private init?(_ pid: pid_t) {
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_status != UInt32(SZOMB) else { return nil }
+            self.pid = pid
+            seconds = info.pbi_start_tvsec
+            microseconds = info.pbi_start_tvusec
+        }
+
+        var isRunning: Bool {
+            guard let now = Started(pid) else { return false }
+            return now.seconds == seconds && now.microseconds == microseconds
+        }
+
+        func signal(_ number: Int32) {
+            if isRunning { kill(pid, number) }
+        }
+
+        /// Everything a process started that still has a living line of parents to it.
+        static func descendants(of pid: pid_t) -> [Started] {
+            var found: [Started] = []
+            var parents = [pid]
+            while let parent = parents.popLast() {
+                let children = children(of: parent).compactMap { Started($0) }
+                found += children
+                parents += children.map(\.pid)
+            }
+            return found
+        }
+
+        private static func children(of pid: pid_t) -> [pid_t] {
+            var room = 64
+            while true {
+                var pids = [pid_t](repeating: 0, count: room)
+                let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
+                // A full buffer may have left some out.
+                if count < room { return Array(pids.prefix(max(0, count))) }
+                room *= 2
+            }
+        }
     }
 
     private struct Capture {
@@ -526,13 +694,15 @@ enum Watcher {
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
+        // A poll asks what the page says now, however long it lets a copy be kept.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
                     outcome.ok = error == nil && (200..<300).contains(http.statusCode)
                 }
-                if let data { outcome.out = String(data: data, encoding: .utf8) ?? "" }
+                if let data { outcome.out = text(data, charset: response?.textEncodingName) }
             }
             done.signal()
         }
@@ -543,28 +713,40 @@ enum Watcher {
         return box.current
     }
 
+    /// A body in the charset its response names. One that names none, or one that
+    /// is not what the body is in, is read as UTF-8, and any byte that is not
+    /// UTF-8 as U+FFFD, as a command's output is.
+    private static func text(_ body: Data, charset: String?) -> String {
+        let named = charset.map { CFStringConvertIANACharSetNameToEncoding($0 as CFString) } ?? kCFStringEncodingInvalidId
+        if named != kCFStringEncodingInvalidId,
+           let text = String(data: body, encoding: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(named))) {
+            return text
+        }
+        return String(decoding: body, as: UTF8.self)
+    }
+
     static func exists(_ path: String) -> Bool {
         FileManager.default.fileExists(atPath: (path as NSString).expandingTildeInPath)
     }
 
     /// `launchctl print` exiting 0 says launchd knows the label, which is not
     /// the same as the job having a process: one that has run and exited is
-    /// still loaded. The top-level `state =` line is what separates the two,
-    /// and it is exactly one tab in — deeper ones describe the job's endpoints
-    /// and are active whether or not the job itself is.
+    /// still loaded. A lookup that fails says nothing new, so what the last one
+    /// found stands.
     static func launchAgent(label: String, plist: String) -> LaunchAgentOutcome {
         var o = LaunchAgentOutcome()
         o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
-        let printed = run(["launchctl", "print", Launchd.target(label)], timeout: 10)
-        o.loaded = printed.ok
-        guard printed.ok else { return o }
-        for line in printed.out.split(separator: "\n", omittingEmptySubsequences: false) {
-            guard line.hasPrefix("\t"), !line.hasPrefix("\t\t") else { continue }
-            let field = line.dropFirst()
-            if field.hasPrefix("state = ") { o.running = field.dropFirst(8) == "running" }
-            if field.hasPrefix("pid = ") { o.pid = Int(field.dropFirst(6)) ?? 0 }
+        var job = Launchd.Job()
+        switch Launchd.lookUp(label, timeout: 10) {
+        case .loaded(let printed): job = Launchd.Job(printed: printed)
+        case .notLoaded: break
+        case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
+        Launchd.jobs.mutate { $0[label] = job }
+        o.loaded = job.loaded
+        o.running = job.running
+        o.pid = job.pid
         return o
     }
 }

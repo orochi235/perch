@@ -13,12 +13,21 @@ import Foundation
 typealias Done = (Bool) -> Void
 
 enum Act {
+    /// Hands the main thread the end of an action, or of a quit. Through the run
+    /// loop and not the main queue, which stands still while a quit waits if
+    /// terminate was called from a block on it.
+    static func onMain(_ body: @escaping () -> Void) {
+        let modes = [CFRunLoopMode.commonModes.rawValue, RunLoop.Mode.modalPanel.rawValue as CFString]
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), modes as CFArray, body)
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
     /// Every action completes, and the menu re-polls on completion so acting on
     /// it visibly changes it. A non-zero exit raises an alert naming the command.
     static func run(_ argv: [String], then done: @escaping Done) {
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome = Watcher.run(argv)
-            DispatchQueue.main.async {
+            onMain {
                 if !outcome.ok { alert(argv.joined(separator: " "), outcome.err) }
                 done(outcome.ok)
             }
@@ -77,6 +86,19 @@ enum Act {
         done(true)
     }
 
+    /// URLSession follows a 301 or 302 with a GET that has no body, whose 200
+    /// would pass for the post having arrived. Such a redirect is not followed,
+    /// so its own status is the answer. A 303 says the post was taken and where
+    /// to read about it, and a 307 or 308 is posted again as it was.
+    private final class PostRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(request.httpMethod == "POST" || response.statusCode == 303 ? request : nil)
+        }
+    }
+
+    private static let posts = URLSession(configuration: .default, delegate: PostRedirects(), delegateQueue: nil)
+
     /// The body is JSON, or empty for an item that has none: any JSON document
     /// has at least one character. A receiver keeps one of two equal keys, so a
     /// body whose holes made an object name one twice is not sent.
@@ -86,8 +108,10 @@ enum Act {
             done(false)
             return
         }
-        guard let url = URL(string: urlString) else {
-            alert("POST \(urlString)", "Not a URL.")
+        // Checked here because a hole can supply the scheme and the host.
+        guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host?.isEmpty == false else {
+            alert("POST \(urlString)", "Not an http:// or https:// URL with a host.")
             done(false)
             return
         }
@@ -97,11 +121,16 @@ enum Act {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body.data(using: .utf8)
         }
-        URLSession.shared.dataTask(with: request) { _, response, error in
-            DispatchQueue.main.async {
-                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        posts.dataTask(with: request) { _, response, error in
+            onMain {
+                let http = response as? HTTPURLResponse
+                let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
-                if !ok { alert("POST \(urlString)", error?.localizedDescription ?? "HTTP \(status)") }
+                if !ok {
+                    let moved = (300..<400).contains(status) ? http?.value(forHTTPHeaderField: "Location") : nil
+                    alert("POST \(urlString)", error?.localizedDescription
+                        ?? "HTTP \(status)" + (moved.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
+                }
                 done(ok)
             }
         }.resume()
@@ -146,7 +175,7 @@ enum Act {
             case .disable:
                 outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
             }
-            DispatchQueue.main.async {
+            onMain {
                 if !outcome.ok { alert(verb.gerund + " " + label, outcome.err) }
                 done(outcome.ok)
             }
@@ -161,13 +190,21 @@ enum Act {
     private static func restart(label: String, plist: String) -> RunOutcome {
         let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
         let deadline = Elapsed.now + 2
+        var unanswered: RunOutcome?
         while case let left = deadline - Elapsed.now, left > 0 {
-            // -1 is a look that timed out, which says nothing about the label.
-            let held = Watcher.run(["launchctl", "print", Launchd.target(label)], timeout: left)
-            if !held.ok, held.code != -1 { return bootstrap(label: label, plist: plist) }
+            switch Launchd.lookUp(label, timeout: left) {
+            case .notLoaded: return bootstrap(label: label, plist: plist)
+            case .loaded: unanswered = nil
+            // -1 is a look this deadline cut short, which is no error to report.
+            case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
+            }
             Thread.sleep(forTimeInterval: 0.05)
         }
         guard stopped.ok else { return stopped }
+        if var failed = unanswered {
+            failed.err = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(failed.err)"
+            return failed
+        }
         return RunOutcome(
             ok: false, code: -1, out: "",
             err: "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
@@ -182,10 +219,12 @@ enum Act {
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
         guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
-        let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
-        // Restored even when enabling failed: one that timed out may have landed.
-        var outcome = enabled.ok ? Watcher.run(start, timeout: 10) : enabled
-        let restored = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+        var (outcome, restored) = Launchd.lending(label) {
+            let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
+            // Restored even when enabling failed: one that timed out may have landed.
+            return (enabled.ok ? Watcher.run(start, timeout: 10) : enabled,
+                    Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10))
+        }
         guard !restored.ok else { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
         outcome.ok = false
@@ -214,7 +253,15 @@ enum Act {
         a.messageText = "\(command) failed"
         a.informativeText = detail.isEmpty ? "No output." : detail
         a.alertStyle = .warning
-        a.runModal()
+        _ = present(a)
+    }
+
+    /// Runs an alert in front. The status item does not activate the app, so an
+    /// unactivated modal can sit behind another app with nothing to click while
+    /// runModal blocks.
+    static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
     }
 }
 
@@ -279,22 +326,16 @@ enum Quit {
         // exactly once, and a dropped reply hangs termination forever. A failed
         // action has been alerted, and cancels the quit. Always a turn later:
         // some actions finish before perform returns, and AppKit takes a reply
-        // only once it has been told to wait for one. On the run loop and not the
-        // main queue, which stands still if terminate was called from a block on it.
+        // only once it has been told to wait for one.
         Act.perform(action) { ok in
-            RunLoop.main.perform(inModes: [.common, .modalPanel]) { finish(ok) }
+            Act.onMain { finish(ok) }
         }
         return .terminateLater
     }
 
     /// How the prompt is put up. A variable, like Act.alert, so a headless probe
     /// can answer it.
-    static var ask: (NSAlert) -> NSApplication.ModalResponse = { alert in
-        // The status item does not activate the app, so an unactivated modal can
-        // sit behind another app with nothing to click while runModal blocks.
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal()
-    }
+    static var ask: (NSAlert) -> NSApplication.ModalResponse = Act.present
 }
 
 /// The app's one window, if it declared one. Set at launch by the generated

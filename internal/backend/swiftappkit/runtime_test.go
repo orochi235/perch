@@ -28,13 +28,33 @@ print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingChara
 let cut = Watcher.run(["echo", "a\0b"])
 print("nul ok=\(cut.ok) out=\(cut.out) said=\(cut.err.contains("NUL"))")
 
-// env runs the command, and must not take one that starts with a - as an option.
+// What the command is named says nothing of how it runs, only that a string
+// with a = ahead of it sets a variable, unless it is a path.
 let dashed = Watcher.run(["-i"])
 print("dashed code=\(dashed.code) err=\(dashed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let missing = Watcher.run(["no-such-command"])
 print("missing command code=\(missing.code) err=\(missing.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let assigned = Watcher.run(["PERCH_PROBE=set", "sh", "-c", "echo $PERCH_PROBE"])
 print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
+
+let bin = NSTemporaryDirectory() + "perch-\(getpid())"
+try! FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+func tool(_ name: String, _ body: String, mode: Int = 0o755) {
+    _ = FileManager.default.createFile(atPath: bin + "/" + name, contents: Data(body.utf8), attributes: [.posixPermissions: mode])
+}
+func said(_ argv: [String]) -> String {
+    let o = Watcher.run(argv)
+    return "\(o.code) \(o.out)\(o.err)".replacingOccurrences(of: bin, with: "BIN").trimmingCharacters(in: .whitespacesAndNewlines)
+}
+tool("build=local", "#!/bin/sh\necho built $1 $PERCH_PROBE\n")
+tool("-status", "echo no shebang $1\n")
+tool("locked", "#!/bin/sh\n", mode: 0o644)
+print("path with = \(said([bin + "/build=local", "a=b"]))")
+print("after a variable \(said(["PERCH_PROBE=x=y", bin + "/build=local", "z"]))")
+print("on its own PATH \(said(["PATH=/nowhere:" + bin, "-status", "now"]))")
+print("not executable \(said([bin + "/locked"]))")
+print("only variables ok=\(Watcher.run(["PERCH_PROBE=x"]).ok)")
+try! FileManager.default.removeItem(atPath: bin)
 
 let empty = Watcher.run([])
 print("empty ok=\(empty.ok) code=\(empty.code)")
@@ -47,6 +67,9 @@ func timed(_ body: () -> RunOutcome) -> (RunOutcome, Double) {
 
 let (hung, hungFor) = timed { Watcher.run(["sleep", "30"], timeout: 0.5) }
 print("hung ok=\(hung.ok) code=\(hung.code) prompt=\(hungFor < 5) said=\(hung.err.contains("stopped after 0.5s"))")
+
+// One that ends by itself just past its timeout was still too slow.
+print("late codes=\(Set((0..<5).map { _ in Watcher.run(["sleep", "0.03"], timeout: 0.005).code }))")
 
 // Ignoring SIGTERM, which the shell's sleep inherits, leaves SIGKILL to end it.
 let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sleep 30"], timeout: 0.5) }
@@ -66,11 +89,21 @@ print("tree code=\(tree.code) child gone=\(child > 0 && kill(child, 0) != 0)")
 
 // The child exits on SIGTERM but its own child ignores it, so the group still
 // needs the SIGKILL after the child is gone.
-let survivor = Watcher.run(["sh", "-c", "trap 'exit 0' TERM; (trap '' TERM; exec sleep 32) & echo $!; wait"], timeout: 0.3)
+let survivor = Watcher.run(["sh", "-c", "trap 'exit 0' TERM; (trap '' TERM; exec sleep 32) & echo $!; wait"], timeout: 1)
 let kept = pid_t(survivor.out.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
 usleep(200_000)
 print("survivor code=\(survivor.code) gone=\(kept > 0 && kill(kept, 0) != 0)")
 if kept > 0 { kill(kept, SIGKILL) }
+
+// A descendant that leaves for a session of its own is out of the group's reach.
+// One takes SIGTERM and the other ignores it.
+for (name, body) in [("polite", "exec sleep 33"), ("rude", "trap '' TERM; exec sleep 34")] {
+    let left = Watcher.run(["/usr/bin/perl", "-MPOSIX", "-e", "$|=1; if (my $p = fork) { print $p; waitpid $p, 0 } else { POSIX::setsid(); exec 'sh', '-c', $ARGV[0] }", body], timeout: 1)
+    let away = pid_t(left.out) ?? 0
+    usleep(200_000)
+    print("\(name) session code=\(left.code) gone=\(away > 0 && kill(away, 0) != 0)")
+    if away > 0 { kill(away, SIGKILL) }
+}
 
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
@@ -80,6 +113,9 @@ print("past end=\([String]().at(0))|\([1, 2].at(-1))|\([[3]].at(5).count)|\([1, 
 
 let flood = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'"])
 print("flood ok=\(flood.ok) out=\(flood.out.count) said=\(flood.err.contains("stdout cut at"))")
+
+let drowned = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'; sleep 30"], timeout: 2)
+print("drowned notes=\(drowned.err.split(separator: "\n").map { $0.contains("cut at") ? "cut" : $0.contains("timeout") ? "timeout" : "?" })")
 
 // Whatever a watch prints reaches these, so neither may trap.
 print("huge int=\(JSONValue.parse("1e30").asInt)")
@@ -91,6 +127,11 @@ print("outofrange=\(JSONValue.parse("[1]")[7] != .null)")
 
 let spelled = JSONValue.parse("{\"at\":null,\"n\":1}")
 print("has=\(spelled.has("at"))|\(spelled.has("n"))|\(spelled.has("nope"))|\(JSONValue.parse("[1]").has("at"))")
+let accent = JSONValue.parse("{\"e\\u0301\":1}")
+print("key spelling=\(["e\u{301}", "\u{e9}"].map { "\(accent.has($0)) \(accent[$0].asInt)" }) equal=\(accent == JSONValue.parse("{\"\\u00e9\":1}"))|\(accent == accent)")
+let composed = JSONValue("caf\u{e9}"), combining = JSONValue("cafe\u{301}")
+print("text spelling=\(composed == combining)|\(composed.order(combining) ?? 9)|\(combining.order(composed) ?? 9)|\(JSONValue.parse("[\"caf\\u00e9\"]").contains(combining))")
+print("text order=\("\u{ffff}".order("\u{10000}"))|\("a".order("ab"))|\("b".order("ab"))")
 print("exists=\(Watcher.exists("~"))|\(Watcher.exists("/no/such/path"))")
 
 // Every lowered expression bottoms out in one of these, so a coercion that is
@@ -166,19 +207,28 @@ func TestRuntimeBehavior(t *testing.T) {
 		"noisy ok=true out=done err=300000",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
-		"dashed code=127 err=env: -i: No such file or directory",
-		"missing command code=127 err=env: no-such-command: No such file or directory",
+		"dashed code=127 err=perch: -i: No such file or directory",
+		"missing command code=127 err=perch: no-such-command: No such file or directory",
 		"assigned ok=true out=set",
+		"path with = 0 built a=b",
+		"after a variable 0 built z x=y",
+		"on its own PATH 0 no shebang now",
+		"not executable 126 perch: BIN/locked: Permission denied",
+		"only variables ok=false",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
+		"late codes=[-1]",
 		"stubborn code=-1 prompt=true",
 		"orphan ok=true left=true prompt=true",
 		"tree code=-1 child gone=true",
 		"survivor code=-1 gone=true",
+		"polite session code=-1 gone=true",
+		"rude session code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",
 		"flood ok=true out=4194304 said=true",
+		`drowned notes=["cut", "timeout"]`,
 		"huge int=0",
 		"huge string=1e+30",
 		"round string=2",
@@ -186,6 +236,9 @@ func TestRuntimeBehavior(t *testing.T) {
 		"garbage=false",
 		"outofrange=false",
 		"has=true|true|false|false",
+		`key spelling=["true 1", "false 0"] equal=false|true`,
+		"text spelling=false|1|-1|false",
+		"text order=-1|-1|1",
 		"exists=true|false",
 		"null bool=false int=0 double=0.0 string= size=0 array=0",
 		"true bool=true int=1 double=1.0 string=true size=0 array=0",
@@ -376,6 +429,14 @@ print("hook \(answer(0)) ran=\(hooked)")
 print("fails \(answer(1))")
 print("quit \(answer(2))")
 print("cancel \(answer(3))")
+
+// A block on the main queue may be what quits, and nothing else on that queue
+// runs until it returns.
+var queued: String?
+DispatchQueue.main.async { queued = answer(1) }
+let until = Date().addingTimeInterval(15)
+while queued == nil && Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+print("queued \(queued ?? "never")")
 `
 
 func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
@@ -388,6 +449,7 @@ func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
 fails later early=0 replies=[false]
 quit now early=0 replies=[]
 cancel cancel early=0 replies=[]
+queued later early=0 replies=[false]
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)

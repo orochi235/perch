@@ -40,6 +40,7 @@ func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 		{`3 <= raw.data.n`, `(0 <= raw.data["n"].order(3))`},
 		{`raw.data.f > 1.5`, `(raw.data["f"].asDouble > 1.5)`},
 		{`raw.data.s == "x"`, `(raw.data["s"].asString.order("x") == 0)`},
+		{`!(raw.data.s != "x")`, `!((raw.data["s"].asString.order("x") != 0))`},
 		{`"x" <= raw.data.s`, `("x".order(raw.data["s"].asString) <= 0)`},
 		{`raw.data.b == true`, `(raw.data["b"].asBool == true)`},
 		{`raw.data.n == fleet.data.count`, `(raw.data["n"].order(fleet.data.count) == 0)`},

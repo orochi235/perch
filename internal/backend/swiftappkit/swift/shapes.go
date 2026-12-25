@@ -245,7 +245,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 	b.Line("init() {}")
 	b.Line("")
-	b.Line("static func == (a: %s, b: %s) -> Bool {", n.shape[t], n.shape[t])
+	b.Line("static func == (a: %s, b: %s) -> %s {", n.shape[t], n.shape[t], n.fixed("Bool"))
 	b.In()
 	// The == Swift would write compares a string field by String's own.
 	for _, f := range t.Fields {

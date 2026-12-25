@@ -10,8 +10,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,6 +85,11 @@ print("slow ok=\(slow.ok) status=\(slow.status) under9=\(elapsed < 9)")
 // poll gives up on it, and has to end it or the next poll adds another.
 _ = Watcher.http(base + "/trickle", timeout: 1)
 
+print("polls=\(Watcher.http(base + "/count").out)\(Watcher.http(base + "/count").out)")
+
+let charsets = ["text/plain;charset=iso-8859-1", "text/plain;charset=utf-8", "text/plain", "text/plain;charset=nope"]
+print("charsets=\(charsets.map { Watcher.http(base + "/cafe?type=" + $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!).out })")
+
 func post(_ path: String, _ body: String) -> Bool {
     var posted = false
     Act.post(base + path, body: body) { _ in posted = true }
@@ -109,6 +116,23 @@ func keyed(_ keys: [[String]]) -> String {
 print("literal=\(keyed([["limit", "limit"]]))")
 print("nested=\(keyed([["a", "b"], ["x", "y", "x"]]))")
 print("distinct=\(keyed([["a", "b"], ["a"], ["\u{e9}", "e\u{301}"]]))")
+
+var alerts: [String] = []
+Act.alert = { _, detail in alerts.append(detail) }
+func delivered(_ url: String) -> Bool? {
+    var result: Bool?
+    Act.post(url, body: "{}") { result = $0 }
+    let deadline = Date().addingTimeInterval(20)
+    while result == nil && Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    return result
+}
+print("moved=\([301, 302, 303, 307, 308].map { delivered(base + "/moved?code=\($0)") == true })")
+print("said=\(alerts.map { $0.contains("/landed") })")
+
+// A hole can supply the whole URL, so nothing before this has checked it.
+alerts = []
+let refusedURLs = ["", "/restart", "file:///etc/hosts", "localhost:80/restart", "http:///restart"].map { delivered($0) == false }
+print("not http=\(refusedURLs) said=\(alerts.allSatisfy { $0.contains("http://") })")
 `
 
 func TestRuntimeHTTPAndPost(t *testing.T) {
@@ -174,6 +198,26 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		keyed++
 		mu.Unlock()
 	})
+	var polls atomic.Int32
+	mux.HandleFunc("/count", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=60")
+		fmt.Fprint(w, polls.Add(1))
+	})
+	mux.HandleFunc("/cafe", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", r.FormValue("type"))
+		_, _ = w.Write([]byte("Caf\xe9"))
+	})
+	var landed []string
+	mux.HandleFunc("/moved", func(w http.ResponseWriter, r *http.Request) {
+		code, _ := strconv.Atoi(r.FormValue("code"))
+		http.Redirect(w, r, "/landed", code)
+	})
+	mux.HandleFunc("/landed", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		landed = append(landed, strings.TrimSpace(r.Method+" "+string(body)))
+		mu.Unlock()
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
@@ -197,6 +241,8 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"empty=false|0",
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",
+		"polls=12",
+		`charsets=["Café", "Caf�", "Caf�", "Caf�"]`,
 		"post repolled=true",
 		"bare repolled=true null repolled=true",
 		`alert true The body names the key "limit" twice in one object.`,
@@ -204,6 +250,9 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		`alert true The body names the key "x" twice in one object.`,
 		"nested=false",
 		"distinct=true",
+		"moved=[false, false, true, true, true]",
+		"said=[true, true]",
+		"not http=[true, true, true, true, true] said=true",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -226,6 +275,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	}
 	if keyed != 1 {
 		t.Errorf("%d bodies were sent, want only the one with no key twice", keyed)
+	}
+	// A 301 or 302 would arrive as a GET without the body, so it is not followed.
+	if want := []string{"GET", "POST {}", "POST {}"}; !slices.Equal(landed, want) {
+		t.Errorf("the redirects arrived as %q, want %q", landed, want)
 	}
 	if postMethod != "POST" {
 		t.Errorf("post used %s", postMethod)

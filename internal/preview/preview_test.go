@@ -353,6 +353,32 @@ func TestParseStateReadsAUsesWatches(t *testing.T) {
 	}
 }
 
+// A job has a pid exactly while it runs, so a pid alone says it is running, and
+// a state that says otherwise shows a menu no Mac would.
+func TestAPidMeansTheJobIsRunning(t *testing.T) {
+	s := parse(t, watchAndUseDoc)
+	frames := render(t, s, []State{state(t, s, "pid only", "daemon: {agent: {pid: 42}}")})
+	var titles []string
+	for _, n := range frames[0].Menu {
+		titles = append(titles, n.Title)
+	}
+	if !slices.Contains(titles, "Service: running · pid 42") {
+		t.Errorf("titles = %q, want the job running", titles)
+	}
+	for src, want := range map[string]string{
+		"{pid: 42, running: false}":      "pid: 42 with running: false",
+		"{pid: 0, running: true}":        "pid: 0 with running: true",
+		"{pid: -1}":                      "pid: -1 is no process",
+		"{pid: 42, loaded: false}":       "loaded: false for a running job",
+		"{running: true, loaded: false}": "loaded: false for a running job",
+	} {
+		if _, err := ParseState("x", []byte("daemon: {agent: "+src+"}"), s); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", src, err, want)
+		}
+	}
+	state(t, s, "stopped", "daemon: {agent: {loaded: true, running: false, pid: 0}}")
+}
+
 func TestParseStateReadsEveryYAMLBooleanSpelling(t *testing.T) {
 	st := state(t, parse(t, watchAndUseDoc), "x", "health: False\ndaemon: {agent: {running: TRUE}}\n")
 	if got := st.Watches["health"].Exists; got == nil || *got {
