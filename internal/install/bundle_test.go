@@ -177,6 +177,31 @@ func TestBuildBundleReportsAnIconsDirectoryItCannotRead(t *testing.T) {
 	}
 }
 
+// An asset archive unpacked beside the icons is no artwork, whatever its name.
+func TestBuildBundleCopiesIconsAndSkipsDirectories(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "onto.app")
+	o := opts(dest, stubCompiler("BINARY"))
+	o.Icons = iconsDir(t)
+	if err := os.Mkdir(filepath.Join(o.Icons, "archive.png"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("o-0.png", filepath.Join(o.Icons, "linked.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := BuildBundle(o); err != nil {
+		t.Fatalf("BuildBundle: %v", err)
+	}
+	resources := filepath.Join(dest, "Contents", "Resources")
+	for _, name := range []string{"o-0.png", "linked.png"} {
+		if b, err := os.ReadFile(filepath.Join(resources, name)); err != nil || string(b) != "PNG" {
+			t.Errorf("%s was not copied: %q %v", name, b, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(resources, "archive.png")); err == nil {
+		t.Error("the directory archive.png was copied")
+	}
+}
+
 func iconsDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

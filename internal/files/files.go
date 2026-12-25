@@ -10,7 +10,8 @@ import (
 	"strings"
 )
 
-// WithExt is every entry of dir whose name ends in ext, sorted. A directory
+// WithExt is every file in dir whose name ends in ext, sorted. A link counts as
+// what it is to; one to nothing is listed, so that reading it says so. A dir
 // that is not there has none; one that cannot be read, a broken link included,
 // is an error. It is not filepath.Glob, which reads brackets in dir itself as a
 // pattern and reports an unreadable directory as an empty one.
@@ -24,9 +25,14 @@ func WithExt(dir, ext string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ext) {
-			out = append(out, filepath.Join(dir, e.Name()))
+		if !strings.HasSuffix(e.Name(), ext) {
+			continue
 		}
+		path := filepath.Join(dir, e.Name())
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			continue
+		}
+		out = append(out, path)
 	}
 	return out, nil
 }
