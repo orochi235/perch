@@ -656,6 +656,8 @@ enum Watcher {
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
+        // A poll asks what the page says now, however long it lets a copy be kept.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
