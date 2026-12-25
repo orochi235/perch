@@ -36,6 +36,83 @@
    "at": "2026-12-18T20:49:26.293Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.1571884,
+   "minutes": 0.6552,
+   "at": "2026-12-23T14:16:45.923Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.1635525,
+   "minutes": 0.7474666666666667,
+   "at": "2026-12-23T14:17:30.967Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1801546,
+   "minutes": 0.87115,
+   "at": "2026-12-23T14:18:23.453Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.16419660000000003,
+   "minutes": 0.8504833333333333,
+   "at": "2026-12-23T14:19:14.721Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.18291549999999998,
+   "minutes": 0.7853666666666667,
+   "at": "2026-12-23T14:20:02.055Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.1723799,
+   "minutes": 0.6704333333333333,
+   "at": "2026-12-23T14:20:42.516Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.17769449999999998,
+   "minutes": 0.8300666666666666,
+   "at": "2026-12-23T14:21:32.679Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -110,19 +187,205 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Mixed root types hide which sample has the wrong root",
+   "where": "internal/shape/infer.go:87 (inferType)",
+   "severity": "low",
+   "scenario": "Pass an object sample and a failing sample containing a top-level array to the documented repeated `--sample` flags. The error says the command printed an `any`, which neither sample did. Validate each root before merging so the diagnostic identifies the non-object sample and its actual type.",
+   "fix": [
+    "internal/shape/infer.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "root validation after widening",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The YAML simple-key limit is measured in bytes instead of characters",
+   "where": "internal/shape/infer.go:193 (parseObject)",
+   "severity": "low",
+   "scenario": "A sampled JSON object has a 400-character Chinese text key, for example a localization catalog keyed by source text. Its quoted YAML spelling is 402 characters but over 1,200 bytes. Inference rejects it with a 1,024-character-limit error instead of emitting it for perch build to diagnose as an unsupported field name, as it does for other names outside the identifier grammar.",
+   "fix": [
+    "internal/shape/infer.go"
+   ],
+   "size": "line",
+   "cause": "byte length used for a character limit",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A UTF-8 BOM prevents inference from an otherwise valid sample",
+   "where": "internal/shape/infer.go:132 (parseDocument)",
+   "severity": "low",
+   "scenario": "Save a JSON object such as `{\"jobs\":[]}` with Windows PowerShell 5.1's UTF-8 encoding and pass it to the documented `perch shape --sample` command. The leading UTF-8 BOM reaches Go's JSON tokenizer, which rejects it before reading the object. The generated watcher passes UTF-8 text to Foundation's BOM-aware JSONDecoder. Shape inference should accept the same sample.",
+   "size": "line",
+   "cause": "leading BOM passed through to the Go JSON decoder",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Non-UTF-8 input can produce a successful shape for JSON the HTTP watcher cannot read",
+   "where": "internal/shape/infer.go:131 (parseDocument)",
+   "severity": "low",
+   "scenario": "Save an HTTP response body containing a legacy-encoded name, such as `{\"name\":\"André\"}` with the final é encoded as a single byte E9, and pass it to `perch shape --sample`. Go's JSON decoder replaces invalid UTF-8 inside the string and inference succeeds with `name: string`. The HTTP poller converts that same body with Swift's strict UTF-8 initializer, yielding empty output, and the generated shape falls back to an empty name. Inference should reject the invalid UTF-8 sample as invalid JSON.",
+   "size": "line",
+   "cause": "permissive JSON string decoding",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     10
+    ]
+   },
+   "fix": [
+    "internal/shape/block_test.go"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Numeric widening can change nanosecond timestamps from an integer sample",
+   "where": "internal/shape/infer.go:247 (unify)",
+   "severity": "low",
+   "scenario": "Merge JSON samples from a watch whose healthy response includes integer epoch nanoseconds such as `{\"timestamp\":1760000000000000001}` and whose fallback response uses `{\"timestamp\":0.0}`. The inferred `double` makes the generated Swift decoder round the healthy timestamp, so a menu or action that uses it as a record identifier gets a different value. Inference should preserve the observed integer on the emitted decode path, for example by widening to `any` when the observed integers cannot be represented exactly as doubles. The runtime's `JSONValue` decoder tries `Int` before `Double`.",
+   "size": "design",
+   "cause": "numeric widening ignores observed integer precision",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "An oversized key aborts inference even when the merged shape would omit it",
+   "where": "internal/shape/infer.go:192 (parseObject)",
+   "severity": "low",
+   "scenario": "Merge a webhook response with a `details` object keyed by callback URLs, including a signed URL longer than 1024 characters, and an error response with `\"details\":null`. The inferred result would be `details: any` and would never emit the URL as a YAML key. The early key check instead aborts the command, so the author cannot infer the remaining fields from both samples. Apply the rendering limit to keys that survive the merge.",
+   "size": "function",
+   "cause": "YAML rendering limit applied to intermediate observations",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Shape inference rejects top-level lists and scalars that declared shapes support",
+   "where": "internal/shape/infer.go:92 (inferType)",
+   "severity": "medium",
+   "scenario": "Run `perch shape --sample jobs.json` on `[{\"id\":\"j1\"}]` → inference rejects the sample as a list, although `shape: [{id: string}]` builds and lets `each:` iterate over the watch's `.data`. The schema allows lists and scalars, and the backend's list-watch cases in internal/backend/swiftappkit/use_test.go already exercise this configuration. The inference test expecting rejection assumes a restriction the parser and emitter do not impose.",
+   "fix": [
+    "internal/shape/block_test.go",
+    "cmd/perch/main.go",
+    "internal/shape/infer_test.go",
+    "internal/shape/roundtrip_test.go"
+   ],
+   "size": "design",
+   "cause": "object-only validation and rendering",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Shape inference accepts a lone surrogate that Swift cannot decode as a string",
+   "where": "internal/shape/infer.go:131 (parseDocument)",
+   "severity": "low",
+   "scenario": "Infer from an external command that emits `{\"title\":\"\\ud83d\"}`, for example after truncating a string at a UTF-16 code-unit boundary. Go's JSON tokenizer replaces the lone high surrogate with U+FFFD and inference emits `title: string`. Swift's JSONDecoder rejects the escape when decoding the string, and the emitted field decoder falls back to an empty string. Inference should flag the incompatible sample instead of writing a declaration that makes the title disappear.",
+   "size": "function",
+   "cause": "JSON tokenizer silently repairs unpaired surrogate escapes",
+   "confidence": "likely",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
     ]
    }
   }
  ],
  "lines": 319,
- "reviewAt": "f659ea4687ef68d5bf480d8ec9c3859b7c25fdcc",
+ "reviewAt": "8fd397c599c769afc21671d195221b8842b4924e",
  "fixMoves": [
   {
    "run": 9,
@@ -130,6 +393,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "f659ea4687ef68d5bf480d8ec9c3859b7c25fdcc",
    "changed": true
+  },
+  {
+   "run": 36,
+   "after": 3,
+   "from": "f659ea4687ef68d5bf480d8ec9c3859b7c25fdcc",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "8fd397c599c769afc21671d195221b8842b4924e",
+   "kept": 1
   }
  ]
 }

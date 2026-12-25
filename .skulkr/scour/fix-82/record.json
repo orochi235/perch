@@ -1,0 +1,141 @@
+{
+ "run": 82,
+ "areas": [
+  {
+   "area": "shape",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/shape/block_test.go",
+        "cmd/perch/main.go",
+        "internal/shape/infer_test.go",
+        "internal/shape/roundtrip_test.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/shape/block_test.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] fixed cc2d096: mixed root types hide which sample has the wrong root (scour). The error now reads \"sample 2 printed a list, but sample 1 printed an object\". Samples are numbered with every `--from` first, then every `--sample`, and the message says so.",
+       "sha": "cc2d096"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] fixed cc2d096: inference rejects top-level lists and scalars (scour). Samples that are all null are still refused. The two tests that expected lists and scalars to be refused were replaced, and `docs/schema.md` now says samples must agree at the root.",
+       "sha": "cc2d096"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] fixed d94004e: non-UTF-8 input produces a shape the HTTP watcher cannot read (scour). A `--sample` file is refused with the bad byte and its offset. `--from` output is repaired first, as `Watcher.run` does.",
+       "sha": "d94004e"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] fixed d94004e: a lone surrogate is accepted (scour). It is refused in keys and values. I ran Swift's `JSONDecoder` here, and it fails on a lone surrogate in a key or in a string it decodes.",
+       "sha": "d94004e"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] fixed d94004e: a UTF-8 BOM prevents inference (scour). One leading BOM is dropped and a second is refused. Swift accepts one BOM on both the run and HTTP paths. It fails on two on the run path but accepts them over HTTP, so perch takes the stricter side.",
+       "sha": "d94004e"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] fixed aa7fe1b: an oversized key aborts inference even when the merge drops it (scour).",
+       "sha": "aa7fe1b"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] fixed aa7fe1b: the YAML key limit is measured in bytes (scour).",
+       "sha": "aa7fe1b"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] fixed ca7c14b: numeric widening changes nanosecond timestamps (scour). An int that a double cannot hold exactly, merged with a double, is now `any`, in every sample order. If those numbers are the whole document, perch prints `shape: any`.",
+       "sha": "ca7c14b"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour82-shape-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8581136,
+     "minutes": 7.828666666666667
+    }
+   ]
+  }
+ ],
+ "commit": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+ "on": "main",
+ "started": "2026-12-25T03:29:21.920Z"
+}
