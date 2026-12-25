@@ -63,6 +63,16 @@ menu:
 	}
 }
 
+func TestAWindowTitleMayBeBlank(t *testing.T) {
+	s, err := Parse([]byte("app: {name: w, id: dev.example.w, icon: gear, interval: 5s}\nwindow: {url: \"http://x/\", title: \"\"}\n"))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if s.Window.Title != "" {
+		t.Errorf("title = %q, want it blank as written", s.Window.Title)
+	}
+}
+
 func TestWindowRefusals(t *testing.T) {
 	cases := map[string]string{
 		"no url":            "window: {title: w}",

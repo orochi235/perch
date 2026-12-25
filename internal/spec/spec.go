@@ -83,8 +83,14 @@ func ParseIdentity(src []byte) (*Spec, error) {
 			ID   yaml.Node `yaml:"id"`
 		} `yaml:"app"`
 	}
-	if err := yaml.Unmarshal(src, &raw); err != nil {
+	root, err := node.SoleDocument(src)
+	if err != nil {
 		return nil, err
+	}
+	if root != nil {
+		if err := root.Decode(&raw); err != nil {
+			return nil, err
+		}
 	}
 	name, id, err := parseIdentity(&raw.App.Name, &raw.App.ID)
 	if err != nil {
@@ -142,7 +148,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	sign, err := node.String(&app.Sign, "app.sign")
+	sign, err := node.StringOr(&app.Sign, "app.sign", "")
 	if err != nil {
 		return nil, err
 	}
