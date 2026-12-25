@@ -1,0 +1,177 @@
+{
+ "run": 77,
+ "areas": [
+  {
+   "area": "spec",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/spec/spec.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "internal/spec/window.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/document.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "not a defect",
+       "line": "- [D13] YAML 1.1 boolean spellings change the app gutter (scour): not a defect (no longer applies). f0c8645 reads `app.gutter` through `node.BoolOr`, which refuses `off`, `yes` and quoted booleans. The menu item's `gutter` goes through the same helper, and `TestSchemaAgreesWithTheParserOnBooleans` covers both.",
+       "sha": null
+      },
+      {
+       "id": "D21",
+       "verdict": "not a defect",
+       "line": "- [D21] A null app gutter silently enables the gutter (scour): not a defect (no longer applies). The same change refuses it: `app.gutter: want true or false, got nothing`.",
+       "sha": null
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] A blank window title is replaced by the app name (scour): fixed a53dd95. `\"\"` now stays blank and a null title is refused; app.name is used only when the key is left out.",
+       "sha": "a53dd95"
+      },
+      {
+       "id": "D16",
+       "verdict": "not a defect",
+       "line": "- [D16] A null zoom silently disables zoom controls (scour): not a defect (no longer applies). `parseWindow` already refuses it with `window.zoom: want a mapping with min, max and step`. I added the null case to the parser/schema agreement test in a53dd95.",
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] A templated scheme bypasses the missing-host check (scour): fixed 8121fd5",
+       "sha": "8121fd5"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] A fixed invalid prefix before a scheme hole passes (scour): fixed 8121fd5",
+       "sha": "8121fd5"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] A hole supplying the authority delimiter is rejected (scour): fixed 8121fd5",
+       "sha": "8121fd5"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] A hole supplying a percent escape is rejected (scour): fixed 8121fd5",
+       "sha": "8121fd5"
+      },
+      {
+       "id": "D15",
+       "verdict": "not a defect",
+       "line": "- [D15] The window URL accepts an impossible port (scour): not a defect (no longer applies). 3c6f2e3 added the 1 to 65535 check in `node.CheckHTTPURL`, and agreement cases for 65535, 65536 and 70000 already cover the window and watch keys.",
+       "sha": null
+      },
+      {
+       "id": "D19",
+       "verdict": "not a defect",
+       "line": "- [D19] An out-of-range port in a POST target passes (scour): not a defect (no longer applies). The same check covers literal and partly templated POST ports. 8121fd5 also extends it to targets whose scheme is a hole, such as `{{a}}://h:70000/`.",
+       "sha": null
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] Uninstall accepts the first app of a multi-document file (scour): fixed cddfa1c",
+       "sha": "cddfa1c"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour77-spec-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0628662,
+     "minutes": 10.856466666666666
+    }
+   ]
+  }
+ ],
+ "commit": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+ "on": "main",
+ "started": "2026-12-25T02:24:35.915Z"
+}
