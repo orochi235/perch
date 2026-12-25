@@ -329,7 +329,24 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 			s.Pid = &n
 		}
 	}
-	return s, nil
+	return s, s.checkAgent()
+}
+
+// checkAgent refuses a LaunchAgent launchd could not report. What a state leaves
+// out follows from what it says, so only two fields that disagree are wrong.
+func (s Sample) checkAgent() error {
+	running := s.Running != nil && *s.Running
+	switch {
+	case s.Pid != nil && *s.Pid < 0:
+		return fmt.Errorf("pid: %d is no process; a stopped job's is 0", *s.Pid)
+	case s.Pid != nil && *s.Pid > 0 && s.Running != nil && !running:
+		return fmt.Errorf("pid: %d with running: false; a stopped job's pid is 0", *s.Pid)
+	case s.Pid != nil && *s.Pid == 0 && running:
+		return errors.New("pid: 0 with running: true; a running job has a pid")
+	case s.Loaded != nil && !*s.Loaded && (running || s.Pid != nil && *s.Pid > 0):
+		return errors.New("loaded: false for a running job; launchd holds every job it runs")
+	}
+	return nil
 }
 
 // sampleKeys are what a state may say about a watch of this kind. They are the
