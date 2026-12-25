@@ -26,7 +26,8 @@ the app, edit the file, run it again.
 
 Emit Swift into `menubar/Generated/` and stop. The directory is replaced whole,
 and what it holds is meant to be committed, so the repo builds without perch
-installed.
+installed. The first line of `main.swift` names the perch release that emitted
+it, when that perch was built as one rather than from a checkout.
 
 ```help build
 ```

@@ -190,6 +190,7 @@ func emit(dir string, e *env) (*project.Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
+	swiftappkit.Stamp(files, release())
 	if err := p.WriteGenerated(files); err != nil {
 		return nil, err
 	}
