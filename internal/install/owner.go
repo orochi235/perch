@@ -14,8 +14,12 @@ import (
 // by app.name, which two apps can share, so before install replaces one or
 // uninstall removes one it has to be known for this app's. A path with no
 // Info.plist under it is nobody's.
-func CheckOwner(bundle, id string) error {
-	info := filepath.Join(bundle, "Contents", "Info.plist")
+func CheckOwner(bundle, id string) error { return checkOwnerAt(bundle, bundle, id) }
+
+// checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
+// still called bundle in what it reports.
+func checkOwnerAt(at, bundle, id string) error {
+	info := filepath.Join(at, "Contents", "Info.plist")
 	if _, err := os.Stat(info); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {

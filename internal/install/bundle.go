@@ -86,7 +86,7 @@ func BuildBundle(o BundleOpts) error {
 		o.Sign = Codesign
 	}
 	if err := CheckOwner(o.Dest, o.App.ID); err != nil {
-		return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
+		return refusal(err)
 	}
 	// Staged beside Dest rather than in the system temp dir: the final step is a
 	// rename, and a rename across filesystems fails.
@@ -125,12 +125,18 @@ func BuildBundle(o BundleOpts) error {
 		return err
 	}
 
-	return publish(staged, o.Dest)
+	return publish(staged, o.Dest, o.App.ID)
+}
+
+// refusal is what an install over another app's bundle fails with.
+func refusal(err error) error {
+	return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
 }
 
 // publish moves staged to dest. A bundle already there is set aside beside it,
-// deleted only once the new one is in place, and put back if that fails.
-func publish(staged, dest string) error {
+// deleted only once the new one is in place, and put back if that fails or if it
+// is not id's: another app can have been installed there during the compile.
+func publish(staged, dest, id string) error {
 	dir, err := os.MkdirTemp(filepath.Dir(dest), ".perch-old-")
 	if err != nil {
 		return err
@@ -140,6 +146,17 @@ func publish(staged, dest string) error {
 	if aside != nil && !errors.Is(aside, fs.ErrNotExist) {
 		_ = os.Remove(dir)
 		return fmt.Errorf("replacing %s: %w", dest, aside)
+	}
+	if aside == nil {
+		if err := checkOwnerAt(old, dest, id); err != nil {
+			err = refusal(err)
+			// Another app's bundle is never deleted, whatever is at dest by now.
+			if back := os.Rename(old, dest); back != nil {
+				return fmt.Errorf("%w; that app is now at %s: %w", err, old, back)
+			}
+			_ = os.Remove(dir)
+			return err
+		}
 	}
 	if err := os.Rename(staged, dest); err != nil {
 		err = fmt.Errorf("installing %s: %w", dest, err)
