@@ -43,7 +43,8 @@ restarts it.
 
 ## `perch uninstall`
 
-Unload the agent, and remove both the plist and the app. If launchd will not
+Unload the agent, and remove both the plist and the app it starts, whatever
+`app.name` has become since. If launchd will not
 let go of the agent, or cannot be asked, nothing is removed.
 
 ```help uninstall

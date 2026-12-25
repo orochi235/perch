@@ -346,6 +346,7 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	id := p.Spec.App.ID
 	plistPath, err := p.PlistPath()
 	if err != nil {
 		return err
@@ -353,25 +354,49 @@ func runUninstall(args []string, e *env) error {
 	if err := install.CheckAgent(plistPath); err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
-	was, err := install.Unload(e.launchctl(), p.Spec.App.ID)
+	// The spec's app.name may have changed since the install; the plist still
+	// says where the app went.
+	recorded, unknown := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	was, err := install.Unload(e.launchctl(), id)
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
 	if !was {
-		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
+		fmt.Fprintf(e.out, "  %s was not loaded\n", id)
 	}
-	if err := os.Remove(plistPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if unknown != nil {
+		fmt.Fprintf(e.out, "  cannot tell which app was installed, so going by app.name: %v\n", unknown)
 	}
-	fmt.Fprintf(e.out, "  removed %s\n", plistPath)
-	if err := install.CheckOwner(bundle, p.Spec.App.ID); err != nil {
+	if recorded == "" {
+		recorded = bundle
+	}
+	if err := install.CheckOwner(recorded, id); err != nil {
 		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
-	} else if err := os.RemoveAll(bundle); err != nil {
+	} else if err := remove(recorded, os.RemoveAll, e); err != nil {
 		return err
-	} else {
-		fmt.Fprintf(e.out, "  removed %s\n", bundle)
+	}
+	if recorded != bundle && install.Owns(bundle, id) {
+		if err := remove(bundle, os.RemoveAll, e); err != nil {
+			return err
+		}
+	}
+	// Last, because it is what finds the app if removing that has to be retried.
+	if err := remove(plistPath, os.Remove, e); err != nil {
+		return err
 	}
 	fmt.Fprintf(e.out, "%s is uninstalled\n", p.Spec.App.Name)
+	return nil
+}
+
+// remove removes path with rm and says so, or does nothing when it is not there.
+func remove(path string, rm func(string) error, e *env) error {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err := rm(path); err != nil {
+		return err
+	}
+	fmt.Fprintf(e.out, "  removed %s\n", path)
 	return nil
 }
 

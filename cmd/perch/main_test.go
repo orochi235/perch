@@ -487,6 +487,71 @@ func TestUninstallRemovesBothArtifactsAndBootsOut(t *testing.T) {
 	}
 }
 
+// The spec is edited freely between an install and an uninstall, and app.name is
+// what the bundle was called; the plist remembers.
+func TestUninstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	apps := filepath.Join(h.home, "Applications")
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+	if !strings.Contains(h.stdout(), "removed "+filepath.Join(apps, "onto.app")) || strings.Contains(h.stdout(), "renamed.app") {
+		t.Errorf("stdout = %q, want it to name what it removed", h.stdout())
+	}
+
+	// Installed under both names, both are this app's.
+	for _, name := range []string{"renamed", "onto"} {
+		h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: "+name, 1))
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("install %s: %d\n%s", name, got, h.stderr())
+		}
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+}
+
+// What the plist names goes to RemoveAll, and anyone can edit a plist.
+func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
+	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {
+		h := newHarness(t, exampleSpec)
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("install: %d\n%s", got, h.stderr())
+		}
+		program := h.home + "/" + bundle + "/Contents/MacOS/onto"
+		if err := os.MkdirAll(filepath.Dir(program), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(program, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+		if err := os.WriteFile(plist, []byte(install.AgentPlist("dev.onto.menubar", program, "/bin")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "cannot tell which app was installed") {
+			t.Errorf("%s: status = %d, stdout = %q, stderr = %q", bundle, got, h.stdout(), h.stderr())
+		}
+		if _, err := os.Stat(program); err != nil {
+			t.Errorf("%s was removed: %v", bundle, err)
+		}
+		if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); err == nil {
+			t.Errorf("%s: the app the spec names was left", bundle)
+		}
+	}
+}
+
 // Uninstalling something that was never loaded is the ordinary case after a
 // machine restart, so it succeeds and says so.
 func TestUninstallSucceedsWhenNothingWasLoaded(t *testing.T) {
