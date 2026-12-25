@@ -39,9 +39,13 @@ func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 		{`3 == raw.data.n`, `(0 == raw.data["n"].order(3))`},
 		{`3 <= raw.data.n`, `(0 <= raw.data["n"].order(3))`},
 		{`raw.data.f > 1.5`, `(raw.data["f"].asDouble > 1.5)`},
-		{`raw.data.s == "x"`, `(raw.data["s"].asString == "x")`},
+		{`raw.data.s == "x"`, `(raw.data["s"].asString.order("x") == 0)`},
+		{`"x" <= raw.data.s`, `("x".order(raw.data["s"].asString) <= 0)`},
 		{`raw.data.b == true`, `(raw.data["b"].asBool == true)`},
 		{`raw.data.n == fleet.data.count`, `(raw.data["n"].order(fleet.data.count) == 0)`},
+		{`raw.data.s.startsWith("x")`, `raw.data["s"].begins(JSONValue("x"))`},
+		{`fleet.data.label.contains(raw.data.s)`, `JSONValue(fleet.data.label).includes(raw.data["s"])`},
+		{`string(raw.data.n).startsWith("12")`, `raw.data["n"].asString.begins("12")`},
 		// Two dynamic operands stay JSONValue on both sides.
 		{`raw.data.a == raw.data.b`, `(raw.data["a"] == raw.data["b"])`},
 	}
@@ -159,6 +163,7 @@ func TestLowerLiterals(t *testing.T) {
 	cases := []struct{ cel, want string }{
 		{"3", "3"},
 		{"3u", "3"},
+		{"9223372036854775807u", "9223372036854775807"},
 		{"1.5", "1.5"},
 		{"string(1.0)", "String(1.0)"},
 		{"string(raw.ok ? 1.0 : -2.0)", "String((raw.ok ? 1.0 : -2.0))"},
@@ -178,7 +183,7 @@ func TestLowerLiterals(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.cel, got, c.want)
 		}
 	}
-	for _, src := range []string{"null", `b"x"`} {
+	for _, src := range []string{"null", `b"x"`, "9223372036854775808u in raw.data.ids"} {
 		if got, err := e.LowerExpr(src); err == nil {
 			t.Errorf("%s: want a refusal, lowered to %q", src, got)
 		}

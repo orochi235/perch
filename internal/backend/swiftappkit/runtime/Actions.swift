@@ -62,6 +62,13 @@ enum Act {
         return s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
     }
 
+    /// Typed text in an open: target, behind before: one component of a URL, but
+    /// as typed in a path, which open takes literally.
+    static func urlQuery(_ s: String, after before: String) -> String {
+        let scheme = before.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression)
+        return scheme == nil ? s : urlQuery(s)
+    }
+
     /// Hand-written Swift from menubar/Sources/. It re-polls like every other
     /// action, and raises no alert: there is no exit status to inspect, so
     /// reporting a failure belongs to the hook.
@@ -71,8 +78,14 @@ enum Act {
     }
 
     /// The body is JSON, or empty for an item that has none: any JSON document
-    /// has at least one character.
-    static func post(_ urlString: String, body: String, then done: @escaping Done) {
+    /// has at least one character. A receiver keeps one of two equal keys, so a
+    /// body whose holes made an object name one twice is not sent.
+    static func post(_ urlString: String, body: String, keys: [[String]] = [], then done: @escaping Done) {
+        if let key = repeated(keys) {
+            alert("POST \(urlString)", "The body names the key \"\(key)\" twice in one object.")
+            done(false)
+            return
+        }
         guard let url = URL(string: urlString) else {
             alert("POST \(urlString)", "Not a URL.")
             done(false)
@@ -92,6 +105,16 @@ enum Act {
                 done(ok)
             }
         }.resume()
+    }
+
+    /// The first key that one of the objects has twice. By its bytes, since a
+    /// Set of Strings takes two spellings of one character for the same.
+    private static func repeated(_ objects: [[String]]) -> String? {
+        for keys in objects {
+            var seen = Set<[UInt8]>()
+            for key in keys where !seen.insert(Array(key.utf8)).inserted { return key }
+        }
+        return nil
     }
 
     /// One serial queue per label, so an action chosen while another is still
@@ -174,7 +197,7 @@ enum Act {
         switch action {
         case .run(let argv): run(argv, then: done)
         case .open(let target): open(target, then: done)
-        case .post(let url, let body): post(url, body: body, then: done)
+        case .post(let url, let body, let keys): post(url, body: body, keys: keys, then: done)
         case .agent(let label, let plist, let verb): agent(label: label, plist: plist, verb: verb, then: done)
         case .swift(let body): swift(body, then: done)
         case .window(let verb): Windows.perform(verb, then: done)

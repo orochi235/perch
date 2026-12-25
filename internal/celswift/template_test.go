@@ -69,13 +69,24 @@ func TestLowerTemplateEmptyHoleIsAnError(t *testing.T) {
 
 func TestLowerURLEncodesOnlyABareQueryHole(t *testing.T) {
 	e := shaped(t).WithQuery("query1")
-	got, err := e.LowerURL("https://x/?q={{query}}&n={{fleet.data.label}}")
-	if err != nil {
-		t.Fatalf("LowerURL: %v", err)
-	}
-	want := `"https://x/?q=\(Act.urlQuery(query1))&n=\(fleet.data.label)"`
-	if got != want {
-		t.Errorf("\n got %q\nwant %q", got, want)
+	for src, want := range map[string]string{
+		"https://x/?q={{query}}&n={{fleet.data.label}}": `"https://x/?q=\(Act.urlQuery(query1))&n=\(fleet.data.label)"`,
+		"https://x/?q={{(query)}}":                      `"https://x/?q=\(Act.urlQuery(query1))"`,
+		"https://x/?q={{ ((query)) // typed }}":         `"https://x/?q=\(Act.urlQuery(query1))"`,
+		"file:///tmp/{{query}}":                         `"file:///tmp/\(Act.urlQuery(query1))"`,
+		"~/Documents/{{query}}":                         `"~/Documents/\(query1)"`,
+		"/tmp/{{fleet.data.label}}:{{query}}":           `"/tmp/\(fleet.data.label):\(query1)"`,
+		"{{query}}":                                     `"\(query1)"`,
+		"{{fleet.data.label}}/s?q={{query}}":            `"\(fleet.data.label)/s?q=\(Act.urlQuery(query1, after: "\(fleet.data.label)/s?q="))"`,
+		"https://x/?q={{string(query)}}":                `"https://x/?q=\(query1)"`,
+	} {
+		got, err := e.LowerURL(src)
+		if err != nil {
+			t.Fatalf("LowerURL: %v", err)
+		}
+		if got != want {
+			t.Errorf("%s\n got %q\nwant %q", src, got, want)
+		}
 	}
 }
 
@@ -95,13 +106,27 @@ func TestQueryIsAStringInRunArgs(t *testing.T) {
 }
 
 func TestLowerJSONEscapesEveryHole(t *testing.T) {
-	got, err := shaped(t).WithQuery("query1").LowerJSON(`{"q":"{{query}}","n":"{{fleet.data.label}}"}`)
+	got, keys, err := shaped(t).WithQuery("query1").LowerJSON(`{"q":"{{query}}","n":"{{fleet.data.label}}"}`)
 	if err != nil {
 		t.Fatalf("LowerJSON: %v", err)
 	}
 	want := `"{\"q\":\"\(Act.jsonEscaped(query1))\",\"n\":\"\(Act.jsonEscaped(fleet.data.label))\"}"`
-	if got != want {
-		t.Errorf("\n got %q\nwant %q", got, want)
+	if got != want || keys != "" {
+		t.Errorf("\n got %q, keys %q\nwant %q and no keys", got, keys, want)
+	}
+}
+
+func TestLowerJSONListsTheKeysOfObjectsWithAHoleInOne(t *testing.T) {
+	e := shaped(t).WithQuery("query1")
+	for src, want := range map[string]string{
+		`{"limit":10,"{{query}}":20}`:                                    `[["limit", "\(query1)"]]`,
+		`{"a":{"x":"{{query}}"},"b":[{"{{query}}":"y:","z":1},{"z":2}]}`: `[["\(query1)", "z"]]`,
+		`{"{{query}}":{"n-{{query}}":1}}`:                                `[["n-\(query1)"], ["\(query1)"]]`,
+		`["{{query}}",":"]`:                                              ``,
+	} {
+		if _, got, err := e.LowerJSON(src); err != nil || got != want {
+			t.Errorf("%s\n got %q, %v\nwant %q", src, got, err, want)
+		}
 	}
 }
 
@@ -136,7 +161,7 @@ func TestLowerTemplateSkipsClosersInsideStrings(t *testing.T) {
 // A post: body arrives as JSON, so a hole's quotes and operators are JSON-escaped
 // until the string holding them is decoded.
 func TestLowerJSONReadsHolesAsWritten(t *testing.T) {
-	got, err := runWatch(t).LowerJSON(`{"m":"{{fleet.ok ? \"up\" : \"down\"}}","h":"{{fleet.code < 2 && fleet.ok}} <\n"}`)
+	got, _, err := runWatch(t).LowerJSON(`{"m":"{{fleet.ok ? \"up\" : \"down\"}}","h":"{{fleet.code < 2 && fleet.ok}} <\n"}`)
 	if err != nil {
 		t.Fatalf("LowerJSON: %v", err)
 	}

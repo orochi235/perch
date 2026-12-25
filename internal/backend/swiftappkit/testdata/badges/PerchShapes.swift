@@ -7,6 +7,11 @@ struct MData: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: MData, b: MData) -> Bool {
+        guard [MDataRows].same(a.rows, b.rows) else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "rows"
     }
@@ -25,6 +30,15 @@ struct MDataRows: Decodable, Equatable, Blank {
     var badges: [MDataRowsBadges] = []
 
     init() {}
+
+    static func == (a: MDataRows, b: MDataRows) -> Bool {
+        guard String.same(a.text, b.text) else { return false }
+        guard String.same(a.state, b.state) else { return false }
+        guard String.same(a.port, b.port) else { return false }
+        guard String.same(a.position, b.position) else { return false }
+        guard [MDataRowsBadges].same(a.badges, b.badges) else { return false }
+        return true
+    }
 
     private enum CodingKeys: String, CodingKey {
         case key0 = "text"
@@ -51,6 +65,14 @@ struct MDataRowsBadges: Decodable, Equatable, Blank {
     var plain: Bool = false
 
     init() {}
+
+    static func == (a: MDataRowsBadges, b: MDataRowsBadges) -> Bool {
+        guard String.same(a.text, b.text) else { return false }
+        guard String.same(a.symbol, b.symbol) else { return false }
+        guard String.same(a.bg, b.bg) else { return false }
+        guard Bool.same(a.plain, b.plain) else { return false }
+        return true
+    }
 
     private enum CodingKeys: String, CodingKey {
         case key0 = "text"

@@ -20,6 +20,7 @@ for text in ["", "   ", "a&b c"] {
 }
 print("submitted=\(got)")
 print("encoded=\(Act.urlQuery("a&b c+d#e=é/?"))")
+for base in ["https://x/", "~/Docs/", "/a:b/", ""] { print("after \(base)=\(Act.urlQuery("a b", after: base))") }
 print("json=\(Act.jsonEscaped("say \"hi\" \\ é\n\u{1}"))")
 
 let menu = NSMenu()
@@ -36,6 +37,7 @@ func TestFieldItemHandsOnTextAndEncodesIt(t *testing.T) {
 	want := "placeholder=Search\n" +
 		`submitted=["a&b c"]` + "\n" +
 		"encoded=a%26b%20c%2Bd%23e%3D%C3%A9%2F%3F\n" +
+		"after https://x/=a%20b\nafter ~/Docs/=a b\nafter /a:b/=a b\nafter =a b\n" +
 		`json=say \"hi\" \\ é\n\u0001` + "\n" +
 		"drawn=true\n"
 	if string(out) != want {
@@ -468,4 +470,16 @@ menu: [{field: "", run: [onto, find, "{{query}}"]}]
 	if want := `.field("", { query1 in .run(["onto", "find", "\(query1)"]) }, origin: .once(1))`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
+}
+
+func TestAPostBodyPassesOnKeysWithAHole(t *testing.T) {
+	doc := `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+menu: [{field: Find, post: {url: "http://localhost/", body: {limit: 10, "{{query}}": 20}}}]
+`
+	r := emit(t, doc)["PerchRender.swift"]
+	if want := `, keys: [["limit", "\(query1)"]])`; !strings.Contains(r, want) {
+		t.Errorf("Render.swift lacks %s\n%s", want, r)
+	}
+	compileWithHand(t, doc, "")
 }

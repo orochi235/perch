@@ -27,6 +27,10 @@ func (e *Env) lowerComparison(op string, l, r celast.Expr, src string) (value, e
 	if err != nil {
 		return value{}, err
 	}
+	if lv.typ.Kind == spec.TypeString || rv.typ.Kind == spec.TypeString {
+		// coercePair made both a String, whose own operators are not CEL's.
+		return value{swift: "(" + ls + ".order(" + rs + ") " + op + " 0)", typ: typ(spec.TypeBool)}, nil
+	}
 	if op == "==" || op == "!=" {
 		return value{swift: "(" + ls + " " + op + " " + rs + ")", typ: typ(spec.TypeBool)}, nil
 	}

@@ -640,6 +640,9 @@ Every action re-polls the watches as soon as it finishes, which is what makes a
 Start item feel like it did something. A failure raises an alert naming what was
 attempted.
 
+A hole can also fill in a key of a `post:` body. When that gives one object the
+same key twice, nothing is sent, and the alert names the key.
+
 `run:` is a list rather than one string because a `{{ }}` hole would otherwise
 decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
 turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
@@ -716,7 +719,7 @@ magnifier), no submenu, and nothing that styles a label, such as `size` or
 
 | Action | What `{{query}}` becomes |
 |---|---|
-| `open` | Percent-encoded, so `a&b c` arrives as one parameter. Other holes in the URL are left as they are. |
+| `open` | In a URL, percent-encoded, so `a&b c` arrives as one parameter. In a path, such as `~/Documents/{{query}}`, or as the start of the target, the text as typed. Other holes are left as they are. |
 | `run` | The text as typed, as one argument. It is never a shell. |
 | `post` | The text, escaped for the JSON string it sits in — as is every hole in a body. |
 | `swift` | The method is called with it: `static func find(_ query: String)`. |
@@ -751,9 +754,12 @@ What the typing settles:
 - `in` against a declared list requires the element type to match. Against an
   untyped list, it looks for a single value, not an object or a list: declared as
   one, the operand is refused, and untyped, it is never found.
+- Strings compare and order by Unicode code point, in `in` as well: `é` written
+  as one code point differs from `e` followed by a combining accent.
 - `size()` of a string counts Unicode code points.
 - `startsWith()` and `contains()` take strings. Any other declared type is
-  refused; convert it with `string()` first.
+  refused; convert it with `string()` first. An untyped value that is not a
+  string never matches, on either side.
 - Indexing a declared list past its end gives the element's zero value, the
   same as a field the output left out. Every declared list is empty until the
   first poll lands. An untyped index that is not a whole number gives the zero

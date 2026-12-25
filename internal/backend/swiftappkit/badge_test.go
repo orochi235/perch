@@ -57,7 +57,7 @@ func TestBadgesLowerToMenuBadges(t *testing.T) {
 	for _, want := range []string{
 		`badges: [MenuBadge(text: "\(`,
 		`at: "start")]`,
-		`at: "\(it1.position)", plain: (it1.state == "up")`,
+		`at: "\(it1.position)", plain: (it1.state.order("up") == 0)`,
 		`.badges.map { badge`,
 		`in MenuBadge(text: `,
 		`symbol: badge`,
@@ -67,7 +67,7 @@ func TestBadgesLowerToMenuBadges(t *testing.T) {
 		`symbol: "\(`,
 		`.asArray.map { badge`,
 		`size: Double(14)`,
-		`size: Double(((it2.state == "up")`,
+		`size: Double(((it2.state.order("up") == 0)`,
 	} {
 		if !strings.Contains(render, want) {
 			t.Errorf("Render.swift lacks %q\n%s", want, render)

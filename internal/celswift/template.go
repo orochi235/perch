@@ -4,37 +4,89 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
+	celast "cel.dev/cel-go/common/ast"
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // LowerTemplate lowers text containing {{ }} holes to a Swift String
 // expression. Literal text is escaped; each hole becomes an interpolation.
 func (e *Env) LowerTemplate(src string) (string, error) {
-	return e.lowerTemplate(src, func(_, lowered string) string { return lowered })
+	return e.lowerTemplate(src, func(_, _, lowered string) string { return lowered })
 }
 
-// LowerURL is LowerTemplate for an open: target: a hole that is exactly query
-// is percent-encoded, so the typed text arrives as one query parameter.
+// LowerURL is LowerTemplate for an open: target: a hole that is query alone,
+// however it is parenthesized or commented, is percent-encoded behind a URL's
+// scheme, so the typed text arrives as one query parameter. A target without a
+// scheme is a path, which Act.open takes literally.
 func (e *Env) LowerURL(src string) (string, error) {
-	return e.lowerTemplate(src, func(expr, lowered string) string {
-		if _, ok := e.Query(); ok && expr == "query" {
+	start, _, _ := strings.Cut(src, "{{")
+	first := true
+	return e.lowerTemplate(src, func(expr, before, lowered string) string {
+		literal := first
+		first = false
+		switch {
+		case !e.isQuery(expr):
+			return lowered
+		case urlScheme.MatchString(start):
 			return "Act.urlQuery(" + lowered + ")"
+		case literal || !schemeStart.MatchString(start):
+			return lowered
 		}
-		return lowered
+		// An earlier hole may give the scheme, so the running app decides.
+		return "Act.urlQuery(" + lowered + `, after: "` + before + `")`
 	})
+}
+
+// urlScheme is text that starts with a URL's scheme, and schemeStart is text
+// that what follows could still complete to one.
+var (
+	urlScheme   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	schemeStart = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*)?$`)
+)
+
+// isQuery is whether expr is the typed text itself, not something made from it.
+func (e *Env) isQuery(expr string) bool {
+	if _, ok := e.Query(); !ok {
+		return false
+	}
+	x, err := node.ParseCEL(expr)
+	return err == nil && x.Kind() == celast.IdentKind && x.AsIdent() == "query"
 }
 
 // LowerJSON is LowerTemplate for a post: body. The body is JSON perch wrote, so
 // every hole sits inside a JSON string. Each string is decoded before its holes
 // are read: the expressions in it were written in YAML, not in JSON's escaping.
-func (e *Env) LowerJSON(src string) (string, error) {
+//
+// keys is a Swift [[String]] of the keys of each object with a hole in one, or
+// "" without any: two of those keys may come out the same in the running app.
+func (e *Env) LowerJSON(src string) (body, keys string, err error) {
+	type object struct {
+		keys []string
+		hole bool
+	}
+	var open []object
+	var holed []string
 	var b strings.Builder
 	b.WriteByte('"')
 	for i := 0; i < len(src); {
 		if src[i] != '"' {
+			switch src[i] {
+			case '{':
+				open = append(open, object{})
+			case '}':
+				if len(open) == 0 {
+					return "", "", fmt.Errorf("%q: not a JSON document", src)
+				}
+				last := open[len(open)-1]
+				open = open[:len(open)-1]
+				if last.hole {
+					holed = append(holed, "["+strings.Join(last.keys, ", ")+"]")
+				}
+			}
 			b.WriteString(escapeInterpolated(src[i : i+1]))
 			i++
 			continue
@@ -42,17 +94,30 @@ func (e *Env) LowerJSON(src string) (string, error) {
 		end := jsonStringEnd(src, i)
 		var text string
 		if end < 0 || json.Unmarshal([]byte(src[i:end]), &text) != nil {
-			return "", fmt.Errorf("%q: not a JSON document", src)
+			return "", "", fmt.Errorf("%q: not a JSON document", src)
 		}
-		inner, err := e.templateBody(text, jsonText, func(_, lowered string) string { return "Act.jsonEscaped(" + lowered + ")" })
+		inner, err := e.templateBody(text, jsonText, func(_, _, lowered string) string { return "Act.jsonEscaped(" + lowered + ")" })
 		if err != nil {
-			return "", err
+			return "", "", err
+		}
+		// The body is compact, so only a key has a colon right behind it.
+		if len(open) > 0 && strings.HasPrefix(src[end:], ":") {
+			key, err := e.LowerTemplate(text)
+			if err != nil {
+				return "", "", err
+			}
+			in := &open[len(open)-1]
+			in.keys = append(in.keys, key)
+			in.hole = in.hole || node.HasHole(text)
 		}
 		b.WriteString(`\"` + inner + `\"`)
 		i = end
 	}
 	b.WriteByte('"')
-	return b.String(), nil
+	if len(holed) > 0 {
+		keys = "[" + strings.Join(holed, ", ") + "]"
+	}
+	return b.String(), keys, nil
 }
 
 // jsonStringEnd is the offset just past the JSON string opening at s[i], or -1.
@@ -78,7 +143,7 @@ func jsonText(s string) string {
 	return out[1 : len(out)-1]
 }
 
-func (e *Env) lowerTemplate(src string, wrap func(expr, lowered string) string) (string, error) {
+func (e *Env) lowerTemplate(src string, wrap func(expr, before, lowered string) string) (string, error) {
 	inner, err := e.templateBody(src, func(s string) string { return s }, wrap)
 	if err != nil {
 		return "", err
@@ -87,8 +152,9 @@ func (e *Env) lowerTemplate(src string, wrap func(expr, lowered string) string) 
 }
 
 // templateBody is the inside of the Swift string literal for src: lit prepares
-// literal text before it is escaped for Swift, and wrap encloses each hole.
-func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, lowered string) string) (string, error) {
+// literal text before it is escaped for Swift, and wrap encloses each hole, given
+// the inside of the literal up to it.
+func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, before, lowered string) string) (string, error) {
 	var b strings.Builder
 	rest := src
 	for {
@@ -109,7 +175,7 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 		if err != nil {
 			return "", err
 		}
-		b.WriteString(`\(` + wrap(expr, lowered) + `)`)
+		b.WriteString(`\(` + wrap(expr, b.String(), lowered) + `)`)
 		rest = tail
 	}
 	return b.String(), nil

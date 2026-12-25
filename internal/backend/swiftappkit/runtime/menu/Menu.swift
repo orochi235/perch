@@ -40,7 +40,7 @@ extension MenuAction {
         switch self {
         case .run(let argv): return ["run"] + argv
         case .open(let target): return ["open", target]
-        case .post(let url, let body): return ["post", url, body]
+        case .post(let url, let body, _): return ["post", url, body]
         case .agent(let label, let plist, let verb): return ["agent", label, plist, verb.rawValue]
         case .swift: return ["swift"]
         case .window(let verb): return ["window", String(describing: verb)]

@@ -92,7 +92,7 @@ private func encoded(_ action: MenuAction) -> [String: Any] {
     switch action {
     case .run(let argv): return ["run": argv]
     case .open(let target): return ["open": target]
-    case .post(let url, let body): return ["post": ["url": url, "body": body]]
+    case .post(let url, let body, _): return ["post": ["url": url, "body": body]]
     case .agent(let label, _, let verb): return ["agent": ["label": label, "verb": verb.rawValue]]
     // A closure has nothing to render but the fact that it is one: what the
     // hand-written method does is not knowable from here.

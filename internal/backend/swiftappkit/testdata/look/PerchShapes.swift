@@ -7,6 +7,11 @@ struct MData: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: MData, b: MData) -> Bool {
+        guard [MDataRows].same(a.rows, b.rows) else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "rows"
     }
@@ -24,6 +29,14 @@ struct MDataRows: Decodable, Equatable, Blank {
     var note: String = ""
 
     init() {}
+
+    static func == (a: MDataRows, b: MDataRows) -> Bool {
+        guard String.same(a.text, b.text) else { return false }
+        guard Bool.same(a.header, b.header) else { return false }
+        guard Int.same(a.depth, b.depth) else { return false }
+        guard String.same(a.note, b.note) else { return false }
+        return true
+    }
 
     private enum CodingKeys: String, CodingKey {
         case key0 = "text"

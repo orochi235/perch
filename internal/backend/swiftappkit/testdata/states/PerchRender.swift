@@ -68,7 +68,7 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     if (results.state_uninstalled || results.state_stopped) {
         menu.append(.item("needs attention", nil))
     }
-    if (results.agent.out == "uninstalled") {
+    if (results.agent.out.order("uninstalled") == 0) {
         menu.append(.item("uninstalled is a word here, not a state", nil))
     }
     menu.append(.item("Quit", .quit))

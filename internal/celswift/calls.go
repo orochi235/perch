@@ -58,7 +58,13 @@ func (e *Env) lowerIn(args []celast.Expr, src string) (value, error) {
 		if !sameType(list.typ.Elem, elem.typ) {
 			return value{}, fmt.Errorf("%q: in compares %s against a list of %s", src, describe(elem.typ), describe(list.typ.Elem))
 		}
-		return value{swift: list.swift + ".contains(" + elem.swift + ")", typ: typ(spec.TypeBool)}, nil
+		// Array.contains asks the element's ==, which is CEL's for everything
+		// but a String, alone or in a list.
+		method := ".contains("
+		if elem.typ.Kind == spec.TypeString || elem.typ.Kind == spec.TypeList {
+			method = ".holds("
+		}
+		return value{swift: list.swift + method + elem.swift + ")", typ: typ(spec.TypeBool)}, nil
 	case spec.TypeAny:
 		switch elem.typ.Kind {
 		case spec.TypeObject, spec.TypeList:
@@ -114,13 +120,15 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 	if name == "startsWith" {
 		swiftName = "begins"
 	}
-	rs, err := textOperand(recv, name, src)
-	if err != nil {
-		return value{}, err
+	for _, v := range []value{recv, arg} {
+		if err := checkText(v, name, src); err != nil {
+			return value{}, err
+		}
 	}
-	as, err := textOperand(arg, name, src)
-	if err != nil {
-		return value{}, err
+	rs, as := recv.swift, arg.swift
+	if recv.typ.Kind == spec.TypeAny || arg.typ.Kind == spec.TypeAny {
+		// Only the running app knows whether an untyped value is a string.
+		rs, as = asJSON(recv), asJSON(arg)
 	}
 	return value{
 		swift: fmt.Sprintf("%s.%s(%s)", rs, swiftName, as),
@@ -128,16 +136,15 @@ func (e *Env) lowerStringMethod(name string, c celast.CallExpr, args []celast.Ex
 	}, nil
 }
 
-// textOperand takes a string or an untyped value. It is not asString, which
-// gives any scalar the text a label shows for it.
-func textOperand(v value, name, src string) (string, error) {
+// checkText refuses an operand declared as anything but a string.
+func checkText(v value, name, src string) error {
 	switch v.typ.Kind {
 	case spec.TypeString, spec.TypeAny:
-		return asString(v, src)
+		return nil
 	case spec.TypeObject, spec.TypeList:
-		return "", fmt.Errorf("%q: %s() works on strings, not %s", src, name, describe(v.typ))
+		return fmt.Errorf("%q: %s() works on strings, not %s", src, name, describe(v.typ))
 	}
-	return "", fmt.Errorf("%q: %s() works on strings, not %s; string() converts one", src, name, describe(v.typ))
+	return fmt.Errorf("%q: %s() works on strings, not %s; string() converts one", src, name, describe(v.typ))
 }
 
 // soleOperand accepts both spellings CEL allows: f(x) and x.f().

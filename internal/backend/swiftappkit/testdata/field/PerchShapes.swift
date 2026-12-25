@@ -7,6 +7,11 @@ struct FleetData: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: FleetData, b: FleetData) -> Bool {
+        guard [FleetDataJobs].same(a.jobs, b.jobs) else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "jobs"
     }
@@ -22,6 +27,12 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
     var node: String = ""
 
     init() {}
+
+    static func == (a: FleetDataJobs, b: FleetDataJobs) -> Bool {
+        guard String.same(a.id, b.id) else { return false }
+        guard String.same(a.node, b.node) else { return false }
+        return true
+    }
 
     private enum CodingKeys: String, CodingKey {
         case key0 = "id"
