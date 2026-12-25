@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	celast "cel.dev/cel-go/common/ast"
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
@@ -16,15 +17,25 @@ func (e *Env) LowerTemplate(src string) (string, error) {
 	return e.lowerTemplate(src, func(_, lowered string) string { return lowered })
 }
 
-// LowerURL is LowerTemplate for an open: target: a hole that is exactly query
-// is percent-encoded, so the typed text arrives as one query parameter.
+// LowerURL is LowerTemplate for an open: target: a hole that is query alone,
+// however it is parenthesized or commented, is percent-encoded, so the typed
+// text arrives as one query parameter.
 func (e *Env) LowerURL(src string) (string, error) {
 	return e.lowerTemplate(src, func(expr, lowered string) string {
-		if _, ok := e.Query(); ok && expr == "query" {
+		if e.isQuery(expr) {
 			return "Act.urlQuery(" + lowered + ")"
 		}
 		return lowered
 	})
+}
+
+// isQuery is whether expr is the typed text itself, not something made from it.
+func (e *Env) isQuery(expr string) bool {
+	if _, ok := e.Query(); !ok {
+		return false
+	}
+	x, err := node.ParseCEL(expr)
+	return err == nil && x.Kind() == celast.IdentKind && x.AsIdent() == "query"
 }
 
 // LowerJSON is LowerTemplate for a post: body. The body is JSON perch wrote, so

@@ -69,13 +69,19 @@ func TestLowerTemplateEmptyHoleIsAnError(t *testing.T) {
 
 func TestLowerURLEncodesOnlyABareQueryHole(t *testing.T) {
 	e := shaped(t).WithQuery("query1")
-	got, err := e.LowerURL("https://x/?q={{query}}&n={{fleet.data.label}}")
-	if err != nil {
-		t.Fatalf("LowerURL: %v", err)
-	}
-	want := `"https://x/?q=\(Act.urlQuery(query1))&n=\(fleet.data.label)"`
-	if got != want {
-		t.Errorf("\n got %q\nwant %q", got, want)
+	for src, want := range map[string]string{
+		"https://x/?q={{query}}&n={{fleet.data.label}}": `"https://x/?q=\(Act.urlQuery(query1))&n=\(fleet.data.label)"`,
+		"https://x/?q={{(query)}}":                      `"https://x/?q=\(Act.urlQuery(query1))"`,
+		"https://x/?q={{ ((query)) // typed }}":         `"https://x/?q=\(Act.urlQuery(query1))"`,
+		"https://x/?q={{string(query)}}":                `"https://x/?q=\(query1)"`,
+	} {
+		got, err := e.LowerURL(src)
+		if err != nil {
+			t.Fatalf("LowerURL: %v", err)
+		}
+		if got != want {
+			t.Errorf("%s\n got %q\nwant %q", src, got, want)
+		}
 	}
 }
 
