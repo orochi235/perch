@@ -761,6 +761,8 @@ What the typing settles:
 - `has()` on a field a shape declares is a build-time constant, because the
   shape has already said the field is there. On untyped data it asks whether the
   key is present, so a key holding `null` counts.
+- An untyped key matches by code point, so `é` does not find a key written `e`
+  with a combining accent. One object holding both spellings keeps only one.
 
 There is no `null` literal.
 

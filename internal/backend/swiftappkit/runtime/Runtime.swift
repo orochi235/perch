@@ -77,10 +77,12 @@ extension Array where Element: Blank {
 }
 
 /// CEL's string predicates match code points. Swift's contains and hasPrefix
-/// match whole characters, so they miss the \n inside a \r\n.
+/// match whole characters, so they miss the \n inside a \r\n, and its == takes
+/// two spellings of one character for the same.
 extension String {
     func includes(_ text: String) -> Bool { text.isEmpty || range(of: text, options: .literal) != nil }
     func begins(_ text: String) -> Bool { unicodeScalars.starts(with: text.unicodeScalars) }
+    func isSpelled(_ text: String) -> Bool { utf8.elementsEqual(text.utf8) }
 }
 
 extension JSONValue {
@@ -90,9 +92,14 @@ extension JSONValue {
     init(_ v: Double) { self = .double(v) }
     init(_ v: String) { self = .string(v) }
 
-    subscript(key: String) -> JSONValue {
-        if case .object(let o) = self { return o[key] ?? .null }
-        return .null
+    subscript(key: String) -> JSONValue { member(key) ?? .null }
+
+    /// The value under a key spelled with these code points. A Dictionary also
+    /// finds one that is only equivalent, é for e with a combining accent, and holds
+    /// only one of the two when a document has both.
+    private func member(_ key: String) -> JSONValue? {
+        guard case .object(let o) = self, let i = o.index(forKey: key), o[i].key.isSpelled(key) else { return nil }
+        return o[i].value
     }
 
     subscript(index: Int) -> JSONValue {
@@ -131,10 +138,7 @@ extension JSONValue {
 
     /// Whether the document spells the key at all, even with null for a value,
     /// which the subscript cannot tell from a missing key.
-    func has(_ key: String) -> Bool {
-        if case .object(let o) = self { return o[key] != nil }
-        return false
-    }
+    func has(_ key: String) -> Bool { member(key) != nil }
 
     /// How this value orders against a whole number. A fraction is compared as
     /// it is, not rounded; anything else is read as asInt reads it.
@@ -151,7 +155,7 @@ extension JSONValue {
         case (.bool(let x), .bool(let y)): return x == y
         case (.string(let x), .string(let y)): return x == y
         case (.array(let x), .array(let y)): return x == y
-        case (.object(let x), .object(let y)): return x == y
+        case (.object(let x), .object(let y)): return x.count == y.count && x.allSatisfy { b.member($0.key) == $0.value }
         default: return a.order(b) == 0
         }
     }
