@@ -785,6 +785,9 @@ takes no two files of one name, so give yours in `Sources/` any other.
 
 Generated Swift is committed, so the repo builds without perch installed.
 
+Builds of one project take turns: one started while another is still compiling
+says so and waits for it.
+
 ### Hooking the app from `Sources/`
 
 Everything in both directories compiles into one binary, so a hand-written file

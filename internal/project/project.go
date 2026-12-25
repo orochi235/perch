@@ -148,17 +148,44 @@ func checkPNG(file string) error {
 	return nil
 }
 
+// Lock keeps other builds of this project out until unlock is called, so that
+// what this one generates is what it compiles. It calls waiting first if one is
+// under way. It locks menubar/ itself, which leaves no lock file to be
+// committed, and goes without on a volume that has no locks. unlock may be
+// called twice.
+func (p *Project) Lock(waiting func()) (unlock func(), err error) {
+	menubar, err := p.makeMenubar()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(menubar)
+	if err != nil {
+		return nil, err
+	}
+	if err := files.Lock(f, waiting); err != nil && !errors.Is(err, errors.ErrUnsupported) {
+		_ = f.Close()
+		return nil, fmt.Errorf("locking %s: %w", menubar, err)
+	}
+	return func() { _ = f.Close() }, nil
+}
+
+// makeMenubar is menubar/, made if it is not there, and refused if it is a link.
+func (p *Project) makeMenubar() (string, error) {
+	menubar := filepath.Dir(p.GeneratedDir())
+	if err := checkNotLinked(menubar); err != nil {
+		return "", err
+	}
+	return menubar, os.MkdirAll(menubar, 0o755)
+}
+
 // WriteGenerated replaces the generated directory outright, so a file the spec
 // no longer produces cannot linger. The new files are all written before they
 // take the old ones' place, so a write that fails leaves the last build's there. It touches
 // nothing else, and refuses a menubar/ that is a link.
 func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	dir := p.GeneratedDir()
-	menubar := filepath.Dir(dir)
-	if err := checkNotLinked(menubar); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(menubar, 0o755); err != nil {
+	menubar, err := p.makeMenubar()
+	if err != nil {
 		return err
 	}
 	// Beside dir, so that moving between the two is a rename on one volume.

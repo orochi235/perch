@@ -307,6 +307,79 @@ func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
 }
 
 // The note is about watches, so a spec with none must not print it.
+// signals closes seen once want has been written to it.
+type signals struct {
+	want string
+	seen chan struct{}
+	said strings.Builder
+}
+
+func (s *signals) Write(b []byte) (int, error) {
+	had := strings.Contains(s.said.String(), s.want)
+	s.said.Write(b)
+	if !had && strings.Contains(s.said.String(), s.want) {
+		close(s.seen)
+	}
+	return len(b), nil
+}
+
+// A build started while another is compiling waits, or swiftc reads some of
+// each, or fails on a file the second no longer emits. perch run is done with
+// the files once the app is up, so a build then goes ahead.
+func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
+	for _, cmd := range []string{"run", "install"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			said := &signals{want: "waiting for another build", seen: make(chan struct{})}
+			second := make(chan int, 1)
+			read := func(sources []string) string {
+				var all strings.Builder
+				for _, src := range sources {
+					b, err := os.ReadFile(src)
+					if err != nil {
+						t.Errorf("a source of the build under way: %v", err)
+					}
+					all.Write(b)
+				}
+				return all.String()
+			}
+			h.env.compile = func(sources []string, out string) error {
+				before := read(sources)
+				// No shape now, so no PerchShapes.swift.
+				h.write(project.SpecFile, "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s}\nmenu: [{text: Quit, quit: true}]\n")
+				go func() { second <- run([]string{"build", "-C", h.dir}, &env{out: said, err: said}) }()
+				select {
+				case <-said.seen:
+				case status := <-second:
+					t.Errorf("the second build did not wait: status %d", status)
+					second <- status
+				}
+				if read(sources) != before {
+					t.Error("the sources changed while they were being compiled")
+				}
+				return os.WriteFile(out, []byte("BINARY"), 0o755)
+			}
+			finished := func() {
+				if status := <-second; status != 0 {
+					t.Errorf("second build: status %d\n%s", status, said.said.String())
+				}
+			}
+			if cmd == "run" {
+				h.env.start = func(string) error { finished(); return nil }
+			}
+			if got := h.run(cmd); got != 0 {
+				t.Fatalf("%s: status %d\n%s", cmd, got, h.stderr())
+			}
+			if cmd == "install" {
+				finished()
+			}
+			if _, err := os.Stat(filepath.Join(h.dir, "menubar", "Generated", "PerchShapes.swift")); err == nil {
+				t.Error("the second build's Generated/ still holds the first's PerchShapes.swift")
+			}
+		})
+	}
+}
+
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
 app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 5s}
