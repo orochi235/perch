@@ -221,7 +221,15 @@ enum Act {
         a.messageText = "\(command) failed"
         a.informativeText = detail.isEmpty ? "No output." : detail
         a.alertStyle = .warning
-        a.runModal()
+        _ = present(a)
+    }
+
+    /// Runs an alert in front. The status item does not activate the app, so an
+    /// unactivated modal can sit behind another app with nothing to click while
+    /// runModal blocks.
+    static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
     }
 }
 
@@ -296,12 +304,7 @@ enum Quit {
 
     /// How the prompt is put up. A variable, like Act.alert, so a headless probe
     /// can answer it.
-    static var ask: (NSAlert) -> NSApplication.ModalResponse = { alert in
-        // The status item does not activate the app, so an unactivated modal can
-        // sit behind another app with nothing to click while runModal blocks.
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal()
-    }
+    static var ask: (NSAlert) -> NSApplication.ModalResponse = Act.present
 }
 
 /// The app's one window, if it declared one. Set at launch by the generated
