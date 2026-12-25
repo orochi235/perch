@@ -163,6 +163,30 @@ func TestSwiftSourcesReportsASourcesDirectoryItCannotRead(t *testing.T) {
 	}
 }
 
+// The directories in a menubar/ that has moved are out of reach, not absent.
+func TestDirectoriesBehindABrokenMenubarLinkAreReported(t *testing.T) {
+	p := scratch(t)
+	menubar := filepath.Dir(p.IconsDir())
+	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
+		t.Errorf("no menubar/: CheckIcons = %v, want no error", err)
+	}
+	if err := os.Symlink("moved", menubar); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckIcons(p.Spec, p.IconsDir()); err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
+		t.Errorf("CheckIcons = %v, want the broken menubar link named", err)
+	}
+	if _, err := p.SwiftSources(); err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
+		t.Errorf("SwiftSources = %v, want the broken menubar link named", err)
+	}
+	if err := os.Mkdir(filepath.Join(p.Root, "moved"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
+		t.Errorf("menubar linked to a directory without Icons/: CheckIcons = %v, want no error", err)
+	}
+}
+
 // A menubar/ that cannot be written to has to surface as a failed build.
 func TestWriteGeneratedReportsAnUnusableDirectory(t *testing.T) {
 	p := scratch(t)

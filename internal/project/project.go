@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -97,8 +96,11 @@ func CheckIcons(s *spec.Spec, dir string) error {
 		checked[icon.Asset] = true
 		file := filepath.Join(dir, icon.Asset+".png")
 		if !slices.Contains(bundled, file) {
-			// A volume that ignores case opens logo.PNG as logo.png.
-			if _, err := os.Stat(file); err == nil {
+			if info, err := os.Stat(file); err == nil {
+				if info.IsDir() {
+					return fmt.Errorf("%s: %s is a directory, not a PNG", path, file)
+				}
+				// A volume that ignores case opens logo.PNG as logo.png.
 				return fmt.Errorf("%s: no such file: %s (one differs only in case; rename it to match)", path, file)
 			}
 			return fmt.Errorf("%s: no such file: %s", path, file)
@@ -123,17 +125,12 @@ func CheckIcons(s *spec.Spec, dir string) error {
 	return nil
 }
 
-// checkReadable reads a byte, since a directory opens and only then fails.
 func checkReadable(file string) error {
 	f, err := os.Open(file)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	if _, err := f.Read(make([]byte, 1)); err != nil && !errors.Is(err, io.EOF) {
-		return err
-	}
-	return nil
+	return f.Close()
 }
 
 // checkPNG decodes the whole file, so an export cut short is refused too.

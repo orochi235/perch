@@ -203,6 +203,29 @@ func TestALinkOutOfTheRepoBlocksAShippedNameWhateverItsTarget(t *testing.T) {
 	}
 }
 
+// The shipped template must not stand in for a repo's own that a moved menubar/
+// has put out of reach. A directory that is not there hides nothing.
+func TestTemplatesBehindABrokenMenubarLinkAreReported(t *testing.T) {
+	root := t.TempDir()
+	menubar := filepath.Join(root, "menubar")
+	src := TemplatesIn(root, filepath.Join(menubar, "templates"))
+	if _, _, ok, err := src.Template("service"); !ok || err != nil {
+		t.Errorf("no menubar/: ok = %v, err = %v, want the shipped template", ok, err)
+	}
+	if err := os.Symlink("moved", menubar); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, err := src.Template("service"); ok || err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
+		t.Errorf("broken menubar link: ok = %v, err = %v, want the link named", ok, err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "moved"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, err := src.Template("service"); !ok || err != nil {
+		t.Errorf("menubar linked to a directory without templates/: ok = %v, err = %v, want the shipped template", ok, err)
+	}
+}
+
 // Opening a pipe nobody writes to would hold the build forever.
 func TestATemplateThatIsAPipeIsRefused(t *testing.T) {
 	dir := t.TempDir()

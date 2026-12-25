@@ -326,7 +326,7 @@ func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
 		want string
 	}{
 		"dangling link":    {func(path string) error { return os.Symlink("moved.png", path) }, "logo.png"},
-		"directory":        {func(path string) error { return os.Mkdir(path, 0o755) }, "logo.png"},
+		"directory":        {func(path string) error { return os.Mkdir(path, 0o755) }, ""},
 		"unreferenced bad": {func(path string) error { return os.WriteFile(path, nil, 0o644) }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -348,6 +348,21 @@ func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
 				t.Errorf("Load = %v, want it to name %s", err, c.want)
 			}
 		})
+	}
+}
+
+// Bundling skips a directory, so a spec naming one is told that is what it is.
+func TestLoadRefusesAnAssetThatIsADirectory(t *testing.T) {
+	p := &Project{Root: t.TempDir()}
+	if err := os.MkdirAll(filepath.Join(p.IconsDir(), "logo.png"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	yaml := "app: {name: onto, id: dev.onto.menubar, icon: {asset: logo}, interval: 1s}\nmenu: [{text: Quit, quit: true}]\n"
+	if err := os.WriteFile(p.SpecPath(), []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(p.Root); err == nil || !strings.Contains(err.Error(), "app.icon: ") || !strings.Contains(err.Error(), "logo.png is a directory") {
+		t.Errorf("Load = %v, want app.icon refused as a directory", err)
 	}
 }
 
