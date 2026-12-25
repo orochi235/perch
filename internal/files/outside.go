@@ -20,8 +20,32 @@ func Outside(root, path string) (target string, outside bool, err error) {
 	if target, err = realPath(path); err != nil {
 		return "", false, err
 	}
-	rel, err := filepath.Rel(root, target)
-	return target, err != nil || !filepath.IsLocal(rel), nil
+	in, err := within(root, target)
+	return target, err == nil && !in, err
+}
+
+// within reports whether path is root or below it. It asks the volume which
+// directories are the same, since one that ignores case has many spellings of
+// each. Both paths are absolute, with no links in them.
+func within(root, path string) (bool, error) {
+	top, err := os.Stat(root)
+	if err != nil {
+		return false, err
+	}
+	for {
+		info, err := os.Stat(path)
+		if err != nil {
+			return false, err
+		}
+		if os.SameFile(top, info) {
+			return true, nil
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false, nil
+		}
+		path = parent
+	}
 }
 
 func realPath(path string) (string, error) {
