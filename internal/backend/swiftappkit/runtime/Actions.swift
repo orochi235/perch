@@ -86,8 +86,10 @@ enum Act {
     /// The body is JSON, or empty for an item that has none: any JSON document
     /// has at least one character.
     static func post(_ urlString: String, body: String, then done: @escaping Done) {
-        guard let url = URL(string: urlString) else {
-            alert("POST \(urlString)", "Not a URL.")
+        // Checked here because a hole can supply the scheme and the host.
+        guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host?.isEmpty == false else {
+            alert("POST \(urlString)", "Not an http:// or https:// URL with a host.")
             done(false)
             return
         }
