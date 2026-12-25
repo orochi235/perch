@@ -21,7 +21,7 @@ func executable(bundle string, app install.App) string {
 }
 
 // bundleApp compiles the project's Swift into an .app at dest. A signal caught
-// while it compiles stops it before dest is replaced.
+// before dest is replaced ends the build, and is the error.
 func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stops) error {
 	sources, err := p.SwiftSources()
 	if err != nil {
@@ -34,22 +34,14 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 	if icon != "" {
 		app.IconFile = "AppIcon"
 	}
-	compile := e.compile
-	if compile == nil {
-		compile = install.SwiftC
-	}
 	fmt.Fprintln(e.out, "compiling…")
 	return install.BuildBundle(install.BundleOpts{
+		Ctx:     s.ctx,
 		App:     app,
 		Sources: sources,
 		Dest:    dest,
-		Compile: func(sources []string, out string) error {
-			err := compile(sources, out)
-			if stop := s.caught(); stop != nil {
-				return stop
-			}
-			return err
-		},
+		Compile: e.compile,
+		Sign:    e.sign,
 		Icons:   p.IconsDir(),
 		AppIcon: icon,
 	})

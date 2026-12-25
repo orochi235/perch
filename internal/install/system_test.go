@@ -84,7 +84,7 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "prog")
-	if err := SwiftC([]string{src}, out); err != nil {
+	if err := SwiftC(t.Context(), []string{src}, out); err != nil {
 		t.Fatalf("SwiftC: %v", err)
 	}
 	got, err := exec.Command(out).Output()
@@ -99,7 +99,7 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("this is not swift\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err = SwiftC([]string{bad}, filepath.Join(dir, "nope"))
+	err = SwiftC(t.Context(), []string{bad}, filepath.Join(dir, "nope"))
 	if err == nil {
 		t.Fatal("SwiftC reported success on source that does not compile")
 	}
@@ -140,7 +140,7 @@ func TestARelativeProjectPathIsNotReadAsAnOption(t *testing.T) {
 				t.Fatal(err)
 			}
 			out := t.TempDir()
-			if err := SwiftC([]string{src, other}, filepath.Join(out, "prog")); err != nil {
+			if err := SwiftC(t.Context(), []string{src, other}, filepath.Join(out, "prog")); err != nil {
 				t.Errorf("SwiftC: %v", err)
 			}
 			made := filepath.Join(out, "made.png")
@@ -148,7 +148,7 @@ func TestARelativeProjectPathIsNotReadAsAnOption(t *testing.T) {
 			if err := os.Rename(made, icon); err != nil {
 				t.Fatal(err)
 			}
-			if err := BuildICNS(icon, filepath.Join(out, "app.icns")); err != nil {
+			if err := BuildICNS(t.Context(), icon, filepath.Join(out, "app.icns")); err != nil {
 				t.Errorf("BuildICNS: %v", err)
 			}
 		})

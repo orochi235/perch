@@ -38,6 +38,7 @@ Flags come after the command; -C sets the directory to work in.
 type env struct {
 	out, err io.Writer
 	compile  install.Compiler       // nil compiles with swiftc
+	sign     install.Signer         // nil signs with codesign
 	launchd  install.Launchctl      // nil drives the real launchctl
 	wait     install.Wait           // zero polls for about two seconds
 	start    func(bin string) error // nil runs the binary in the foreground
@@ -164,20 +165,39 @@ func flags(name string) (*flag.FlagSet, *string) {
 	return fs, dir
 }
 
-// flagsAnywhere is flags for a command that needs no project: its -C is only
-// where its relative paths start.
+// flagsAnywhere is flags for a command that needs no project.
 func flagsAnywhere(name string) (*flag.FlagSet, *string) {
 	fs := newFlags(name)
 	dir := fs.String("C", ".", "directory to work in")
 	return fs, dir
 }
 
-// under is path as a command started in dir would read it.
-func under(dir, path string) string {
-	if filepath.IsAbs(path) {
-		return path
+// enter moves perch into the directory -C names, so that everything after it,
+// each program perch starts included, works as if perch had been started there.
+// It returns the project's root, which is absolute after a move so that errors
+// name a path the caller can use.
+func enter(dir string) (string, error) {
+	if dir == "" || dir == "." {
+		return ".", nil
 	}
-	return filepath.Join(dir, path)
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	// The path as given: cleaning it first would lose a link before a "..".
+	if err := os.Chdir(dir); err != nil {
+		return "", err
+	}
+	// Getwd believes PWD only where it names this directory, so a link in the
+	// path keeps its name, as cd has it, and a wrong abs is put right.
+	if err := os.Setenv("PWD", abs); err != nil {
+		return "", err
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return root, os.Setenv("PWD", root)
 }
 
 // emit loads the project and rewrites menubar/Generated/. No other build of the
@@ -213,7 +233,11 @@ func runBuild(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, unlock, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -227,7 +251,11 @@ func runRun(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, unlock, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -244,9 +272,6 @@ func runRun(args []string, e *env) error {
 	app := appOf(p)
 	err = bundleApp(p, app, dest, e, s)
 	unlock() // the app runs until Ctrl-C, and builds go on meanwhile
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
 	if err != nil {
 		return err
 	}
@@ -260,7 +285,11 @@ func runInstall(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, unlock, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -285,9 +314,6 @@ func runInstall(args []string, e *env) error {
 	}
 	defer os.Remove(staged)
 	if err := bundleApp(p, app, bundle, e, s); err != nil {
-		if stop := s.caught(); stop != nil {
-			return stop
-		}
 		return err
 	}
 	unlock()
@@ -303,18 +329,19 @@ func runInstall(args []string, e *env) error {
 	fmt.Fprintf(e.out, "  %s\n", plistPath)
 	// A stop too late to keep the old app still leaves the new one and its
 	// plist agreeing.
-	s.release()
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
 
+	// Between the bootout and the end of the bootstrap the agent is stopped, or
+	// on at login when it was off, so a stop from here waits for Reload.
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
 	fmt.Fprint(e.out, networkNote(p.Spec))
-	return nil
+	return s.caught()
 }
 
 func runUninstall(args []string, e *env) error {
@@ -322,7 +349,11 @@ func runUninstall(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := project.LoadIdentity(*dir)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, err := project.LoadIdentity(root)
 	if err != nil {
 		return err
 	}
@@ -330,29 +361,57 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	id := p.Spec.App.ID
 	plistPath, err := p.PlistPath()
 	if err != nil {
 		return err
 	}
-	was, err := install.Unload(e.launchctl(), p.Spec.App.ID)
+	if err := install.CheckAgent(plistPath); err != nil {
+		return fmt.Errorf("nothing was removed: %w", err)
+	}
+	// The spec's app.name may have changed since the install; the plist still
+	// says where the app went.
+	recorded, unknown := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	was, err := install.Unload(e.launchctl(), id)
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
 	if !was {
-		fmt.Fprintf(e.out, "  %s was not loaded\n", p.Spec.App.ID)
+		fmt.Fprintf(e.out, "  %s was not loaded\n", id)
 	}
-	installed := []string{plistPath, bundle}
-	if err := install.CheckOwner(bundle, p.Spec.App.ID); err != nil {
+	if unknown != nil {
+		fmt.Fprintf(e.out, "  cannot tell which app was installed, so going by app.name: %v\n", unknown)
+	}
+	if recorded == "" {
+		recorded = bundle
+	}
+	if err := install.CheckOwner(recorded, id); err != nil {
 		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
-		installed = []string{plistPath}
+	} else if err := remove(recorded, os.RemoveAll, e); err != nil {
+		return err
 	}
-	for _, path := range installed {
-		if err := os.RemoveAll(path); err != nil {
+	if recorded != bundle && install.Owns(bundle, id) {
+		if err := remove(bundle, os.RemoveAll, e); err != nil {
 			return err
 		}
-		fmt.Fprintf(e.out, "  removed %s\n", path)
+	}
+	// Last, because it is what finds the app if removing that has to be retried.
+	if err := remove(plistPath, os.Remove, e); err != nil {
+		return err
 	}
 	fmt.Fprintf(e.out, "%s is uninstalled\n", p.Spec.App.Name)
+	return nil
+}
+
+// remove removes path with rm and says so, or does nothing when it is not there.
+func remove(path string, rm func(string) error, e *env) error {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err := rm(path); err != nil {
+		return err
+	}
+	fmt.Fprintf(e.out, "  removed %s\n", path)
 	return nil
 }
 
@@ -370,6 +429,9 @@ func runShape(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
+	if _, err := enter(*dir); err != nil {
+		return err
+	}
 	if len(from) == 0 && len(samples) == 0 {
 		return fmt.Errorf("shape needs --from '<command>' or --sample <file>")
 	}
@@ -383,14 +445,14 @@ func runShape(args []string, e *env) error {
 		if len(argv) == 0 {
 			return fmt.Errorf("--from: empty; it takes the argv of a command")
 		}
-		out, err := runOnce(*dir, argv)
+		out, err := runOnce(argv)
 		if err != nil {
 			return fmt.Errorf("running %s: %w", cmd, err)
 		}
 		docs = append(docs, out)
 	}
 	for _, path := range samples {
-		out, err := os.ReadFile(under(*dir, path))
+		out, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
@@ -408,15 +470,23 @@ func runShape(args []string, e *env) error {
 	return nil
 }
 
-// runOnce captures a sample from a command started in dir. stderr goes into the error because a command that
-// prints its complaint there is the usual reason shape has nothing to read.
-func runOnce(dir string, argv []string) ([]byte, error) {
+// runOnce captures a sample from a command. stderr goes into the error because a
+// command that prints its complaint there is the usual reason shape has nothing
+// to read.
+func runOnce(argv []string) ([]byte, error) {
 	var stderr bytes.Buffer
 	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir = dir
+	// Go refuses a command found through a relative PATH entry. The user put it
+	// there, and the app's own lookup, /usr/bin/env, takes it.
+	if errors.Is(c.Err, exec.ErrDot) {
+		c.Err = nil
+	}
 	c.Stderr = &stderr
+	// What the command left running may hold its pipes open. As the emitted
+	// Watcher.run does, give that a second and take what was printed.
+	c.WaitDelay = time.Second
 	out, err := c.Output()
-	if err != nil {
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return nil, fmt.Errorf("%w: %s", err, msg)
 		}
@@ -432,6 +502,9 @@ func runSchema(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
+	if _, err := enter(*dir); err != nil {
+		return err
+	}
 	body := schema.JSON()
 	if *template {
 		body = schema.TemplateJSON()
@@ -440,5 +513,5 @@ func runSchema(args []string, e *env) error {
 		fmt.Fprint(e.out, body)
 		return nil
 	}
-	return os.WriteFile(under(*dir, *out), []byte(body), 0o644)
+	return os.WriteFile(*out, []byte(body), 0o644)
 }

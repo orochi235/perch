@@ -17,6 +17,9 @@ func TestSplitArgvQuotesAsAShellDoesAndExpandsNothing(t *testing.T) {
 		`echo $HOME "$HOME" ~ *.go`:  {"echo", "$HOME", "$HOME", "~", "*.go"},
 		"echo `id` $(id) | cat > x;": {"echo", "`id`", "$(id)", "|", "cat", ">", "x;"},
 		" \t\n":                      nil,
+		"onto \\\n top \\\n":         {"onto", "top"},
+		"onto --on\\\nce":            {"onto", "--once"},
+		"echo \"a\\\nb\" 'a\\\nb'":   {"echo", "ab", "a\\\nb"},
 	} {
 		if got, err := splitArgv(line); err != nil || !slices.Equal(got, want) {
 			t.Errorf("splitArgv(%s) = %q, %v; want %q", line, got, err, want)

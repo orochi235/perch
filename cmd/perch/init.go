@@ -50,8 +50,11 @@ func runInit(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	root, err := filepath.Abs(*dir)
+	root, err := enter(*dir)
 	if err != nil {
+		return err
+	}
+	if root, err = filepath.Abs(root); err != nil {
 		return err
 	}
 	if *name == "" {
@@ -62,28 +65,66 @@ func runInit(args []string, e *env) error {
 	}
 
 	specPath := filepath.Join(root, project.SpecFile)
-	if _, err := os.Stat(specPath); err == nil {
+	// Lstat, because a link that leads nowhere is still in the way.
+	if _, err := os.Lstat(specPath); err == nil {
 		return fmt.Errorf("%s already exists", specPath)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	schemaPath := filepath.Join(root, schemaFile)
+	kept, err := hasSchema(schemaPath)
+	if err != nil {
+		return err
+	}
 
-	body := fmt.Sprintf(starter, schemaFile, *name, yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
+	body := fmt.Sprintf(starter, schemaFile, yamlScalar(*name), yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
 	// The spec goes last: init refuses a directory that has one, so a failure
 	// after it was written could not be retried.
-	if err := os.WriteFile(filepath.Join(root, schemaFile), []byte(schema.JSON()), 0o644); err != nil {
-		return err
+	if !kept {
+		err := writeNew(schemaPath, []byte(schema.JSON()))
+		kept = errors.Is(err, os.ErrExist) // another init's, just now
+		if err != nil && !kept {
+			return err
+		}
 	}
 	if err := writeNew(specPath, []byte(body)); errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("%s already exists", specPath)
 	} else if err != nil {
 		return err
 	}
-	fmt.Fprintf(e.out, "  %s\n  %s\nperch run to see it\n", project.SpecFile, schemaFile)
+	fmt.Fprintf(e.out, "  %s\n", project.SpecFile)
+	if kept {
+		fmt.Fprintf(e.out, "  kept the %s already there; perch schema -o %s refreshes it\n", schemaFile, schemaFile)
+	} else {
+		fmt.Fprintf(e.out, "  %s\n", schemaFile)
+	}
+	fmt.Fprint(e.out, "perch run to see it\n")
 	return nil
+}
+
+// hasSchema reports whether a schema is already at path, directly or through a
+// link. Anything else there is an error: an editor could not read it, and init
+// does not write over it.
+func hasSchema(path string) (bool, error) {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("%s is a link that leads nowhere; remove it or restore what it names", path)
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, fmt.Errorf("%s is in the way: not a file", path)
+	}
+	return true, nil
 }
 
 // writeNew writes a file that must not be there yet, and leaves none behind when

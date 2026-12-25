@@ -1,0 +1,291 @@
+{
+ "run": 75,
+ "areas": [
+  {
+   "area": "cmd",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+     "defects": [
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/stop.go",
+        "internal/install/bundle.go",
+        "cmd/perch/bundle.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go",
+        "cmd/perch/bundle.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/stop.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": true,
+       "files": [
+        "internal/install/agent.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/stop.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "- [D30] a signal sent to perch during compilation does not stop the compiler (scour): fixed d0bc59d",
+       "sha": "d0bc59d"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "- [D32] a stop during icon generation or signing still publishes the app (scour): fixed d0bc59d",
+       "sha": "d0bc59d"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "- [D31] run starts the app after a stop has already arrived (scour): fixed d0bc59d",
+       "sha": "d0bc59d"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] foreground runs ignore the project directory as the app's working directory (scour): fixed a57f456. The ruling's note on Install D14/D15 did not apply: no `WorkingDirectory` code or matching `install.md` sentence is in this tree. Whoever lands those should know that `os.Getwd()` is now the project directory.",
+       "sha": "a57f456"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "- [D28] shape and schema resolve `link/..` differently from a command started in -C (scour): fixed a57f456",
+       "sha": "a57f456"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] relative PATH entries for shape are resolved before changing directory (scour): fixed a57f456",
+       "sha": "a57f456"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] a blocked plist rename leaves the old installation partly replaced (scour): fixed 6aadea8. It is the same rule as D13, so one check, `install.CheckAgent`, now decides it for both install and uninstall.",
+       "sha": "6aadea8"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] uninstall recursively deletes a directory at the plist path (scour): fixed 6aadea8",
+       "sha": "6aadea8"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] interrupting install during reload leaves the app stopped or changes its login setting (scour): fixed 078c30a",
+       "sha": "078c30a"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "- [D29] changing app.name before uninstall leaves the installed bundle behind (scour): fixed 5674b0d. Uninstall now removes the plist last, so a retry can still find the app, and prints only paths it actually removed. Installing again after a rename still leaves the old bundle; the commit message says so.",
+       "sha": "5674b0d"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] reading a sample hangs after its command exits (scour): fixed 9fc1b80",
+       "sha": "9fc1b80"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "- [D26] a terminal signal is reported as an ordinary foreground failure (scour): fixed 18f51d2",
+       "sha": "18f51d2"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] init overwrites the schema when a spec already occupies its path (scour): fixed 81193db",
+       "sha": "81193db"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "- [D33] init follows a schema symlink and overwrites its target (scour): fixed 81193db",
+       "sha": "81193db"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "- [D34] init overwrites an existing editor schema (scour): fixed 81193db",
+       "sha": "81193db"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] a newline in the project name breaks the starter YAML (scour): fixed 81bccaa",
+       "sha": "81bccaa"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour75-cmd-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.9235692000000002,
+     "minutes": 20.43145
+    },
+    {
+     "n": 2,
+     "on": "9028e81bfb50b7c6dc0d1c4ff70c509a03135519",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/argv.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "cmd/site/main.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] A continued command line passes a newline to the sampled command (scour): fixed 450bac4. `splitArgv` drops a backslash-newline outside single quotes and starts no argument for it. The new cases in the existing table test fail on the old code.",
+       "sha": "450bac4"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Serving on a dynamic port prints an address that cannot reach the site (scour): fixed f265353. The command opens the port first, then prints the listener's own address, so a port that can't be opened is no longer announced as serving. A new test serves on `127.0.0.1:0` and fetches a file from the printed address.",
+       "sha": "f265353"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour75-cmd-b2",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.20349820000000002,
+     "minutes": 2.0303833333333334
+    }
+   ]
+  }
+ ],
+ "commit": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+ "on": "main",
+ "started": "2026-12-25T02:24:21.457Z"
+}
