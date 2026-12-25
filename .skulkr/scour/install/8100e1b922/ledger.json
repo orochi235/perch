@@ -2,6 +2,7 @@
  "area": "install",
  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
  "files": [
+  "internal/install/agent.go",
   "internal/install/bundle.go",
   "internal/install/icns.go",
   "internal/install/launchctl.go",
@@ -39,6 +40,28 @@
    "minutes": 1.5776333333333334,
    "at": "2026-12-18T20:36:26.660Z",
    "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.20212229999999998,
+   "minutes": 0.9243166666666667,
+   "at": "2026-12-23T13:44:44.262Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.1972746,
+   "minutes": 1.1060999999999999,
+   "at": "2026-12-23T13:45:51.388Z",
+   "matcher": "claude-opus-5-6",
    "findings": 7
   }
  ],
@@ -238,13 +261,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -288,10 +315,161 @@
      2
     ]
    }
+  },
+  {
+   "id": "D11",
+   "claim": "A directory at the LaunchAgent plist path passes staging and breaks the install after the bundle has been replaced",
+   "where": "internal/install/agent.go:20 (StageAgent)",
+   "severity": "medium",
+   "scenario": "After an install, move the plist aside and leave a directory at its former path, for example while restoring a backup. The next install stages successfully because the existing target is a directory. runInstall publishes the new app and discards the previous one before its rename of the staged regular file onto the directory fails. Staging should reject this destination while the installed app is still intact.",
+   "size": "function",
+   "cause": "destination type is unchecked before staging",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "Concurrent installs can overwrite another app despite the bundle ownership check",
+   "where": "internal/install/bundle.go:76 (BuildBundle)",
+   "severity": "medium",
+   "scenario": "Start installs from two projects with the same app.name and distinct app.id values while the destination is absent. Both pass CheckOwner before Swift compilation. If the first publishes before the second reaches publish, the second renames the first app aside and deletes it, leaving the first project's agent pointed at the other project's executable. The conflicting install should refuse the occupied destination.",
+   "size": "design",
+   "cause": "ownership check is separated from publication without serialization",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A cleanup error leaves the new bundle installed without publishing its staged LaunchAgent plist",
+   "where": "internal/install/bundle.go:146 (publish)",
+   "severity": "medium",
+   "scenario": "Reinstall over a bundle whose old Contents subtree contains a locked file. Moving the bundle root aside and publishing its replacement can succeed while deleting the locked descendant fails. publish returns an error and runInstall discards the staged plist, so a change to the install PATH is lost and the old job is left loaded against the replacement bundle. The install should either keep the old pair or complete the new pair and surface the leftover backup separately.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "post-publication cleanup failure is treated as a failed publication",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Relative PATH entries containing a symlink followed by parent traversal resolve differently after install",
+   "where": "internal/install/plist.go:133 (InstallPATH)",
+   "severity": "low",
+   "scenario": "Run perch from a project root with PATH beginning `toolchain/../bin:`, where `toolchain` is a symlink to `/opt/team/releases/current`, and a watch invokes a bare tool from `/opt/team/releases/bin`. The foreground app inherits the original PATH and filesystem traversal follows the symlink before processing `..`. filepath.Abs lexically cleans the entry into the project's own bin directory for the LaunchAgent, so the installed watch runs a different tool or cannot find it.",
+   "size": "function",
+   "cause": "lexical normalization changes symlink traversal",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "An installed widget loses the working directory its relative commands need",
+   "where": "internal/install/plist.go:74 (agentTmpl)",
+   "severity": "medium",
+   "scenario": "From the project root, run a widget with a watch such as run: [./bin/health]. In the foreground the child's inherited directory makes the script reachable. The installed plist omits WorkingDirectory, so launchd starts the widget in / and the same script lookup fails. InstallPATH only affects bare executable names, and the Swift watcher passes ./bin/health directly through env.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "install preserves command search paths but drops the working directory",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Reload discards the reason launchd refused to stop the old job",
+   "where": "internal/install/launchctl.go:44 (Reload)",
+   "severity": "low",
+   "scenario": "Reinstall while the agent is loaded and launchctl refuses bootout, for example because it cannot stop the job in that session. Bootout already returns launchctl's diagnostic, but Reload discards it. When Loaded keeps returning true, the caller gets only the generic polling failure, with no explanation of the failed stop.",
+   "size": "line",
+   "cause": "bootout error is ignored even when the job remains loaded",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Non-square Dock artwork is silently stretched into each icon size",
+   "where": "internal/install/icns.go:35 (BuildICNS)",
+   "severity": "low",
+   "scenario": "Save a 1024×768 PNG as menubar/AppIcon.png, a common export when artwork was cropped. The schema specifies a square 1024×1024 PNG, but install supplies both target dimensions to sips without checking the source. It publishes distorted renditions rather than reporting the invalid artwork.",
+   "size": "function",
+   "cause": "conversion forces target geometry without validating source geometry",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "lines": 386,
- "reviewAt": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+ "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
  "fixMoves": [
   {
    "run": 6,
@@ -299,6 +477,33 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
    "changed": true
+  },
+  {
+   "run": 28,
+   "after": 3,
+   "from": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
+   "to": "9d232bd5acd5935923aa5cdbdec0c01651acd83b",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "9d232bd5acd5935923aa5cdbdec0c01651acd83b",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "kept": 0.911,
+   "gained": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 5,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": false
   }
  ]
 }

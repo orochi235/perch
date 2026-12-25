@@ -1,0 +1,124 @@
+{
+ "run": 80,
+ "areas": [
+  {
+   "area": "install",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+     "defects": [
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/install/plist.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/install/icns.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] a directory at the plist path passes staging and breaks the install late (scour): fixed eccee52",
+       "sha": "eccee52"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] a concurrent install can overwrite another app despite the ownership check (scour): fixed fbea82d. The bundle set aside is checked again before it is deleted, and put back if it is another app's. If it cannot be put back it is kept, and the error names where it is; no test covers that branch.",
+       "sha": "fbea82d"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] a cleanup error leaves the new bundle without its plist (scour): fixed 5d03d18. `BuildBundle` returns a `*Leftover` error, which `bundleApp` prints and treats as success, so both `perch install` and `perch run` finish.",
+       "sha": "5d03d18"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] an installed widget loses the working directory its relative commands need (scour): fixed aa2a2a2. The plist now carries `WorkingDirectory`, set to the directory perch was run in.",
+       "sha": "aa2a2a2"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] a relative `PATH` entry through a symlink and `..` resolves differently after install (scour): fixed aa2a2a2. `InstallPATH` now returns `PATH` unchanged, and the agent reads it from the same directory perch did.",
+       "sha": "aa2a2a2"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] non-square Dock artwork is silently stretched (scour): fixed 5715f26. It costs one extra `sips` call per build that has an `AppIcon.png`.",
+       "sha": "5715f26"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] `Reload` discards the reason launchd refused to stop the old job (scour): fixed 4382640. The reason is also included when launchd never answers whether the job is loaded.",
+       "sha": "4382640"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour80-install-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8127357999999999,
+     "minutes": 9.02335
+    }
+   ]
+  }
+ ],
+ "commit": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+ "on": "main",
+ "started": "2026-12-25T02:53:15.009Z"
+}
