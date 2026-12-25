@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
 	"syscall"
 )
 
@@ -14,6 +16,10 @@ import (
 type stopped struct{ sig syscall.Signal }
 
 func (s stopped) Error() string { return fmt.Sprintf("stopped: %v", s.sig) }
+
+// stopSignals are the signals that ask a command to stop. Any other that ends
+// one is a crash.
+var stopSignals = []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP}
 
 // stops holds the signals that would otherwise kill perch before its deferred
 // cleanup runs. The first one cancels ctx, which ends whatever was given it.
@@ -26,7 +32,7 @@ type stops struct {
 func catchStops() *stops {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	s := &stops{ctx: ctx, ch: make(chan os.Signal, 1), pass: make(chan os.Signal, 1)}
-	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
+	for _, sig := range stopSignals {
 		// Asking for an ignored signal would undo a nohup.
 		if !signal.Ignored(sig) {
 			signal.Notify(s.ch, sig)
@@ -73,7 +79,20 @@ func (s *stops) runChild(c *exec.Cmd) error {
 			if stop := s.caught(); stop != nil {
 				return stop
 			}
-			return err
+			return stopOf(err)
 		}
 	}
+}
+
+// stopOf is err as a stop where err is a child ended by one. Ctrl-C reaches the
+// child and perch at once, and the child can be gone before perch hears of it.
+func stopOf(err error) error {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return err
+	}
+	if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() && slices.Contains(stopSignals, ws.Signal()) {
+		return stopped{ws.Signal()}
+	}
+	return err
 }

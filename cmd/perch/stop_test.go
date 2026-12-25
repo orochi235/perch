@@ -31,6 +31,21 @@ func TestStoppingRunRemovesTheBundle(t *testing.T) {
 	}
 }
 
+// Ctrl-C reaches the app and perch at once, and the app may be gone before perch
+// hears of it. A crash is also a signal, but not one the user sent.
+func TestTheAppsOwnSignalTellsAStopFromACrash(t *testing.T) {
+	for sig, want := range map[string]int{"INT": 130, "TERM": 143, "ABRT": 1} {
+		h := newHarness(t, exampleSpec)
+		h.env.start = nil
+		h.env.compile = func(_ context.Context, _ []string, out string) error {
+			return os.WriteFile(out, []byte("#!/bin/sh\nkill -"+sig+" $$\n"), 0o755)
+		}
+		if got := h.run("run"); got != want || (h.stderr() == "") != (want > 1) {
+			t.Errorf("%s: status = %d, stderr = %q, want %d", sig, got, h.stderr(), want)
+		}
+	}
+}
+
 func TestStoppingABuildRemovesWhatItStaged(t *testing.T) {
 	for _, cmd := range []string{"run", "install"} {
 		for _, during := range []string{"compile", "sign"} {
