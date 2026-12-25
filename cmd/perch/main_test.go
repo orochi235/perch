@@ -773,6 +773,23 @@ func TestShapeReadsSamplesAndRunsCommands(t *testing.T) {
 	}
 }
 
+// A run watch repairs bytes that are not UTF-8 and an http watch drops the whole
+// body, which is what a sample file may be.
+func TestShapeRepairsACommandsBytesButNotAFiles(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("latin1.json", "{\"name\": \"Andr\xe9\"}")
+	sample := filepath.Join(h.dir, "latin1.json")
+	if got := run([]string{"shape", "-from", `cat "` + sample + `"`}, h.env); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if want := "shape:\n  name: string\n"; h.stdout() != want {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+	if got := run([]string{"shape", "-sample", sample}, h.env); got == 0 || !strings.Contains(h.stderr(), "not UTF-8") {
+		t.Errorf("a file: status = %d, stderr = %q, want it refused as not UTF-8", got, h.stderr())
+	}
+}
+
 // -C is git's: the command works as if it had been started there.
 func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 	h := newHarness(t, "")

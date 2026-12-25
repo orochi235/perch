@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -158,7 +160,54 @@ func render(t *spec.Type) string {
 	return b.String()
 }
 
+// readable returns the JSON text of a sample, refusing what the built app's
+// decoder refuses and Go's quietly repairs: bytes that are not UTF-8, and \u
+// escapes naming half a surrogate pair. It drops one leading byte order mark,
+// which Go refuses and the app skips.
+func readable(doc []byte) ([]byte, error) {
+	for i := 0; i < len(doc); {
+		r, size := utf8.DecodeRune(doc[i:])
+		if r == utf8.RuneError && size == 1 {
+			return nil, fmt.Errorf("the sample is not UTF-8: byte 0x%02x at offset %d", doc[i], i)
+		}
+		i += size
+	}
+	doc = bytes.TrimPrefix(doc, []byte("\ufeff"))
+	for i := 0; i < len(doc); i++ {
+		if doc[i] != '\\' {
+			continue
+		}
+		r, ok := unicodeEscape(doc[i:])
+		if !ok {
+			i++ // the escaped character, which may be a backslash itself
+			continue
+		}
+		if utf16.IsSurrogate(r) {
+			low, _ := unicodeEscape(doc[i+6:])
+			if utf16.DecodeRune(r, low) == utf8.RuneError {
+				return nil, fmt.Errorf("the sample has %s, which is half of a surrogate pair", doc[i:i+6])
+			}
+			i += 6
+		}
+		i += 5
+	}
+	return doc, nil
+}
+
+// unicodeEscape reads the \uXXXX that b starts with.
+func unicodeEscape(b []byte) (rune, bool) {
+	if len(b) < 6 || b[0] != '\\' || b[1] != 'u' {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(string(b[2:6]), 16, 16)
+	return rune(v), err == nil
+}
+
 func parseDocument(doc []byte) (*spec.Type, error) {
+	doc, err := readable(doc)
+	if err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	t, err := parse(dec)

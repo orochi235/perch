@@ -492,7 +492,8 @@ func runOnce(argv []string) ([]byte, error) {
 		}
 		return nil, err
 	}
-	return out, nil
+	// Watcher.run repairs bytes that are not UTF-8, so a run watch can read them.
+	return bytes.ToValidUTF8(out, []byte("\ufffd")), nil
 }
 
 func runSchema(args []string, e *env) error {

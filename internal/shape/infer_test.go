@@ -152,6 +152,44 @@ func TestInferAllowsOnlyJSONWhitespaceAfterTheDocument(t *testing.T) {
 	}
 }
 
+// Go's decoder and the one in the built app part ways on these, and it is the
+// app that has to read what the watch prints.
+func TestInferReadsTheTextTheAppReads(t *testing.T) {
+	const bom = "\ufeff"
+	for _, doc := range []string{
+		bom + `{"a": "x"}`,
+		bom + "{\"a\": \"x\"}\r\n",
+		`{"a": "\ud83d\ude00"}`,
+		`{"a": "\uD83D\uDE00\u00e9"}`,
+		`{"a": "\\ud83d"}`,
+		`{"a": "\ufffd"}`,
+		"{\"a\": \"\ufffd\"}",
+	} {
+		if got, err := Infer([]byte(doc)); err != nil || got != "a: string\n" {
+			t.Errorf("%q: got %q, %v", doc, got, err)
+		}
+	}
+	for _, c := range []struct{ doc, want string }{
+		{bom + bom + `{"a": 1}`, "invalid character"},
+		{"{\"a\": \"Andr\xe9\"}", "byte 0xe9 at offset 11"},
+		{`{"a": "\ud83d"}`, `\ud83d`},
+		{`{"a": "\ude00"}`, `\ude00`},
+		{`{"a": "\ud83dx\ude00"}`, `\ud83d`},
+		{`{"a": "\ud83d\ud83d\ude00"}`, `\ud83d`},
+		{`{"a": "\\\ud83d"}`, `\ud83d`},
+		{`{"\ud83d": 1}`, `\ud83d`},
+	} {
+		got, err := Infer([]byte(c.doc))
+		if err == nil {
+			t.Errorf("%q: want an error, inferred %q", c.doc, got)
+			continue
+		}
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want it to mention %s", c.doc, err, c.want)
+		}
+	}
+}
+
 // An inferred shape is only useful if perch can read it back.
 func TestInferredShapeParsesBackAsASpec(t *testing.T) {
 	for _, doc := range []string{
