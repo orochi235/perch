@@ -2,6 +2,7 @@
  "area": "cmd",
  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
  "files": [
+  "cmd/perch/argv.go",
   "cmd/perch/bundle.go",
   "cmd/perch/init.go",
   "cmd/perch/main.go",
@@ -41,6 +42,61 @@
    "at": "2026-12-18T20:26:39.346Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2467858,
+   "minutes": 1.3173,
+   "at": "2026-12-23T13:59:41.758Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2193959,
+   "minutes": 1.1555000000000002,
+   "at": "2026-12-23T14:00:52.095Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.24071610000000002,
+   "minutes": 1.3555666666666668,
+   "at": "2026-12-23T14:02:13.820Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.24020039999999998,
+   "minutes": 1.3643,
+   "at": "2026-12-23T14:03:36.032Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2316075,
+   "minutes": 1.2563166666666667,
+   "at": "2026-12-23T14:04:52.007Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
   }
  ],
  "defects": [
@@ -452,10 +508,489 @@
      2
     ]
    }
+  },
+  {
+   "id": "D17",
+   "claim": "A continued command line passes a newline to the sampled command",
+   "where": "cmd/perch/argv.go:20 (splitArgv)",
+   "severity": "low",
+   "scenario": "Pass a multiline --from command with a backslash immediately before the newline, as in a shell command split across lines. The newline becomes part of an argument, or a separate argument after a space, instead of being removed as a line continuation. This also happens inside double quotes, where the backslash is retained as well.",
+   "size": "function",
+   "cause": "escaped newlines use ordinary character handling",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/argv.go"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Init can overwrite the schema even when a spec already occupies its path",
+   "where": "cmd/perch/init.go:65 (runInit)",
+   "severity": "medium",
+   "scenario": "In a checkout with menubar.yaml symlinked to a local config that has yet to be restored, init follows the dangling link and concludes the spec does not exist. It overwrites menubar.schema.json, then the exclusive create rejects the existing symlink and init reports that the spec already exists. The existing spec directory entry should cause refusal before the schema is written.",
+   "size": "line",
+   "cause": "followed-link existence check disagrees with exclusive create",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A newline in the project name can break the starter YAML",
+   "where": "cmd/perch/init.go:71 (runInit)",
+   "severity": "low",
+   "scenario": "Run init in a directory named with two lines, for example a directory named Dashboard followed by a newline and Local. The name is escaped for app.name and menu text but interpolated raw into a single comment line, so Local starts an uncommented line and parsing rejects the starter. The app name rules allow this path component.",
+   "size": "line",
+   "cause": "raw project name in YAML comment",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/init.go"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Foreground runs ignore the project directory as the app's working directory",
+   "where": "cmd/perch/main.go:64 (env.run)",
+   "severity": "medium",
+   "scenario": "From the parent of a project, run perch run -C project with a watch that runs ./scripts/status. The spec and Swift sources are taken from project, but the app inherits the parent's working directory and its relative watch command looks there. Running the same command after entering project works. The documented working-directory option should give the same foreground behavior.",
+   "size": "function",
+   "cause": "project directory is dropped when starting the executable",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "A blocked plist rename can leave the old installation partially replaced",
+   "where": "cmd/perch/main.go:286 (runInstall)",
+   "severity": "medium",
+   "scenario": "If the expected plist path is a directory, StageAgent skips its regular-file check and successfully stages a sibling file. bundleApp publishes the new app and removes the old copy, then the file-over-directory rename fails. The command should report the blocked plist before replacing an existing working bundle.",
+   "fix": [
+    "internal/install/agent.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "plist preflight accepts an incompatible destination type",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Interrupting install during reload can leave the app stopped or change its login setting",
+   "where": "cmd/perch/main.go:292 (runInstall)",
+   "severity": "medium",
+   "scenario": "Press Ctrl-C after reload boots out the previous job but before bootstrap, such as while it waits for launchd to release the label. Signal handling has already been released, so perch exits and leaves the agent stopped. For a label turned off at login, termination between enable and the restoring disable can also leave it on at login. Once reload starts, the command should finish or restore the interrupted transition.",
+   "size": "function",
+   "cause": "signal protection ends before launchd state changes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/install/launchctl.go",
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "Uninstall recursively deletes a directory at the expected plist path",
+   "where": "cmd/perch/main.go:336 (runUninstall)",
+   "severity": "high",
+   "scenario": "A directory named dev.example.widget.plist exists under LaunchAgents, for example after manually moving a backup into place, and the job is unloaded. Uninstall treats the absent job as success and recursively deletes the directory and its contents, even though perch installs a regular plist file there. It should refuse the unexpected directory.",
+   "size": "function",
+   "cause": "recursive bundle deletion is reused for the plist path",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "Relative PATH entries for shape are resolved before changing directories",
+   "where": "cmd/perch/main.go:401 (runOnce)",
+   "severity": "medium",
+   "scenario": "A caller uses PATH=bin:/usr/bin:/bin perch shape -C project --from status, with status installed at project/bin/status only. The bare command is searched using the caller's directory before Cmd.Dir is assigned, so it is missed even though it is on PATH when running from project as documented.",
+   "size": "function",
+   "cause": "executable lookup precedes the working-directory change",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D25",
+   "claim": "Reading a sample can hang after its command exits",
+   "where": "cmd/perch/main.go:404 (runOnce)",
+   "severity": "medium",
+   "scenario": "A status script starts a background helper without redirecting its output, prints valid JSON, and exits. The helper inherits the stdout and stderr pipes, and Output waits for pipe EOF even after the sampled command exits. A long-lived helper can keep shape waiting indefinitely instead of returning the completed sample or a bounded error.",
+   "size": "function",
+   "cause": "captured output pipes have no post-exit wait bound",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "A terminal signal can be reported as an ordinary foreground failure",
+   "where": "cmd/perch/stop.go:62 (runChild)",
+   "severity": "low",
+   "scenario": "Press Ctrl-C in the terminal, sending SIGINT to perch and its foreground app. If the child is reaped before the parent's signal notification is delivered to the channel, caught returns nil and run reports the child's signal exit as a generic error with status 1. It should report 130, including when the child is the first to report SIGINT.",
+   "size": "function",
+   "cause": "exit handling relies solely on asynchronous parent notification",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Serving on a dynamic port prints an address that cannot reach the site",
+   "where": "cmd/site/main.go:49 (run)",
+   "severity": "low",
+   "scenario": "Pass -serve 127.0.0.1:0 to let the OS pick an available port. The command announces http://127.0.0.1:0 before binding, then serves on a different port without reporting it. It should print the listener's actual address after binding.",
+   "size": "function",
+   "cause": "advertised address is taken from flags before opening the listener",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/site/main.go"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "Shape and schema resolve relative paths differently from a command started in -C",
+   "where": "cmd/perch/main.go:180 (under)",
+   "severity": "low",
+   "scenario": "In the project, let fixtures be a symlink to ../shared/fleet. With -C project --sample fixtures/../healthy.json, the filesystem would follow fixtures and read shared/healthy.json. filepath.Join removes fixtures/.. before the filesystem can follow the link, so shape reads project/healthy.json instead or fails if that file is absent. Schema -o uses the same helper and can write to the wrong location.",
+   "size": "line",
+   "cause": "lexical path cleaning precedes symlink resolution",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Changing app.name before uninstall leaves the installed bundle behind",
+   "where": "cmd/perch/main.go:315 (runUninstall)",
+   "severity": "medium",
+   "scenario": "Install an app named OldName, edit app.name to NewName while retaining app.id, then uninstall. The CLI unloads the label and removes its plist but derives NewName.app from the edited spec. Removing that nonexistent path succeeds, so the CLI claims the uninstall completed and leaves OldName.app behind. The installed plist identifies the old executable before it is removed.",
+   "size": "function",
+   "cause": "installed bundle location reconstructed from mutable source",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A signal sent to perch during compilation does not stop the compiler",
+   "where": "cmd/perch/bundle.go:46 (bundleApp)",
+   "severity": "medium",
+   "scenario": "From another terminal, send SIGTERM to the perch PID during a slow Swift compile. The CLI catches the signal, but the synchronous SwiftC call waits for swiftc to finish before checking the channel. A stuck compiler makes the command ignore the stop indefinitely and keeps its staged files around.",
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/perch/stop.go",
+    "internal/install/bundle.go",
+    "cmd/perch/bundle.go"
+   ],
+   "size": "design",
+   "cause": "cancellation checked only after the compiler returns",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Run can start the app after perch has already received a stop signal",
+   "where": "cmd/perch/stop.go:53 (runChild)",
+   "severity": "low",
+   "scenario": "Send SIGTERM to the CLI after runRun checks caught and before the foreground child starts. runChild starts the app unconditionally, then sees the queued signal and forwards it. The app can begin executing even though the requested stop preceded launch.",
+   "size": "function",
+   "cause": "pending stop checked only after child startup",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A stop during Dock icon generation or signing can still publish the new installed app",
+   "where": "cmd/perch/bundle.go:48 (bundleApp)",
+   "severity": "medium",
+   "scenario": "Press Ctrl-C or send SIGTERM after swiftc finishes while install is preparing the Dock icon or signing. If those subprocesses complete, BuildBundle publishes because the only stop check inside it precedes that work. runInstall then publishes the plist and returns the signal status without reloading. A stop before publication should leave the old install in place.",
+   "fix": [
+    "internal/install/bundle.go",
+    "cmd/perch/bundle.go"
+   ],
+   "size": "function",
+   "cause": "cancellation checkpoint precedes final staging work",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Init follows an editor-schema symlink and overwrites its target",
+   "where": "cmd/perch/init.go:77 (runInit)",
+   "severity": "medium",
+   "scenario": "A project shares an editor schema with another directory using a menubar.schema.json symlink. Init truncates the shared target. If that symlink points to the not-yet-created menubar.yaml, init creates the spec path with JSON Schema content and then refuses to write the starter because the spec path now exists. Init should handle the schema path without writing through the link.",
+   "fix": [
+    "cmd/perch/init.go"
+   ],
+   "size": "function",
+   "cause": "direct write through the schema path",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Init overwrites an existing editor schema file",
+   "where": "cmd/perch/init.go:77 (runInit)",
+   "severity": "medium",
+   "scenario": "Generate menubar.schema.json with perch schema, customize it, then run perch init before creating menubar.yaml → init truncates the existing schema without warning. It should preserve the existing file or refuse before writing.",
+   "size": "function",
+   "cause": "unconditional schema write",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "cmd/perch/init.go"
+   ]
+  },
+  {
+   "id": "D35",
+   "claim": "Foreground run leaves watch subprocesses behind on Ctrl-C",
+   "where": "cmd/perch/stop.go:61 (runChild)",
+   "severity": "medium",
+   "scenario": "Interrupt perch run while a run watch is executing a long command. The Swift runtime uses POSIX_SPAWN_SETPGROUP to put the watch in a new process group. Terminal Ctrl-C and perch's forwarded signal reach the app but miss that group. Once the app dies, its timeout loop is also gone, leaving the watch running past teardown.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "cmd/perch/stop.go"
+   ],
+   "size": "design",
+   "cause": "abrupt app termination without coordinated subprocess cleanup",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 511,
- "reviewAt": "130c31de8590e030bdcb060701ca555df657e319",
+ "reviewAt": "255509c7092f0d7926148f3f936b96dd0ee3999f",
  "fixMoves": [
   {
    "run": 3,
@@ -463,6 +998,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "130c31de8590e030bdcb060701ca555df657e319",
    "changed": true
+  },
+  {
+   "run": 35,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+   "kept": 1
   }
  ]
 }
