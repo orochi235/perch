@@ -2,6 +2,7 @@ package celswift
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -148,6 +149,9 @@ func literal(v any, src string) (value, error) {
 	case types.Int:
 		return value{swift: strconv.FormatInt(int64(l), 10), typ: typ(spec.TypeInt)}, nil
 	case types.Uint:
+		if l > math.MaxInt64 {
+			return value{}, fmt.Errorf("%q: %d is too large; an int goes up to %d", src, uint64(l), math.MaxInt64)
+		}
 		return value{swift: strconv.FormatUint(uint64(l), 10), typ: typ(spec.TypeInt)}, nil
 	case types.Double:
 		return value{swift: SwiftDouble(float64(l)), typ: typ(spec.TypeDouble)}, nil

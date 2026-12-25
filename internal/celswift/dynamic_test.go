@@ -163,6 +163,7 @@ func TestLowerLiterals(t *testing.T) {
 	cases := []struct{ cel, want string }{
 		{"3", "3"},
 		{"3u", "3"},
+		{"9223372036854775807u", "9223372036854775807"},
 		{"1.5", "1.5"},
 		{"string(1.0)", "String(1.0)"},
 		{"string(raw.ok ? 1.0 : -2.0)", "String((raw.ok ? 1.0 : -2.0))"},
@@ -182,7 +183,7 @@ func TestLowerLiterals(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.cel, got, c.want)
 		}
 	}
-	for _, src := range []string{"null", `b"x"`} {
+	for _, src := range []string{"null", `b"x"`, "9223372036854775808u in raw.data.ids"} {
 		if got, err := e.LowerExpr(src); err == nil {
 			t.Errorf("%s: want a refusal, lowered to %q", src, got)
 		}
