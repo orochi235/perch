@@ -339,9 +339,12 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 		if err != nil {
 			return "", fmt.Errorf("%s.post.url: %w", path, err)
 		}
-		body, err := e.LowerJSON(a.PostBody)
+		body, keys, err := e.LowerJSON(a.PostBody)
 		if err != nil {
 			return "", fmt.Errorf("%s.post.body: %w", path, err)
+		}
+		if keys != "" {
+			body += ", keys: " + keys
 		}
 		return ".post(url: " + url + ", body: " + body + ")", nil
 	}

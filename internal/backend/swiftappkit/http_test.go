@@ -94,6 +94,21 @@ func post(_ path: String, _ body: String) -> Bool {
 }
 print("post repolled=\(post("/post", "{\"source\":\"probe\"}"))")
 print("bare repolled=\(post("/bare", "")) null repolled=\(post("/bare", "null"))")
+
+// A hole in a key can make it one the object has already.
+Act.alert = { command, detail in print("alert \(command.hasPrefix("POST http")) \(detail)") }
+func keyed(_ keys: [[String]]) -> String {
+    var sent: Bool?
+    Act.perform(.post(url: base + "/keyed", body: "{}", keys: keys)) { sent = $0 }
+    let deadline = Date().addingTimeInterval(20)
+    while sent == nil && Date() < deadline {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    return "\(sent ?? false)"
+}
+print("literal=\(keyed([["limit", "limit"]]))")
+print("nested=\(keyed([["a", "b"], ["x", "y", "x"]]))")
+print("distinct=\(keyed([["a", "b"], ["a"], ["\u{e9}", "e\u{301}"]]))")
 `
 
 func TestRuntimeHTTPAndPost(t *testing.T) {
@@ -153,6 +168,12 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		bare = append(bare, fmt.Sprintf("%q %q", r.Header.Get("Content-Type"), body))
 		mu.Unlock()
 	})
+	var keyed int
+	mux.HandleFunc("/keyed", func(http.ResponseWriter, *http.Request) {
+		mu.Lock()
+		keyed++
+		mu.Unlock()
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
@@ -178,6 +199,11 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"slow ok=false status=0 under9=true",
 		"post repolled=true",
 		"bare repolled=true null repolled=true",
+		`alert true The body names the key "limit" twice in one object.`,
+		"literal=false",
+		`alert true The body names the key "x" twice in one object.`,
+		"nested=false",
+		"distinct=true",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -197,6 +223,9 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	defer mu.Unlock()
 	if want := []string{`"" ""`, `"application/json" "null"`}; !slices.Equal(bare, want) {
 		t.Errorf("a post with no body, then with null, sent %q, want %q", bare, want)
+	}
+	if keyed != 1 {
+		t.Errorf("%d bodies were sent, want only the one with no key twice", keyed)
 	}
 	if postMethod != "POST" {
 		t.Errorf("post used %s", postMethod)

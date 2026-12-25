@@ -60,11 +60,33 @@ func (e *Env) isQuery(expr string) bool {
 // LowerJSON is LowerTemplate for a post: body. The body is JSON perch wrote, so
 // every hole sits inside a JSON string. Each string is decoded before its holes
 // are read: the expressions in it were written in YAML, not in JSON's escaping.
-func (e *Env) LowerJSON(src string) (string, error) {
+//
+// keys is a Swift [[String]] of the keys of each object with a hole in one, or
+// "" without any: two of those keys may come out the same in the running app.
+func (e *Env) LowerJSON(src string) (body, keys string, err error) {
+	type object struct {
+		keys []string
+		hole bool
+	}
+	var open []object
+	var holed []string
 	var b strings.Builder
 	b.WriteByte('"')
 	for i := 0; i < len(src); {
 		if src[i] != '"' {
+			switch src[i] {
+			case '{':
+				open = append(open, object{})
+			case '}':
+				if len(open) == 0 {
+					return "", "", fmt.Errorf("%q: not a JSON document", src)
+				}
+				last := open[len(open)-1]
+				open = open[:len(open)-1]
+				if last.hole {
+					holed = append(holed, "["+strings.Join(last.keys, ", ")+"]")
+				}
+			}
 			b.WriteString(escapeInterpolated(src[i : i+1]))
 			i++
 			continue
@@ -72,17 +94,30 @@ func (e *Env) LowerJSON(src string) (string, error) {
 		end := jsonStringEnd(src, i)
 		var text string
 		if end < 0 || json.Unmarshal([]byte(src[i:end]), &text) != nil {
-			return "", fmt.Errorf("%q: not a JSON document", src)
+			return "", "", fmt.Errorf("%q: not a JSON document", src)
 		}
 		inner, err := e.templateBody(text, jsonText, func(_, _, lowered string) string { return "Act.jsonEscaped(" + lowered + ")" })
 		if err != nil {
-			return "", err
+			return "", "", err
+		}
+		// The body is compact, so only a key has a colon right behind it.
+		if len(open) > 0 && strings.HasPrefix(src[end:], ":") {
+			key, err := e.LowerTemplate(text)
+			if err != nil {
+				return "", "", err
+			}
+			in := &open[len(open)-1]
+			in.keys = append(in.keys, key)
+			in.hole = in.hole || node.HasHole(text)
 		}
 		b.WriteString(`\"` + inner + `\"`)
 		i = end
 	}
 	b.WriteByte('"')
-	return b.String(), nil
+	if len(holed) > 0 {
+		keys = "[" + strings.Join(holed, ", ") + "]"
+	}
+	return b.String(), keys, nil
 }
 
 // jsonStringEnd is the offset just past the JSON string opening at s[i], or -1.

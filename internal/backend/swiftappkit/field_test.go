@@ -471,3 +471,15 @@ menu: [{field: "", run: [onto, find, "{{query}}"]}]
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 }
+
+func TestAPostBodyPassesOnKeysWithAHole(t *testing.T) {
+	doc := `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+menu: [{field: Find, post: {url: "http://localhost/", body: {limit: 10, "{{query}}": 20}}}]
+`
+	r := emit(t, doc)["PerchRender.swift"]
+	if want := `, keys: [["limit", "\(query1)"]])`; !strings.Contains(r, want) {
+		t.Errorf("Render.swift lacks %s\n%s", want, r)
+	}
+	compileWithHand(t, doc, "")
+}

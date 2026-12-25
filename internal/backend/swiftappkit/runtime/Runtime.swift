@@ -626,7 +626,8 @@ enum WindowVerb {
 enum MenuAction {
     case run([String])
     case open(String)
-    case post(url: String, body: String)
+    /// keys has the keys of each object in body that has a hole in one.
+    case post(url: String, body: String, keys: [[String]] = [])
     case agent(label: String, plist: String, verb: LaunchAgentVerb)
     case swift(() -> Void)
     case window(WindowVerb)

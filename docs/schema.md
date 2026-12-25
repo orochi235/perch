@@ -640,6 +640,9 @@ Every action re-polls the watches as soon as it finishes, which is what makes a
 Start item feel like it did something. A failure raises an alert naming what was
 attempted.
 
+A hole can also fill in a key of a `post:` body. When that gives one object the
+same key twice, nothing is sent, and the alert names the key.
+
 `run:` is a list rather than one string because a `{{ }}` hole would otherwise
 decide how many arguments it becomes: splitting `onto kill {{it.id}}` on spaces
 turns an id of `j1 extra` into two arguments. As a list, `"{{it.id}}"` is one
