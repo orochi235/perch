@@ -70,6 +70,19 @@ enum Act {
         done(true)
     }
 
+    /// URLSession follows a 301 or 302 with a GET that has no body, whose 200
+    /// would pass for the post having arrived. Such a redirect is not followed,
+    /// so its own status is the answer. A 303 says the post was taken and where
+    /// to read about it, and a 307 or 308 is posted again as it was.
+    private final class PostRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(request.httpMethod == "POST" || response.statusCode == 303 ? request : nil)
+        }
+    }
+
+    private static let posts = URLSession(configuration: .default, delegate: PostRedirects(), delegateQueue: nil)
+
     /// The body is JSON, or empty for an item that has none: any JSON document
     /// has at least one character.
     static func post(_ urlString: String, body: String, then done: @escaping Done) {
@@ -84,11 +97,16 @@ enum Act {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body.data(using: .utf8)
         }
-        URLSession.shared.dataTask(with: request) { _, response, error in
+        posts.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async {
-                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let http = response as? HTTPURLResponse
+                let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
-                if !ok { alert("POST \(urlString)", error?.localizedDescription ?? "HTTP \(status)") }
+                if !ok {
+                    let moved = (300..<400).contains(status) ? http?.value(forHTTPHeaderField: "Location") : nil
+                    alert("POST \(urlString)", error?.localizedDescription
+                        ?? "HTTP \(status)" + (moved.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
+                }
                 done(ok)
             }
         }.resume()

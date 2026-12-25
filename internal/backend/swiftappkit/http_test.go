@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -94,6 +95,18 @@ func post(_ path: String, _ body: String) -> Bool {
 }
 print("post repolled=\(post("/post", "{\"source\":\"probe\"}"))")
 print("bare repolled=\(post("/bare", "")) null repolled=\(post("/bare", "null"))")
+
+var alerts: [String] = []
+Act.alert = { _, detail in alerts.append(detail) }
+func delivered(_ url: String) -> Bool? {
+    var result: Bool?
+    Act.post(url, body: "{}") { result = $0 }
+    let deadline = Date().addingTimeInterval(20)
+    while result == nil && Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    return result
+}
+print("moved=\([301, 302, 303, 307, 308].map { delivered(base + "/moved?code=\($0)") == true })")
+print("said=\(alerts.map { $0.contains("/landed") })")
 `
 
 func TestRuntimeHTTPAndPost(t *testing.T) {
@@ -153,6 +166,17 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		bare = append(bare, fmt.Sprintf("%q %q", r.Header.Get("Content-Type"), body))
 		mu.Unlock()
 	})
+	var landed []string
+	mux.HandleFunc("/moved", func(w http.ResponseWriter, r *http.Request) {
+		code, _ := strconv.Atoi(r.FormValue("code"))
+		http.Redirect(w, r, "/landed", code)
+	})
+	mux.HandleFunc("/landed", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		landed = append(landed, strings.TrimSpace(r.Method+" "+string(body)))
+		mu.Unlock()
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
@@ -178,6 +202,8 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"slow ok=false status=0 under9=true",
 		"post repolled=true",
 		"bare repolled=true null repolled=true",
+		"moved=[false, false, true, true, true]",
+		"said=[true, true]",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -197,6 +223,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	defer mu.Unlock()
 	if want := []string{`"" ""`, `"application/json" "null"`}; !slices.Equal(bare, want) {
 		t.Errorf("a post with no body, then with null, sent %q, want %q", bare, want)
+	}
+	// A 301 or 302 would arrive as a GET without the body, so it is not followed.
+	if want := []string{"GET", "POST {}", "POST {}"}; !slices.Equal(landed, want) {
+		t.Errorf("the redirects arrived as %q, want %q", landed, want)
 	}
 	if postMethod != "POST" {
 		t.Errorf("post used %s", postMethod)
