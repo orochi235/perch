@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -74,61 +76,181 @@ func InferAll(docs [][]byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return renderObject(t), nil
+	return render(t), nil
+}
+
+// observed is what the samples showed at one position. It is a spec.Type still
+// being decided: settle turns it into one after every sample is merged.
+type observed struct {
+	kind   spec.TypeKind
+	fields []observedField // TypeObject, in document order
+	elem   *observed       // TypeList; nil while every list seen was empty
+	// inexact is set once a number was an int no double holds exactly.
+	inexact bool
+}
+
+type observedField struct {
+	name string
+	seen *observed
 }
 
 func inferType(docs [][]byte) (*spec.Type, error) {
 	if len(docs) == 0 {
 		return nil, fmt.Errorf("need at least one sample")
 	}
-	var t *spec.Type
-	for _, doc := range docs {
+	var t *observed
+	var first string
+	for i, doc := range docs {
 		one, err := parseDocument(doc)
 		if err != nil {
 			return nil, err
 		}
+		// Below the root a disagreement widens to any. At the root that would
+		// throw away every other sample's fields, so say which sample differs.
+		root := rootName(one.kind)
+		if i == 0 {
+			first = root
+		}
+		if root != first {
+			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; samples count every --from, then every --sample", i+1, root, first)
+		}
 		t = unify(t, one)
 	}
-	if t.Kind != spec.TypeObject {
-		return nil, fmt.Errorf("a shape describes an object; this command printed a %v", t.Kind)
+	if t.kind == spec.TypeAny {
+		return nil, fmt.Errorf("a sample that is only null says nothing about the shape")
 	}
-	settle(t)
+	return settle(t)
+}
+
+// rootName says what a whole sample was. Int and double share a name because
+// they widen to double, and any is what parse makes of a null.
+func rootName(k spec.TypeKind) string {
+	switch k {
+	case spec.TypeObject:
+		return "an object"
+	case spec.TypeList:
+		return "a list"
+	case spec.TypeInt, spec.TypeDouble:
+		return "a number"
+	case spec.TypeAny:
+		return "null"
+	}
+	return "a " + k.String()
+}
+
+// settle decides the type of each position. It runs after every sample is
+// merged, because each of these depends on all of them:
+//
+// A list no sample put anything in has any for its elements. Until then they are
+// unknown, which any observed element decides, where any would widen it.
+//
+// A number seen as both int and double is a double, unless one of the ints would
+// change on the way through: an epoch in nanoseconds would show other digits. The
+// app reads any as whichever the number is.
+//
+// A key too long to print is refused, here rather than where it is read because
+// a key under a position that widened to any is never printed.
+func settle(o *observed) (*spec.Type, error) {
+	t := &spec.Type{Kind: o.kind}
+	switch o.kind {
+	case spec.TypeDouble:
+		if o.inexact {
+			t.Kind = spec.TypeAny
+		}
+	case spec.TypeObject:
+		for _, f := range o.fields {
+			// A shape: block is written in YAML's simple-key form, which tops out
+			// at 1024 characters, quotes and escapes included. Rendering a longer
+			// key emits a block that does not parse back.
+			if key := yamlKey(f.name); utf8.RuneCountInString(key) > 1024 {
+				return nil, fmt.Errorf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(key, 32))
+			}
+			ft, err := settle(f.seen)
+			if err != nil {
+				return nil, err
+			}
+			t.Fields = append(t.Fields, spec.Field{Name: f.name, Type: ft})
+		}
+	case spec.TypeList:
+		if o.elem == nil {
+			t.Elem = &spec.Type{Kind: spec.TypeAny}
+			return t, nil
+		}
+		elem, err := settle(o.elem)
+		if err != nil {
+			return nil, err
+		}
+		t.Elem = elem
+	}
 	return t, nil
 }
 
-// settle declares the elements of a list no sample put anything in as any. It
-// runs after every sample is merged: until then the elements are unknown, which
-// any observed element decides, where any would widen it.
-func settle(t *spec.Type) {
-	switch t.Kind {
-	case spec.TypeObject:
-		for _, f := range t.Fields {
-			settle(f.Type)
-		}
-	case spec.TypeList:
-		if t.Elem == nil {
-			t.Elem = &spec.Type{Kind: spec.TypeAny}
-			return
-		}
-		settle(t.Elem)
-	}
-}
-
-// renderObject writes the YAML body of a shape: block. An object with no fields
-// is written {} rather than as nothing at all: a command whose result set is
-// empty still has to yield a block that parses.
-func renderObject(t *spec.Type) string {
-	if len(t.Fields) == 0 {
-		return "{}\n"
-	}
+// render writes the YAML body of a shape: block, whatever its root is. An object
+// with no fields is written {} rather than as nothing at all: a command whose
+// result set is empty still has to yield a block that parses.
+func render(t *spec.Type) string {
 	var b strings.Builder
+	switch {
+	case t.Kind == spec.TypeList && !flowable(t):
+		writeElement(&b, t.Elem, 0)
+		return b.String()
+	case t.Kind != spec.TypeObject || len(t.Fields) == 0:
+		return flow(t) + "\n"
+	}
 	for _, f := range t.Fields {
 		writeField(&b, f, 0)
 	}
 	return b.String()
 }
 
-func parseDocument(doc []byte) (*spec.Type, error) {
+// readable returns the JSON text of a sample, refusing what the built app's
+// decoder refuses and Go's quietly repairs: bytes that are not UTF-8, and \u
+// escapes naming half a surrogate pair. It drops one leading byte order mark,
+// which Go refuses and the app skips.
+func readable(doc []byte) ([]byte, error) {
+	for i := 0; i < len(doc); {
+		r, size := utf8.DecodeRune(doc[i:])
+		if r == utf8.RuneError && size == 1 {
+			return nil, fmt.Errorf("the sample is not UTF-8: byte 0x%02x at offset %d", doc[i], i)
+		}
+		i += size
+	}
+	doc = bytes.TrimPrefix(doc, []byte("\ufeff"))
+	for i := 0; i < len(doc); i++ {
+		if doc[i] != '\\' {
+			continue
+		}
+		r, ok := unicodeEscape(doc[i:])
+		if !ok {
+			i++ // the escaped character, which may be a backslash itself
+			continue
+		}
+		if utf16.IsSurrogate(r) {
+			low, _ := unicodeEscape(doc[i+6:])
+			if utf16.DecodeRune(r, low) == utf8.RuneError {
+				return nil, fmt.Errorf("the sample has %s, which is half of a surrogate pair", doc[i:i+6])
+			}
+			i += 6
+		}
+		i += 5
+	}
+	return doc, nil
+}
+
+// unicodeEscape reads the \uXXXX that b starts with.
+func unicodeEscape(b []byte) (rune, bool) {
+	if len(b) < 6 || b[0] != '\\' || b[1] != 'u' {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(string(b[2:6]), 16, 16)
+	return rune(v), err == nil
+}
+
+func parseDocument(doc []byte) (*observed, error) {
+	doc, err := readable(doc)
+	if err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	t, err := parse(dec)
@@ -145,7 +267,7 @@ func parseDocument(doc []byte) (*spec.Type, error) {
 	return t, nil
 }
 
-func parse(dec *json.Decoder) (*spec.Type, error) {
+func parse(dec *json.Decoder) (*observed, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -160,22 +282,29 @@ func parse(dec *json.Decoder) (*spec.Type, error) {
 		}
 		return nil, fmt.Errorf("unexpected %v", v)
 	case string:
-		return &spec.Type{Kind: spec.TypeString}, nil
+		return &observed{kind: spec.TypeString}, nil
 	case bool:
-		return &spec.Type{Kind: spec.TypeBool}, nil
+		return &observed{kind: spec.TypeBool}, nil
 	case json.Number:
-		if _, err := v.Int64(); err == nil {
-			return &spec.Type{Kind: spec.TypeInt}, nil
+		if n, err := v.Int64(); err == nil {
+			return &observed{kind: spec.TypeInt, inexact: !doubleHolds(n)}, nil
 		}
-		return &spec.Type{Kind: spec.TypeDouble}, nil
+		return &observed{kind: spec.TypeDouble}, nil
 	case nil:
-		return &spec.Type{Kind: spec.TypeAny}, nil
+		return &observed{kind: spec.TypeAny}, nil
 	}
 	return nil, fmt.Errorf("unexpected JSON token %v", tok)
 }
 
-func parseObject(dec *json.Decoder) (*spec.Type, error) {
-	t := &spec.Type{Kind: spec.TypeObject}
+// doubleHolds reports whether n survives a round trip through a double. The top
+// of the range rounds up to 2^63, which does not convert back to an int64.
+func doubleHolds(n int64) bool {
+	f := float64(n)
+	return f < 1<<63 && int64(f) == n
+}
+
+func parseObject(dec *json.Decoder) (*observed, error) {
+	t := &observed{kind: spec.TypeObject}
 	seen := map[string]int{}
 	for dec.More() {
 		key, err := dec.Token()
@@ -186,12 +315,6 @@ func parseObject(dec *json.Decoder) (*spec.Type, error) {
 		if !ok {
 			return nil, fmt.Errorf("object key is not a string")
 		}
-		// A shape: block is written in YAML's simple-key form, which tops out at
-		// 1024 characters. Rendering a longer key emits a block that does not
-		// parse back, so refuse it here and name the key.
-		if rendered := yamlKey(name); len(rendered) > 1024 {
-			return nil, fmt.Errorf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(rendered, 32))
-		}
 		ft, err := parse(dec)
 		if err != nil {
 			return nil, err
@@ -200,20 +323,20 @@ func parseObject(dec *json.Decoder) (*spec.Type, error) {
 		// it twice puts the whole shape out of reach. Two occurrences are two
 		// observations of the same position, so they unify.
 		if i, ok := seen[name]; ok {
-			t.Fields[i].Type = unify(t.Fields[i].Type, ft)
+			t.fields[i].seen = unify(t.fields[i].seen, ft)
 			continue
 		}
-		seen[name] = len(t.Fields)
-		t.Fields = append(t.Fields, spec.Field{Name: name, Type: ft})
+		seen[name] = len(t.fields)
+		t.fields = append(t.fields, observedField{name: name, seen: ft})
 	}
 	_, err := dec.Token() // closing }
 	return t, err
 }
 
-// parseArray leaves Elem nil for an empty list, which says nothing about its
+// parseArray leaves elem nil for an empty list, which says nothing about its
 // elements; settle fills in what is still nil once every sample is merged.
-func parseArray(dec *json.Decoder) (*spec.Type, error) {
-	var elem *spec.Type
+func parseArray(dec *json.Decoder) (*observed, error) {
+	var elem *observed
 	for dec.More() {
 		et, err := parse(dec)
 		if err != nil {
@@ -224,47 +347,50 @@ func parseArray(dec *json.Decoder) (*spec.Type, error) {
 	if _, err := dec.Token(); err != nil { // closing ]
 		return nil, err
 	}
-	return &spec.Type{Kind: spec.TypeList, Elem: elem}, nil
+	return &observed{kind: spec.TypeList, elem: elem}, nil
 }
 
-// unify widens two observations of the same position into one declaration. A nil
-// type is no observation, and yields to the other.
+// unify widens two observations of the same position into one. A nil one is no
+// observation, and yields to the other.
 // Objects union their fields; anything else that disagrees becomes any.
-func unify(a, b *spec.Type) *spec.Type {
+func unify(a, b *observed) *observed {
 	switch {
 	case a == nil:
 		return b
 	case b == nil:
 		return a
-	case a.Kind == spec.TypeAny || b.Kind == spec.TypeAny:
-		return &spec.Type{Kind: spec.TypeAny}
-	case a.Kind == spec.TypeObject && b.Kind == spec.TypeObject:
+	case a.kind == spec.TypeAny || b.kind == spec.TypeAny:
+		return &observed{kind: spec.TypeAny}
+	case a.kind == spec.TypeObject && b.kind == spec.TypeObject:
 		return unifyObjects(a, b)
-	case a.Kind == spec.TypeList && b.Kind == spec.TypeList:
-		return &spec.Type{Kind: spec.TypeList, Elem: unify(a.Elem, b.Elem)}
-	case a.Kind == b.Kind:
+	case a.kind == spec.TypeList && b.kind == spec.TypeList:
+		return &observed{kind: spec.TypeList, elem: unify(a.elem, b.elem)}
+	case a.kind == b.kind:
+		if b.inexact {
+			return b
+		}
 		return a
-	case isNumber(a.Kind) && isNumber(b.Kind):
-		return &spec.Type{Kind: spec.TypeDouble}
+	case isNumber(a.kind) && isNumber(b.kind):
+		return &observed{kind: spec.TypeDouble, inexact: a.inexact || b.inexact}
 	}
-	return &spec.Type{Kind: spec.TypeAny}
+	return &observed{kind: spec.TypeAny}
 }
 
 func isNumber(k spec.TypeKind) bool { return k == spec.TypeInt || k == spec.TypeDouble }
 
-func unifyObjects(a, b *spec.Type) *spec.Type {
-	out := &spec.Type{Kind: spec.TypeObject}
+func unifyObjects(a, b *observed) *observed {
+	out := &observed{kind: spec.TypeObject}
 	seen := map[string]int{}
-	for _, f := range a.Fields {
-		seen[f.Name] = len(out.Fields)
-		out.Fields = append(out.Fields, f)
+	for _, f := range a.fields {
+		seen[f.name] = len(out.fields)
+		out.fields = append(out.fields, f)
 	}
-	for _, f := range b.Fields {
-		if i, ok := seen[f.Name]; ok {
-			out.Fields[i].Type = unify(out.Fields[i].Type, f.Type)
+	for _, f := range b.fields {
+		if i, ok := seen[f.name]; ok {
+			out.fields[i].seen = unify(out.fields[i].seen, f.seen)
 			continue
 		}
-		out.Fields = append(out.Fields, f)
+		out.fields = append(out.fields, f)
 	}
 	return out
 }

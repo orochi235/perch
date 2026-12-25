@@ -48,6 +48,50 @@ func TestInferWidensIntAndDoubleToDouble(t *testing.T) {
 	}
 }
 
+// Past 2^53 a double skips ints, so an id or an epoch in nanoseconds would come
+// out as another number. any keeps its digits. Every order has to agree.
+func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
+	const big = "1760000000000000001"
+	for _, c := range []struct {
+		nums []string
+		want string
+	}{
+		{[]string{"1", "0.5", big}, "any"},
+		{[]string{"1", big, "0.5"}, "any"},
+		{[]string{"0.5", "1", big}, "any"},
+		{[]string{"0.5", big, "1"}, "any"},
+		{[]string{big, "1", "0.5"}, "any"},
+		{[]string{big, "0.5", "1"}, "any"},
+		{[]string{big, "1"}, "int"},
+		{[]string{"9007199254740992", "1.5"}, "double"},
+		{[]string{"9007199254740993", "1.5"}, "any"},
+		{[]string{"9223372036854775807", "1.5"}, "any"},
+		{[]string{"-9223372036854775808", "1.5"}, "double"},
+	} {
+		var across, objects [][]byte
+		for _, n := range c.nums {
+			across = append(across, []byte(`{"n": `+n+`}`))
+			objects = append(objects, []byte(`{"n": [{"at": `+n+`}]}`))
+		}
+		list := [][]byte{[]byte(`{"n": [` + strings.Join(c.nums, ", ") + `]}`)}
+		repeated := [][]byte{[]byte(`{"n": ` + strings.Join(c.nums, `, "n": `) + `}`)}
+		for _, in := range []struct {
+			docs [][]byte
+			want string
+		}{
+			{across, "n: " + c.want + "\n"},
+			{list, "n: [" + c.want + "]\n"},
+			{repeated, "n: " + c.want + "\n"},
+			{objects, "n: [{at: " + c.want + "}]\n"},
+		} {
+			got, err := InferAll(in.docs)
+			if err != nil || got != in.want {
+				t.Errorf("%q\n got %q, %v\nwant %q", in.docs, got, err, in.want)
+			}
+		}
+	}
+}
+
 // null carries no type, and a field that is sometimes null is exactly the one a
 // widget branches on, so it must widen rather than take the other sample's type.
 func TestInferTreatsNullAsAny(t *testing.T) {
@@ -91,13 +135,41 @@ func TestInferRejectsTruncatedJSON(t *testing.T) {
 	}
 }
 
-// The document is what a command printed, so every non-object top level has to
-// say so rather than emit a shape: block the author cannot use.
-func TestInferRejectsEveryNonObjectDocument(t *testing.T) {
-	for _, doc := range []string{`3`, `"x"`, `true`, `null`, `[{"a": 1}]`} {
-		if got, err := Infer([]byte(doc)); err == nil {
-			t.Errorf("%s: want an error, inferred %q", doc, got)
+// shape: any says no more than leaving the shape out, so samples that are all
+// null have nothing to declare.
+func TestInferRejectsSamplesThatAreOnlyNull(t *testing.T) {
+	for _, docs := range [][][]byte{{[]byte(`null`)}, {[]byte(`null`), []byte(`null`)}} {
+		if got, err := InferAll(docs); err == nil {
+			t.Errorf("%q: want an error, inferred %q", docs, got)
 		}
+	}
+}
+
+// Samples whose roots differ cannot share a shape, and the author needs to know
+// which file to look at.
+func TestInferNamesTheSampleWhoseRootDiffers(t *testing.T) {
+	object, list, null := []byte(`{"a": 1}`), []byte(`[1]`), []byte(`null`)
+	for _, c := range []struct {
+		docs [][]byte
+		want string
+	}{
+		{[][]byte{object, list}, "sample 2 printed a list, but sample 1 printed an object"},
+		{[][]byte{list, object}, "sample 2 printed an object, but sample 1 printed a list"},
+		{[][]byte{object, object, null}, "sample 3 printed null, but sample 1 printed an object"},
+		{[][]byte{null, object}, "sample 2 printed an object, but sample 1 printed null"},
+	} {
+		got, err := InferAll(c.docs)
+		if err == nil {
+			t.Errorf("%q: want an error, inferred %q", c.docs, got)
+			continue
+		}
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q\n got %v\nwant %s", c.docs, err, c.want)
+		}
+	}
+	got, err := InferAll([][]byte{[]byte(`1`), []byte(`1.5`)})
+	if err != nil || got != "double\n" {
+		t.Errorf("an int and a double: got %q, %v, want double", got, err)
 	}
 }
 
@@ -147,6 +219,40 @@ func TestInferRejectsAKeyTooLongForYAML(t *testing.T) {
 	}
 	if _, err := Infer([]byte(`{"` + strings.Repeat("k", 1024) + `": 1}`)); err != nil {
 		t.Errorf("a 1024-character key is still usable: %v", err)
+	}
+}
+
+// YAML counts characters, not bytes, and counts the quotes.
+func TestInferMeasuresAKeyInCharacters(t *testing.T) {
+	for _, n := range []int{400, 1022} {
+		key := strings.Repeat("\u952e", n)
+		got, err := Infer([]byte(`{"` + key + `": 1}`))
+		if err != nil {
+			t.Errorf("a %d-character key: %v", n, err)
+			continue
+		}
+		var into map[string]string
+		if err := yaml.Unmarshal([]byte(got), &into); err != nil {
+			t.Errorf("a %d-character key is not valid YAML: %v", n, err)
+		} else if into[key] != "int" {
+			t.Errorf("a %d-character key did not survive: %q", n, into)
+		}
+	}
+	if got, err := Infer([]byte(`{"` + strings.Repeat("\u952e", 1023) + `": 1}`)); err == nil {
+		t.Errorf("1025 characters with the quotes: want an error, inferred %q", got)
+	}
+}
+
+// A key under a position that widened to any is never printed, so its length
+// cannot matter.
+func TestInferIgnoresALongKeyTheMergeDrops(t *testing.T) {
+	long := []byte(`{"details": {"` + strings.Repeat("k", 1025) + `": 1}}`)
+	null := []byte(`{"details": null}`)
+	for _, docs := range [][][]byte{{long, null}, {null, long}} {
+		got, err := InferAll(docs)
+		if err != nil || got != "details: any\n" {
+			t.Errorf("got %q, %v, want details: any", got, err)
+		}
 	}
 }
 

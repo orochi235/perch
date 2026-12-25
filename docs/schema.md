@@ -232,7 +232,8 @@ perch shape --from 'onto top --once --json'
 perch shape --sample healthy.json --sample failing.json
 ```
 
-Both flags repeat, and several samples merge into one shape.
+Both flags repeat, and several samples merge into one shape. The samples have to
+agree on what the whole document is: an object, a list, or one kind of scalar.
 
 An inferred shape is a starting point, not an answer: it describes only the
 samples it saw, and a healthy sample omits every field that appears only when
