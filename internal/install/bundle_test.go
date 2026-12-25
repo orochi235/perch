@@ -1,6 +1,7 @@
 package install
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,12 +10,12 @@ import (
 )
 
 func stubCompiler(body string) Compiler {
-	return func(sources []string, out string) error {
+	return func(_ context.Context, sources []string, out string) error {
 		return os.WriteFile(out, []byte(body), 0o755)
 	}
 }
 
-func failingCompiler(sources []string, out string) error {
+func failingCompiler(_ context.Context, sources []string, out string) error {
 	return errors.New("swiftc: error: no such module")
 }
 
@@ -24,7 +25,7 @@ func opts(dest string, c Compiler) BundleOpts {
 		Sources: []string{"main.swift"},
 		Dest:    dest,
 		Compile: c,
-		Sign:    func(string, string) error { return nil },
+		Sign:    func(context.Context, string, string) error { return nil },
 	}
 }
 
@@ -66,7 +67,7 @@ func TestBuildBundlePutsTheOldAppBackWhenTheNewOneCannotBePublished(t *testing.T
 		t.Fatalf("first build: %v", err)
 	}
 	o := opts(dest, stubCompiler("NEW"))
-	o.Sign = func(bundle, _ string) error { return os.RemoveAll(bundle) }
+	o.Sign = func(_ context.Context, bundle, _ string) error { return os.RemoveAll(bundle) }
 	if err := BuildBundle(o); err == nil {
 		t.Fatal("want the failed rename to surface, got nil")
 	}
@@ -122,7 +123,7 @@ func TestBuildBundleSignsTheStagedBundleLast(t *testing.T) {
 	o := opts(dest, stubCompiler("BINARY"))
 	o.App.Identity = "perch local signing"
 	o.Icons = iconsDir(t)
-	o.Sign = func(bundle, id string) error {
+	o.Sign = func(_ context.Context, bundle, id string) error {
 		signed, identity = bundle, id
 		_, err := os.Stat(filepath.Join(bundle, "Contents", "Info.plist"))
 		sawInfo = err == nil
@@ -150,7 +151,7 @@ func TestBuildBundleSignsTheStagedBundleLast(t *testing.T) {
 func TestBuildBundleFailsWhenSigningFails(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "onto.app")
 	o := opts(dest, stubCompiler("BINARY"))
-	o.Sign = func(string, string) error { return errors.New("no identity found matching") }
+	o.Sign = func(context.Context, string, string) error { return errors.New("no identity found matching") }
 	if err := BuildBundle(o); err == nil {
 		t.Fatal("a failed signature was accepted")
 	}
@@ -196,8 +197,10 @@ func TestBundleWritesAnAppIconWhenOneIsThere(t *testing.T) {
 		App:     App{Name: "W", ID: "dev.example.w", Executable: "W", IconFile: "AppIcon"},
 		Dest:    dest,
 		AppIcon: icon,
-		Compile: func(sources []string, out string) error { return os.WriteFile(out, []byte("x"), 0o755) },
-		Sign:    func(bundle, identity string) error { return nil },
+		Compile: func(_ context.Context, sources []string, out string) error {
+			return os.WriteFile(out, []byte("x"), 0o755)
+		},
+		Sign: func(_ context.Context, bundle, identity string) error { return nil },
 	})
 	if err != nil {
 		t.Fatalf("BuildBundle: %v", err)
@@ -218,10 +221,12 @@ func TestBundleWithoutAnAppIconNamesNone(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "W.app")
 	err := BuildBundle(BundleOpts{
-		App:     App{Name: "W", ID: "dev.example.w", Executable: "W"},
-		Dest:    dest,
-		Compile: func(sources []string, out string) error { return os.WriteFile(out, []byte("x"), 0o755) },
-		Sign:    func(bundle, identity string) error { return nil },
+		App:  App{Name: "W", ID: "dev.example.w", Executable: "W"},
+		Dest: dest,
+		Compile: func(_ context.Context, sources []string, out string) error {
+			return os.WriteFile(out, []byte("x"), 0o755)
+		},
+		Sign: func(_ context.Context, bundle, identity string) error { return nil },
 	})
 	if err != nil {
 		t.Fatalf("BuildBundle: %v", err)

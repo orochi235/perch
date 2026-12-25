@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // The moves an install is made of, for a test to come between.
 var (
 	rename   = os.Rename
-	exchange = exchangeAtomically
+	exchange = files.Exchange
 )
 
 // strandedError is an install that could not put back what it moved from out,

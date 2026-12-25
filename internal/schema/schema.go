@@ -37,6 +37,13 @@ const (
 	urlHost = `[^\\x00-\\x20\\x7f/?#@:\\[{}|\\\\^\\x60%]|%(25|[89A-Fa-f][0-9A-Fa-f])`
 	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25[^/?#@\\]\\x00-\\x20]+)?\\]`
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
+
+	// holeAuthority is a user, host and port that may have holes, one right after
+	// a % being the rest of an escape.
+	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
+	// schemeStart is as much of http or https as may stand ahead of a hole that
+	// supplies the rest.
+	schemeStart = `([Hh]([Tt]([Tt]([Pp][Ss]?)?)?)?)?`
 )
 
 // The pieces of a quoted number out of its range, which each number-or-expression
@@ -223,7 +230,7 @@ const body = `{
     "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(` + hole + `)*(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
     "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + urlUser + `)*@)?(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
-    "postURL": {"description": "An http or https URL; {{ }} holes are CEL, and one at the start can supply the scheme.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|(` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?([/?#]|$)"}, {"type": "string", "pattern": "^[^:/?#]*` + hole + `"}]},
+    "postURL": {"description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|` + schemeStart + hole + `)://` + holeAuthority + `([/?#]|$)"}, {"type": "string", "pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?:/?` + hole + `"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {

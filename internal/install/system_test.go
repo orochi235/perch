@@ -84,7 +84,7 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "prog")
-	if err := SwiftC([]string{src}, out); err != nil {
+	if err := SwiftC(t.Context(), []string{src}, out); err != nil {
 		t.Fatalf("SwiftC: %v", err)
 	}
 	got, err := exec.Command(out).Output()
@@ -99,12 +99,59 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("this is not swift\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err = SwiftC([]string{bad}, filepath.Join(dir, "nope"))
+	err = SwiftC(t.Context(), []string{bad}, filepath.Join(dir, "nope"))
 	if err == nil {
 		t.Fatal("SwiftC reported success on source that does not compile")
 	}
 	if !strings.Contains(err.Error(), "swiftc") {
 		t.Errorf("error = %q, want it to name swiftc", err)
+	}
+}
+
+// perch run -C ./-demo hands both tools paths led by the directory's own name.
+// swiftc and sips read a leading dash as an option, and swiftc reads @demo/x as
+// the arguments listed in demo/x, where there is one.
+func TestARelativeProjectPathIsNotReadAsAnOption(t *testing.T) {
+	requireIconTools(t)
+	if _, err := exec.LookPath("swiftc"); err != nil {
+		t.Skip("swiftc not on PATH")
+	}
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("demo", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"main.swift", "Greeting.swift"} {
+		if err := os.WriteFile(filepath.Join("demo", name), []byte("-not-an-option\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"-demo", "@demo"} {
+		t.Run(dir, func(t *testing.T) {
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// Two files, because swiftc's frontend reads the second its own way.
+			src, icon := filepath.Join(dir, "main.swift"), filepath.Join(dir, "AppIcon.png")
+			if err := os.WriteFile(src, []byte("print(greeting)\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			other := filepath.Join(dir, "Greeting.swift")
+			if err := os.WriteFile(other, []byte(`let greeting = "hi"`+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := t.TempDir()
+			if err := SwiftC(t.Context(), []string{src, other}, filepath.Join(out, "prog")); err != nil {
+				t.Errorf("SwiftC: %v", err)
+			}
+			made := filepath.Join(out, "made.png")
+			writeTestPNG(t, made, 64)
+			if err := os.Rename(made, icon); err != nil {
+				t.Fatal(err)
+			}
+			if err := BuildICNS(t.Context(), icon, filepath.Join(out, "app.icns")); err != nil {
+				t.Errorf("BuildICNS: %v", err)
+			}
+		})
 	}
 }
 

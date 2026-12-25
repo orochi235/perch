@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // Ctrl-C is how perch run says to stop it, so it has to take the temporary
@@ -15,7 +20,7 @@ func TestStoppingRunRemovesTheBundle(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 	h.env.start = nil
-	h.env.compile = func(_ []string, out string) error {
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
 		return os.WriteFile(out, []byte("#!/bin/sh\nkill -INT $PPID\nexec sleep 20\n"), 0o755)
 	}
 	if got := h.run("run"); got != 130 || h.stderr() != "" {
@@ -26,31 +31,153 @@ func TestStoppingRunRemovesTheBundle(t *testing.T) {
 	}
 }
 
-func TestStoppingACompileRemovesWhatItStaged(t *testing.T) {
-	for _, cmd := range []string{"run", "install"} {
+// Ctrl-C reaches the app and perch at once, and the app may be gone before perch
+// hears of it. A crash is also a signal, but not one the user sent.
+func TestTheAppsOwnSignalTellsAStopFromACrash(t *testing.T) {
+	for sig, want := range map[string]int{"INT": 130, "TERM": 143, "ABRT": 1} {
 		h := newHarness(t, exampleSpec)
-		tmp := t.TempDir()
-		t.Setenv("TMPDIR", tmp)
-		h.env.compile = func([]string, string) error {
-			seen := make(chan os.Signal, 1)
-			signal.Notify(seen, syscall.SIGINT)
-			defer signal.Stop(seen)
-			if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
-				return err
+		h.env.start = nil
+		h.env.compile = func(_ context.Context, _ []string, out string) error {
+			return os.WriteFile(out, []byte("#!/bin/sh\nkill -"+sig+" $$\n"), 0o755)
+		}
+		if got := h.run("run"); got != want || (h.stderr() == "") != (want > 1) {
+			t.Errorf("%s: status = %d, stderr = %q, want %d", sig, got, h.stderr(), want)
+		}
+	}
+}
+
+func TestStoppingABuildRemovesWhatItStaged(t *testing.T) {
+	for _, cmd := range []string{"run", "install"} {
+		for _, during := range []string{"compile", "sign"} {
+			h := newHarness(t, exampleSpec)
+			tmp := t.TempDir()
+			t.Setenv("TMPDIR", tmp)
+			// As the real tools do: end with the build, and complain of it.
+			tool := func(ctx context.Context) error {
+				interrupt(t)
+				<-ctx.Done()
+				return errors.New("signal: terminated")
 			}
-			<-seen
-			return nil
-		}
-		if got := h.run(cmd); got != 130 {
-			t.Errorf("%s: status = %d, want 130\n%s", cmd, got, h.stderr())
-		}
-		if len(h.booted) != 0 || len(h.loaded) != 0 {
-			t.Errorf("%s: went on to launch %v %v", cmd, h.booted, h.loaded)
-		}
-		for _, pattern := range []string{filepath.Join(tmp, "perch-run-*"), filepath.Join(h.home, "Applications", ".perch-build-*")} {
-			if left, _ := filepath.Glob(pattern); len(left) != 0 {
-				t.Errorf("%s: left %v behind", cmd, left)
+			if during == "compile" {
+				h.env.compile = func(ctx context.Context, _ []string, _ string) error { return tool(ctx) }
+			} else {
+				h.env.sign = func(ctx context.Context, _, _ string) error { return tool(ctx) }
 			}
+			if got := h.run(cmd); got != 130 || h.stderr() != "" {
+				t.Errorf("%s: %s: status = %d, stderr = %q, want a quiet 130", cmd, during, got, h.stderr())
+			}
+			if len(h.booted) != 0 || len(h.loaded) != 0 {
+				t.Errorf("%s: %s: went on to launch %v %v", cmd, during, h.booted, h.loaded)
+			}
+			for _, pattern := range []string{filepath.Join(tmp, "perch-run-*"), filepath.Join(h.home, "Applications", ".perch-build-*")} {
+				if left, _ := filepath.Glob(pattern); len(left) != 0 {
+					t.Errorf("%s: %s: left %v behind", cmd, during, left)
+				}
+			}
+		}
+	}
+}
+
+// A signature is the last thing before the old app is replaced, so a stop there
+// is the latest one that has to leave everything as it was.
+func TestStoppingASignatureKeepsTheOldInstall(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	bin := filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	was, err := os.ReadFile(plist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH")+":/another") // so a new plist would differ
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		return os.WriteFile(out, []byte("NEWER"), 0o755)
+	}
+	// The signature itself is finished, and reports no error.
+	h.env.sign = func(ctx context.Context, _, _ string) error {
+		interrupt(t)
+		<-ctx.Done()
+		return nil
+	}
+	if got := h.run("install"); got != 130 {
+		t.Errorf("status = %d, want 130\n%s", got, h.stderr())
+	}
+	if body, err := os.ReadFile(bin); err != nil || string(body) != "BINARY" {
+		t.Errorf("installed binary = %q, %v; want the old one", body, err)
+	}
+	if body, err := os.ReadFile(plist); err != nil || string(body) != string(was) {
+		t.Errorf("the plist changed, %v:\n%s", err, body)
+	}
+}
+
+// The app must not flash up after the user has already stopped perch.
+func TestAStopBeforeTheChildKeepsItFromStarting(t *testing.T) {
+	s := catchStops()
+	defer s.release()
+	interrupt(t)
+	<-s.ctx.Done()
+	c := exec.Command("true")
+	if err := s.runChild(c); err != (stopped{syscall.SIGINT}) {
+		t.Errorf("runChild = %v, want the stop", err)
+	}
+	if c.Process != nil {
+		t.Error("the child was started")
+	}
+}
+
+// interrupt sends perch a Ctrl-C and returns once it has been delivered.
+// Where there is no context to wait on, stops hears of it a moment later.
+func interrupt(t *testing.T) {
+	t.Helper()
+	seen := make(chan os.Signal, 1)
+	signal.Notify(seen, syscall.SIGINT)
+	defer signal.Stop(seen)
+	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	<-seen
+}
+
+// interrupted is a launchd that has the label off at login, and a Ctrl-C that
+// lands during one of its calls.
+type interrupted struct {
+	*harness
+	during string
+	calls  []string
+}
+
+func (i *interrupted) call(name string) error {
+	i.calls = append(i.calls, name)
+	if name == i.during {
+		interrupt(i.t)
+		time.Sleep(50 * time.Millisecond)
+	}
+	return nil
+}
+
+func (i *interrupted) Bootout(string) error          { return i.call("bootout") }
+func (i *interrupted) Disabled(string) (bool, error) { return true, nil }
+func (i *interrupted) Enable(string) error           { return i.call("enable") }
+func (i *interrupted) Bootstrap(string) error        { return i.call("bootstrap") }
+func (i *interrupted) Disable(string) error          { return i.call("disable") }
+
+// Once the old agent is out, a stop would leave the app not running, or on at
+// login when its owner turned that off.
+func TestStoppingAReloadFinishesIt(t *testing.T) {
+	for _, during := range []string{"bootout", "enable", "bootstrap"} {
+		h := newHarness(t, exampleSpec)
+		lc := &interrupted{harness: h, during: during}
+		h.env.launchd = lc
+		if got := h.run("install"); got != 130 || h.stderr() != "" {
+			t.Errorf("%s: status = %d, stderr = %q, want a quiet 130", during, got, h.stderr())
+		}
+		if got := strings.Join(lc.calls, " "); got != "bootout enable bootstrap disable" {
+			t.Errorf("%s: launchctl calls = %q, want the whole reload", during, got)
+		}
+		if !strings.Contains(h.stdout(), "onto is running") {
+			t.Errorf("%s: stdout = %q, want it to say the app is running", during, h.stdout())
 		}
 	}
 }

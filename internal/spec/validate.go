@@ -149,7 +149,7 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 		if strings.TrimSpace(a.PostURL) == "" {
 			return fmt.Errorf("%s.post: needs a url", path)
 		}
-		if err := checkPostURL(path+".post.url", a.PostURL); err != nil {
+		if err := node.CheckHTTPURLHoles(path+".post.url", a.PostURL); err != nil {
 			return err
 		}
 	case ActionAgent:
@@ -162,15 +162,6 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 		}
 	}
 	return nil
-}
-
-// checkPostURL checks what is written of a post: target. A {{ }} hole ahead of
-// the scheme can supply it, so such a target is known only once the app polls.
-func checkPostURL(path, target string) error {
-	if before, _, _ := strings.Cut(target, "{{"); node.HasHole(target) && !strings.ContainsAny(before, ":/?#") {
-		return nil
-	}
-	return node.CheckHTTPURLHoles(path, target)
 }
 
 // AgentWatch finds the launchagent watch an agent: target names, as seen from

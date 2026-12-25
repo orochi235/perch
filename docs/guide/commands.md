@@ -1,15 +1,17 @@
 # Commands
 
 Every command takes `-C <dir>` to work somewhere other than the current
-directory. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
+directory, as if you had run it from there. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
 the root of that directory, and `init` writes it. `shape` and `schema` need no
-`menubar.yaml`: they run commands and take relative paths from there.
+`menubar.yaml`: they run commands and take relative paths from there. The app `perch run` starts
+works from that directory too, so a relative path in a `run:` watch does.
 
 ## `perch init`
 
 Write a starter `menubar.yaml` — an icon and one menu item, named after the
 directory — and `menubar.schema.json` beside it, for your editor. It refuses
-to overwrite a `menubar.yaml` that is already there.
+to overwrite a `menubar.yaml` that is already there, and leaves a
+`menubar.schema.json` that is already there alone.
 
 ```help init
 ```
@@ -42,7 +44,8 @@ restarts it.
 
 ## `perch uninstall`
 
-Unload the agent, and remove both the plist and the app. If launchd will not
+Unload the agent, and remove both the plist and the app it starts, whatever
+`app.name` has become since. If launchd will not
 let go of the agent, or cannot be asked, nothing is removed.
 
 ```help uninstall

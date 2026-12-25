@@ -2,14 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
@@ -50,13 +54,14 @@ func newHarness(t *testing.T, doc string) *harness {
 	t.Helper()
 	h := &harness{t: t, dir: t.TempDir(), home: t.TempDir()}
 	t.Setenv("HOME", h.home)
+	t.Chdir(h.dir) // -C moves the whole process; this moves it back
 	if doc != "" {
 		h.write(project.SpecFile, doc)
 	}
 	h.env = &env{
 		out: &h.out,
 		err: &h.errOut,
-		compile: func(sources []string, out string) error {
+		compile: func(_ context.Context, sources []string, out string) error {
 			h.sources = append([]string{}, sources...)
 			return os.WriteFile(out, []byte("BINARY"), 0o755)
 		},
@@ -307,6 +312,79 @@ func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {
 }
 
 // The note is about watches, so a spec with none must not print it.
+// signals closes seen once want has been written to it.
+type signals struct {
+	want string
+	seen chan struct{}
+	said strings.Builder
+}
+
+func (s *signals) Write(b []byte) (int, error) {
+	had := strings.Contains(s.said.String(), s.want)
+	s.said.Write(b)
+	if !had && strings.Contains(s.said.String(), s.want) {
+		close(s.seen)
+	}
+	return len(b), nil
+}
+
+// A build started while another is compiling waits, or swiftc reads some of
+// each, or fails on a file the second no longer emits. perch run is done with
+// the files once the app is up, so a build then goes ahead.
+func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
+	for _, cmd := range []string{"run", "install"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			said := &signals{want: "waiting for another build", seen: make(chan struct{})}
+			second := make(chan int, 1)
+			read := func(sources []string) string {
+				var all strings.Builder
+				for _, src := range sources {
+					b, err := os.ReadFile(src)
+					if err != nil {
+						t.Errorf("a source of the build under way: %v", err)
+					}
+					all.Write(b)
+				}
+				return all.String()
+			}
+			h.env.compile = func(_ context.Context, sources []string, out string) error {
+				before := read(sources)
+				// No shape now, so no PerchShapes.swift.
+				h.write(project.SpecFile, "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s}\nmenu: [{text: Quit, quit: true}]\n")
+				go func() { second <- run([]string{"build", "-C", h.dir}, &env{out: said, err: said}) }()
+				select {
+				case <-said.seen:
+				case status := <-second:
+					t.Errorf("the second build did not wait: status %d", status)
+					second <- status
+				}
+				if read(sources) != before {
+					t.Error("the sources changed while they were being compiled")
+				}
+				return os.WriteFile(out, []byte("BINARY"), 0o755)
+			}
+			finished := func() {
+				if status := <-second; status != 0 {
+					t.Errorf("second build: status %d\n%s", status, said.said.String())
+				}
+			}
+			if cmd == "run" {
+				h.env.start = func(string) error { finished(); return nil }
+			}
+			if got := h.run(cmd); got != 0 {
+				t.Fatalf("%s: status %d\n%s", cmd, got, h.stderr())
+			}
+			if cmd == "install" {
+				finished()
+			}
+			if _, err := os.Stat(filepath.Join(h.dir, "menubar", "Generated", "PerchShapes.swift")); err == nil {
+				t.Error("the second build's Generated/ still holds the first's PerchShapes.swift")
+			}
+		})
+	}
+}
+
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
 app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 5s}
@@ -349,7 +427,7 @@ func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
 // there, and must not load anything.
 func TestInstallStopsAtAFailedCompile(t *testing.T) {
 	h := newHarness(t, exampleSpec)
-	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	h.env.compile = func(context.Context, []string, string) error { return errors.New("swiftc: error: no such module") }
 	if got := h.run("install"); got != 1 {
 		t.Fatalf("status = %d, want 1", got)
 	}
@@ -379,6 +457,7 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
 		},
+		"directory at the plist's path": func(t *testing.T, h *harness) { backupAtPlist(t, h) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, exampleSpec)
@@ -386,7 +465,9 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 				t.Fatalf("install: %d\n%s", got, h.stderr())
 			}
 			lock(t, h)
-			h.env.compile = func(_ []string, out string) error { return os.WriteFile(out, []byte("NEWER"), 0o755) }
+			h.env.compile = func(_ context.Context, _ []string, out string) error {
+				return os.WriteFile(out, []byte("NEWER"), 0o755)
+			}
 			if got := h.run("install"); got != 1 {
 				t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
 			}
@@ -401,13 +482,53 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 	}
 }
 
+// backupAtPlist puts a directory holding a file where the plist goes, and
+// returns the file.
+func backupAtPlist(t *testing.T, h *harness) string {
+	t.Helper()
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	if err := os.RemoveAll(plist); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(plist, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(plist, "kept")
+	if err := os.WriteFile(kept, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// perch writes a plain file there, so a directory is the user's own, and
+// removing it would take whatever they keep in it.
+func TestUninstallRefusesADirectoryAtThePlistPath(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.booted = nil
+	kept := backupAtPlist(t, h)
+	if got := h.run("uninstall"); got != 1 || !strings.Contains(h.stderr(), "nothing was removed") {
+		t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	for _, path := range []string{kept, filepath.Join(h.home, "Applications", "onto.app")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+	if len(h.booted) != 0 {
+		t.Errorf("launchctl calls = %v, want the agent left loaded", h.booted)
+	}
+}
+
 // Whatever becomes of an install, the plist it staged is not left behind.
 func TestInstallLeavesNoStagedPlist(t *testing.T) {
 	h := newHarness(t, exampleSpec)
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("install: %d\n%s", got, h.stderr())
 	}
-	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	h.env.compile = func(context.Context, []string, string) error { return errors.New("swiftc: error: no such module") }
 	if got := h.run("install"); got != 1 {
 		t.Fatalf("status = %d, want 1", got)
 	}
@@ -439,6 +560,71 @@ func TestUninstallRemovesBothArtifactsAndBootsOut(t *testing.T) {
 	}
 	if !strings.Contains(h.stdout(), "onto is uninstalled") {
 		t.Errorf("stdout = %q", h.stdout())
+	}
+}
+
+// The spec is edited freely between an install and an uninstall, and app.name is
+// what the bundle was called; the plist remembers.
+func TestUninstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	apps := filepath.Join(h.home, "Applications")
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+	if !strings.Contains(h.stdout(), "removed "+filepath.Join(apps, "onto.app")) || strings.Contains(h.stdout(), "renamed.app") {
+		t.Errorf("stdout = %q, want it to name what it removed", h.stdout())
+	}
+
+	// Installed under both names, both are this app's.
+	for _, name := range []string{"renamed", "onto"} {
+		h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: "+name, 1))
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("install %s: %d\n%s", name, got, h.stderr())
+		}
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+}
+
+// What the plist names goes to RemoveAll, and anyone can edit a plist.
+func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
+	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {
+		h := newHarness(t, exampleSpec)
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("install: %d\n%s", got, h.stderr())
+		}
+		program := h.home + "/" + bundle + "/Contents/MacOS/onto"
+		if err := os.MkdirAll(filepath.Dir(program), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(program, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+		if err := os.WriteFile(plist, []byte(install.AgentPlist("dev.onto.menubar", program, "/bin")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "cannot tell which app was installed") {
+			t.Errorf("%s: status = %d, stdout = %q, stderr = %q", bundle, got, h.stdout(), h.stderr())
+		}
+		if _, err := os.Stat(program); err != nil {
+			t.Errorf("%s was removed: %v", bundle, err)
+		}
+		if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); err == nil {
+			t.Errorf("%s: the app the spec names was left", bundle)
+		}
 	}
 }
 
@@ -592,7 +778,7 @@ func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 	h := newHarness(t, "")
 	h.write("widget/sample.json", `{"a": 1}`)
 	h.write("widget/from here.json", `{"b": 1}`)
-	t.Chdir(h.dir)
+	widget := filepath.Join(h.dir, "widget")
 	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", `cat "from here.json"`}, h.env); got != 0 {
 		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
 	}
@@ -601,15 +787,84 @@ func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 			t.Errorf("stdout = %q, want it to include %q", h.stdout(), field)
 		}
 	}
-	if got := run([]string{"schema", "-C", "widget", "-o", "out.json"}, h.env); got != 0 {
+	if got := run([]string{"schema", "-C", widget, "-o", "out.json"}, h.env); got != 0 {
 		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
 	}
 	if _, err := os.Stat(filepath.Join(h.dir, "widget", "out.json")); err != nil {
 		t.Errorf("no schema in the directory given: %v", err)
 	}
 	// An absolute path is itself wherever the command starts.
-	if got := run([]string{"shape", "-C", "widget", "-sample", filepath.Join(h.dir, "widget", "sample.json")}, h.env); got != 0 {
+	if got := run([]string{"shape", "-C", widget, "-sample", filepath.Join(widget, "sample.json")}, h.env); got != 0 {
 		t.Errorf("absolute sample: status = %d, want 0\n%s", got, h.stderr())
+	}
+}
+
+// The file system follows a link before the .. after it, and so does a command
+// started in the directory; joining the two paths as text would not.
+func TestShapeAndSchemaFollowALinkBeforeDotDot(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("shared/fleet/x", "")
+	h.write("shared/healthy.json", `{"right": 1}`)
+	h.write("project/healthy.json", `{"wrong": 1}`)
+	if err := os.Symlink("../shared/fleet", filepath.Join(h.dir, "project", "fixtures")); err != nil {
+		t.Fatal(err)
+	}
+	if got := run([]string{"shape", "-C", "project", "-sample", "fixtures/../healthy.json"}, h.env); got != 0 {
+		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if want := "shape:\n  right: int\n"; h.stdout() != want {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+	if got := run([]string{"schema", "-C", filepath.Join(h.dir, "project"), "-o", "fixtures/../out.json"}, h.env); got != 0 {
+		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if _, err := os.Stat(filepath.Join(h.dir, "shared", "out.json")); err != nil {
+		t.Errorf("the schema is not where the link leads: %v", err)
+	}
+	// The same holds for -C itself.
+	h.out.Reset()
+	if got := run([]string{"shape", "-C", h.dir + "/project/fixtures/..", "-sample", "healthy.json"}, h.env); got != 0 || !strings.Contains(h.stdout(), "right") {
+		t.Errorf("-C through the link: status = %d, stdout = %q, stderr = %q", got, h.stdout(), h.stderr())
+	}
+}
+
+// A project keeps its own tools on PATH as bin, which is the project's bin
+// however perch got there.
+func TestShapeFindsACommandThroughARelativePATHEntry(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("project/bin/status", "#!/bin/sh\necho '{\"a\": 1}'\n")
+	if err := os.Chmod(filepath.Join(h.dir, "project", "bin", "status"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "bin:/usr/bin:/bin")
+	if got := run([]string{"shape", "-C", "project", "-from", "status"}, h.env); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if want := "shape:\n  a: int\n"; h.stdout() != want {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+}
+
+// A watch's relative command is read against the app's working directory, so
+// the app has to start in the project, as it does when perch is run from there.
+func TestRunStartsTheAppInTheDirectoryGiven(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("project/"+project.SpecFile, exampleSpec)
+	h.env.start = nil
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		return os.WriteFile(out, []byte("#!/bin/sh\n{ /bin/pwd -P; echo \"$PWD\"; } > \"$HOME/where\"\n"), 0o755)
+	}
+	if got := run([]string{"run", "-C", "project"}, h.env); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	dir := filepath.Join(h.dir, "project")
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	where, err := os.ReadFile(filepath.Join(h.home, "where"))
+	if want := real + "\n" + dir + "\n"; err != nil || string(where) != want {
+		t.Errorf("the app ran in %q, %v; want %q", where, err, want)
 	}
 }
 
@@ -660,6 +915,34 @@ func TestShapeCarriesTheCommandsComplaint(t *testing.T) {
 	}
 	if !strings.Contains(h.stderr(), "not found") && !strings.Contains(h.stderr(), "echo_this_is_not_a_command") {
 		t.Errorf("stderr = %q, want the shell's own complaint", h.stderr())
+	}
+}
+
+// A script may leave a helper running that holds its output open. The watch
+// gives that a second and reads what the script printed, so shape does too.
+func TestShapeDoesNotWaitForWhatTheCommandLeftRunning(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("status.sh", "sleep 30 &\necho $! > pid\necho '{\"a\": 1}'\nexit $1\n")
+	stopSleep := func() {
+		if body, err := os.ReadFile(filepath.Join(h.dir, "pid")); err == nil {
+			if pid, err := strconv.Atoi(strings.TrimSpace(string(body))); err == nil {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
+	}
+	began := time.Now()
+	got := run([]string{"shape", "-from", "sh status.sh 0"}, h.env)
+	stopSleep()
+	if want := "shape:\n  a: int\n"; got != 0 || h.stdout() != want {
+		t.Errorf("status = %d, stdout = %q, stderr = %q, want %q", got, h.stdout(), h.stderr(), want)
+	}
+	got = run([]string{"shape", "-from", "sh status.sh 3"}, h.env)
+	stopSleep()
+	if got != 1 || !strings.Contains(h.stderr(), "exit status 3") {
+		t.Errorf("a failure: status = %d, stderr = %q, want it reported", got, h.stderr())
+	}
+	if took := time.Since(began); took > 20*time.Second {
+		t.Errorf("took %v, as long as the helpers", took)
 	}
 }
 
@@ -745,10 +1028,12 @@ func TestUnsetSeamsFallBackToTheRealThing(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.run(bin, &stops{}); err != nil {
+	s := catchStops()
+	defer s.release()
+	if err := e.run(bin, s); err != nil {
 		t.Errorf("run(%s): %v", bin, err)
 	}
-	if err := e.run(filepath.Join(dir, "not-there"), &stops{}); err == nil {
+	if err := e.run(filepath.Join(dir, "not-there"), s); err == nil {
 		t.Error("running a binary that is not there reported success")
 	}
 }

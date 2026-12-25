@@ -355,6 +355,21 @@ func TestAppStringsAreNotCoerced(t *testing.T) {
 	}
 }
 
+// Uninstall removes the app ParseIdentity names, so it must not pick one of two,
+// and must still find it in a file that no longer builds.
+func TestParseIdentityReadsOneAppAndNothingElse(t *testing.T) {
+	const app = "app: {name: a, id: dev.a}\n"
+	if _, err := ParseIdentity([]byte(app + "---\napp: {name: b, id: dev.b}\n")); err == nil || !strings.Contains(err.Error(), "want one YAML document") {
+		t.Errorf("two documents: error = %v, want a refusal", err)
+	}
+	if s, err := ParseIdentity([]byte(app + "menu: [{text: a, text: b}]\n")); err != nil || s.App.ID != "dev.a" {
+		t.Errorf("a duplicate key in menu: %+v, %v", s, err)
+	}
+	if _, err := ParseIdentity(nil); err == nil || !strings.Contains(err.Error(), "app.name: required") {
+		t.Errorf("an empty file: error = %v, want app.name required", err)
+	}
+}
+
 func TestValidateRejectsAnActionWithNoCommand(t *testing.T) {
 	got := parseErr(t, `
 app: {name: a, id: b, icon: circle, interval: 1s}

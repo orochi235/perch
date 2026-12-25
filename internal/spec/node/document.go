@@ -9,9 +9,20 @@ import (
 )
 
 // Document reads the one YAML document src holds, with its aliases resolved,
-// or nil when src holds none. yaml.Unmarshal stops after the first document, so
-// anything past a --- would be dropped without a word.
+// or nil when src holds none.
 func Document(src []byte) (*yaml.Node, error) {
+	root, err := SoleDocument(src)
+	if root == nil || err != nil {
+		return nil, err
+	}
+	return ResolveAliases(root)
+}
+
+// SoleDocument is Document with the aliases left as written, for a reader that
+// must not fail on a part of the file it does not read. yaml.Unmarshal stops
+// after the first document, so anything past a --- would be dropped without a
+// word.
+func SoleDocument(src []byte) (*yaml.Node, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(src))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err == io.EOF {
@@ -24,5 +35,5 @@ func Document(src []byte) (*yaml.Node, error) {
 	} else if err != io.EOF {
 		return nil, err
 	}
-	return ResolveAliases(doc.Content[0])
+	return doc.Content[0], nil
 }

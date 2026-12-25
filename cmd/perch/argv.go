@@ -8,7 +8,9 @@ import (
 // splitArgv splits a command line into its argv, quoted as a shell would have
 // it: single quotes keep everything, double quotes everything but a backslash
 // before one of $ ` " \, and a bare backslash keeps the character after it.
-// Nothing is expanded, and |, > and the like are ordinary characters.
+// Outside single quotes a backslash before a newline continues the line, and
+// both are dropped. Nothing is expanded, and |, > and the like are ordinary
+// characters.
 func splitArgv(line string) ([]string, error) {
 	var argv []string
 	var arg strings.Builder
@@ -19,12 +21,16 @@ func splitArgv(line string) ([]string, error) {
 		switch {
 		case escaped:
 			escaped = false
+			if r == '\n' {
+				continue // begins no argument, so not inArg
+			}
+			inArg = true
 			if quote == '"' && !strings.ContainsRune("$`\"\\", r) {
 				arg.WriteByte('\\')
 			}
 			arg.WriteRune(r)
 		case r == '\\' && quote != '\'':
-			escaped, inArg = true, true
+			escaped = true
 		case quote != 0:
 			if r == quote {
 				quote = 0

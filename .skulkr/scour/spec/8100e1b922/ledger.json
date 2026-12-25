@@ -40,6 +40,72 @@
    "at": "2026-12-18T21:09:20.290Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2692806,
+   "minutes": 1.3933833333333334,
+   "at": "2026-12-23T13:47:17.830Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2819113,
+   "minutes": 1.4116666666666666,
+   "at": "2026-12-23T13:48:43.377Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.28182799999999997,
+   "minutes": 1.2890166666666667,
+   "at": "2026-12-23T13:50:01.044Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.243189,
+   "minutes": 1.3337999999999999,
+   "at": "2026-12-23T13:51:21.705Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2605209,
+   "minutes": 1.3164,
+   "at": "2026-12-23T13:52:41.930Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2413891,
+   "minutes": 1.1674333333333333,
+   "at": "2026-12-23T13:53:52.728Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -308,10 +374,285 @@
      2
     ]
    }
+  },
+  {
+   "id": "D13",
+   "claim": "YAML 1.1 boolean spellings silently change the app gutter",
+   "where": "internal/spec/spec.go:162 (ParseWith)",
+   "severity": "low",
+   "scenario": "Write `app.gutter: off` expecting a diagnostic for a non-boolean value. The typed YAML decoder treats the string as false and the generated menu hides the gutter. With a toggle present, the build blames the toggle for using a gutter the author never set to false.",
+   "size": "function",
+   "cause": "direct decoding into a boolean pointer bypasses the strict boolean reader",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/spec/spec.go"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "Uninstall accepts the first app identity in a multi-document file",
+   "where": "internal/spec/spec.go:87 (ParseIdentity)",
+   "severity": "medium",
+   "scenario": "Concatenate two complete specs separated by `---`, with the old app first and its replacement second. Build rejects the ambiguous file, but uninstall loads the first app's ID and name and removes that installation.",
+   "fix": [
+    "internal/spec/node/document.go"
+   ],
+   "size": "function",
+   "cause": "identity parsing uses a first-document-only decoder",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Window URL validation accepts an impossible TCP port",
+   "where": "internal/spec/window.go:107 (Window.validate)",
+   "severity": "medium",
+   "scenario": "Write `window: {url: \"http://localhost:65536/\"}` and a menu item that opens it. The build succeeds because Go's URL parser only checks that the port contains digits and the helper only checks the scheme and hostname. The generated WebKit window can never load that endpoint. An out-of-range literal port should be diagnosed during the build.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "HTTP URL validation omits the port range",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A null zoom declaration silently disables zoom controls",
+   "where": "internal/spec/window.go:75 (parseWindow)",
+   "severity": "low",
+   "scenario": "Leave `zoom:` blank while editing a valid window declaration. The YAML decoder sets the pointer to nil, the build succeeds, and the emitted View menu has no zoom controls. The schema requires an object with min, max and step when the key is supplied.",
+   "size": "function",
+   "cause": "decoding collapses an explicit null into an omitted key",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "An explicitly blank window title is replaced by the app name",
+   "where": "internal/spec/window.go:72 (parseWindow)",
+   "severity": "low",
+   "scenario": "Use `title: \"\"` to leave the title bar text blank on a dashboard. The schema accepts the empty string, but the emitted window initializer receives the app name, and the runtime assigns that name to the window title.",
+   "size": "line",
+   "cause": "title default depends on value instead of key presence",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/spec/window.go"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "POST URL validation rejects a hole that supplies a percent escape",
+   "where": "internal/spec/validate.go:149 (checkPostURL)",
+   "severity": "low",
+   "scenario": "Use `post: {url: \"https://example.com/items/%{{code.out}}\", body: {}}` with a command watch that emits a two-digit hex code such as `2F`. Validation substitutes one digit and rejects the resulting incomplete escape `%1`. Its fallback also rejects the raw braces after the percent sign. The emitted template would produce the valid path `/items/%2F`.",
+   "size": "function",
+   "cause": "a single placeholder cannot represent all valid URL components",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An out-of-range port in a POST action's target URL passes build validation",
+   "where": "internal/spec/window.go:107 (Window.validate)",
+   "severity": "medium",
+   "scenario": "A dashboard configured with http://localhost:70000/ passes the URL check because net/url parses the numeric port without checking its range. The generated WebKit window cannot connect to that port. A literal POST target at the same address also passes checkPostURL and fails only when clicked. Both are invalid static targets that the build could reject.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "URL validation checks port syntax but omits range",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A POST URL with a templated scheme bypasses the missing-host check and passes validation",
+   "where": "internal/spec/validate.go:143 (checkPostURL)",
+   "severity": "medium",
+   "scenario": "Set a menu action's post.url to \"{{'https'}}://\". The first hole can supply the scheme, so the validator accepts the entire target. The backend lowers the hole to a string and the runtime attempts a POST with no host, which fails when clicked. Build should reject the literal empty authority.",
+   "size": "function",
+   "cause": "scheme-hole exception skips validation of the rest of the URL",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "internal/spec/validate.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "An explicit null app gutter silently enables the gutter instead of being rejected",
+   "where": "internal/spec/spec.go:162 (ParseWith)",
+   "severity": "low",
+   "scenario": "Accidentally leave `app.gutter:` blank while trying to disable it. YAML decodes the null into a nil pointer and the generated menu keeps showing the column, although the boolean field requires a value when present.",
+   "size": "function",
+   "cause": "nullable boolean decoding conflates omission with null",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "POST URL validation rejects a hole that supplies the authority delimiter after a literal scheme",
+   "where": "internal/spec/validate.go:148 (checkPostURL)",
+   "severity": "low",
+   "scenario": "Use `post: {url: \"https:{{endpoint.out}}/reload\", body: {}}` with a run watch that returns `//localhost:4747` without a trailing newline. The resulting target would be `https://localhost:4747/reload`, but checking either the digit substitution or the raw template finds no host and rejects the build before lowering. A template whose hole supplies the delimiter and host should be eligible for runtime resolution, as one whose hole includes the scheme already is.",
+   "fix": [
+    "internal/spec/validate.go"
+   ],
+   "size": "function",
+   "cause": "digit stand-in cannot represent URL delimiters",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A POST URL template whose scheme has a fixed invalid prefix before a hole bypasses scheme validation",
+   "where": "internal/spec/validate.go:144 (checkPostURL)",
+   "severity": "medium",
+   "scenario": "Set a menu item's POST URL to `htp{{'s'}}://localhost:4747/reload` with a body. The literal typo makes an HTTP(S) scheme impossible, but the first hole bypasses validation. CEL lowers the string normally and Swift tries to POST to `htps://localhost:4747/reload` when clicked. The build should flag the invalid prefix.",
+   "size": "design",
+   "cause": "scheme deferral ignores the fixed prefix",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ]
   }
  ],
  "lines": 640,
- "reviewAt": "19e6a5ae2f0e9175f70108cc4cddfbd0b72a1a09",
+ "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
  "fixMoves": [
   {
    "run": 11,
@@ -319,6 +660,41 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "19e6a5ae2f0e9175f70108cc4cddfbd0b72a1a09",
    "changed": true
+  },
+  {
+   "run": 30,
+   "after": 3,
+   "from": "19e6a5ae2f0e9175f70108cc4cddfbd0b72a1a09",
+   "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 9,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": false
+  },
+  {
+   "id": "D16",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 9,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": false
   }
  ]
 }

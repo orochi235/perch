@@ -1,46 +1,58 @@
 package install
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // Compiler turns Swift sources into one executable. It is a function so a test
-// can stand in for swiftc.
-type Compiler func(sources []string, out string) error
+// can stand in for swiftc. Canceling ctx ends the compile.
+type Compiler func(ctx context.Context, sources []string, out string) error
 
 // SwiftC compiles with the Swift toolchain on PATH.
-func SwiftC(sources []string, out string) error {
-	args := append([]string{"-O", "-o", out}, sources...)
-	cmd := exec.Command("swiftc", args...)
+func SwiftC(ctx context.Context, sources []string, out string) error {
+	args := []string{"-O", "-o", out}
+	for _, src := range sources {
+		arg, err := pathArg(src)
+		if err != nil {
+			return err
+		}
+		args = append(args, arg)
+	}
+	cmd := grouped("swiftc", args...)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
-	if err := cmd.Run(); err != nil {
+	if err := runTool(ctx, cmd); err != nil {
 		return fmt.Errorf("swiftc: %w", err)
 	}
 	return nil
 }
 
+// pathArg is path as a command's argument: absolute, or a directory named -demo
+// reads as an option, and @demo as a file of arguments. A leading ./ is not
+// enough, since swiftc cleans it off before handing the path to its frontend.
+func pathArg(path string) (string, error) { return filepath.Abs(path) }
+
 // Signer signs a staged bundle. It is a function so a test can stand in for
-// codesign.
-type Signer func(bundle, identity string) error
+// codesign. Canceling ctx ends the signing.
+type Signer func(ctx context.Context, bundle, identity string) error
 
 // Codesign signs the bundle with identity, or ad-hoc when it is empty. Signing
 // the bundle rather than leaving the linker's signature on the executable is
 // what seals Info.plist and Resources; naming an identity is what gives the
 // bundle the same designated requirement after every rebuild, so a permission
 // granted once — Local Network, say — still matches.
-func Codesign(bundle, identity string) error {
+func Codesign(ctx context.Context, bundle, identity string) error {
 	if identity == "" {
 		identity = "-"
 	}
-	out, err := exec.Command("codesign", "--force", "--sign", identity, bundle).CombinedOutput()
+	out, err := toolOutput(ctx, "codesign", "--force", "--sign", identity, bundle)
 	if err != nil {
 		return fmt.Errorf("codesign as %q: %w: %s", identity, err, out)
 	}
@@ -49,6 +61,9 @@ func Codesign(bundle, identity string) error {
 
 // BundleOpts describes one .app build.
 type BundleOpts struct {
+	// Ctx stops the build when it is canceled: Dest is left as it was, and
+	// BuildBundle returns the cause. Nil is a build nothing stops.
+	Ctx     context.Context
 	App     App
 	Sources []string
 	Dest    string
@@ -67,6 +82,9 @@ type BundleOpts struct {
 // failed build damaging a working install, and a resource dropped from the
 // build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
+	if o.Ctx == nil {
+		o.Ctx = context.Background()
+	}
 	if o.Compile == nil {
 		o.Compile = SwiftC
 	}
@@ -88,11 +106,25 @@ func BuildBundle(o BundleOpts) error {
 	defer os.RemoveAll(tmp)
 
 	staged := filepath.Join(tmp, filepath.Base(o.Dest))
+	err = stage(o, staged)
+	// The last look at Ctx: once publishing starts, it finishes. A stop also
+	// outranks the error of whatever it cut short.
+	if o.Ctx.Err() != nil {
+		return context.Cause(o.Ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return publish(staged, o.Dest)
+}
+
+// stage builds the whole of the .app at staged.
+func stage(o BundleOpts, staged string) error {
 	macos := filepath.Join(staged, "Contents", "MacOS")
 	if err := os.MkdirAll(macos, 0o755); err != nil {
 		return err
 	}
-	if err := o.Compile(o.Sources, filepath.Join(macos, o.App.Executable)); err != nil {
+	if err := o.Compile(o.Ctx, o.Sources, filepath.Join(macos, o.App.Executable)); err != nil {
 		return err
 	}
 	if err := copyIcons(o.Icons, filepath.Join(staged, "Contents", "Resources")); err != nil {
@@ -100,7 +132,7 @@ func BuildBundle(o BundleOpts) error {
 	}
 	if o.AppIcon != "" {
 		icns := filepath.Join(staged, "Contents", "Resources", o.App.IconFile+".icns")
-		if err := BuildICNS(o.AppIcon, icns); err != nil {
+		if err := BuildICNS(o.Ctx, o.AppIcon, icns); err != nil {
 			return err
 		}
 	}
@@ -109,11 +141,7 @@ func BuildBundle(o BundleOpts) error {
 		return err
 	}
 	// Last, because a signature seals what is already in the bundle.
-	if err := o.Sign(staged, o.App.Identity); err != nil {
-		return err
-	}
-
-	return publish(staged, o.Dest)
+	return o.Sign(o.Ctx, staged, o.App.Identity)
 }
 
 // publish moves staged to dest. A bundle already there is set aside beside it,
