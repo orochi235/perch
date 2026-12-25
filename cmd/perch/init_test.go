@@ -80,6 +80,26 @@ func TestInitKeepsBracesInANameLiteral(t *testing.T) {
 	}
 }
 
+// A directory's name may hold a line break, and the starter's first comment
+// names the app.
+func TestInitTakesANameOfTwoLines(t *testing.T) {
+	h := newHarness(t, "")
+	h.dir = filepath.Join(h.dir, "Dashboard\nLocal")
+	if err := os.Mkdir(h.dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("init"); got != 0 {
+		t.Fatalf("status = %d\n%s", got, h.stderr())
+	}
+	p, err := project.Load(h.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Spec.App.Name != "Dashboard\nLocal" {
+		t.Errorf("app.name = %q", p.Spec.App.Name)
+	}
+}
+
 // Only one of several inits at once may write the spec, and the rest have to
 // say they did not.
 func TestInitsAtOnceWriteOneSpec(t *testing.T) {

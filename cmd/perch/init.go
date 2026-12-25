@@ -77,7 +77,7 @@ func runInit(args []string, e *env) error {
 		return err
 	}
 
-	body := fmt.Sprintf(starter, schemaFile, *name, yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
+	body := fmt.Sprintf(starter, schemaFile, yamlScalar(*name), yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
