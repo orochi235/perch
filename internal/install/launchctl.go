@@ -102,7 +102,8 @@ func bootstrap(lc Launchctl, label, plist string) error {
 	return err
 }
 
-// CLI runs the real launchctl against the caller's GUI domain.
+// CLI runs the real launchctl against the caller's GUI domain, each command in
+// a process group of its own: Ctrl-C must not end one halfway through Reload.
 type CLI struct{ UID int }
 
 func NewCLI() *CLI { return &CLI{UID: os.Getuid()} }
@@ -114,7 +115,7 @@ func (c *CLI) domain() string { return "gui/" + strconv.Itoa(c.UID) }
 const noSuchService = 113
 
 func (c *CLI) Loaded(label string) (bool, error) {
-	err := exec.Command("launchctl", "print", c.domain()+"/"+label).Run()
+	err := grouped("launchctl", "print", c.domain()+"/"+label).Run()
 	if err == nil {
 		return true, nil
 	}
@@ -136,7 +137,7 @@ func (c *CLI) Bootstrap(plist string) error {
 // Disabled reads launchd's disabled database, where a label with no entry is
 // enabled. Older macOS writes `=> true` where 27 writes `=> disabled`.
 func (c *CLI) Disabled(label string) (bool, error) {
-	out, err := exec.Command("launchctl", "print-disabled", c.domain()).Output()
+	out, err := grouped("launchctl", "print-disabled", c.domain()).Output()
 	if err != nil {
 		return false, fmt.Errorf("launchctl print-disabled: %w", err)
 	}
@@ -159,7 +160,7 @@ func (c *CLI) Disable(label string) error {
 // run reports a failure with launchctl's own output, the only place its reason
 // is written down.
 func (c *CLI) run(args ...string) error {
-	out, err := exec.Command("launchctl", args...).CombinedOutput()
+	out, err := grouped("launchctl", args...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("launchctl %s: %w: %s", args[0], err, out)
 	}

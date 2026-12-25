@@ -289,18 +289,19 @@ func runInstall(args []string, e *env) error {
 	fmt.Fprintf(e.out, "  %s\n", plistPath)
 	// A stop too late to keep the old app still leaves the new one and its
 	// plist agreeing.
-	s.release()
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
 
+	// Between the bootout and the end of the bootstrap the agent is stopped, or
+	// on at login when it was off, so a stop from here waits for Reload.
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
 	fmt.Fprint(e.out, networkNote(p.Spec))
-	return nil
+	return s.caught()
 }
 
 func runUninstall(args []string, e *env) error {

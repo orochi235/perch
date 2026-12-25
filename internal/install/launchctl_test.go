@@ -2,6 +2,7 @@ package install
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -224,5 +225,27 @@ END`)
 		if got, err := NewCLI().Disabled(label); err != nil || got != want {
 			t.Errorf("Disabled(%q) = %v, %v; want %v", label, got, err, want)
 		}
+	}
+}
+
+// Ctrl-C goes to the terminal's whole foreground process group, so a launchctl
+// left in perch's would be ended halfway through a reload perch is finishing.
+func TestCLIRunsLaunchctlInItsOwnProcessGroup(t *testing.T) {
+	bin := t.TempDir()
+	script := "#!/bin/sh\necho \"pid $$ group $(ps -o pgid= -p $$ | tr -d ' ')\"\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "launchctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	err := NewCLI().Bootout("dev.x")
+	if err == nil {
+		t.Fatal("want the script's failure")
+	}
+	var pid, group int
+	if _, scan := fmt.Sscanf(err.Error()[strings.Index(err.Error(), "pid"):], "pid %d group %d", &pid, &group); scan != nil {
+		t.Fatalf("%v: %v", err, scan)
+	}
+	if pid != group {
+		t.Errorf("launchctl %d ran in group %d, want its own", pid, group)
 	}
 }
