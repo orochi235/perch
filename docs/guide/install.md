@@ -35,6 +35,11 @@ over a running copy replaces it and restarts it. The `.app` is named by
 `app.name`, so installing over one whose `app.id` is different is refused, and
 uninstalling leaves it alone.
 
+An installed widget runs its commands from the directory you ran `perch install`
+in, with the `PATH` you had there, so `run: [./bin/health]` finds the same script
+it does under `perch run`. That directory has to stay: launchd does not start the
+widget while it is missing. If you move or delete it, run `perch install` again.
+
 ## Signing, and why a rebuild can lose a permission
 
 `perch install` signs the `.app` before installing it. Without `app.sign:` that

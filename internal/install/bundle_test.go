@@ -77,6 +77,26 @@ func TestBuildBundlePutsTheOldAppBackWhenTheNewOneCannotBePublished(t *testing.T
 	wantOnly(t, dest)
 }
 
+// Two projects can share an app.name, and the other's install can land while
+// this one compiles, after the check that dest is free.
+func TestBuildBundleLeavesAnAppInstalledDuringTheCompileAlone(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "onto.app")
+	o := opts(dest, stubCompiler("MINE"))
+	o.Sign = func(context.Context, string, string) error {
+		other := opts(dest, stubCompiler("THEIRS"))
+		other.App.ID = "dev.other.menubar"
+		return BuildBundle(other)
+	}
+	err := BuildBundle(o)
+	if err == nil || !strings.Contains(err.Error(), dest+" belongs to dev.other.menubar") {
+		t.Errorf("BuildBundle: %v, want it to name the app already there", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dest, "Contents", "MacOS", "onto")); err != nil || string(b) != "THEIRS" {
+		t.Errorf("the other app was lost: %q %v", b, err)
+	}
+	wantOnly(t, dest)
+}
+
 // wantOnly fails if anything but the bundle is left in its directory.
 func wantOnly(t *testing.T, dest string) {
 	t.Helper()

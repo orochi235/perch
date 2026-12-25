@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // icnsSizes are the five point sizes macOS wants, each at 1x and 2x.
@@ -14,10 +15,18 @@ var icnsSizes = []int{16, 32, 128, 256, 512}
 // BuildICNS renders srcPNG into the ten renditions macOS expects and packs them
 // into destICNS. iconutil insists on a directory named *.iconset, so the
 // scratch directory is made inside its own temp dir rather than beside dest.
+// Artwork that is not square is refused: sips would stretch it to fit.
 func BuildICNS(ctx context.Context, srcPNG, destICNS string) error {
 	src, err := pathArg(srcPNG)
 	if err != nil {
 		return err
+	}
+	width, height, err := pixelSize(ctx, src)
+	if err != nil {
+		return err
+	}
+	if width != height {
+		return fmt.Errorf("%s is %sx%s pixels; an app icon has to be square", srcPNG, width, height)
 	}
 	tmp, err := os.MkdirTemp("", "perch-iconset-")
 	if err != nil {
@@ -52,4 +61,21 @@ func BuildICNS(ctx context.Context, srcPNG, destICNS string) error {
 		return fmt.Errorf("iconutil: %w: %s", err, out)
 	}
 	return nil
+}
+
+// pixelSize is an image's size as sips prints it, which for a file that is no
+// image is "<nil>" twice; rendering that one is what reports it.
+func pixelSize(ctx context.Context, src string) (width, height string, err error) {
+	out, err := toolOutput(ctx, "sips", "-g", "pixelWidth", "-g", "pixelHeight", src)
+	if err != nil {
+		return "", "", fmt.Errorf("sips: %w: %s", err, out)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if v, ok := strings.CutPrefix(line, "  pixelWidth: "); ok {
+			width = v
+		} else if v, ok := strings.CutPrefix(line, "  pixelHeight: "); ok {
+			height = v
+		}
+	}
+	return width, height, nil
 }

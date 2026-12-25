@@ -1,7 +1,6 @@
 package install
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
@@ -27,7 +26,7 @@ func TestInfoPlistMarksTheAppAsAgent(t *testing.T) {
 }
 
 func TestAgentPlistRunsTheBundledBinary(t *testing.T) {
-	got := AgentPlist("dev.onto.menubar", "/Users/x/Applications/onto.app/Contents/MacOS/onto", "/usr/bin")
+	got := AgentPlist("dev.onto.menubar", "/Users/x/Applications/onto.app/Contents/MacOS/onto", "/usr/bin", "/work")
 	for _, want := range []string{
 		"<string>dev.onto.menubar</string>",
 		"<string>/Users/x/Applications/onto.app/Contents/MacOS/onto</string>",
@@ -54,7 +53,7 @@ func TestPlistEscapesText(t *testing.T) {
 // cannot resolve and the widget sits there looking broken. The plist is the
 // only artifact written per machine and never committed, so PATH belongs here.
 func TestAgentPlistCarriesAPath(t *testing.T) {
-	got := AgentPlist("dev.onto.menubar", "/x/onto", "/Users/x/.local/bin:/usr/bin")
+	got := AgentPlist("dev.onto.menubar", "/x/onto", "/Users/x/.local/bin:/usr/bin", "/work")
 	for _, want := range []string{
 		"<key>EnvironmentVariables</key>",
 		"<key>PATH</key>",
@@ -67,9 +66,21 @@ func TestAgentPlistCarriesAPath(t *testing.T) {
 }
 
 func TestAgentPlistEscapesThePath(t *testing.T) {
-	got := AgentPlist("dev.x", "/x", "/a&b:/c")
+	got := AgentPlist("dev.x", "/x", "/a&b:/c", "/work")
 	if strings.Contains(got, "/a&b") {
 		t.Errorf("PATH was not escaped:\n%s", got)
+	}
+}
+
+// launchd starts an agent in /, where run: [./bin/health] finds nothing.
+func TestAgentPlistCarriesTheWorkingDirectory(t *testing.T) {
+	got := AgentPlist("dev.x", "/x", "/usr/bin", "/Users/x/a&b")
+	if !strings.Contains(got, "<key>WorkingDirectory</key>\n\t<string>/Users/x/a&amp;b</string>") {
+		t.Errorf("agent plist does not run in the directory given:\n%s", got)
+	}
+	// launchd refuses to start a job whose directory is not there.
+	if got := AgentPlist("dev.x", "/x", "/usr/bin", ""); strings.Contains(got, "WorkingDirectory") {
+		t.Errorf("agent plist names an empty working directory:\n%s", got)
 	}
 }
 
@@ -82,18 +93,14 @@ func TestInstallPATHMatchesTheInstallingProcess(t *testing.T) {
 	}
 }
 
-// perch run resolves ./bin against the directory it was started in; launchd
-// starts the agent in /.
-func TestInstallPATHResolvesRelativeEntries(t *testing.T) {
-	t.Chdir(t.TempDir())
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", "./bin:/usr/bin::tools")
-	want := dir + "/bin:/usr/bin:" + dir + ":" + dir + "/tools"
-	if got := InstallPATH(); got != want {
-		t.Errorf("InstallPATH = %q, want %q", got, want)
+// The agent runs where perch did, so an entry is read there the same way.
+// Rewriting one is not the same: cleaning toolchain/.. skips the symlink that
+// toolchain may be.
+func TestInstallPATHLeavesRelativeEntriesAlone(t *testing.T) {
+	const path = "./bin:/usr/bin::toolchain/../bin"
+	t.Setenv("PATH", path)
+	if got := InstallPATH(); got != path {
+		t.Errorf("InstallPATH = %q, want %q", got, path)
 	}
 }
 
@@ -109,7 +116,7 @@ func TestInstallPATHFallsBackWhenUnset(t *testing.T) {
 }
 
 func TestAgentPlistKeepsAliveOnlyOnCrash(t *testing.T) {
-	got := AgentPlist("dev.example.w", "/tmp/w", "/usr/bin")
+	got := AgentPlist("dev.example.w", "/tmp/w", "/usr/bin", "/work")
 	if !strings.Contains(got, "<key>SuccessfulExit</key>") {
 		t.Error("KeepAlive is unconditional, so Quit exits 0 and launchd restarts the app immediately")
 	}
