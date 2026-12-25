@@ -1,0 +1,127 @@
+{
+ "run": 79,
+ "areas": [
+  {
+   "area": "celswift",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "internal/celswift/calls.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/lower.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/template.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/lower.go",
+        "internal/celswift/template.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift",
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] declared string-list membership used canonical equality (scour): fixed 2d11561. It also covers object and list elements, and untyped object keys.",
+       "sha": "2d11561"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] string comparisons and predicates disagreed on canonically equivalent spellings (scour): fixed 2d11561, the same commit as D14. All string `==`, `!=`, `<`, `<=`, `>` and `>=` now go through one code-point `String.order`.",
+       "sha": "2d11561"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] untyped string predicates stringified non-string values (scour): fixed 5e8a1e1",
+       "sha": "5e8a1e1"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] an oversized unsigned literal generated an out-of-range Swift Int (scour): fixed 757cf0e",
+       "sha": "757cf0e"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] a bare query hole mangled filenames in `open:` paths (scour): fixed 9279729. A target that starts with `{{query}}` also gets the text as typed.",
+       "sha": "9279729"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] parenthesizing `query` bypassed percent-encoding (scour): fixed 8cbef2b",
+       "sha": "8cbef2b"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] a hole in a POST key could silently repeat another property (scour): fixed e51accb",
+       "sha": "e51accb"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour79-celswift-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.9957797999999998,
+     "minutes": 32.3044
+    }
+   ]
+  }
+ ],
+ "commit": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+ "on": "main",
+ "started": "2026-12-25T02:47:50.067Z"
+}

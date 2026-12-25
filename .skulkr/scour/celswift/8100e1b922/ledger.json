@@ -51,6 +51,61 @@
    "at": "2026-12-18T20:33:00.628Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2515221,
+   "minutes": 1.2555666666666667,
+   "at": "2026-12-23T13:45:01.862Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2613873,
+   "minutes": 1.3921000000000001,
+   "at": "2026-12-23T13:46:26.241Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2892643,
+   "minutes": 1.5103833333333334,
+   "at": "2026-12-23T13:47:57.685Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2971364,
+   "minutes": 1.3963333333333334,
+   "at": "2026-12-23T13:49:22.130Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2150281,
+   "minutes": 1.0272666666666666,
+   "at": "2026-12-23T13:50:24.362Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -301,10 +356,211 @@
      3
     ]
    }
+  },
+  {
+   "id": "D11",
+   "claim": "CEL string comparisons and predicates disagree on canonically equivalent spellings",
+   "where": "internal/celswift/coerce.go:27 (lowerComparison)",
+   "severity": "medium",
+   "scenario": "A watch declares a string field and returns the decomposed spelling of Café (e followed by U+0301). Comparing it with the precomposed spelling using == succeeds under Swift's canonical equivalence, although the CEL strings have different code points. startsWith() and contains() with that same full spelling return false through the runtime's literal predicates. The ordering operators likewise treat the two spellings as equal.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/celswift/calls.go"
+   ],
+   "size": "design",
+   "cause": "Swift string equality and ordering used for CEL code-point strings",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A bare query hole mangles filenames in open actions",
+   "where": "internal/celswift/template.go:21 (LowerURL)",
+   "severity": "medium",
+   "scenario": "A field with open: \"~/Documents/{{query}}\" accepts \"Meeting Notes.pdf\". LowerURL produces \"~/Documents/Meeting%20Notes.pdf\", and Act.open constructs a file URL from that literal path. It attempts to open a file whose name contains %20 instead of the file with a space.",
+   "size": "function",
+   "cause": "query-component escaping applied to filesystem paths",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A valid unsigned CEL literal can generate an out-of-range Swift Int",
+   "where": "internal/celswift/lower.go:150 (literal)",
+   "severity": "low",
+   "scenario": "A widget looking for the all-ones unsigned identifier in a JSON list uses 18446744073709551615u in raw.data.ids. Perch accepts the literal as TypeInt and lowerIn emits JSONValue(18446744073709551615), but no UInt64 initializer exists and the integer literal defaults to Int. The generated Swift fails to compile. Perch should reject the unsupported unsigned range during the build that lowers the expression.",
+   "size": "function",
+   "cause": "unsigned literal classified as signed without a range check",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "internal/celswift/lower.go"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "Declared string-list membership uses canonical equality, so distinct CEL strings match",
+   "where": "internal/celswift/calls.go:61 (lowerIn)",
+   "severity": "medium",
+   "scenario": "With a declared tags: [string] containing one decomposed é, the test `\"é\" in w.data.tags` reports true. Swift Array.contains uses String equality, which treats the two spellings as equivalent, while CEL membership requires a match to the actual string.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "Swift element equality substituted for CEL equality",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Parenthesizing query bypasses percent-encoding in field URLs",
+   "where": "internal/celswift/template.go:23 (LowerURL)",
+   "severity": "medium",
+   "scenario": "In a search field's `open: 'https://example.com/search?q={{(query)}}'`, typing `a&b c` places a literal ampersand into the URL, splitting the query. CEL parses `(query)` as the same identifier as `query`, so grouping alone should preserve the documented single-parameter behavior.",
+   "size": "function",
+   "cause": "source spelling used in place of parsed identifier",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "internal/celswift/lower.go",
+    "internal/celswift/template.go"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "POST key interpolation can silently replace another property",
+   "where": "internal/celswift/template.go:48 (LowerJSON)",
+   "severity": "low",
+   "scenario": "A search field has a POST body `{\"limit\":10,\"{{query}}\":20}` and the user types `limit`. LowerJSON interpolates the key straight into the serialized object and sends two properties named limit. A last-wins receiver drops the configured limit of 10. A JSON object with interpolated keys needs collision handling, such as rejecting the action when the resulting keys repeat.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "internal/backend/swiftappkit/render/menu.go"
+   ],
+   "size": "design",
+   "cause": "key interpolation after object serialization",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Dynamic string predicates silently stringify non-string values",
+   "where": "internal/celswift/calls.go:133 (textOperand)",
+   "severity": "medium",
+   "scenario": "An unshaped JSON watch prints {\"id\":123,\"label\":\"job\"}. The guard raw.data.id.startsWith(\"12\") matches, while adding a shape declaring id as int makes the same expression a build error. The string-only predicate should require an actual dynamic string or an explicit string() conversion. With a missing ID, \"job\".contains(raw.data.id) also matches because null becomes the empty string.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "predicate operands use display coercion",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Mixed equality can disagree with membership for the same values",
+   "where": "internal/celswift/coerce.go:21 (lowerComparison)",
+   "severity": "medium",
+   "scenario": "An unshaped watch prints {\"count\":\"3\",\"counts\":[\"3\"]}. raw.data.count == 3 is true because JSONValue.order(Int) parses the string, but 3 in raw.data.counts is false because contains compares JSONValue.int(3) against JSONValue.string(\"3\"). A one-element membership test and equality answer the same scalar match differently. A missing count likewise compares equal to integer zero even though null in a list does not match zero.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/celswift/calls.go"
+   ],
+   "size": "design",
+   "cause": "mixed comparisons coerce while membership preserves JSON types",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "lines": 985,
- "reviewAt": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
+ "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
  "fixMoves": [
   {
    "run": 5,
@@ -312,6 +568,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
    "changed": true
+  },
+  {
+   "run": 33,
+   "after": 4,
+   "from": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
+   "to": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 4,
+   "from": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "kept": 1
   }
  ]
 }
