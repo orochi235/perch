@@ -3,14 +3,40 @@ package install
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+// CheckAgent refuses an agent path holding what perch never puts there, a
+// directory above all: a plist could not be renamed over one, and removing it
+// would take whatever it holds. A link is fine, since both act on the link.
+func CheckAgent(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if t := info.Mode().Type(); t != 0 && t != fs.ModeSymlink {
+		kind := "a special file"
+		if info.IsDir() {
+			kind = "a directory"
+		}
+		return fmt.Errorf("%s is %s, not a LaunchAgent plist; move it out of the way first", path, kind)
+	}
+	return nil
+}
 
 // StageAgent writes a LaunchAgent plist beside path and returns where, for the
 // caller to rename into place or remove. It fails when path could not be
 // replaced, so whatever depends on the plist can wait until it is known to land.
 func StageAgent(path, body string) (staged string, err error) {
+	if err := CheckAgent(path); err != nil {
+		return "", err
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -32,4 +58,26 @@ func StageAgent(path, body string) (staged string, err error) {
 		return "", errors.Join(err, os.Remove(f.Name()))
 	}
 	return f.Name(), nil
+}
+
+// AgentBundle is the app the plist at path starts, or "" when there is no
+// plist. The path is the user's to edit and the app is about to be removed, so
+// anything but an .app directly inside apps, holding the program where perch
+// puts it, is an error.
+func AgentBundle(path, apps string) (string, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	program, err := plistValue(path, "ProgramArguments.0")
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+	macos := filepath.Dir(program)
+	bundle := filepath.Dir(filepath.Dir(macos))
+	name, isApp := strings.CutSuffix(filepath.Base(bundle), ".app")
+	if !isApp || name == "" || filepath.Dir(bundle) != apps ||
+		program != filepath.Join(bundle, "Contents", "MacOS", filepath.Base(program)) {
+		return "", fmt.Errorf("%s starts %s, which is not in an app in %s", path, program, apps)
+	}
+	return bundle, nil
 }
