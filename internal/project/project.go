@@ -151,11 +151,11 @@ func checkPNG(file string) error {
 // WriteGenerated replaces the generated directory outright, so a file the spec
 // no longer produces cannot linger. The new files are all written before the old
 // ones move, so a write that fails leaves the last build's in place. It touches
-// nothing else, and refuses a menubar/ that is a link out of the project.
+// nothing else, and refuses a menubar/ that is a link.
 func (p *Project) WriteGenerated(files []backend.File) (err error) {
 	dir := p.GeneratedDir()
 	menubar := filepath.Dir(dir)
-	if err := p.checkInside(menubar); err != nil {
+	if err := checkNotLinked(menubar); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(menubar, 0o755); err != nil {
@@ -201,16 +201,24 @@ func (p *Project) WriteGenerated(files []backend.File) (err error) {
 	return nil
 }
 
-// checkInside refuses a dir that links lead out of the project.
-func (p *Project) checkInside(dir string) error {
-	target, outside, err := files.Outside(p.Root, dir)
+// checkNotLinked refuses a menubar/ that is a link, wherever it leads: the
+// Generated/ in it is another directory's.
+func checkNotLinked(menubar string) error {
+	info, err := os.Lstat(menubar)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if outside {
-		return fmt.Errorf("%s links to %s, outside the project, and a build would replace files there; make it a directory, and link only the menubar/Sources inside it if you share that", dir, target)
+	if info.Mode()&fs.ModeSymlink == 0 {
+		return nil
 	}
-	return nil
+	target, err := os.Readlink(menubar)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%s is a link to %s, and a build would replace files there; make it a directory, and link only the menubar/Sources inside it if you share that", menubar, target)
 }
 
 // SwiftSources is every file the compiler needs: emitted and hand-written.

@@ -239,11 +239,23 @@ func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
 	}
 }
 
-// A menubar/ linked to another checkout's would have a build here replace the
-// Generated/ there. Sharing only Sources/ is the way to share Swift.
+// A menubar/ linked to another checkout's, or to one nested in this project,
+// would have a build here replace the Generated/ there. Sharing only Sources/ is
+// the way to share Swift.
 func TestWriteGeneratedStaysInsideTheProject(t *testing.T) {
+	t.Run("another checkout", func(t *testing.T) {
+		refusesLinkedMenubar(t, scratch(t), t.TempDir())
+	})
+	t.Run("nested project", func(t *testing.T) {
+		p := scratch(t)
+		refusesLinkedMenubar(t, p, filepath.Join(p.Root, "nested"))
+	})
+}
+
+func refusesLinkedMenubar(t *testing.T, p *Project, otherRoot string) {
+	t.Helper()
 	main := []backend.File{{Name: "main.swift", Body: []byte("ours")}}
-	other := scratch(t)
+	other := &Project{Root: otherRoot}
 	if err := other.WriteGenerated([]backend.File{{Name: "main.swift", Body: []byte("theirs")}}); err != nil {
 		t.Fatal(err)
 	}
@@ -251,16 +263,15 @@ func TestWriteGeneratedStaysInsideTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	p := scratch(t)
 	menubar := filepath.Dir(p.GeneratedDir())
 	if err := os.Symlink(filepath.Dir(other.GeneratedDir()), menubar); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.WriteGenerated(main); err == nil || !strings.Contains(err.Error(), "outside the project") {
+	if err := p.WriteGenerated(main); err == nil || !strings.Contains(err.Error(), "is a link to") {
 		t.Errorf("WriteGenerated = %v, want the link refused", err)
 	}
 	if b, err := os.ReadFile(filepath.Join(other.GeneratedDir(), "main.swift")); err != nil || string(b) != "theirs" {
-		t.Errorf("the other checkout's main.swift = %q, %v, want it untouched", b, err)
+		t.Errorf("the other project's main.swift = %q, %v, want it untouched", b, err)
 	}
 
 	if err := os.Remove(menubar); err != nil {
