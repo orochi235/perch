@@ -74,6 +74,19 @@ type BundleOpts struct {
 	AppIcon string
 }
 
+// Leftover is BuildBundle's error for an app that is installed and working, with
+// what it replaced not fully deleted. Any other error means the build was not installed.
+type Leftover struct {
+	Path string // the directory holding what is left
+	Err  error
+}
+
+func (l *Leftover) Error() string {
+	return fmt.Sprintf("the replaced app is still at %s: %v", l.Path, l.Err)
+}
+
+func (l *Leftover) Unwrap() error { return l.Err }
+
 // BuildBundle stages a complete .app in a temporary directory and only then
 // replaces Dest, refusing one that is another app's. Two failures this avoids: a
 // failed build damaging a working install, and a resource dropped from the
@@ -173,7 +186,7 @@ func publish(staged, dest, id string) error {
 		return err
 	}
 	if err := os.RemoveAll(dir); err != nil {
-		return fmt.Errorf("installed %s, but the app it replaced is still at %s: %w", dest, dir, err)
+		return &Leftover{Path: dir, Err: err}
 	}
 	return nil
 }

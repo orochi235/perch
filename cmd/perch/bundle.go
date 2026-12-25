@@ -21,7 +21,8 @@ func executable(bundle string, app install.App) string {
 }
 
 // bundleApp compiles the project's Swift into an .app at dest. A signal caught
-// while it compiles stops it before dest is replaced.
+// while it compiles stops it before dest is replaced. A replaced app that could
+// not be deleted is only reported, since the new one is in place.
 func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stops) error {
 	sources, err := p.SwiftSources()
 	if err != nil {
@@ -39,7 +40,7 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 		compile = install.SwiftC
 	}
 	fmt.Fprintln(e.out, "compiling…")
-	return install.BuildBundle(install.BundleOpts{
+	err = install.BuildBundle(install.BundleOpts{
 		App:     app,
 		Sources: sources,
 		Dest:    dest,
@@ -53,6 +54,12 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 		Icons:   p.IconsDir(),
 		AppIcon: icon,
 	})
+	var left *install.Leftover
+	if errors.As(err, &left) {
+		fmt.Fprintf(e.out, "  %v\n", left)
+		return nil
+	}
+	return err
 }
 
 // findAppIcon is the path of the Dock tile artwork, or "" when the project has

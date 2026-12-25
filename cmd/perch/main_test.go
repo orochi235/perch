@@ -480,6 +480,44 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 	}
 }
 
+// Once the new app is in place its plist has to follow, even when the old app
+// cannot be deleted.
+func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	apps := filepath.Join(h.home, "Applications")
+	locked := filepath.Join(apps, "onto.app", "Contents", "locked")
+	if err := os.WriteFile(locked, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("chflags", "uchg", locked).CombinedOutput(); err != nil {
+		t.Skipf("chflags: %v: %s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("chflags", "-R", "nouchg", apps).Run() })
+
+	t.Setenv("PATH", os.Getenv("PATH")+":/new/bin")
+	h.env.compile = func(_ []string, out string) error { return os.WriteFile(out, []byte("NEWER"), 0o755) }
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	left, err := filepath.Glob(filepath.Join(apps, ".perch-old-*"))
+	if err != nil || len(left) != 1 {
+		t.Fatalf("left beside the app: %v, %v; want the old one", left, err)
+	}
+	if !strings.Contains(h.stdout(), "still at "+left[0]) {
+		t.Errorf("stdout = %q, want it to say where the old app is", h.stdout())
+	}
+	plist, err := os.ReadFile(filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist"))
+	if err != nil || !strings.Contains(string(plist), ":/new/bin") {
+		t.Errorf("the plist is not the new install's: %v\n%s", err, plist)
+	}
+	if len(h.loaded) != 2 {
+		t.Errorf("bootstrapped %v, want both installs", h.loaded)
+	}
+}
+
 // Whatever becomes of an install, the plist it staged is not left behind.
 func TestInstallLeavesNoStagedPlist(t *testing.T) {
 	h := newHarness(t, exampleSpec)
