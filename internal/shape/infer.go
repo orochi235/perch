@@ -104,7 +104,9 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 	if t.Kind == spec.TypeAny {
 		return nil, fmt.Errorf("a sample that is only null says nothing about the shape")
 	}
-	settle(t)
+	if err := settle(t); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 
@@ -127,19 +129,31 @@ func rootName(k spec.TypeKind) string {
 // settle declares the elements of a list no sample put anything in as any. It
 // runs after every sample is merged: until then the elements are unknown, which
 // any observed element decides, where any would widen it.
-func settle(t *spec.Type) {
+//
+// It also refuses a key too long to print, here rather than where it is read
+// because a key under a position that widened to any is never printed.
+func settle(t *spec.Type) error {
 	switch t.Kind {
 	case spec.TypeObject:
 		for _, f := range t.Fields {
-			settle(f.Type)
+			// A shape: block is written in YAML's simple-key form, which tops out
+			// at 1024 characters, quotes and escapes included. Rendering a longer
+			// key emits a block that does not parse back.
+			if key := yamlKey(f.Name); utf8.RuneCountInString(key) > 1024 {
+				return fmt.Errorf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(key, 32))
+			}
+			if err := settle(f.Type); err != nil {
+				return err
+			}
 		}
 	case spec.TypeList:
 		if t.Elem == nil {
 			t.Elem = &spec.Type{Kind: spec.TypeAny}
-			return
+			return nil
 		}
-		settle(t.Elem)
+		return settle(t.Elem)
 	}
+	return nil
 }
 
 // render writes the YAML body of a shape: block, whatever its root is. An object
@@ -264,12 +278,6 @@ func parseObject(dec *json.Decoder) (*spec.Type, error) {
 		name, ok := key.(string)
 		if !ok {
 			return nil, fmt.Errorf("object key is not a string")
-		}
-		// A shape: block is written in YAML's simple-key form, which tops out at
-		// 1024 characters. Rendering a longer key emits a block that does not
-		// parse back, so refuse it here and name the key.
-		if rendered := yamlKey(name); len(rendered) > 1024 {
-			return nil, fmt.Errorf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(rendered, 32))
 		}
 		ft, err := parse(dec)
 		if err != nil {

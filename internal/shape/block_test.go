@@ -178,6 +178,40 @@ func TestInferRejectsAKeyTooLongForYAML(t *testing.T) {
 	}
 }
 
+// YAML counts characters, not bytes, and counts the quotes.
+func TestInferMeasuresAKeyInCharacters(t *testing.T) {
+	for _, n := range []int{400, 1022} {
+		key := strings.Repeat("\u952e", n)
+		got, err := Infer([]byte(`{"` + key + `": 1}`))
+		if err != nil {
+			t.Errorf("a %d-character key: %v", n, err)
+			continue
+		}
+		var into map[string]string
+		if err := yaml.Unmarshal([]byte(got), &into); err != nil {
+			t.Errorf("a %d-character key is not valid YAML: %v", n, err)
+		} else if into[key] != "int" {
+			t.Errorf("a %d-character key did not survive: %q", n, into)
+		}
+	}
+	if got, err := Infer([]byte(`{"` + strings.Repeat("\u952e", 1023) + `": 1}`)); err == nil {
+		t.Errorf("1025 characters with the quotes: want an error, inferred %q", got)
+	}
+}
+
+// A key under a position that widened to any is never printed, so its length
+// cannot matter.
+func TestInferIgnoresALongKeyTheMergeDrops(t *testing.T) {
+	long := []byte(`{"details": {"` + strings.Repeat("k", 1025) + `": 1}}`)
+	null := []byte(`{"details": null}`)
+	for _, docs := range [][][]byte{{long, null}, {null, long}} {
+		got, err := InferAll(docs)
+		if err != nil || got != "details: any\n" {
+			t.Errorf("got %q, %v, want details: any", got, err)
+		}
+	}
+}
+
 // A command whose result set is empty prints {}, and the block it produces has
 // to be one an author can paste.
 func TestInferWritesAnEmptyObjectAsBraces(t *testing.T) {
