@@ -36,6 +36,61 @@
    "at": "2026-12-18T20:43:46.234Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.1864999,
+   "minutes": 0.8707166666666667,
+   "at": "2026-12-23T13:51:21.394Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.189696,
+   "minutes": 0.9115166666666666,
+   "at": "2026-12-23T13:52:17.092Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1516879,
+   "minutes": 0.6224833333333334,
+   "at": "2026-12-23T13:52:55.032Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.1645983,
+   "minutes": 0.7234666666666667,
+   "at": "2026-12-23T13:53:38.744Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.17236210000000002,
+   "minutes": 0.7699166666666667,
+   "at": "2026-12-23T13:54:26.006Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -180,10 +235,197 @@
      3
     ]
    }
+  },
+  {
+   "id": "D7",
+   "claim": "Concurrent builds can strand the previous generated tree",
+   "where": "internal/project/project.go:171 (WriteGenerated)",
+   "severity": "medium",
+   "scenario": "Start a build from an editor task and another from a terminal in the same checkout. If the first moves the existing Generated directory aside and the second publishes while that path is vacant, the first cannot publish over the second's nonempty directory or restore its backup. It fails and leaves the previous tree in a hidden staging directory. Publishing should serialize or replace the tree atomically.",
+   "size": "design",
+   "cause": "two-step publication without writer coordination",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "internal/project/project_test.go"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Interrupting a build can leave the Generated directory missing",
+   "where": "internal/project/project.go:171 (WriteGenerated)",
+   "severity": "medium",
+   "scenario": "Cancel a rebuild with Ctrl-C after the old tree is moved aside but before the new tree is renamed into place. The build command has no signal handler for this phase, and process termination skips the deferred cleanup. Generated disappears and the previous Swift files are left inside the staging directory. The checkout should retain a complete generated tree across interruption.",
+   "size": "design",
+   "cause": "publication requires two separate renames",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "An in-repo menubar symlink can make generation replace a separate Generated directory",
+   "where": "internal/project/project.go:142 (WriteGenerated)",
+   "severity": "medium",
+   "scenario": "A checkout already has a root-level Generated directory from another tool and uses a menubar symlink to the repository root to reuse its Sources directory. The containment check accepts the symlink target because it is within the repo. Building moves the other tool's Generated directory away and deletes it after publishing perch's files. The documented overwrite boundary is the dedicated menubar/Generated directory, so the build should refuse this layout.",
+   "size": "design",
+   "cause": "repository containment is broader than the generated output boundary",
+   "confidence": "sure",
+   "recurs": "D5",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/project/project_test.go"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "A rebuild can change the Swift files under a running compile",
+   "where": "internal/project/project.go:204 (SwiftSources)",
+   "severity": "medium",
+   "scenario": "Run perch install for a spec with a shaped watch, then remove the shape and run perch build while the install is between collecting source paths and opening them in swiftc. SwiftSources returns live Generated paths, including Shapes.swift. The second build replaces that directory and omits Shapes.swift, so the install fails with a missing input even though both specs are valid. The compile should use the generated files from its own build.",
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/perch/bundle.go"
+   ],
+   "size": "design",
+   "cause": "compiler inputs reference a replaceable directory",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A relative project path beginning with a dash is passed to the Swift compiler as an option instead of a source path",
+   "where": "internal/project/project.go:204 (SwiftSources)",
+   "severity": "low",
+   "scenario": "Run `perch run -C ./-demo` for a valid project in a directory named -demo. The layout helpers clean away the ./ prefix and SwiftSources returns paths like -demo/menubar/Generated/main.swift. SwiftC passes those paths as bare arguments, so swiftc interprets them as options and rejects the build. The project compiles with an absolute -C path to the same directory.",
+   "size": "function",
+   "cause": "relative source paths passed without an option-safe prefix",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Build accepts unreadable icon artwork that bundling always copies",
+   "where": "internal/project/project.go:85 (CheckIcons)",
+   "severity": "low",
+   "scenario": "A repo uses an SF Symbol for app.icon and has an Icons/logo.png symlink to an artwork checkout that is missing on a new machine. Build succeeds because CheckIcons never lists the directory without a static asset reference. Run and install fail because copyIcons includes every .png and cannot read the dangling link. The build can flag the unreadable file before generating Swift, even when no static icon names it.",
+   "size": "function",
+   "cause": "validation follows static references while bundling follows directory entries",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A missing icon shared by several uses is reported at an arbitrary occurrence",
+   "where": "internal/project/project.go:89 (CheckIcons)",
+   "severity": "low",
+   "scenario": "Both app.icon and a menu item's icon name logo, and logo.png has been deleted. The map iteration and immediate return can report either field on identical builds. Stable diagnostics should select the same occurrence each time so correcting successive validation errors gives reproducible output.",
+   "size": "function",
+   "cause": "first-error validation iterates an unordered map",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Adding a window can make an existing handwritten Window.swift fail compilation",
+   "where": "internal/project/project.go:203 (SwiftSources)",
+   "severity": "medium",
+   "scenario": "An existing widget has menubar/Sources/Window.swift containing an unrelated helper. Adding the documented window block makes the backend emit menubar/Generated/Window.swift as well. SwiftSources passes both paths to the same swiftc invocation, which rejects duplicate source basenames even when the declarations are distinct. The documented Sources directory accepts handwritten Swift and the window block reserves no filenames there.",
+   "fix": [
+    "internal/backend/swiftappkit/emit.go",
+    "internal/install/bundle.go"
+   ],
+   "size": "design",
+   "cause": "generated and handwritten sources share the compiler's basename namespace",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
   }
  ],
  "lines": 142,
- "reviewAt": "c9e95b74c4e6f7876c048980f09896e2f9134685",
+ "reviewAt": "ddbb0ce281c1df9d6165c10901bca886d0b8cfcb",
  "fixMoves": [
   {
    "run": 8,
@@ -191,6 +433,21 @@
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "c9e95b74c4e6f7876c048980f09896e2f9134685",
    "changed": true
+  },
+  {
+   "run": 29,
+   "after": 3,
+   "from": "c9e95b74c4e6f7876c048980f09896e2f9134685",
+   "to": "ef059992238adeffa522a76ddd0b6f5fad4d7d3b",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "ef059992238adeffa522a76ddd0b6f5fad4d7d3b",
+   "to": "ddbb0ce281c1df9d6165c10901bca886d0b8cfcb",
+   "kept": 0.979
   }
  ]
 }

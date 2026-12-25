@@ -1,0 +1,139 @@
+{
+ "run": 76,
+ "areas": [
+  {
+   "area": "project",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+     "defects": [
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": true,
+       "files": [
+        "internal/project/project_test.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "internal/project/project_test.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/emit.go",
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/bundle.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] Build accepts unreadable icon artwork that bundling always copies (scour): fixed 75515a6. `CheckIcons` now always lists `menubar/Icons` and confirms every `.png` in it can be read. PNG decoding still covers only statically named assets.",
+       "sha": "75515a6"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] A missing icon shared by several uses is reported at an arbitrary occurrence (scour): fixed db40bae. Fixed at the source: `Spec.Icons()` now yields icons in spec order instead of returning a map.",
+       "sha": "db40bae"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] An in-repo menubar symlink can make generation replace a separate Generated directory (scour): fixed 54619c1. Any `menubar` that is itself a link is refused; a linked `menubar/Sources` still works. `docs/schema.md` states the rule.",
+       "sha": "54619c1"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Concurrent builds can strand the previous generated tree (scour): fixed 6fc7730. New and old trees are swapped in one step. This reuses the docs build's existing exchange, moved from `internal/site` to `internal/files`. The two renames remain only for a volume or system without exchange.",
+       "sha": "6fc7730"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Interrupting a build can leave the Generated directory missing (scour): fixed 6fc7730. Same change; a kill may leave a `.perch-build-` directory but never a missing `Generated`. The test checks the state on each side of the swap and does not kill a process. A lookup racing the swap and the old tree's deletion can very rarely get a one-off \"no such file\" from macOS. A bare swap-and-delete loop showed it 24 times in about 920,000 lookups, never twice running.",
+       "sha": "6fc7730"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] A relative project path beginning with a dash is passed to the Swift compiler as an option (scour): fixed 96887de. This departs from the ruling's `./` prefix, which does not work: swiftc strips it before calling its frontend, so `./-demo` still failed with two source files. `./@demo` failed when a sibling `demo/` held the same file names. `SwiftC` and `BuildICNS` now pass absolute paths, so swiftc's errors name absolute paths; perch's own errors are unchanged.",
+       "sha": "96887de"
+      },
+      {
+       "id": "D14",
+       "verdict": "not a defect",
+       "line": "[D14] Adding a window can make an existing handwritten Window.swift fail compilation (scour): not a defect (no longer applies). Commit a277216 already names every emitted file `Perch….swift` except `main.swift`, and `docs/schema.md` says so.",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] A rebuild can change the Swift files under a running compile (scour): fixed 2e1f055. A build holds a lock on `menubar/` from before it writes until its compile ends, and a second build says it is waiting. `perch run` releases the lock before the app starts. A volume without locks goes on without one.",
+       "sha": "2e1f055"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour76-project-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.808741,
+     "minutes": 17.214816666666668
+    }
+   ]
+  }
+ ],
+ "commit": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+ "on": "main",
+ "started": "2026-12-25T02:24:28.383Z"
+}
