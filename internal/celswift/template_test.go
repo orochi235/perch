@@ -73,6 +73,11 @@ func TestLowerURLEncodesOnlyABareQueryHole(t *testing.T) {
 		"https://x/?q={{query}}&n={{fleet.data.label}}": `"https://x/?q=\(Act.urlQuery(query1))&n=\(fleet.data.label)"`,
 		"https://x/?q={{(query)}}":                      `"https://x/?q=\(Act.urlQuery(query1))"`,
 		"https://x/?q={{ ((query)) // typed }}":         `"https://x/?q=\(Act.urlQuery(query1))"`,
+		"file:///tmp/{{query}}":                         `"file:///tmp/\(Act.urlQuery(query1))"`,
+		"~/Documents/{{query}}":                         `"~/Documents/\(query1)"`,
+		"/tmp/{{fleet.data.label}}:{{query}}":           `"/tmp/\(fleet.data.label):\(query1)"`,
+		"{{query}}":                                     `"\(query1)"`,
+		"{{fleet.data.label}}/s?q={{query}}":            `"\(fleet.data.label)/s?q=\(Act.urlQuery(query1, after: "\(fleet.data.label)/s?q="))"`,
 		"https://x/?q={{string(query)}}":                `"https://x/?q=\(query1)"`,
 	} {
 		got, err := e.LowerURL(src)

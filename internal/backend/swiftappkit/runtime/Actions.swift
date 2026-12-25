@@ -62,6 +62,13 @@ enum Act {
         return s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
     }
 
+    /// Typed text in an open: target, behind before: one component of a URL, but
+    /// as typed in a path, which open takes literally.
+    static func urlQuery(_ s: String, after before: String) -> String {
+        let scheme = before.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression)
+        return scheme == nil ? s : urlQuery(s)
+    }
+
     /// Hand-written Swift from menubar/Sources/. It re-polls like every other
     /// action, and raises no alert: there is no exit status to inspect, so
     /// reporting a failure belongs to the hook.

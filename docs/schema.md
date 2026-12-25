@@ -716,7 +716,7 @@ magnifier), no submenu, and nothing that styles a label, such as `size` or
 
 | Action | What `{{query}}` becomes |
 |---|---|
-| `open` | Percent-encoded, so `a&b c` arrives as one parameter. Other holes in the URL are left as they are. |
+| `open` | In a URL, percent-encoded, so `a&b c` arrives as one parameter. In a path, such as `~/Documents/{{query}}`, or as the start of the target, the text as typed. Other holes are left as they are. |
 | `run` | The text as typed, as one argument. It is never a shell. |
 | `post` | The text, escaped for the JSON string it sits in — as is every hole in a body. |
 | `swift` | The method is called with it: `static func find(_ query: String)`. |
