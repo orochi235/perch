@@ -68,6 +68,9 @@ func timed(_ body: () -> RunOutcome) -> (RunOutcome, Double) {
 let (hung, hungFor) = timed { Watcher.run(["sleep", "30"], timeout: 0.5) }
 print("hung ok=\(hung.ok) code=\(hung.code) prompt=\(hungFor < 5) said=\(hung.err.contains("stopped after 0.5s"))")
 
+// One that ends by itself just past its timeout was still too slow.
+print("late codes=\(Set((0..<5).map { _ in Watcher.run(["sleep", "0.03"], timeout: 0.005).code }))")
+
 // Ignoring SIGTERM, which the shell's sleep inherits, leaves SIGKILL to end it.
 let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sleep 30"], timeout: 0.5) }
 print("stubborn code=\(stubborn.code) prompt=\(stubbornFor < 8)")
@@ -198,6 +201,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"only variables ok=false",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
+		"late codes=[-1]",
 		"stubborn code=-1 prompt=true",
 		"orphan ok=true left=true prompt=true",
 		"tree code=-1 child gone=true",

@@ -495,10 +495,14 @@ enum Watcher {
             // child itself is still there to reap.
             let stopping = termAt != nil && !killed && killpg(pid, 0) == 0
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
+            // No wait runs past the timeout, or a command that ended after it would
+            // be found finished instead of late.
+            var wait = open ? 0.05 : 0.02
+            if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
-                _ = poll(&fds, nfds_t(fds.count), 50)
+                _ = poll(&fds, nfds_t(fds.count), Int32((wait * 1000).rounded(.up)))
             } else {
-                usleep(20_000)
+                usleep(useconds_t(wait * 1_000_000))
             }
             for i in fds.indices where fds[i].fd >= 0 && fds[i].revents != 0 {
                 if !captured[i].drain(fds[i].fd) {
