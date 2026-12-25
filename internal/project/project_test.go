@@ -144,6 +144,22 @@ func TestLoadRefusesAMenuItemIconThatIsNotThere(t *testing.T) {
 	}
 }
 
+// Artwork used in several places is reported at the first, on every build.
+func TestLoadReportsMissingArtworkAtItsFirstUse(t *testing.T) {
+	p := &Project{Root: t.TempDir()}
+	yaml := "app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 1s}\n" +
+		"status: [{icon: {asset: gone}}]\n" +
+		"menu: [{text: A, icon: {asset: gone}, menu: [{text: B, icon: {asset: gone}}]}, {text: C, icon: {asset: gone}}]\n"
+	if err := os.WriteFile(p.SpecPath(), []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		if _, err := Load(p.Root); err == nil || !strings.Contains(err.Error(), "status[0].icon: no such file") {
+			t.Fatalf("Load = %v, want status[0].icon refused", err)
+		}
+	}
+}
+
 // Bundling copies what is named *.png, and the app draws only what decodes.
 // Artwork failing either leaves the status item blank.
 func TestLoadRefusesArtworkTheAppCannotDraw(t *testing.T) {

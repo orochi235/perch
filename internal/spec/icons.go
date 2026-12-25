@@ -1,34 +1,43 @@
 package spec
 
 import (
+	"iter"
+
 	"github.com/orochi235/perch/v2/internal/spec/look"
 	"github.com/orochi235/perch/v2/internal/spec/menu"
 	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
-// Icons is every icon the spec names, keyed by the path to report an error
-// against. The app's own icon is always present; a status rule or menu item
-// contributes one only where it sets one, and a templated one not at all, since
-// its name is not known until the app polls.
-func (s *Spec) Icons() map[string]look.Icon {
-	out := map[string]look.Icon{"app.icon": s.App.Icon}
-	for _, r := range s.Status {
-		if !r.Icon.IsZero() {
-			out[r.Path()+".icon"] = r.Icon
+// Icons is every icon the spec names, with the path to report an error against:
+// the app's own, always present, then each status rule's and menu item's that
+// sets one, in the order the spec holds them, so the first error found is the
+// same on every build. A templated one is left out, since its name is not known
+// until the app polls.
+func (s *Spec) Icons() iter.Seq2[string, look.Icon] {
+	return func(yield func(string, look.Icon) bool) {
+		if !yield("app.icon", s.App.Icon) {
+			return
 		}
+		for _, r := range s.Status {
+			if !r.Icon.IsZero() && !yield(r.Path()+".icon", r.Icon) {
+				return
+			}
+		}
+		_ = menuIcons(s.Menu, yield) && menuIcons(s.Unfilled, yield)
 	}
-	menuIcons(s.Menu, out)
-	menuIcons(s.Unfilled, out)
-	return out
 }
 
-func menuIcons(items []menu.Item, out map[string]look.Icon) {
+// menuIcons yields the items' icons and reports whether to go on.
+func menuIcons(items []menu.Item, yield func(string, look.Icon) bool) bool {
 	for _, it := range items {
-		if !it.Icon.IsZero() && !it.Icon.Templated() {
-			out[it.Path()+".icon"] = it.Icon
+		if !it.Icon.IsZero() && !it.Icon.Templated() && !yield(it.Path()+".icon", it.Icon) {
+			return false
 		}
-		menuIcons(it.Menu, out)
+		if !menuIcons(it.Menu, yield) {
+			return false
+		}
 	}
+	return true
 }
 
 // TintsMenu reports whether any tint, the app's or a status rule's, asks for
