@@ -38,6 +38,7 @@ Flags come after the command; -C sets the directory to work in.
 type env struct {
 	out, err io.Writer
 	compile  install.Compiler       // nil compiles with swiftc
+	sign     install.Signer         // nil signs with codesign
 	launchd  install.Launchctl      // nil drives the real launchctl
 	wait     install.Wait           // zero polls for about two seconds
 	start    func(bin string) error // nil runs the binary in the foreground
@@ -231,11 +232,7 @@ func runRun(args []string, e *env) error {
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
 	app := appOf(p)
-	err = bundleApp(p, app, dest, e, s)
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
-	if err != nil {
+	if err := bundleApp(p, app, dest, e, s); err != nil {
 		return err
 	}
 	bin := executable(dest, app)
@@ -272,9 +269,6 @@ func runInstall(args []string, e *env) error {
 	}
 	defer os.Remove(staged)
 	if err := bundleApp(p, app, bundle, e, s); err != nil {
-		if stop := s.caught(); stop != nil {
-			return stop
-		}
 		return err
 	}
 	// LaunchServices caches icons per bundle, so a changed icon does not appear

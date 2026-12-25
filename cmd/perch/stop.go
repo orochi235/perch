@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,41 +16,50 @@ type stopped struct{ sig syscall.Signal }
 func (s stopped) Error() string { return fmt.Sprintf("stopped: %v", s.sig) }
 
 // stops holds the signals that would otherwise kill perch before its deferred
-// cleanup runs. Whoever catches them has to look at caught and return.
+// cleanup runs. The first one cancels ctx, which ends whatever was given it.
 type stops struct {
-	ch  chan os.Signal
-	got os.Signal
+	ctx  context.Context
+	ch   chan os.Signal
+	pass chan os.Signal // each signal again, for runChild to send on
 }
 
 func catchStops() *stops {
-	s := &stops{ch: make(chan os.Signal, 1)}
+	ctx, cancel := context.WithCancelCause(context.Background())
+	s := &stops{ctx: ctx, ch: make(chan os.Signal, 1), pass: make(chan os.Signal, 1)}
 	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		// Asking for an ignored signal would undo a nohup.
 		if !signal.Ignored(sig) {
 			signal.Notify(s.ch, sig)
 		}
 	}
+	go func() {
+		for sig := range s.ch {
+			cancel(stopped{sig.(syscall.Signal)}) // only the first is kept
+			select {
+			case s.pass <- sig:
+			default:
+			}
+		}
+	}()
 	return s
 }
 
 // release gives the signals back their usual effect.
-func (s *stops) release() { signal.Stop(s.ch) }
-
-// caught is a stopped error once a signal has arrived, and nil until then.
-func (s *stops) caught() error {
-	select {
-	case s.got = <-s.ch:
-	default:
-	}
-	if sig, ok := s.got.(syscall.Signal); ok {
-		return stopped{sig}
-	}
-	return nil
+func (s *stops) release() {
+	signal.Stop(s.ch)
+	close(s.ch)
 }
 
+// caught is a stopped error once a signal has arrived, and nil until then.
+func (s *stops) caught() error { return context.Cause(s.ctx) }
+
 // runChild runs c to its end, passing on each signal perch is sent: Ctrl-C in a
-// terminal reaches both, but a kill reaches only perch.
+// terminal reaches both, but a kill reaches only perch. A stop that came first
+// keeps c from starting.
 func (s *stops) runChild(c *exec.Cmd) error {
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 	if err := c.Start(); err != nil {
 		return err
 	}
@@ -57,8 +67,8 @@ func (s *stops) runChild(c *exec.Cmd) error {
 	go func() { exited <- c.Wait() }()
 	for {
 		select {
-		case s.got = <-s.ch:
-			_ = c.Process.Signal(s.got)
+		case sig := <-s.pass:
+			_ = c.Process.Signal(sig)
 		case err := <-exited:
 			if stop := s.caught(); stop != nil {
 				return stop

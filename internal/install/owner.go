@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -22,7 +21,7 @@ func CheckOwner(bundle, id string) error {
 		return err
 	}
 	// plutil rather than an XML parser: another app's plist may be binary.
-	out, err := exec.Command("plutil", "-extract", "CFBundleIdentifier", "raw", info).CombinedOutput()
+	out, err := grouped("plutil", "-extract", "CFBundleIdentifier", "raw", info).CombinedOutput()
 	owner := strings.TrimSpace(string(out))
 	if err != nil {
 		return fmt.Errorf("cannot tell which app %s is: %w: %s", bundle, err, owner)

@@ -24,7 +24,7 @@ func TestBuildICNSProducesEveryRendition(t *testing.T) {
 	writeTestPNG(t, src, 1024)
 
 	dest := filepath.Join(dir, "app.icns")
-	if err := BuildICNS(src, dest); err != nil {
+	if err := BuildICNS(t.Context(), src, dest); err != nil {
 		t.Fatalf("BuildICNS: %v", err)
 	}
 	info, err := os.Stat(dest)
@@ -41,7 +41,7 @@ func TestBuildICNSLeavesNoScratchDirectory(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "AppIcon.png")
 	writeTestPNG(t, src, 512)
-	if err := BuildICNS(src, filepath.Join(dir, "app.icns")); err != nil {
+	if err := BuildICNS(t.Context(), src, filepath.Join(dir, "app.icns")); err != nil {
 		t.Fatalf("BuildICNS: %v", err)
 	}
 	entries, err := os.ReadDir(dir)

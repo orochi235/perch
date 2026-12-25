@@ -84,7 +84,7 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "prog")
-	if err := SwiftC([]string{src}, out); err != nil {
+	if err := SwiftC(t.Context(), []string{src}, out); err != nil {
 		t.Fatalf("SwiftC: %v", err)
 	}
 	got, err := exec.Command(out).Output()
@@ -99,7 +99,7 @@ func TestSwiftCCompilesAndReportsFailure(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("this is not swift\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err = SwiftC([]string{bad}, filepath.Join(dir, "nope"))
+	err = SwiftC(t.Context(), []string{bad}, filepath.Join(dir, "nope"))
 	if err == nil {
 		t.Fatal("SwiftC reported success on source that does not compile")
 	}

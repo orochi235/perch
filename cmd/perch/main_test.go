@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/png"
@@ -56,7 +57,7 @@ func newHarness(t *testing.T, doc string) *harness {
 	h.env = &env{
 		out: &h.out,
 		err: &h.errOut,
-		compile: func(sources []string, out string) error {
+		compile: func(_ context.Context, sources []string, out string) error {
 			h.sources = append([]string{}, sources...)
 			return os.WriteFile(out, []byte("BINARY"), 0o755)
 		},
@@ -349,7 +350,7 @@ func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
 // there, and must not load anything.
 func TestInstallStopsAtAFailedCompile(t *testing.T) {
 	h := newHarness(t, exampleSpec)
-	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	h.env.compile = func(context.Context, []string, string) error { return errors.New("swiftc: error: no such module") }
 	if got := h.run("install"); got != 1 {
 		t.Fatalf("status = %d, want 1", got)
 	}
@@ -386,7 +387,9 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 				t.Fatalf("install: %d\n%s", got, h.stderr())
 			}
 			lock(t, h)
-			h.env.compile = func(_ []string, out string) error { return os.WriteFile(out, []byte("NEWER"), 0o755) }
+			h.env.compile = func(_ context.Context, _ []string, out string) error {
+				return os.WriteFile(out, []byte("NEWER"), 0o755)
+			}
 			if got := h.run("install"); got != 1 {
 				t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
 			}
@@ -407,7 +410,7 @@ func TestInstallLeavesNoStagedPlist(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("install: %d\n%s", got, h.stderr())
 	}
-	h.env.compile = func([]string, string) error { return errors.New("swiftc: error: no such module") }
+	h.env.compile = func(context.Context, []string, string) error { return errors.New("swiftc: error: no such module") }
 	if got := h.run("install"); got != 1 {
 		t.Fatalf("status = %d, want 1", got)
 	}
@@ -745,10 +748,12 @@ func TestUnsetSeamsFallBackToTheRealThing(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.run(bin, &stops{}); err != nil {
+	s := catchStops()
+	defer s.release()
+	if err := e.run(bin, s); err != nil {
 		t.Errorf("run(%s): %v", bin, err)
 	}
-	if err := e.run(filepath.Join(dir, "not-there"), &stops{}); err == nil {
+	if err := e.run(filepath.Join(dir, "not-there"), s); err == nil {
 		t.Error("running a binary that is not there reported success")
 	}
 }
