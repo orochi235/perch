@@ -1,9 +1,10 @@
 # Commands
 
 Every command takes `-C <dir>` to work somewhere other than the current
-directory. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
+directory, as if you had run it from there. `build`, `run`, `install` and `uninstall` read the `menubar.yaml` at
 the root of that directory, and `init` writes it. `shape` and `schema` need no
-`menubar.yaml`: they run commands and take relative paths from there.
+`menubar.yaml`: they run commands and take relative paths from there. The app `perch run` starts
+works from that directory too, so a relative path in a `run:` watch does.
 
 ## `perch init`
 

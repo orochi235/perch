@@ -50,8 +50,11 @@ func runInit(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	root, err := filepath.Abs(*dir)
+	root, err := enter(*dir)
 	if err != nil {
+		return err
+	}
+	if root, err = filepath.Abs(root); err != nil {
 		return err
 	}
 	if *name == "" {

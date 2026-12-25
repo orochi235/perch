@@ -165,20 +165,39 @@ func flags(name string) (*flag.FlagSet, *string) {
 	return fs, dir
 }
 
-// flagsAnywhere is flags for a command that needs no project: its -C is only
-// where its relative paths start.
+// flagsAnywhere is flags for a command that needs no project.
 func flagsAnywhere(name string) (*flag.FlagSet, *string) {
 	fs := newFlags(name)
 	dir := fs.String("C", ".", "directory to work in")
 	return fs, dir
 }
 
-// under is path as a command started in dir would read it.
-func under(dir, path string) string {
-	if filepath.IsAbs(path) {
-		return path
+// enter moves perch into the directory -C names, so that everything after it,
+// each program perch starts included, works as if perch had been started there.
+// It returns the project's root, which is absolute after a move so that errors
+// name a path the caller can use.
+func enter(dir string) (string, error) {
+	if dir == "" || dir == "." {
+		return ".", nil
 	}
-	return filepath.Join(dir, path)
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	// The path as given: cleaning it first would lose a link before a "..".
+	if err := os.Chdir(dir); err != nil {
+		return "", err
+	}
+	// Getwd believes PWD only where it names this directory, so a link in the
+	// path keeps its name, as cd has it, and a wrong abs is put right.
+	if err := os.Setenv("PWD", abs); err != nil {
+		return "", err
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return root, os.Setenv("PWD", root)
 }
 
 // emit loads the project and rewrites menubar/Generated/.
@@ -205,7 +224,11 @@ func runBuild(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -218,7 +241,11 @@ func runRun(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -245,7 +272,11 @@ func runInstall(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := emit(*dir, e)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, err := emit(root, e)
 	if err != nil {
 		return err
 	}
@@ -303,7 +334,11 @@ func runUninstall(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
-	p, err := project.LoadIdentity(*dir)
+	root, err := enter(*dir)
+	if err != nil {
+		return err
+	}
+	p, err := project.LoadIdentity(root)
 	if err != nil {
 		return err
 	}
@@ -351,6 +386,9 @@ func runShape(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
+	if _, err := enter(*dir); err != nil {
+		return err
+	}
 	if len(from) == 0 && len(samples) == 0 {
 		return fmt.Errorf("shape needs --from '<command>' or --sample <file>")
 	}
@@ -364,14 +402,14 @@ func runShape(args []string, e *env) error {
 		if len(argv) == 0 {
 			return fmt.Errorf("--from: empty; it takes the argv of a command")
 		}
-		out, err := runOnce(*dir, argv)
+		out, err := runOnce(argv)
 		if err != nil {
 			return fmt.Errorf("running %s: %w", cmd, err)
 		}
 		docs = append(docs, out)
 	}
 	for _, path := range samples {
-		out, err := os.ReadFile(under(*dir, path))
+		out, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
@@ -389,12 +427,16 @@ func runShape(args []string, e *env) error {
 	return nil
 }
 
-// runOnce captures a sample from a command started in dir. stderr goes into the error because a command that
+// runOnce captures a sample from a command. stderr goes into the error because a command that
 // prints its complaint there is the usual reason shape has nothing to read.
-func runOnce(dir string, argv []string) ([]byte, error) {
+func runOnce(argv []string) ([]byte, error) {
 	var stderr bytes.Buffer
 	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir = dir
+	// Go refuses a command found through a relative PATH entry. The user put it
+	// there, and the app's own lookup, /usr/bin/env, takes it.
+	if errors.Is(c.Err, exec.ErrDot) {
+		c.Err = nil
+	}
 	c.Stderr = &stderr
 	out, err := c.Output()
 	if err != nil {
@@ -413,6 +455,9 @@ func runSchema(args []string, e *env) error {
 	if err := parse(fs, args, e); err != nil {
 		return err
 	}
+	if _, err := enter(*dir); err != nil {
+		return err
+	}
 	body := schema.JSON()
 	if *template {
 		body = schema.TemplateJSON()
@@ -421,5 +466,5 @@ func runSchema(args []string, e *env) error {
 		fmt.Fprint(e.out, body)
 		return nil
 	}
-	return os.WriteFile(under(*dir, *out), []byte(body), 0o644)
+	return os.WriteFile(*out, []byte(body), 0o644)
 }

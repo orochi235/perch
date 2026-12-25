@@ -51,6 +51,7 @@ func newHarness(t *testing.T, doc string) *harness {
 	t.Helper()
 	h := &harness{t: t, dir: t.TempDir(), home: t.TempDir()}
 	t.Setenv("HOME", h.home)
+	t.Chdir(h.dir) // -C moves the whole process; this moves it back
 	if doc != "" {
 		h.write(project.SpecFile, doc)
 	}
@@ -595,7 +596,7 @@ func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 	h := newHarness(t, "")
 	h.write("widget/sample.json", `{"a": 1}`)
 	h.write("widget/from here.json", `{"b": 1}`)
-	t.Chdir(h.dir)
+	widget := filepath.Join(h.dir, "widget")
 	if got := run([]string{"shape", "-C", "widget", "-sample", "sample.json", "-from", `cat "from here.json"`}, h.env); got != 0 {
 		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
 	}
@@ -604,15 +605,84 @@ func TestShapeAndSchemaWorkInTheDirectoryGiven(t *testing.T) {
 			t.Errorf("stdout = %q, want it to include %q", h.stdout(), field)
 		}
 	}
-	if got := run([]string{"schema", "-C", "widget", "-o", "out.json"}, h.env); got != 0 {
+	if got := run([]string{"schema", "-C", widget, "-o", "out.json"}, h.env); got != 0 {
 		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
 	}
 	if _, err := os.Stat(filepath.Join(h.dir, "widget", "out.json")); err != nil {
 		t.Errorf("no schema in the directory given: %v", err)
 	}
 	// An absolute path is itself wherever the command starts.
-	if got := run([]string{"shape", "-C", "widget", "-sample", filepath.Join(h.dir, "widget", "sample.json")}, h.env); got != 0 {
+	if got := run([]string{"shape", "-C", widget, "-sample", filepath.Join(widget, "sample.json")}, h.env); got != 0 {
 		t.Errorf("absolute sample: status = %d, want 0\n%s", got, h.stderr())
+	}
+}
+
+// The file system follows a link before the .. after it, and so does a command
+// started in the directory; joining the two paths as text would not.
+func TestShapeAndSchemaFollowALinkBeforeDotDot(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("shared/fleet/x", "")
+	h.write("shared/healthy.json", `{"right": 1}`)
+	h.write("project/healthy.json", `{"wrong": 1}`)
+	if err := os.Symlink("../shared/fleet", filepath.Join(h.dir, "project", "fixtures")); err != nil {
+		t.Fatal(err)
+	}
+	if got := run([]string{"shape", "-C", "project", "-sample", "fixtures/../healthy.json"}, h.env); got != 0 {
+		t.Fatalf("shape: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if want := "shape:\n  right: int\n"; h.stdout() != want {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+	if got := run([]string{"schema", "-C", filepath.Join(h.dir, "project"), "-o", "fixtures/../out.json"}, h.env); got != 0 {
+		t.Fatalf("schema: status = %d, want 0\n%s", got, h.stderr())
+	}
+	if _, err := os.Stat(filepath.Join(h.dir, "shared", "out.json")); err != nil {
+		t.Errorf("the schema is not where the link leads: %v", err)
+	}
+	// The same holds for -C itself.
+	h.out.Reset()
+	if got := run([]string{"shape", "-C", h.dir + "/project/fixtures/..", "-sample", "healthy.json"}, h.env); got != 0 || !strings.Contains(h.stdout(), "right") {
+		t.Errorf("-C through the link: status = %d, stdout = %q, stderr = %q", got, h.stdout(), h.stderr())
+	}
+}
+
+// A project keeps its own tools on PATH as bin, which is the project's bin
+// however perch got there.
+func TestShapeFindsACommandThroughARelativePATHEntry(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("project/bin/status", "#!/bin/sh\necho '{\"a\": 1}'\n")
+	if err := os.Chmod(filepath.Join(h.dir, "project", "bin", "status"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "bin:/usr/bin:/bin")
+	if got := run([]string{"shape", "-C", "project", "-from", "status"}, h.env); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if want := "shape:\n  a: int\n"; h.stdout() != want {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+}
+
+// A watch's relative command is read against the app's working directory, so
+// the app has to start in the project, as it does when perch is run from there.
+func TestRunStartsTheAppInTheDirectoryGiven(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("project/"+project.SpecFile, exampleSpec)
+	h.env.start = nil
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		return os.WriteFile(out, []byte("#!/bin/sh\n{ /bin/pwd -P; echo \"$PWD\"; } > \"$HOME/where\"\n"), 0o755)
+	}
+	if got := run([]string{"run", "-C", "project"}, h.env); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	dir := filepath.Join(h.dir, "project")
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	where, err := os.ReadFile(filepath.Join(h.home, "where"))
+	if want := real + "\n" + dir + "\n"; err != nil || string(where) != want {
+		t.Errorf("the app ran in %q, %v; want %q", where, err, want)
 	}
 }
 

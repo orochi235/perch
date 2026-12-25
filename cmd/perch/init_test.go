@@ -84,6 +84,7 @@ func TestInitKeepsBracesInANameLiteral(t *testing.T) {
 // say they did not.
 func TestInitsAtOnceWriteOneSpec(t *testing.T) {
 	dir := t.TempDir()
+	t.Chdir(dir) // each -C moves the whole process; this moves it back
 	names := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
 	status := make([]int, len(names))
 	var wg sync.WaitGroup
