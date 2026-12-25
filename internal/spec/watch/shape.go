@@ -47,6 +47,14 @@ type Type struct {
 	Hints  map[string]string // field name -> why this object does not have it
 }
 
+// HoldsText is whether t is a string, or a list of them at any depth.
+func (t *Type) HoldsText() bool {
+	for t.Kind == TypeList {
+		t = t.Elem
+	}
+	return t.Kind == TypeString
+}
+
 // Field is one named member of an object type.
 type Field struct {
 	Name string

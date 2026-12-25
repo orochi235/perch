@@ -2,6 +2,7 @@ package swift
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/celswift"
@@ -245,6 +246,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	}
 	b.Line("init() {}")
 	b.Line("")
+	emitEquality(b, t, n)
 	// Swift refuses a raw type on an enum with no cases. The container is still
 	// asked for, since that is what refuses a value that is not an object.
 	if len(t.Fields) == 0 {
@@ -324,4 +326,27 @@ func (n Names) DataTypeAndZero(w spec.Watch) (string, string, bool) {
 		return "JSONValue", "JSONValue.null", true
 	}
 	return n.swiftType(w.Shape), n.swiftZero(w.Shape), true
+}
+
+// emitEquality writes == for a struct with text in it. The one Swift would
+// synthesize takes two spellings of one character for the same.
+func emitEquality(b *Buf, t *spec.Type, n Names) {
+	if !slices.ContainsFunc(t.Fields, func(f spec.Field) bool { return f.Type.HoldsText() }) {
+		return
+	}
+	b.Line("static func == (a: %s, b: %s) -> %s {", n.shape[t], n.shape[t], n.fixed("Bool"))
+	b.In()
+	// A statement each: one long && is slow for swiftc to type-check.
+	for _, f := range t.Fields {
+		name := Decl(f.Name)
+		if f.Type.HoldsText() {
+			b.Line("guard a.%s.isSpelled(b.%s) else { return false }", name, name)
+		} else {
+			b.Line("guard a.%s == b.%s else { return false }", name, name)
+		}
+	}
+	b.Line("return true")
+	b.Out()
+	b.Line("}")
+	b.Line("")
 }

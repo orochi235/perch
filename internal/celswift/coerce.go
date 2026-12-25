@@ -27,6 +27,16 @@ func (e *Env) lowerComparison(op string, l, r celast.Expr, src string) (value, e
 	if err != nil {
 		return value{}, err
 	}
+	// Swift's own == and < take two spellings of one character for the same.
+	if lv.typ.Kind == spec.TypeString || rv.typ.Kind == spec.TypeString {
+		switch op {
+		case "==":
+			return value{swift: ls + ".isSpelled(" + rs + ")", typ: typ(spec.TypeBool)}, nil
+		case "!=":
+			return value{swift: "!" + ls + ".isSpelled(" + rs + ")", typ: typ(spec.TypeBool)}, nil
+		}
+		return value{swift: "(" + ls + ".order(" + rs + ") " + op + " 0)", typ: typ(spec.TypeBool)}, nil
+	}
 	if op == "==" || op == "!=" {
 		return value{swift: "(" + ls + " " + op + " " + rs + ")", typ: typ(spec.TypeBool)}, nil
 	}

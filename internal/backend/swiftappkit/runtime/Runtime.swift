@@ -76,13 +76,26 @@ extension Array where Element: Blank {
     func at(_ index: JSONValue) -> Element { index.wholeNumber.map { at($0) } ?? Element() }
 }
 
-/// CEL's string predicates match code points. Swift's contains and hasPrefix
-/// match whole characters, so they miss the \n inside a \r\n, and its == takes
-/// two spellings of one character for the same.
-extension String {
+/// Values equal only when their strings hold the same code points.
+protocol Spelled { func isSpelled(_ other: Self) -> Bool }
+
+/// CEL compares and searches strings by code point. Swift's contains and
+/// hasPrefix match whole characters, so they miss the \n inside a \r\n, and its
+/// == and < take two spellings of one character for the same.
+extension String: Spelled {
     func includes(_ text: String) -> Bool { text.isEmpty || range(of: text, options: .literal) != nil }
     func begins(_ text: String) -> Bool { unicodeScalars.starts(with: text.unicodeScalars) }
     func isSpelled(_ text: String) -> Bool { utf8.elementsEqual(text.utf8) }
+
+    /// UTF-8 bytes order as the code points they encode do.
+    func order(_ text: String) -> Int {
+        isSpelled(text) ? 0 : utf8.lexicographicallyPrecedes(text.utf8) ? -1 : 1
+    }
+}
+
+extension Array: Spelled where Element: Spelled {
+    func isSpelled(_ other: [Element]) -> Bool { elementsEqual(other) { $0.isSpelled($1) } }
+    func holds(_ element: Element) -> Bool { contains { $0.isSpelled(element) } }
 }
 
 extension JSONValue {
@@ -123,11 +136,11 @@ extension JSONValue {
         }
     }
 
-    /// How two untyped values order: numbers by value and strings by text.
+    /// How two untyped values order: numbers by value and strings by code point.
     /// Any other pair has no order, and nil makes every comparison false.
     func order(_ other: JSONValue) -> Int? {
         switch (self, other) {
-        case (.string(let a), .string(let b)): return a < b ? -1 : a == b ? 0 : 1
+        case (.string(let a), .string(let b)): return a.order(b)
         case (.int(let a), .int(let b)): return a < b ? -1 : a == b ? 0 : 1
         case (.int, .double), (.double, .int), (.double, .double):
             let a = asDouble, b = other.asDouble
@@ -153,7 +166,7 @@ extension JSONValue {
         switch (a, b) {
         case (.null, .null): return true
         case (.bool(let x), .bool(let y)): return x == y
-        case (.string(let x), .string(let y)): return x == y
+        case (.string(let x), .string(let y)): return x.isSpelled(y)
         case (.array(let x), .array(let y)): return x == y
         case (.object(let x), .object(let y)): return x.count == y.count && x.allSatisfy { b.member($0.key) == $0.value }
         default: return a.order(b) == 0

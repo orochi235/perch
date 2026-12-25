@@ -25,6 +25,14 @@ struct MDataRows: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: MDataRows, b: MDataRows) -> Bool {
+        guard a.text.isSpelled(b.text) else { return false }
+        guard a.header == b.header else { return false }
+        guard a.depth == b.depth else { return false }
+        guard a.note.isSpelled(b.note) else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "text"
         case key1 = "header"

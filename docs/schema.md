@@ -753,7 +753,8 @@ What the typing settles:
 - `in` against a declared list requires the element type to match. Against an
   untyped list, it looks for a single value, not an object or a list: declared as
   one, the operand is refused, and untyped, it is never found.
-- `size()` of a string counts Unicode code points.
+- `size()` of a string counts Unicode code points, and strings compare by them,
+  in `==`, `<` and `in` alike: `é` does not equal `e` with a combining accent.
 - `startsWith()` and `contains()` take strings. Any other declared type is
   refused; convert it with `string()` first.
 - Indexing a declared list past its end gives the element's zero value, the

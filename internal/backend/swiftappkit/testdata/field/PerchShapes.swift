@@ -23,6 +23,12 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: FleetDataJobs, b: FleetDataJobs) -> Bool {
+        guard a.id.isSpelled(b.id) else { return false }
+        guard a.node.isSpelled(b.node) else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "id"
         case key1 = "node"

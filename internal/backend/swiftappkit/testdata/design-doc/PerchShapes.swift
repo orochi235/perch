@@ -26,6 +26,12 @@ struct FleetDataNodes: Decodable, Equatable, Blank {
 
     init() {}
 
+    static func == (a: FleetDataNodes, b: FleetDataNodes) -> Bool {
+        guard a.name.isSpelled(b.name) else { return false }
+        guard a.up == b.up else { return false }
+        return true
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key0 = "name"
         case key1 = "up"
@@ -44,6 +50,13 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
     var cmd: String = ""
 
     init() {}
+
+    static func == (a: FleetDataJobs, b: FleetDataJobs) -> Bool {
+        guard a.id.isSpelled(b.id) else { return false }
+        guard a.node.isSpelled(b.node) else { return false }
+        guard a.cmd.isSpelled(b.cmd) else { return false }
+        return true
+    }
 
     private enum CodingKeys: String, CodingKey {
         case key0 = "id"

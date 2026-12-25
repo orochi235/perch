@@ -129,6 +129,9 @@ let spelled = JSONValue.parse("{\"at\":null,\"n\":1}")
 print("has=\(spelled.has("at"))|\(spelled.has("n"))|\(spelled.has("nope"))|\(JSONValue.parse("[1]").has("at"))")
 let accent = JSONValue.parse("{\"e\\u0301\":1}")
 print("key spelling=\(["e\u{301}", "\u{e9}"].map { "\(accent.has($0)) \(accent[$0].asInt)" }) equal=\(accent == JSONValue.parse("{\"\\u00e9\":1}"))|\(accent == accent)")
+let composed = JSONValue("caf\u{e9}"), combining = JSONValue("cafe\u{301}")
+print("text spelling=\(composed == combining)|\(composed.order(combining) ?? 9)|\(combining.order(composed) ?? 9)|\(JSONValue.parse("[\"caf\\u00e9\"]").contains(combining))")
+print("text order=\("\u{ffff}".order("\u{10000}"))|\("a".order("ab"))|\("b".order("ab"))")
 print("exists=\(Watcher.exists("~"))|\(Watcher.exists("/no/such/path"))")
 
 // Every lowered expression bottoms out in one of these, so a coercion that is
@@ -234,6 +237,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"outofrange=false",
 		"has=true|true|false|false",
 		`key spelling=["true 1", "false 0"] equal=false|true`,
+		"text spelling=false|1|-1|false",
+		"text order=-1|-1|1",
 		"exists=true|false",
 		"null bool=false int=0 double=0.0 string= size=0 array=0",
 		"true bool=true int=1 double=1.0 string=true size=0 array=0",
