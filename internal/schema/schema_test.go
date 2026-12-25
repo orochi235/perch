@@ -876,10 +876,23 @@ func TestSchemaAgreesWithTheParserOnZoom(t *testing.T) {
 		`{min: 0.5, max: 1, step: 0.1}`,
 		`{min: 1.25, max: 2, step: 0.1}`,
 		`{min: 0.5, max: 0.9, step: 0.1}`,
+		`null`,
 	} {
 		agreeOnFile(t, zoom, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: "http://localhost:4747", zoom: `+zoom+`}
+`)
+	}
+}
+
+func TestSchemaAgreesWithTheParserOnStringsWithADefault(t *testing.T) {
+	for _, v := range []string{`null`, `""`, `a`, `off`, `5`} {
+		agreeOnFile(t, "title: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: "http://localhost:4747", title: `+v+`}
+`)
+		agreeOnFile(t, "sign: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, sign: `+v+`}
 `)
 	}
 }

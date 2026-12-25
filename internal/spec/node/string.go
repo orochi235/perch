@@ -29,6 +29,18 @@ func String(n *yaml.Node, path string) (string, error) {
 	return s, nil
 }
 
+// StringOr is String for a key whose default, when left out, is def. A null is
+// refused, and "" is a value like any other.
+func StringOr(n *yaml.Node, path, def string) (string, error) {
+	if n.Kind == 0 {
+		return def, nil
+	}
+	if IsNull(n) {
+		return "", fmt.Errorf("%s: want a string, got nothing; leave the key out for its default", path)
+	}
+	return String(n, path)
+}
+
 // Bool reads a true or false, or false for one left out. A null is refused:
 // written, the key has to say which.
 func Bool(n *yaml.Node, path string) (bool, error) {

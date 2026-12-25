@@ -148,7 +148,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	sign, err := node.String(&app.Sign, "app.sign")
+	sign, err := node.StringOr(&app.Sign, "app.sign", "")
 	if err != nil {
 		return nil, err
 	}

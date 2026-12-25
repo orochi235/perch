@@ -64,14 +64,11 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
-	title, err := node.String(&raw.Title, "window.title")
+	title, err := node.StringOr(&raw.Title, "window.title", appName)
 	if err != nil {
 		return nil, err
 	}
 	w := &Window{URL: url, Title: title, Width: width, Height: height}
-	if w.Title == "" {
-		w.Title = appName
-	}
 	if raw.Zoom.Kind != 0 {
 		if node.IsNull(&raw.Zoom) {
 			return nil, fmt.Errorf("window.zoom: want a mapping with min, max and step")
