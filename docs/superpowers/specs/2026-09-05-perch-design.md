@@ -252,7 +252,9 @@ exists to kill, arriving at install time instead. Telling authors to write
 absolute paths is not a fix: `menubar.yaml` and everything in `Generated/` are
 committed, and a home-directory path in a committed file is exactly what must
 not happen. The plist is the right home because it is written per machine and
-never committed.
+never committed. It names the directory `install` ran in as the agent's
+`WorkingDirectory` for the same reason: launchd would start it in `/`, where a
+relative command or `PATH` entry resolves to nothing.
 
 macOS 15 gates local-network access per app identity, and a denial is silent: a
 connection to a LAN address or a `.local` host fails, nothing logs, and the

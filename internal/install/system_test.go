@@ -204,7 +204,7 @@ func TestPlistsAreWellFormed(t *testing.T) {
 	files := map[string]string{
 		"Info.plist": InfoPlist(App{Name: `a&b "c" <d>`, ID: "dev.a-b_c.menubar", Executable: "a&b"}),
 		"agent.plist": AgentPlist("dev.a&b.menubar",
-			"/Users/x/Applications/a&b.app/Contents/MacOS/a&b", "/a<b>:/usr/bin"),
+			"/Users/x/Applications/a&b.app/Contents/MacOS/a&b", "/a<b>:/usr/bin", "/Users/x/a&b"),
 	}
 	for name, body := range files {
 		path := filepath.Join(dir, name)

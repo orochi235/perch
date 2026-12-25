@@ -278,6 +278,24 @@ func TestInstallBuildsBundlesWritesThePlistAndLoadsIt(t *testing.T) {
 	}
 }
 
+// perch run starts the app in perch's own directory, wherever -C points, so
+// that is where the agent has to run too.
+func TestInstallRunsTheAgentInPerchsDirectory(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	t.Chdir(t.TempDir())
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	plist, err := os.ReadFile(filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist"))
+	if err != nil || !strings.Contains(string(plist), "<string>"+wd+"</string>") {
+		t.Errorf("the plist does not name %s: %v\n%s", wd, err, plist)
+	}
+}
+
 // A project directory is a path, not a pattern: read as one, "Tools [local]"
 // matches the "Tools l" beside it.
 func TestInstallReadsAProjectWhosePathHoldsBrackets(t *testing.T) {

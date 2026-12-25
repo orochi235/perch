@@ -279,7 +279,10 @@ func runInstall(args []string, e *env) error {
 	// Staged first, so a plist that cannot be written fails the install while
 	// the app already there still stands.
 	app := appOf(p)
-	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH()))
+	// perch's own directory rather than -C's, as perch run gives the app. It is
+	// unknown only when it has been deleted, and then there is none to give.
+	wd, _ := os.Getwd()
+	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
 	if err != nil {
 		return err
 	}
