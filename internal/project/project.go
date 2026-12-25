@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,26 +79,22 @@ func (p *Project) AppIconPath() string {
 	return filepath.Join(p.Root, "menubar", "AppIcon.png")
 }
 
-// CheckIcons refuses a spec naming artwork that bundling would not copy from
-// dir, or that is not a PNG. The app would otherwise build, install and run
-// with no status item image at all, which looks like the poller failing rather
-// than a missing file.
+// CheckIcons refuses artwork in dir that bundling could not copy, and a spec
+// naming artwork that bundling would not copy from there, or that is not a PNG.
+// The app would otherwise fail to install once compiled, or run with no status
+// item image at all, which looks like the poller failing rather than a missing
+// file.
 func CheckIcons(s *spec.Spec, dir string) error {
-	var bundled []string
-	listed := false
+	bundled, err := files.WithExt(dir, ".png")
+	if err != nil {
+		return err
+	}
 	checked := map[string]bool{}
 	for path, icon := range s.Icons() {
 		if icon.Asset == "" || checked[icon.Asset] {
 			continue
 		}
 		checked[icon.Asset] = true
-		if !listed {
-			var err error
-			if bundled, err = files.WithExt(dir, ".png"); err != nil {
-				return fmt.Errorf("%s: %w", path, err)
-			}
-			listed = true
-		}
 		file := filepath.Join(dir, icon.Asset+".png")
 		if !slices.Contains(bundled, file) {
 			// A volume that ignores case opens logo.PNG as logo.png.
@@ -116,6 +113,25 @@ func CheckIcons(s *spec.Spec, dir string) error {
 		if err := checkPNG(dark); err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
+	}
+	// Bundling copies the rest too, for a templated name to find.
+	for _, file := range bundled {
+		if err := checkReadable(file); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkReadable reads a byte, since a directory opens and only then fails.
+func checkReadable(file string) error {
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.Read(make([]byte, 1)); err != nil && !errors.Is(err, io.EOF) {
+		return err
 	}
 	return nil
 }

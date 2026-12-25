@@ -206,6 +206,39 @@ func TestLoadRefusesArtworkTheAppCannotDraw(t *testing.T) {
 	}
 }
 
+// Bundling copies every .png, named by the spec or not, so one it cannot read
+// fails the build rather than the install after it.
+func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
+	for name, c := range map[string]struct {
+		put  func(path string) error
+		want string
+	}{
+		"dangling link":    {func(path string) error { return os.Symlink("moved.png", path) }, "logo.png"},
+		"directory":        {func(path string) error { return os.Mkdir(path, 0o755) }, "logo.png"},
+		"unreferenced bad": {func(path string) error { return os.WriteFile(path, nil, 0o644) }, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := scratch(t) // its icon is an SF Symbol
+			if err := os.MkdirAll(p.IconsDir(), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.put(filepath.Join(p.IconsDir(), "logo.png")); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(p.Root)
+			if c.want == "" {
+				if err != nil {
+					t.Errorf("Load = %v, want it accepted", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("Load = %v, want it to name %s", err, c.want)
+			}
+		})
+	}
+}
+
 // A menubar/ linked to another checkout's would have a build here replace the
 // Generated/ there. Sharing only Sources/ is the way to share Swift.
 func TestWriteGeneratedStaysInsideTheProject(t *testing.T) {
