@@ -1,0 +1,85 @@
+{
+ "run": 81,
+ "areas": [
+  {
+   "area": "files",
+   "ledgerCommit": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "internal/files/files.go"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/files/outside.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/files/files.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/files/outside.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "- [D4] a dangling parent link (`menubar`) read as an absent icon or source directory (scour): fixed 7e5b9c8. `WithExt` now uses a shared helper, `checkAbsent`. It climbs to the nearest existing ancestor and returns an error naming the broken link. Tested with `CheckIcons` and `SwiftSources`, including a missing `menubar/` and a link to a directory with no `Icons/`.",
+       "sha": "7e5b9c8"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] a broken ancestor link read as a missing templates directory, so the shipped template was used (scour): fixed 7e5b9c8. `Outside` uses the same helper. Tested through the template source with `service`.",
+       "sha": "7e5b9c8"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] a directory with an asset suffix aborts bundling (scour): fixed d7acd4c. `WithExt` skips directories and links to them, and still lists dangling links so the reader reports them. This costs one stat per matching file per listing, at build time only. An asset that names a directory is now refused as \"is a directory, not a PNG\". The existing test case expecting an unreferenced `logo.png` directory to be refused now expects it to be accepted. A `<name>~dark.png` directory is likewise skipped, as if there were no dark variant.",
+       "sha": "d7acd4c"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] a different-case spelling of the project directory rejects an in-project template link (scour): fixed 3c3574c. Containment is now decided by `os.SameFile` while climbing from the target. This costs a few stats per template path checked, when the spec loads. A sibling directory sharing the root's prefix is still outside.",
+       "sha": "3c3574c"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour81-files-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5882032,
+     "minutes": 6.876116666666666
+    }
+   ]
+  }
+ ],
+ "commit": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+ "on": "main",
+ "started": "2026-12-25T03:29:06.919Z"
+}
