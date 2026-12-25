@@ -158,7 +158,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it. Never a shell, so no pipes, no globbing, no `~`. |
+| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it. A string that starts with `/` is the command, even with a `=` in it. Never a shell, so no pipes, no globbing, no `~`. |
 | `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
@@ -200,6 +200,8 @@ app down, and the menu still opens.
 
 A `run` watch still going at its `timeout` is stopped, along with anything it
 started: `.ok` is false, `.code` is -1, and `.err` ends with a line saying so.
+Only a daemon is left, one that took a session of its own and whose parent has
+exited: nothing then says which command started it.
 Output past 4 MiB on either stream is dropped, and `.err` says that too. A poll
 that comes due while the last one is still out is skipped, so a slow command
 delays the next update instead of piling up. [Actions](#actions) have no
@@ -619,9 +621,9 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. |
 | `open` | A string: a URL, or a path with `~` expanded. |
-| `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. |
+| `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. A 301 or 302 answer is a failure, since following one would drop the POST; 303, 307 and 308 are followed. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
 | `quit` | `true`. Ends the app. |
 | `swift` | A string, `<Type>.<method>`: a static method in `menubar/Sources/`. |
@@ -768,6 +770,8 @@ What the typing settles:
 - `has()` on a field a shape declares is a build-time constant, because the
   shape has already said the field is there. On untyped data it asks whether the
   key is present, so a key holding `null` counts.
+- An untyped key matches by code point, so `é` does not find a key written `e`
+  with a combining accent. One object holding both spellings keeps only one.
 
 There is no `null` literal.
 

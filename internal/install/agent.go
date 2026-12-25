@@ -41,9 +41,13 @@ func StageAgent(path, body string) (staged string, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	old, err := os.Lstat(path)
+	if err == nil && old.IsDir() {
+		return "", fmt.Errorf("cannot replace %s: it is a directory", path)
+	}
 	// A locked file refuses the rename as it refuses every change, and setting
 	// the mode it already has asks without making one.
-	if old, err := os.Lstat(path); err == nil && old.Mode().IsRegular() {
+	if err == nil && old.Mode().IsRegular() {
 		if err := os.Chmod(path, old.Mode()); err != nil {
 			return "", fmt.Errorf("cannot replace %s: %w", path, err)
 		}

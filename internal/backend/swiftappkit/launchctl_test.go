@@ -22,10 +22,13 @@ case $1 in
 print-disabled)
 	[ -e fail-lookup ] && exit 1
 	for f in *.disabled; do [ -e "$f" ] && echo "		\"${f%.disabled}\" => disabled"; done
+	[ -e slow-lookup ] && sleep 0.6
 	exit 0 ;;
 print)
 	[ -e slow-print ] && sleep 0.5
-	[ -e "$label.loaded" ] || exit 113 ;;
+	[ -e fail-print ] && { echo "print refused" >&2; exit 1; }
+	[ -e "$label.loaded" ] || exit 113
+	printf '\tstate = running\n\tpid = 42\n' ;;
 enable) rm -f "$label.disabled" ;;
 disable)
 	[ -e fail-disable ] && { echo "disable refused" >&2; exit 5; }
@@ -96,6 +99,34 @@ print(settle(1), "loaded=\(has("a.loaded")) alerts=\(alerts.count)")
 print("says=\(alerts.first?.contains("at login") == true && alerts.first?.contains("disable refused") == true)")
 `, `a.start=false loaded=true alerts=1
 says=true`},
+	// Start enables a disabled job for as long as launchd takes to bootstrap it.
+	// A poll in between says off, as it was and will be, and so does one that
+	// read the setting then and lands after it was put back.
+	{"a poll during Start", `
+func enabled() -> Bool { Watcher.launchAgent(label: "a", plist: "").enabled }
+on("a.disabled", "a.slow")
+print("before=\(enabled())")
+begin("a", .start)
+while has("a.disabled") { usleep(10_000) }
+print("during=\(enabled())")
+print(settle(1), "after=\(enabled())")
+reset()
+on("a.disabled", "a.slow")
+begin("a", .start)
+while has("a.disabled") { usleep(10_000) }
+Thread.sleep(forTimeInterval: 0.7)
+on("slow-lookup")
+let late = Launchd.lookUpDisabled("a")
+print(settle(1), "overlapping=\(late.map(String.init) ?? "discarded")")
+reset()
+on("a.disabled", "fail-disable")
+begin("a", .start)
+print(settle(1), "left on=\(enabled())")
+`, `before=false
+during=false
+a.start=true after=false
+a.start=true overlapping=discarded
+a.start=false left on=true`},
 	// A stop launchctl refused is why Restart failed, not a slow release. One
 	// refused because the job was already stopped is no failure.
 	{"a stop that failed", `
@@ -107,6 +138,22 @@ begin("a", .restart)
 print(settle(1), "loaded=\(has("a.loaded"))")
 `, `a.restart=false ["bootout refused\n"]
 a.restart=true loaded=true`},
+	// Only launchd saying it has no such label lets Restart bootstrap: any other
+	// failed look may be about a job still holding it.
+	{"a look that failed is not a job gone", `
+func look() -> String { let o = Watcher.launchAgent(label: "a", plist: ""); return "\(o.loaded) \(o.running) \(o.pid)" }
+on("a.loaded")
+print(look())
+on("fail-print")
+print(look())
+begin("a", .restart)
+print(settle(1), "says=\(alerts.first?.contains("print refused") == true) bootstrapped=\(log().contains { $0.hasPrefix("bootstrap") })")
+reset()
+print(look())
+`, `true true 42
+true true 42
+a.restart=false says=true bootstrapped=false
+false false 0`},
 	// The wait for launchd to let go is two seconds, whatever each look costs.
 	{"a slow launchd", `
 on("a.loaded", "held", "slow-print")

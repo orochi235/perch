@@ -62,6 +62,44 @@ ok=false run=0 loose= out={"n":7} http=0 looseHTTP=
 	}
 }
 
+const spellingDoc = `
+app: {name: spelling, id: dev.spelling.menubar, icon: circle, interval: 3s}
+watch:
+  w: {run: [echo, "{}"], json: true, shape: {composed: string, combining: string, tags: [string], lists: [[string]], jobs: [{id: string, n: int, tags: [string]}]}}
+state:
+  - equal: "w.data.composed == w.data.combining"
+  - ordered_same: "w.data.composed <= w.data.combining && w.data.composed >= w.data.combining"
+  - tagged: "w.data.combining in w.data.tags"
+  - unequal: "w.data.composed != w.data.combining"
+  - other:
+menu: [{text: Quit, quit: true}]
+`
+
+const spellingProbe = `
+import Foundation
+
+var r = Results()
+r.w = WResult(RunOutcome(ok: true, code: 0, out: #"{"composed":"caf\u00e9","combining":"cafe\u0301","tags":["caf\u00e9"],"lists":[["caf\u00e9"]],"jobs":[{"id":"caf\u00e9","n":1}]}"#, err: ""))
+print(r.state_equal, r.state_ordered_same, r.state_tagged, r.state_unequal)
+let d = r.w.data
+print(d.tags.holds(d.composed), d.jobs.contains(d.jobs[0]), d.lists.holds([d.composed]), d.lists.holds([d.combining]))
+var respelled = d.jobs[0], tagged = d.jobs[0]
+respelled.id = d.combining
+tagged.tags = [d.combining]
+var composedTag = tagged
+composedTag.tags = [d.composed]
+print(respelled == d.jobs[0], tagged == composedTag, tagged == tagged)
+`
+
+// CEL's strings are equal by code point, which a declared string, a list of them
+// and an object holding one all have to follow.
+func TestDeclaredTextComparesByCodePoint(t *testing.T) {
+	want := "false false false true\ntrue true true false\nfalse false true\n"
+	if out := runEmitted(t, spellingDoc, spellingProbe); out != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const agentIdentityDoc = `
 app: {name: agents, id: dev.agents.menubar, icon: circle, interval: 3s}
 watch:

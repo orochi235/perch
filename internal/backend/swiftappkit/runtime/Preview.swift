@@ -34,10 +34,10 @@ extension RunOutcome {
 
 extension LaunchAgentOutcome {
     /// A page states the three flags it wants to draw. Anything it leaves out
-    /// follows: a running agent is loaded, and nothing runs uninstalled unless
-    /// the page says so outright.
+    /// follows: an agent with a pid is running, a running agent is loaded, and
+    /// nothing runs uninstalled unless the page says so outright.
     init(sample: Sample) {
-        let running = sample.running ?? false
+        let running = sample.running ?? ((sample.pid ?? 0) > 0)
         self.init(
             installed: sample.installed ?? true,
             loaded: sample.loaded ?? running,

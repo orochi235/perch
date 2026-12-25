@@ -96,6 +96,12 @@ for indent in [.nan, -1, 2.5, 20, .infinity] as [Double] {
     let menu = frame("s", Face(icon: .symbol("circle")), [.item("a", nil, look: look)])["menu"] as! [[String: Any]]
     print("\(indent) indent=\(item.indentationLevel) preview=\(menu[0]["indent"] ?? 0)")
 }
+for alpha in ["inf", "-inf", "nan", "2", "0.5"] {
+    let tint = Tint(color: "#ff0000", alpha: CGFloat(JSONValue(alpha).asDouble), style: .dot, size: .small, corner: .topLeft)
+    let out = frame("s", Face(icon: .symbol("circle"), tint: tint), [])
+    let face = out["face"] as! [String: Any], shown = (face["tint"] as! [String: Any])["alpha"] as! CGFloat
+    print("\(alpha) alpha=\(tint.color.alphaComponent) preview=\(shown) json=\(JSONSerialization.isValidJSONObject(out))")
+}
 for at in ["start", "end", "middle"] {
     let title = Look(badges: [MenuBadge(text: "b", at: at, plain: true)]).title("label")!.string
     print("\(at): \(title)")
@@ -116,6 +122,11 @@ nan indent=0 preview=0
 2.5 indent=2 preview=2
 20.0 indent=15 preview=15
 inf indent=15 preview=15
+inf alpha=1.0 preview=1.0 json=true
+-inf alpha=0.0 preview=0.0 json=true
+nan alpha=0.0 preview=0.0 json=true
+2 alpha=1.0 preview=1.0 json=true
+0.5 alpha=0.5 preview=0.5 json=true
 start: b label
 end: label b
 middle: label b

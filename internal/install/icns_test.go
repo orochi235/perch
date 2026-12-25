@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -55,15 +56,36 @@ func TestBuildICNSLeavesNoScratchDirectory(t *testing.T) {
 	}
 }
 
+// sips stretches artwork to the size it is given, so a source that is not
+// square would ship distorted in every rendition.
+func TestBuildICNSRefusesArtworkThatIsNotSquare(t *testing.T) {
+	requireIconTools(t)
+	dir := t.TempDir()
+	src := filepath.Join(dir, "AppIcon.png")
+	writeTestPNGOf(t, src, 1024, 768)
+	dest := filepath.Join(dir, "app.icns")
+	err := BuildICNS(t.Context(), src, dest)
+	if err == nil || !strings.Contains(err.Error(), src+" is 1024x768") {
+		t.Errorf("BuildICNS: %v, want it to name the file and its size", err)
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Error("an icns was written from it")
+	}
+}
+
 // writeTestPNG writes a square PNG with sips, so the test needs no fixture.
 func writeTestPNG(t *testing.T, path string, size int) {
+	t.Helper()
+	writeTestPNGOf(t, path, size, size)
+}
+
+func writeTestPNGOf(t *testing.T, path string, width, height int) {
 	t.Helper()
 	seed := filepath.Join(t.TempDir(), "seed.png")
 	if err := os.WriteFile(seed, onePixelPNG, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	n := strconv.Itoa(size)
-	out, err := exec.Command("sips", "-z", n, n, seed, "--out", path).CombinedOutput()
+	out, err := exec.Command("sips", "-z", strconv.Itoa(height), strconv.Itoa(width), seed, "--out", path).CombinedOutput()
 	if err != nil {
 		t.Fatalf("sips: %v\n%s", err, out)
 	}

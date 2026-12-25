@@ -39,9 +39,10 @@ func DefaultWait() Wait {
 // Reload replaces a running agent. bootout returns before launchd has let go of
 // the label, and bootstrapping into that gap fails with Input/output error — so
 // this polls until launchd says the label is gone, and reports rather than
-// bootstrapping blind if it never does.
+// bootstrapping blind if it never does. A bootout that failed is only worth
+// reporting then: until launchd says otherwise the label may not have been loaded.
 func Reload(lc Launchctl, label, plist string, w Wait) error {
-	_ = lc.Bootout(label) // not loaded is not a failure
+	failed := lc.Bootout(label)
 
 	for slept := 0; ; slept++ {
 		loaded, err := lc.Loaded(label)
@@ -50,9 +51,13 @@ func Reload(lc Launchctl, label, plist string, w Wait) error {
 		}
 		if slept == w.Tries {
 			if err != nil {
-				return fmt.Errorf("cannot tell whether launchd still holds %s after %d checks; not bootstrapping into the gap: %w", label, slept+1, err)
+				return fmt.Errorf("cannot tell whether launchd still holds %s after %d checks; not bootstrapping into the gap: %w", label, slept+1, errors.Join(failed, err))
 			}
-			return fmt.Errorf("launchd still holds %s after %d checks; not bootstrapping into the gap", label, slept+1)
+			err = fmt.Errorf("launchd still holds %s after %d checks; not bootstrapping into the gap", label, slept+1)
+			if failed != nil {
+				err = fmt.Errorf("%w: %w", err, failed)
+			}
+			return err
 		}
 		w.Sleep()
 	}

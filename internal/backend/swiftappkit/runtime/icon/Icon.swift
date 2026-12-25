@@ -135,7 +135,9 @@ public struct Tint {
 
     /// One of the system colors' names, or #rrggbb.
     var name: String
-    var alpha: CGFloat
+    /// How opaque it is, always from 0 to 1: menubar.yaml can compute it, and what
+    /// it computed may be out of range or not a number.
+    private(set) var alpha: CGFloat
     var style: Style
     var size: Size
     var corner: Corner
@@ -144,7 +146,7 @@ public struct Tint {
 
     init(color: String, alpha: CGFloat, style: Style, size: Size, corner: Corner, wrap: Wrap = .icon, menu: Bool = false) {
         self.name = color
-        self.alpha = alpha
+        self.alpha = alpha.isNaN ? 0 : min(max(alpha, 0), 1)
         self.style = style
         self.size = size
         self.corner = corner
@@ -164,28 +166,26 @@ public struct Tint {
     var color: NSColor {
         let base = Tint.base(name) ?? .labelColor
         // withAlphaComponent settles a system color for the appearance it is called in.
-        return base.type == .catalog ? NSColor(name: nil) { color(in: $0) } : base.withAlphaComponent(strength)
+        return base.type == .catalog ? NSColor(name: nil) { color(in: $0) } : base.withAlphaComponent(alpha)
     }
 
     /// The color as `look` draws it, settled.
     func color(in look: NSAppearance) -> NSColor {
         var color = Tint.base(name) ?? .labelColor
         look.performAsCurrentDrawingAppearance { color = color.usingColorSpace(.sRGB) ?? color }
-        return color.withAlphaComponent(strength)
+        return color.withAlphaComponent(alpha)
     }
-
-    private var strength: CGFloat { min(max(alpha, 0), 1) }
 
     /// The color a glyph's strokes are drawn in. They are all there is of the
     /// icon, so a fainter tint is nearer the bar's text color, not nearer clear.
     var stroke: NSColor {
-        let strength = strength
-        guard strength < 1, let base = Tint.base(name) else { return color }
+        let alpha = alpha
+        guard alpha < 1, let base = Tint.base(name) else { return color }
         return NSColor(name: nil) { look in
             var mixed = base
             look.performAsCurrentDrawingAppearance {
                 guard let from = NSColor.labelColor.usingColorSpace(.sRGB), let to = base.usingColorSpace(.sRGB) else { return }
-                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * strength }
+                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * alpha }
                 mixed = NSColor(srgbRed: mix(from.redComponent, to.redComponent), green: mix(from.greenComponent, to.greenComponent),
                                 blue: mix(from.blueComponent, to.blueComponent), alpha: mix(from.alphaComponent, to.alphaComponent))
             }

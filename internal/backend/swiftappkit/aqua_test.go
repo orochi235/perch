@@ -78,7 +78,7 @@ func TestInstalledAgentStaysDownAfterACleanExit(t *testing.T) {
 	}
 
 	plist := filepath.Join(dir, label+".plist")
-	if err := os.WriteFile(plist, []byte(install.AgentPlist(label, program, install.InstallPATH())), 0o644); err != nil {
+	if err := os.WriteFile(plist, []byte(install.AgentPlist(label, program, install.InstallPATH(), dir)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = exec.Command("launchctl", "bootout", domain+"/"+label).Run() })
