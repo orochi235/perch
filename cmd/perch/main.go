@@ -455,8 +455,9 @@ func runShape(args []string, e *env) error {
 	return nil
 }
 
-// runOnce captures a sample from a command. stderr goes into the error because a command that
-// prints its complaint there is the usual reason shape has nothing to read.
+// runOnce captures a sample from a command. stderr goes into the error because a
+// command that prints its complaint there is the usual reason shape has nothing
+// to read.
 func runOnce(argv []string) ([]byte, error) {
 	var stderr bytes.Buffer
 	c := exec.Command(argv[0], argv[1:]...)
@@ -466,8 +467,11 @@ func runOnce(argv []string) ([]byte, error) {
 		c.Err = nil
 	}
 	c.Stderr = &stderr
+	// What the command left running may hold its pipes open. As the emitted
+	// Watcher.run does, give that a second and take what was printed.
+	c.WaitDelay = time.Second
 	out, err := c.Output()
-	if err != nil {
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return nil, fmt.Errorf("%w: %s", err, msg)
 		}

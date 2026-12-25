@@ -9,8 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
@@ -839,6 +842,34 @@ func TestShapeCarriesTheCommandsComplaint(t *testing.T) {
 	}
 	if !strings.Contains(h.stderr(), "not found") && !strings.Contains(h.stderr(), "echo_this_is_not_a_command") {
 		t.Errorf("stderr = %q, want the shell's own complaint", h.stderr())
+	}
+}
+
+// A script may leave a helper running that holds its output open. The watch
+// gives that a second and reads what the script printed, so shape does too.
+func TestShapeDoesNotWaitForWhatTheCommandLeftRunning(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("status.sh", "sleep 30 &\necho $! > pid\necho '{\"a\": 1}'\nexit $1\n")
+	stopSleep := func() {
+		if body, err := os.ReadFile(filepath.Join(h.dir, "pid")); err == nil {
+			if pid, err := strconv.Atoi(strings.TrimSpace(string(body))); err == nil {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
+	}
+	began := time.Now()
+	got := run([]string{"shape", "-from", "sh status.sh 0"}, h.env)
+	stopSleep()
+	if want := "shape:\n  a: int\n"; got != 0 || h.stdout() != want {
+		t.Errorf("status = %d, stdout = %q, stderr = %q, want %q", got, h.stdout(), h.stderr(), want)
+	}
+	got = run([]string{"shape", "-from", "sh status.sh 3"}, h.env)
+	stopSleep()
+	if got != 1 || !strings.Contains(h.stderr(), "exit status 3") {
+		t.Errorf("a failure: status = %d, stderr = %q, want it reported", got, h.stderr())
+	}
+	if took := time.Since(began); took > 20*time.Second {
+		t.Errorf("took %v, as long as the helpers", took)
 	}
 }
 
