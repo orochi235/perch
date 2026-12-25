@@ -38,6 +38,61 @@
    "at": "2026-12-18T21:40:45.409Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.299223,
+   "minutes": 1.5549,
+   "at": "2026-12-23T13:45:17.695Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3322075,
+   "minutes": 2.0781,
+   "at": "2026-12-23T13:47:23.014Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2617618,
+   "minutes": 1.4850833333333333,
+   "at": "2026-12-23T13:48:52.725Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.28737650000000003,
+   "minutes": 1.4883666666666666,
+   "at": "2026-12-23T13:50:22.298Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3054846,
+   "minutes": 1.8574666666666666,
+   "at": "2026-12-23T13:52:14.891Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
   }
  ],
  "defects": [
@@ -369,7 +424,488 @@
      2
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "A timed-out launchd state change can be followed by a conflicting change",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:157 (Act.bootstrap)",
+   "severity": "low",
+   "scenario": "Start a disabled agent while launchd is slow to answer. If enable or bootstrap reaches its client timeout, the code immediately sends disable. Killing the launchctl client does not cancel work already submitted to launchd, so the earlier request can still land after the attempted restoration or the app can report failure even though the agent starts.",
+   "size": "design",
+   "cause": "client timeout treated as completion of the server operation",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Restart treats a failed lookup as proof the job is gone",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:140 (Act.restart)",
+   "severity": "medium",
+   "scenario": "Restart an installed job while bootout is still releasing the label and the subsequent launchctl print exits nonzero for a diagnostic failure. Every nonzero exit except -1 causes an immediate bootstrap. The original job can still hold the label, so Restart hits the same bootstrap race its retry loop is meant to avoid.",
+   "size": "function",
+   "cause": "absence conflated with command failure",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Action failure dialogs can open behind the frontmost app",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:185 (Act.modal)",
+   "severity": "medium",
+   "scenario": "Click a command that fails from the status item while another app is active. The runtime enters runModal without activating the accessory app, so the alert can sit behind the active app and the action completion and repoll wait for it. Quit.ask explicitly activates for the same situation.",
+   "size": "line",
+   "cause": "missing activation before modal",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An HTTP preview cannot show a failed response with a 2xx status",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:54 (HTTPOutcome.init(sample:))",
+   "severity": "low",
+   "scenario": "A health endpoint sends HTTP 200 headers and disconnects before finishing its body. Watcher.http can publish status 200 with ok false because URLSession delivered an error. A docs state meant to illustrate that failure can set the status to 200, but the preview always marks it healthy. Omitting the watch changes the status to zero, so it also cannot reproduce a menu that branches on both fields.",
+   "fix": [
+    "internal/preview/preview.go"
+   ],
+   "size": "design",
+   "cause": "preview derives transport success solely from status",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "An argv command containing an equals sign is consumed by env",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:373 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "Set a run watch to the single argv element /Users/me/tools/build=local, an executable file. CheckArgv accepts the path and the emitter passes it intact, but env reads it as an environment assignment. With no command left it prints the environment and exits successfully, so the watch reports success with unrelated output. The same dispatch also treats a bare executable name starting with a dash as an env option.",
+   "size": "function",
+   "cause": "wrapper parses command name before PATH lookup",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Untyped JSON field lookup confuses distinct Unicode keys",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:93 (JSONValue.subscript(key:))",
+   "severity": "low",
+   "scenario": "A JSON watch returns an object with the key written as e followed by U+0301. A CEL index or has() using precomposed U+00E9 finds that field even though its key is absent as a sequence of code points. Swift String dictionary equality treats the spellings as equivalent. This also prevents an object containing both spellings from exposing both values separately.",
+   "size": "design",
+   "cause": "canonical-equivalence dictionary keys",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A timed-out watch can leave a subprocess running in a new session",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:417 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "A Python watch starts a long-running subprocess with subprocess.Popen(..., start_new_session=True) and waits for it. At timeout the runtime signals only the watched command's process group. The subprocess has its own group, survives both signals, and keeps running after the watch reports it was stopped. Subsequent polls can start more copies.",
+   "size": "design",
+   "cause": "process group does not contain descendants that start a new session",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "An asynchronous quit action can leave termination waiting on the main queue",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:257 (Quit.should)",
+   "severity": "medium",
+   "scenario": "A documented Swift menu action calls DispatchQueue.main.async to schedule NSApp.terminate, and the user selects a quit-confirmation button that runs a command or stops a LaunchAgent. AppKit waits in its termination run loop while the original main-queue block is still on the stack. Act.run and Act.agent deliver completion on that same queue, so the completion never reaches the run-loop handoff that replies to AppKit. The app should receive the result and finish or cancel termination.",
+   "size": "function",
+   "cause": "only the final reply bypasses the blocked main queue",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A poll can publish a LaunchAgent's temporary login setting during Start",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:155 (bootstrap)",
+   "severity": "medium",
+   "scenario": "With a one-second interval, Start on a disabled job temporarily enables it while launchctl bootstraps it. A scheduled poll can read enabled during that window and publish a checked Start at Login item although the operation is preserving the off setting. If the user clicks the apparently checked item before the follow-up refresh, the queued action disables the job again instead of turning login on. The watcher should expose the preserved setting throughout the operation.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "polling observes the intermediate state of a multi-command operation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "POST can report success after a redirect turns it into a GET",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:73 (post)",
+   "severity": "medium",
+   "scenario": "A post action points to an endpoint that redirects to its canonical URL with 301 or 302, and the destination returns a normal 200 page to GET. URLSession follows the redirect with GET and drops the JSON body, then perch treats the final 200 as success. The action should deliver the JSON by POST or report that it could not.",
+   "size": "function",
+   "cause": "automatic redirect method rewriting",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A valid command beginning with a dash is parsed as an env option",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:373 (Watcher.run)",
+   "severity": "low",
+   "scenario": "A watch or action uses the documented PATH lookup to run a local helper named -status. The YAML accepts it as the first argv element, but /usr/bin/env parses it as its own flags and never runs the helper. A command containing an equals sign likewise enters env's assignment parsing. argv[0] should be resolved and invoked as a command name.",
+   "size": "function",
+   "cause": "env interprets argv before executing it",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "An oversized timed-out watch puts the timeout notice before truncation notices",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:427 (Watcher.run)",
+   "severity": "low",
+   "scenario": "A log-producing command crosses the documented 4 MiB stream cap and is then stopped at its timeout. The schema promises that .err ends with the timeout notice, but the output-cap notices are appended after it, so a menu that displays the last error line reports only truncation.",
+   "size": "line",
+   "cause": "diagnostic lines appended in reverse priority",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A successful HTTP watch can discard an entire declared non-UTF-8 response",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:494 (Watcher.http)",
+   "severity": "medium",
+   "scenario": "A text status endpoint returns HTTP 200 with Content-Type text/plain; charset=iso-8859-1 and a body such as Café encoded accordingly. The watch reports .ok true and .out empty because it attempts UTF-8 exclusively. A menu that displays the endpoint response should receive the decoded text.",
+   "size": "function",
+   "cause": "response character encoding ignored",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A PID-only preview depicts a stopped job with a live PID",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:38 (LaunchAgentOutcome.init)",
+   "severity": "low",
+   "scenario": "A docs state supplies worker: {pid: 4821}, a sample accepted by the Go preview parser. The initializer retains the positive PID but defaults running and loaded to false. The schema defines PID as zero while a job is stopped, so a preview can show 4821 beside a stopped status or offer Start for that same process. A positive PID should infer the missing flags, or the state should be rejected.",
+   "fix": [
+    "internal/preview/preview.go"
+   ],
+   "size": "function",
+   "cause": "derived flags default independently of supplied pid",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A relative file path with a colon is opened as a URL scheme",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:28 (Act.open)",
+   "severity": "low",
+   "scenario": "An item uses `open: \"notes:2026.txt\"` for a local file with that name. The string has a syntactically valid URL scheme, so the runtime asks Launch Services for a handler for `notes:` instead of opening the file.",
+   "fix": [
+    "internal/spec/validate.go",
+    "docs/schema.md"
+   ],
+   "size": "design",
+   "cause": "ambiguous path and URL representation",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "An untyped infinity string makes a tint preview fail to emit any frames",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:84 (encoded(_: Face))",
+   "severity": "low",
+   "scenario": "A JSON watch returns a string `\"inf\"` for a field used directly as a tint opacity. Number lowering reads it through `JSONValue.asDouble`, and Swift parses the string as infinity. The live tint's color accessor clamps positive infinity to full opacity, while the preview puts the raw value in its frame. JSONSerialization rejects it and the preview exits.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ],
+   "size": "function",
+   "cause": "preview serializes opacity before normalization",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A command can finish after its timeout and still report success",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:401 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "A run watch sets `timeout: 5ms` and runs a command that remains silent for 30ms before exiting successfully. The pipe poll can wait 50ms regardless of the remaining deadline. If it wakes on the child's exit and waitpid reaps the child, the subsequent timeout check skips it and the watch returns success instead of timing out.",
+   "size": "function",
+   "cause": "fixed blocking interval and exit check before deadline handling",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "POST validates the template but accepts a resolved URL outside HTTP and HTTPS",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:74 (Act.post)",
+   "severity": "low",
+   "scenario": "A list of services supplies the full URL through post: {url: \"{{it.endpoint}}\", body: {action: restart}}. The parser explicitly defers validation for this template. If a service supplies a relative URL or a file URL, URL(string:) can accept it, and Act.post starts a task that fails later instead of reporting that the resolved target violates the required HTTP(S) URL format.",
+   "size": "line",
+   "cause": "URL construction is used as the scheme and host check",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "An HTTP watch can consume unbounded memory buffering a response",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:489 (Watcher.http)",
+   "severity": "medium",
+   "scenario": "A watch URL points at an export endpoint which returns a large report or continuously streams events. The completion-handler data task accumulates the full body before calling the handler, and a fast local endpoint can exhaust app memory before the ten-second deadline. The status item disappears instead of the watch failing within a bounded memory budget.",
+   "size": "design",
+   "cause": "full-body response buffering with only a time limit",
+   "confidence": "likely",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Dynamically decoded string spellings compare equal while literal string predicates distinguish them",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:152 (JSONValue.==)",
+   "severity": "low",
+   "scenario": "An unshaped JSON watch returns two spellings of café, one with a precomposed é and one with e followed by a combining accent. A condition comparing the two untyped fields with == returns true through Swift canonical equivalence. A condition testing whether one contains the other returns false through the literal predicate. CEL equality distinguishes the sequences of code points, as the runtime already does for contains and startsWith.",
+   "fix": [
+    "internal/celswift/coerce.go",
+    "internal/celswift/calls.go"
+   ],
+   "size": "design",
+   "cause": "Swift canonical string equality is mixed with CEL literal string predicates",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A scheduled HTTP poll can return a cached snapshot during its freshness window",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:486 (http)",
+   "severity": "medium",
+   "scenario": "Poll a health or job endpoint every five seconds when it serves status with `Cache-Control: max-age=60`. After the backing service changes, the shared session can keep returning the cached response, even in the immediate poll after a run action. A watch should refresh its snapshot when perch asks it to poll.",
+   "size": "line",
+   "cause": "HTTP watch uses the shared session's default protocol cache policy",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
- "lines": 932
+ "lines": 932,
+ "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+ "fixMoves": [
+  {
+   "run": 23,
+   "after": 3,
+   "from": "130c31de8590e030bdcb060701ca555df657e319",
+   "to": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "fbf63ff55e23ca382a746234f988e71298ed08bb",
+   "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "kept": 0.983
+  }
+ ]
 }

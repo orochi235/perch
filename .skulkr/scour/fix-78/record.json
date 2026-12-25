@@ -1,0 +1,274 @@
+{
+ "run": 78,
+ "areas": [
+  {
+   "area": "swift.runtime",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+     "defects": [
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] a redirected POST turns into a GET and reports success (scour): fixed 7218100. A 301 or 302 is no longer followed and is reported as a failure. 303, 307 and 308 are still followed. Question: many web frameworks answer a successful POST with a 302, and those endpoints will now raise an alert. Is the strict reading right?",
+       "sha": "7218100"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "- [D33] a post's resolved URL can be something other than HTTP(S) (scour): fixed 128f546.",
+       "sha": "128f546"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] Restart treats a failed lookup as the job being gone (scour): fixed d11691b. The watch goes through the same lookup and keeps its last answer when launchctl fails.",
+       "sha": "d11691b"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] a poll shows the temporary login setting during Start (scour): fixed 5c2573d.",
+       "sha": "5c2573d"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] failure alerts can open behind the frontmost app (scour): fixed 0b5a90f. It shares the quit prompt's activation code. No test covers it and I did not check it on screen, since that would take the user's focus.",
+       "sha": "0b5a90f"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] a quit from a main-queue block never gets its action's result (scour): fixed 136817a.",
+       "sha": "136817a"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] key lookup confuses Unicode spellings (scour): fixed 802b2c6. I confirmed that `JSONDecoder` merges two such keys in one object, and `docs/schema.md` now says so.",
+       "sha": "802b2c6"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] a command path containing `=` is consumed by env (scour): fixed 2638960. The app now starts the command itself, without env, and a string starting with `/` is always the command. `CheckArgv`, the schema and the docs match. Question: the ruling also asked for a bare name such as `build=local` to run from PATH. That conflicts with the `LANG=C` form documented since (c43f8fd), so I kept the documented meaning. Is that right?",
+       "sha": "2638960"
+      },
+      {
+       "id": "D26",
+       "verdict": "not a defect",
+       "line": "- [D26] a command starting with a dash is parsed as an env option (scour): not a defect (no longer applies). 889ff8c had already fixed it by passing `--` to env. After D20's change env is gone, and tests cover `-i` and a script named `-status` found on PATH.",
+       "sha": null
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "- [D32] a command can finish after its timeout and still succeed (scour): fixed c42eb73.",
+       "sha": "c42eb73"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] a timed-out watch leaves a subprocess in a new session (scour): fixed ac8ffbd. A process in its own session whose parent has already exited can't be traced, and the docs say so.",
+       "sha": "ac8ffbd"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "- [D27] the timeout notice comes before the truncation notices (scour): fixed a1d7bce.",
+       "sha": "a1d7bce"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "- [D36] an HTTP poll can return a cached answer (scour): fixed 739e1c5.",
+       "sha": "739e1c5"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "- [D28] a non-UTF-8 response is discarded (scour): fixed 5144234. Bytes that can't be decoded become U+FFFD, so the body is no longer dropped.",
+       "sha": "5144234"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "- [D29] a preview with only a pid shows a stopped job (scour): fixed 612b046. A pid now implies running. A docs state whose pid, running and loaded disagree is refused.",
+       "sha": "612b046"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "- [D31] an infinite tint opacity breaks the preview (scour): fixed 0d3cbd2.",
+       "sha": "0d3cbd2"
+      }
+     ],
+     "commits": 15,
+     "branch": "scour78-swift.runtime-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.4109224000000005,
+     "minutes": 23.583766666666666
+    },
+    {
+     "n": 2,
+     "on": "e1d258cf62cbb7665f88e2ea9e07a3164ebf69e9",
+     "defects": [
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/coerce.go",
+        "internal/celswift/calls.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Swift string equality mixed with CEL's code-point string predicates (scour): fixed ea85ee9. The rule is that strings compare by code point wherever a CEL expression compares them. `isSpelled` and a new `order`, beside `includes` and `begins` in `Runtime.swift`, now decide it for these cases:",
+       "sha": "ea85ee9"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour78-swift.runtime-b2",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.956424,
+     "minutes": 17.466716666666667
+    }
+   ]
+  }
+ ],
+ "commit": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+ "on": "main",
+ "started": "2026-12-25T02:41:54.308Z"
+}
