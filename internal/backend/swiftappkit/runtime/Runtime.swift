@@ -233,6 +233,17 @@ extension JSONValue {
         }
     }
 
+    /// The predicates on untyped values: false unless both are strings.
+    func includes(_ other: JSONValue) -> Bool {
+        if case (.string(let s), .string(let text)) = (self, other) { return s.includes(text) }
+        return false
+    }
+
+    func begins(_ other: JSONValue) -> Bool {
+        if case (.string(let s), .string(let text)) = (self, other) { return s.begins(text) }
+        return false
+    }
+
     var asArray: [JSONValue] {
         if case .array(let a) = self { return a }
         return []

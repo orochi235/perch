@@ -43,6 +43,9 @@ func TestLowerCoercesDynamicOperandsToTheConcreteSide(t *testing.T) {
 		{`"x" <= raw.data.s`, `("x".order(raw.data["s"].asString) <= 0)`},
 		{`raw.data.b == true`, `(raw.data["b"].asBool == true)`},
 		{`raw.data.n == fleet.data.count`, `(raw.data["n"].order(fleet.data.count) == 0)`},
+		{`raw.data.s.startsWith("x")`, `raw.data["s"].begins(JSONValue("x"))`},
+		{`fleet.data.label.contains(raw.data.s)`, `JSONValue(fleet.data.label).includes(raw.data["s"])`},
+		{`string(raw.data.n).startsWith("12")`, `raw.data["n"].asString.begins("12")`},
 		// Two dynamic operands stay JSONValue on both sides.
 		{`raw.data.a == raw.data.b`, `(raw.data["a"] == raw.data["b"])`},
 	}

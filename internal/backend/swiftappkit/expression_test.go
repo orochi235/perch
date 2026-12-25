@@ -30,7 +30,7 @@ menu: [{text: Quit, quit: true}]
 const expressionData = `{"one": "caf\u00e9", "two": "cafe\u0301", "tags": ["cafe\u0301"],
 	"jobs": [{"id": "\u00e9"}, {"id": "e\u0301"}, {"tags": ["\u00e9"]}, {"tags": ["e\u0301"]}, {"id": "\u00e9"}],
 	"rows": [["\u00e9"], ["e\u0301"]],
-	"n": 123, "b": true, "z": null, "s": "job 12", "part": "12",
+	"n": 123, "b": true, "z": null, "s": "job 12", "part": "12", "empty": "",
 	"keyed": {"\u00e9": 1}, "other": {"e\u0301": 1}}`
 
 // evaluate lowers each expression against expressionDoc and runs the Swift.
@@ -112,4 +112,25 @@ print([data.rows[0]].holds(data.rows[1]), data.rows.holds(data.rows[1]))
 	if got, want := runEmitted(t, expressionDoc, probe), "[false, false, false, false] true\nfalse true\n"; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
+}
+
+// The display text of an untyped value is not a string to search: null shows as
+// "", which every string contains.
+func TestStringPredicatesMatchOnlyUntypedStrings(t *testing.T) {
+	want := map[string]bool{
+		`raw.data.n.startsWith("12")`:          false,
+		`string(raw.data.n).startsWith("12")`:  true,
+		`raw.data.s.startsWith("job")`:         true,
+		`raw.data.s.startsWith(raw.data.part)`: false,
+		`raw.data.s.contains(raw.data.part)`:   true,
+		`raw.data.s.contains(raw.data.empty)`:  true,
+		`"12 jobs".startsWith(raw.data.part)`:  true,
+	}
+	for _, v := range []string{"raw.data.n", "raw.data.b", "raw.data.z", "raw.data.missing"} {
+		want[v+`.startsWith("")`] = false
+		want[v+`.contains(raw.data.empty)`] = false
+		want[`"123 true".startsWith(`+v+`)`] = false
+		want[`raw.data.s.contains(`+v+`)`] = false
+	}
+	checkExpressions(t, want)
 }

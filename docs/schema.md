@@ -755,7 +755,8 @@ What the typing settles:
   as one code point differs from `e` followed by a combining accent.
 - `size()` of a string counts Unicode code points.
 - `startsWith()` and `contains()` take strings. Any other declared type is
-  refused; convert it with `string()` first.
+  refused; convert it with `string()` first. An untyped value that is not a
+  string never matches, on either side.
 - Indexing a declared list past its end gives the element's zero value, the
   same as a field the output left out. Every declared list is empty until the
   first poll lands. An untyped index that is not a whole number gives the zero
