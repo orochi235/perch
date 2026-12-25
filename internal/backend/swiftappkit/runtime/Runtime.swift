@@ -390,10 +390,9 @@ enum Watcher {
     /// printing neither stalls on a full pipe nor grows the app without bound.
     static let outputCap = 4 << 20
 
-    /// Runs argv directly — never a shell. /usr/bin/env performs the PATH
-    /// lookup, which a LaunchAgent's minimal environment would otherwise miss,
-    /// and sets what strings like LANG=C ahead of the command say to. The --
-    /// keeps it from reading a command that starts with a - as its own option.
+    /// Runs argv directly — never a shell. The command is looked up on PATH, and
+    /// strings like LANG=C ahead of it set variables for it. One it cannot find
+    /// gives code 127, and one it cannot execute 126, as a shell does.
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child. A child that exits on its own
@@ -406,6 +405,9 @@ enum Watcher {
         if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
             return failed("perch: argument \(i) holds a NUL character, which no command can be given")
         }
+        let settings = argv.prefix(while: setsVariable)
+        let command = Array(argv[settings.count...])
+        guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
@@ -435,16 +437,44 @@ enum Watcher {
         sigemptyset(&none)
         posix_spawnattr_setsigmask(&attr, &none)
 
-        var cargs: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", "--"] + argv).map { strdup($0) } + [nil]
-        defer { cargs.forEach { free($0) } }
+        var path = getenv("PATH").map { String(cString: $0) }
+        var changed: [UnsafeMutablePointer<CChar>?] = []
+        defer { changed.forEach { free($0) } }
+        if !settings.isEmpty {
+            var variables = ProcessInfo.processInfo.environment
+            for setting in settings {
+                let halves = setting.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                variables[String(halves[0])] = String(halves[1])
+            }
+            path = variables["PATH"]
+            changed = variables.map { strdup($0.key + "=" + $0.value) } + [nil]
+        }
         var pid: pid_t = 0
-        let spawned = posix_spawn(&pid, "/usr/bin/env", &actions, &attr, &cargs, environ)
+        func start(_ file: String, _ args: [String]) -> Int32 {
+            var cargs = args.map { strdup($0) } + [nil]
+            defer { cargs.forEach { free($0) } }
+            guard !changed.isEmpty else { return posix_spawn(&pid, file, &actions, &attr, &cargs, environ) }
+            return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
+        }
+        var spawned = ENOENT
+        for file in files(named: command[0], on: path) {
+            var error = start(file, command)
+            // A script with no #! line is the shell's to run.
+            if error == ENOEXEC { error = start("/bin/sh", ["sh", file] + command.dropFirst()) }
+            // A later directory may hold one that runs.
+            if error == ENOENT || error == ENOTDIR { continue }
+            spawned = error
+            if error != EACCES { break }
+        }
         close(outFDs[1])
         close(errFDs[1])
         guard spawned == 0 else {
             close(outFDs[0])
             close(errFDs[0])
-            return failed(String(cString: strerror(spawned)))
+            var why = failed("perch: \(command[0]): \(String(cString: strerror(spawned)))\n")
+            // Too few processes or too little memory says nothing of the command.
+            if spawned != EAGAIN, spawned != ENOMEM { why.code = spawned == ENOENT ? 127 : 126 }
+            return why
         }
 
         // Both pipes drain at once. Reading one to EOF and then the other
@@ -507,6 +537,19 @@ enum Watcher {
             out: String(decoding: captured[0].data, as: UTF8.self),
             err: err
         )
+    }
+
+    /// Whether a string ahead of the command sets a variable for it. One that
+    /// starts with a / is a path, so it is the command, whatever its name holds.
+    /// The parser's CheckArgv decides it the same way.
+    private static func setsVariable(_ arg: String) -> Bool { arg.utf8.contains(UInt8(ascii: "=")) && arg.utf8.first != UInt8(ascii: "/") }
+
+    /// Where a command may be: itself when it is a path, or in each directory of
+    /// PATH. posix_spawnp would look on the app's PATH, not one set for the command.
+    private static func files(named command: String, on path: String?) -> [String] {
+        if command.isEmpty { return [] }
+        if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
+        return (path ?? "/usr/bin:/bin").split(separator: ":", omittingEmptySubsequences: false).map { ($0.isEmpty ? "." : $0) + "/" + command }
     }
 
     private static func failed(_ why: String) -> RunOutcome {

@@ -6,16 +6,17 @@ import (
 )
 
 // CheckArgv refuses a run: that names no command, or that holds a NUL, which
-// would end the argument early. The app runs argv through env, so strings with a
-// = ahead of the command set variables for it, as in [LANG=C, tool]. Only the
-// command has to say something: an empty argument is one a command may be given.
+// would end the argument early. Strings with a = ahead of the command set
+// variables for it, as in [LANG=C, tool], unless they start with a /: those are
+// paths. The app's Watcher.run decides it the same way. Only the command has to
+// say something: an empty argument is one a command may be given.
 func CheckArgv(path string, argv []string) error {
 	if len(argv) == 0 {
 		return fmt.Errorf("%s: empty; run takes the argv of a command", path)
 	}
 	command := 0
 	// A = inside a hole is the expression's, and says nothing of what it gives.
-	for command < len(argv) && strings.Contains(FillHoles(argv[command], ""), "=") {
+	for command < len(argv) && setsVariable(FillHoles(argv[command], "")) {
 		command++
 	}
 	if command == len(argv) {
@@ -30,4 +31,8 @@ func CheckArgv(path string, argv []string) error {
 		}
 	}
 	return nil
+}
+
+func setsVariable(arg string) bool {
+	return strings.Contains(arg, "=") && !strings.HasPrefix(arg, "/")
 }

@@ -28,13 +28,33 @@ print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingChara
 let cut = Watcher.run(["echo", "a\0b"])
 print("nul ok=\(cut.ok) out=\(cut.out) said=\(cut.err.contains("NUL"))")
 
-// env runs the command, and must not take one that starts with a - as an option.
+// What the command is named says nothing of how it runs, only that a string
+// with a = ahead of it sets a variable, unless it is a path.
 let dashed = Watcher.run(["-i"])
 print("dashed code=\(dashed.code) err=\(dashed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let missing = Watcher.run(["no-such-command"])
 print("missing command code=\(missing.code) err=\(missing.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let assigned = Watcher.run(["PERCH_PROBE=set", "sh", "-c", "echo $PERCH_PROBE"])
 print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
+
+let bin = NSTemporaryDirectory() + "perch-\(getpid())"
+try! FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+func tool(_ name: String, _ body: String, mode: Int = 0o755) {
+    _ = FileManager.default.createFile(atPath: bin + "/" + name, contents: Data(body.utf8), attributes: [.posixPermissions: mode])
+}
+func said(_ argv: [String]) -> String {
+    let o = Watcher.run(argv)
+    return "\(o.code) \(o.out)\(o.err)".replacingOccurrences(of: bin, with: "BIN").trimmingCharacters(in: .whitespacesAndNewlines)
+}
+tool("build=local", "#!/bin/sh\necho built $1 $PERCH_PROBE\n")
+tool("-status", "echo no shebang $1\n")
+tool("locked", "#!/bin/sh\n", mode: 0o644)
+print("path with = \(said([bin + "/build=local", "a=b"]))")
+print("after a variable \(said(["PERCH_PROBE=x=y", bin + "/build=local", "z"]))")
+print("on its own PATH \(said(["PATH=/nowhere:" + bin, "-status", "now"]))")
+print("not executable \(said([bin + "/locked"]))")
+print("only variables ok=\(Watcher.run(["PERCH_PROBE=x"]).ok)")
+try! FileManager.default.removeItem(atPath: bin)
 
 let empty = Watcher.run([])
 print("empty ok=\(empty.ok) code=\(empty.code)")
@@ -168,9 +188,14 @@ func TestRuntimeBehavior(t *testing.T) {
 		"noisy ok=true out=done err=300000",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
-		"dashed code=127 err=env: -i: No such file or directory",
-		"missing command code=127 err=env: no-such-command: No such file or directory",
+		"dashed code=127 err=perch: -i: No such file or directory",
+		"missing command code=127 err=perch: no-such-command: No such file or directory",
 		"assigned ok=true out=set",
+		"path with = 0 built a=b",
+		"after a variable 0 built z x=y",
+		"on its own PATH 0 no shebang now",
+		"not executable 126 perch: BIN/locked: Permission denied",
+		"only variables ok=false",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"stubborn code=-1 prompt=true",
