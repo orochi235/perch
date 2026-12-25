@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"io"
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,5 +18,27 @@ func TestAStrayArgumentFailsWithoutBuilding(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "unexpected argument: extra") {
 		t.Errorf("stderr = %q, want it to name the argument", stderr.String())
+	}
+}
+
+func TestServingOnAPortTheSystemPicksPrintsAnAddressThatAnswers(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "page.txt"), []byte("perch"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, w := io.Pipe()
+	go func() { w.CloseWithError(serveDir(dir, "127.0.0.1:0", w)) }()
+	line, err := bufio.NewReader(r).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, url, _ := strings.Cut(strings.TrimSpace(line), " on ")
+	resp, err := http.Get(url + "/page.txt")
+	if err != nil {
+		t.Fatalf("%q: %v", line, err)
+	}
+	defer resp.Body.Close()
+	if body, err := io.ReadAll(resp.Body); err != nil || string(body) != "perch" {
+		t.Errorf("GET %s = %q, %v; want the file served", url, body, err)
 	}
 }

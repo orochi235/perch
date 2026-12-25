@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 
@@ -46,12 +47,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *serve == "" {
 		return 0
 	}
-	fmt.Fprintf(stdout, "serving %s on http://%s\n", *out, *serve)
-	// Both loopbacks answer only when the address is unset or [::]; 127.0.0.1
-	// and localhost each pick one family and refuse the other.
-	if err := http.ListenAndServe(*serve, http.FileServer(http.Dir(*out))); err != nil {
+	if err := serveDir(*out, *serve, stdout); err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
 	return 0
+}
+
+// serveDir serves dir on addr until it fails, and says where once the port is
+// open: addr may leave the port to the system, as 127.0.0.1:0 does.
+func serveDir(dir, addr string, stdout io.Writer) error {
+	// Both loopbacks answer only when the host is unset or [::]; 127.0.0.1
+	// and localhost each pick one family and refuse the other.
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "serving %s on http://%s\n", dir, l.Addr())
+	return http.Serve(l, http.FileServer(http.Dir(dir)))
 }
