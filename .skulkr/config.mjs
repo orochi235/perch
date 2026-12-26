@@ -55,6 +55,11 @@ export default {
     fixer: [
       'A key added to or removed from the parser changes `internal/schema/schema.go` and docs/schema.md with it.',
       'Golden files under `testdata/` change only where the fix changes what perch emits.',
+      "Mike is using this Mac's screen. Never set PERCH_WINDOW_TESTS or run a built menu-bar app on it: `onto test` runs the tests",
+      'that open windows, on a node.',
+      'A probe you write that starts an app does so only where no node can answer the question: it calls',
+      '`setActivationPolicy(.accessory)` so it has no Dock icon, never takes focus, exits by itself within seconds, and is run by a',
+      'script that kills it in an EXIT trap. Before you finish, check with `pgrep` that nothing you started is still running.',
     ].join(' '),
   },
 
