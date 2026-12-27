@@ -10,12 +10,12 @@ Number it moves: defects awaiting a ruling, read with
 
 ## Done
 
-- perch is on skulkr, with priorities Mike agreed to (`skulkr tier` lists them).
+- perch is on skulkr, with priorities Mike agreed to (`skulkr priority ls` lists them).
 - Every waiting defect has a ruling, with its reason or direction, in `.skulkr/scour/rulings.jsonl`.
 
 ## Decisions to know
 
-- A `fix` ruling also queues its area for a fix run. `skulkr scour fix ls --tenant perch` shows the queue. No drain was
+- A `fix` ruling also queues its area for a fix run. `skulkr fix ls --tenant perch` shows the queue. No drain was
   started: it spends money, so it waits for Mike to ask.
 - `schema` D16 must land with or after `spec` D5 (zoom must include 1.0), or the editor refuses what the build accepts.
 - A ruling `filed` in "scour <area> <id>" is a duplicate. If that other defect's fix fails or is dropped, the duplicate
