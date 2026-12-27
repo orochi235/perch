@@ -6,7 +6,7 @@ Asked for, word for word (2026-12-18): "let's ingest all of the skulkr questions
 without me". On the two questions put back to Mike (zoom range, mirrored shortcuts): "your call".
 
 Number it moves: defects awaiting a ruling, read with
-`node ~/src/skulkr/bin/skulkr.mjs scour rule --tenant perch`. It was 62 and is now none.
+`node ~/src/skulkr/bin/skulkr.mjs question ls --tenant perch`. It was 62 and is now none.
 
 ## Done
 
