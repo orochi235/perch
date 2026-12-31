@@ -255,7 +255,7 @@ func parseDocument(doc []byte) (*observed, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
-	t, err := parse(dec)
+	t, err := parse(dec, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -269,18 +269,27 @@ func parseDocument(doc []byte) (*observed, error) {
 	return t, nil
 }
 
-func parse(dec *json.Decoder) (*observed, error) {
+// maxDepth is how many lists and objects deep the built app reads: Foundation's
+// JSONDecoder refuses a whole document that nests any further. Go's token reader
+// has no limit of its own.
+const maxDepth = 512
+
+// parse reads one value, which depth lists and objects enclose.
+func parse(dec *json.Decoder, depth int) (*observed, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
 	}
 	switch v := tok.(type) {
 	case json.Delim:
+		if depth == maxDepth {
+			return nil, fmt.Errorf("the sample nests lists and objects more than %d deep, which the built app cannot read", maxDepth)
+		}
 		switch v {
 		case '{':
-			return parseObject(dec)
+			return parseObject(dec, depth+1)
 		case '[':
-			return parseArray(dec)
+			return parseArray(dec, depth+1)
 		}
 		return nil, fmt.Errorf("unexpected %v", v)
 	case string:
@@ -343,7 +352,8 @@ func doubleHolds(n int64) bool {
 	return f < 1<<63 && int64(f) == n
 }
 
-func parseObject(dec *json.Decoder) (*observed, error) {
+// parseObject reads the fields of an object that is itself depth deep.
+func parseObject(dec *json.Decoder, depth int) (*observed, error) {
 	t := &observed{kind: spec.TypeObject}
 	seen := map[string]bool{}
 	for dec.More() {
@@ -355,7 +365,7 @@ func parseObject(dec *json.Decoder) (*observed, error) {
 		if !ok {
 			return nil, fmt.Errorf("object key is not a string")
 		}
-		ft, err := parse(dec)
+		ft, err := parse(dec, depth)
 		if err != nil {
 			return nil, err
 		}
@@ -373,10 +383,10 @@ func parseObject(dec *json.Decoder) (*observed, error) {
 
 // parseArray leaves elem nil for an empty list, which says nothing about its
 // elements; settle fills in what is still nil once every sample is merged.
-func parseArray(dec *json.Decoder) (*observed, error) {
+func parseArray(dec *json.Decoder, depth int) (*observed, error) {
 	var elem *observed
 	for dec.More() {
-		et, err := parse(dec)
+		et, err := parse(dec, depth)
 		if err != nil {
 			return nil, err
 		}
