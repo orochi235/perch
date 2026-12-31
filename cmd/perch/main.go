@@ -52,7 +52,7 @@ func (e *env) launchctl() install.Launchctl {
 }
 
 func (e *env) waiter() install.Wait {
-	if e.wait.Tries > 0 {
+	if e.wait.Sleep != nil {
 		return e.wait
 	}
 	return install.DefaultWait()

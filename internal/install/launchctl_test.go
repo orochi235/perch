@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeLaunchctl models launchd's actual timing: bootout returns before launchd
@@ -21,7 +22,7 @@ type fakeLaunchctl struct {
 	calls        []string
 }
 
-func (f *fakeLaunchctl) Loaded(label string) (bool, error) {
+func (f *fakeLaunchctl) Loaded(label string, _ time.Duration) (bool, error) {
 	f.calls = append(f.calls, "print")
 	if f.unanswered > 0 {
 		f.unanswered--
@@ -64,10 +65,17 @@ func (f *fakeLaunchctl) Disabled(string) (bool, error) { return f.disabled, nil 
 func (f *fakeLaunchctl) Enable(string) error           { f.disabled = false; return nil }
 func (f *fakeLaunchctl) Disable(string) error          { f.disabled = true; return nil }
 
+// sleeps is a poll with time for n sleeps, on a clock that only they move.
+func sleeps(n int) Wait {
+	var now time.Time
+	return Wait{For: time.Duration(n) * time.Second, Now: func() time.Time { return now }, Sleep: func() { now = now.Add(time.Second) }}
+}
+
 func TestReloadWaitsForLaunchdToLetGoBeforeBootstrapping(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 3}
-	var slept int
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 10, Sleep: func() { slept++ }}); err != nil {
+	w := sleeps(10)
+	began := w.Now()
+	if err := Reload(f, "dev.x", "/tmp/x.plist", w); err != nil {
 		t.Fatalf("Reload: %v", err)
 	}
 	got := strings.Join(f.calls, " ")
@@ -80,14 +88,14 @@ func TestReloadWaitsForLaunchdToLetGoBeforeBootstrapping(t *testing.T) {
 	if strings.Count(got, "bootstrap") != 1 {
 		t.Errorf("calls = %q, want exactly one bootstrap (never into the gap)", got)
 	}
-	if slept == 0 {
+	if w.Now() == began {
 		t.Error("Reload did not wait between print calls")
 	}
 }
 
 func TestReloadBootstrapsImmediatelyWhenNothingIsLoaded(t *testing.T) {
 	f := &fakeLaunchctl{loaded: false}
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 10, Sleep: func() {}}); err != nil {
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(10)); err != nil {
 		t.Fatalf("Reload: %v", err)
 	}
 	if !f.loaded {
@@ -99,7 +107,7 @@ func TestReloadBootstrapsImmediatelyWhenNothingIsLoaded(t *testing.T) {
 // still has to be noticed.
 func TestReloadChecksAgainAfterItsLastSleep(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 3}
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); err != nil {
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); err != nil {
 		t.Errorf("Reload: %v", err)
 	}
 }
@@ -111,7 +119,7 @@ func TestReloadSaysWhyTheOldJobWouldNotStop(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			refused := errors.New("Operation not permitted")
 			f := &fakeLaunchctl{loaded: true, releaseAfter: 100, unanswered: unanswered, unstoppable: refused}
-			err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
+			err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3))
 			if !errors.Is(err, refused) {
 				t.Errorf("Reload: %v, want it to carry bootout's %q", err, refused)
 			}
@@ -121,7 +129,7 @@ func TestReloadSaysWhyTheOldJobWouldNotStop(t *testing.T) {
 
 func TestReloadGivesUpRatherThanBootstrappingIntoTheGap(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, releaseAfter: 100}
-	err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
+	err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3))
 	if err == nil {
 		t.Fatal("want an error when launchd never lets go, got nil")
 	}
@@ -136,14 +144,14 @@ func TestReloadGivesUpRatherThanBootstrappingIntoTheGap(t *testing.T) {
 // A probe that failed is not launchd saying the label is gone.
 func TestReloadKeepsPollingPastAProbeThatFails(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, unanswered: 1, releaseAfter: 2}
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 10, Sleep: func() {}}); err != nil {
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(10)); err != nil {
 		t.Errorf("Reload: %v", err)
 	}
 }
 
 func TestReloadReportsWhyItsProbesFailed(t *testing.T) {
 	f := &fakeLaunchctl{loaded: true, unanswered: 100}
-	err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}})
+	err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3))
 	if err == nil || !strings.Contains(err.Error(), "signal: killed") {
 		t.Errorf("error = %v, want the last probe's", err)
 	}
@@ -194,7 +202,7 @@ func TestLoadedTakesOnlyLaunchctlsOwnAnswerForGone(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stubLaunchctl(t, tc.script)
-			loaded, err := NewCLI().Loaded("dev.x")
+			loaded, err := NewCLI().Loaded("dev.x", time.Minute)
 			if loaded != tc.loaded || (err != nil) != tc.wantErr {
 				t.Errorf("Loaded = %v, %v; want %v, error %v", loaded, err, tc.loaded, tc.wantErr)
 			}
@@ -204,7 +212,7 @@ func TestLoadedTakesOnlyLaunchctlsOwnAnswerForGone(t *testing.T) {
 
 func TestReloadStartsAnAgentOffAtLoginAndLeavesItOff(t *testing.T) {
 	f := &fakeLaunchctl{disabled: true}
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); err != nil {
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); err != nil {
 		t.Fatalf("Reload: %v", err)
 	}
 	if !f.loaded {
@@ -218,11 +226,58 @@ func TestReloadStartsAnAgentOffAtLoginAndLeavesItOff(t *testing.T) {
 func TestReloadLeavesAnAgentOffAtLoginWhenBootstrapFails(t *testing.T) {
 	refused := errors.New("bad plist")
 	f := &fakeLaunchctl{disabled: true, refuse: refused}
-	if err := Reload(f, "dev.x", "/tmp/x.plist", Wait{Tries: 3, Sleep: func() {}}); !errors.Is(err, refused) {
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); !errors.Is(err, refused) {
 		t.Errorf("error = %v, want bootstrap's", err)
 	}
 	if !f.disabled {
 		t.Error("the agent now loads at login")
+	}
+}
+
+// An enable that launchctl never answered may have landed all the same.
+func TestReloadLeavesAnAgentOffAtLoginWhenEnablingFails(t *testing.T) {
+	f := &unansweredEnable{fakeLaunchctl{disabled: true}}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); !errors.Is(err, errNoAnswer) {
+		t.Errorf("error = %v, want enable's", err)
+	}
+	if !f.disabled {
+		t.Error("the agent now loads at login")
+	}
+}
+
+type unansweredEnable struct{ fakeLaunchctl }
+
+func (u *unansweredEnable) Enable(label string) error {
+	return errors.Join(u.fakeLaunchctl.Enable(label), errNoAnswer)
+}
+
+// Nothing else ends a reload: a Ctrl-C waits for it.
+func TestReloadEndsWhenLaunchctlHangs(t *testing.T) {
+	for _, tc := range []struct{ name, script, want string }{
+		{"bootout", `[ "$1" = bootout ] && exec sleep 60; exit 0`, "launchd still holds dev.x"},
+		{"print", `[ "$1" = print ] && exec sleep 60; exit 0`, "cannot tell whether launchd still holds dev.x"},
+		// The answer the poll did get is worth more than the check it cut short.
+		{"a later print", `[ "$1" = print ] || exit 0; [ -e "$0.asked" ] && exec sleep 60; touch "$0.asked"`, "launchd still holds dev.x"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ran := filepath.Join(t.TempDir(), "ran")
+			stubLaunchctl(t, `echo "$1" >> '`+ran+"'\n"+tc.script)
+			c := NewCLI()
+			c.limit = 3 * time.Second
+			w := DefaultWait()
+			w.For = 3 * time.Second
+			began := time.Now()
+			err := Reload(c, "dev.x", "/tmp/x.plist", w)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Reload = %v, want %q", err, tc.want)
+			}
+			if took := time.Since(began); took > 40*time.Second {
+				t.Errorf("took %v, as long as the hung launchctl", took)
+			}
+			if calls, err := os.ReadFile(ran); err != nil || strings.Contains(string(calls), "bootstrap") {
+				t.Errorf("launchctl ran %q, %v, want no bootstrap", calls, err)
+			}
+		})
 	}
 }
 

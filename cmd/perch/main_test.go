@@ -66,15 +66,21 @@ func newHarness(t *testing.T, doc string) *harness {
 			return os.WriteFile(out, []byte("BINARY"), 0o755)
 		},
 		launchd: h,
-		wait:    install.Wait{Tries: 3, Sleep: func() {}},
+		wait:    threeSleeps(),
 		start:   func(bin string) error { h.booted = append(h.booted, bin); return nil },
 	}
 	return h
 }
 
+// threeSleeps is a poll with time for three sleeps, on a clock only they move.
+func threeSleeps() install.Wait {
+	var now time.Time
+	return install.Wait{For: 3 * time.Second, Now: func() time.Time { return now }, Sleep: func() { now = now.Add(time.Second) }}
+}
+
 // The fake launchctl reports the label as gone straight away, so Reload's poll
 // is exercised without any waiting.
-func (h *harness) Loaded(label string) (bool, error) { return false, nil }
+func (h *harness) Loaded(string, time.Duration) (bool, error) { return false, nil }
 func (h *harness) Bootout(label string) error {
 	h.booted = append(h.booted, "bootout:"+label)
 	return nil
@@ -874,12 +880,12 @@ func TestUninstallSurvivesMissingSourceArtwork(t *testing.T) {
 
 type notLoaded struct{}
 
-func (notLoaded) Loaded(string) (bool, error)   { return false, nil }
-func (notLoaded) Bootout(string) error          { return errors.New("no such process") }
-func (notLoaded) Bootstrap(string) error        { return nil }
-func (notLoaded) Disabled(string) (bool, error) { return false, nil }
-func (notLoaded) Enable(string) error           { return nil }
-func (notLoaded) Disable(string) error          { return nil }
+func (notLoaded) Loaded(string, time.Duration) (bool, error) { return false, nil }
+func (notLoaded) Bootout(string) error                       { return errors.New("no such process") }
+func (notLoaded) Bootstrap(string) error                     { return nil }
+func (notLoaded) Disabled(string) (bool, error)              { return false, nil }
+func (notLoaded) Enable(string) error                        { return nil }
+func (notLoaded) Disable(string) error                       { return nil }
 
 // uninstall reads the spec for the two paths it removes, so a spec it cannot
 // read has to stop it rather than have it guess.
@@ -1229,8 +1235,8 @@ func TestUnsetSeamsFallBackToTheRealThing(t *testing.T) {
 	if _, ok := e.launchctl().(*install.CLI); !ok {
 		t.Errorf("launchctl() = %T, want the real launchctl", e.launchctl())
 	}
-	if w := e.waiter(); w.Tries == 0 || w.Sleep == nil {
-		t.Errorf("waiter() = %+v, want DefaultWait", w)
+	if w := e.waiter(); w.For == 0 || w.Now == nil || w.Sleep == nil {
+		t.Errorf("waiter() = %+v, want DefaultWait", w.For)
 	}
 
 	dir := t.TempDir()
