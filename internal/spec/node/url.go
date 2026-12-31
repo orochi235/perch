@@ -99,8 +99,9 @@ const holeMark = "\x00"
 var bracketHoles = regexp.MustCompile(`^[0-9A-Fa-f:.]*(%25|(%2?)?\x00)([^\x01-\x20\x7f/?#@%\\\]^{|}\x60]|%[0-9A-Fa-f]?\x00|%[0-9A-Fa-f]{2})*$`)
 
 // portAfterHost is the port of a marked host, "" for none, and whether the text
-// ahead of it can be in a host. A port that starts with a hole may be the path. The two are read apart, because no one stand-in
-// for a hole fits a name, a bracketed address and what may follow a bracket.
+// ahead of it can be in a host. A port that starts with a hole may be the path.
+// The two are read apart, because no one stand-in for a hole fits a name, a
+// bracketed address and what may follow a bracket.
 func portAfterHost(host string) (port string, ok bool) {
 	if !strings.HasPrefix(host, "[") {
 		name, port, _ := strings.Cut(host, ":")
@@ -116,8 +117,8 @@ func portAfterHost(host string) (port string, ok bool) {
 	} else {
 		_, ok = httpURL("http://[" + inside + "]")
 	}
-	// A hole here can supply the :port, the start of the path, or nothing, so what
-	// it leaves unsure is what one that starts a port does.
+	// A hole here can supply the :port, the start of the path, or nothing, so it
+	// is as unsure as one that starts the port.
 	if after == "" || strings.HasPrefix(after, holeMark) {
 		return after, ok
 	}
