@@ -168,7 +168,7 @@ func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	case ActionRun:
 		return node.CheckArgvHoles(path+".run", a.Run)
 	case ActionOpen:
-		return node.CheckPath(path+".open", a.Open)
+		return node.CheckPathHoles(path+".open", a.Open)
 	case ActionPost:
 		if strings.TrimSpace(a.PostURL) == "" {
 			return fmt.Errorf("%s.post: needs a url", path)

@@ -313,8 +313,8 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "{{'https'}}://localhost:65536/"}}`,
 		`{text: a, post: {url: "{{'https'}}://localhost:65535/"}}`,
 		`{text: a, post: {url: "{{'https'}}://[::1]:{{worker.pid}}"}}`,
-		`{text: a, post: {url: "{{'https'}}:/"}}`,
-		`{text: a, post: {url: "{{'https'}}{{worker.label}}://"}}`,
+		`{text: a, post: {url: "{{worker.label}}:/"}}`,
+		`{text: a, post: {url: "{{worker.label}}{{worker.label}}://"}}`,
 		`{text: a, post: {url: "http://:{{worker.pid}}/"}}`,
 		`{text: a, post: {url: "https://example.com/items/%{{worker.label}}"}}`,
 		`{text: a, post: {url: "https://example.com/items/%4{{worker.label}}?a=%{{worker.label}}"}}`,
@@ -401,21 +401,22 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 }
 
 // Every field that takes a {{ }} hole takes the ones node.HoleEnd closes, however
-// the CEL in them is written.
+// the CEL in them is written. None is a literal alone: perch reads one of those,
+// and may refuse what it says, where a pattern cannot.
 func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
 	for _, hole := range []string{
 		`{{ it.name == 'O\'Reilly' ? 'a' : 'b' }}`,
 		`{{ it.name == "say \"}}\"" ? 'a' : 'b' }}`,
-		"{{\n  'http://localhost:4747/reload'\n}}",
+		"{{\n  'http://localhost:4747/reload' + it.name\n}}",
 		`{{ {'a': 'b'}['a'] }}`,
 		`{{ {'a': {'b': 'c'} }['a']['b'] }}`,
 		"{{ it.name // the author's\n }}",
 		"{{ it.name // the author's }}",
 		"{{ it.a / it.b }}",
-		`{{ '''it's }} here''' }}`,
-		`{{ """a "quoted" }}""" }}`,
-		`{{ r'C:\' }}`,
-		`{{ r"""\d\""" }}`,
+		`{{ '''it's }} here''' + it.name }}`,
+		`{{ """a "quoted" }}""" + it.name }}`,
+		`{{ r'C:\' + it.name }}`,
+		`{{ r"""\d\""" + it.name }}`,
 		`{{ 'left open }}`,
 		`{{ it.name }`,
 		`{{ it.name }}}`,
@@ -435,7 +436,7 @@ func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
 			agreeOnItem(t, item)
 		}
 	}
-	for _, run := range []string{`{{ 'O\'Reilly' }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
+	for _, run := range []string{`{{ 'O\'Reilly' + it.name }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
 		agreeOnItem(t, `{text: a, run: [`+strconv.Quote(run)+`]}`)
 	}
 }

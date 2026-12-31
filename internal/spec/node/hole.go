@@ -4,7 +4,7 @@ import "strings"
 
 // HasHole reports whether s holds a whole {{ }} hole.
 func HasHole(s string) bool {
-	_, _, found := cutHole(s)
+	_, _, _, found := cutHole(s)
 	return found
 }
 
@@ -26,7 +26,7 @@ func SoleHole(s string) (expr string, ok bool) {
 func FillHoles(s, with string) string {
 	var b strings.Builder
 	for {
-		before, after, found := cutHole(s)
+		before, _, after, found := cutHole(s)
 		b.WriteString(before)
 		if !found {
 			return b.String()
@@ -36,18 +36,18 @@ func FillHoles(s, with string) string {
 	}
 }
 
-// cutHole is what stands either side of the first whole {{ }} hole in s, or s
-// and "" when it holds none.
-func cutHole(s string) (before, after string, found bool) {
+// cutHole is the expression in the first whole {{ }} hole in s and what stands
+// either side of it, or s alone when it holds none.
+func cutHole(s string) (before, expr, after string, found bool) {
 	before, rest, found := strings.Cut(s, "{{")
 	if !found {
-		return s, "", false
+		return s, "", "", false
 	}
 	end := HoleEnd(rest)
 	if end < 0 {
-		return s, "", false
+		return s, "", "", false
 	}
-	return before, rest[end+2:], true
+	return before, rest[:end], rest[end+2:], true
 }
 
 // HoleEnd is the offset of the }} that closes a hole, skipping any inside a CEL

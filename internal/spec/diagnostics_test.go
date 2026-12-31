@@ -321,6 +321,45 @@ func TestAPortNothingListensOnIsRefused(t *testing.T) {
 	}
 }
 
+// A hole that writes out a literal is known at build, so an action it breaks is
+// refused, as one written without the hole is. One that has to be evaluated may
+// give anything.
+func TestAnActionIsReadThroughItsLiteralHoles(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for action, want := range map[string]string{
+		`run: ['{{"/opt/tools/"}}report=prod']`:               "",
+		`run: ['{{w.dir}}report=prod']`:                       "",
+		`run: ['{{"A"}}=prod']`:                               "run: sets variables but names no command",
+		`run: ['{{""}}=prod', tool]`:                          `run[0]: "{{\"\"}}=prod" names no variable`,
+		`run: ['{{""}}']`:                                     "run[0]: empty",
+		`run: ['{{" "}} {{""}}']`:                             "run[0]: empty",
+		`run: ['{{w.dir}}']`:                                  "",
+		`run: ['{{""}}{{w.dir}}']`:                            "",
+		`run: ['{{0}}', '{{true}}']`:                          "",
+		`run: [/bin/echo, '{{"a\u0000b"}}']`:                  "run[1]: holds a NUL",
+		`run: [/bin/echo, '{{"a\u0000b" + w.dir}}']`:          "",
+		`run: ['{{"{{"}}=x']`:                                 "run: sets variables but names no command",
+		`run: ['{{"{{\"\"}}"}}']`:                             "",
+		`open: '{{"/tmp/a\u0000b"}}'`:                         "open: ",
+		`open: '{{""}}'`:                                      "open: ",
+		`open: '{{w.dir}}'`:                                   "",
+		`post: {url: 'http:{{"//"}}localhost:65536/reload'}`:  "a port is 1 to 65535",
+		`post: {url: 'http:{{"//"}}localhost:65535/reload'}`:  "",
+		`post: {url: 'http:{{w.dir}}localhost:65536/reload'}`: "",
+		`post: {url: 'http://localhost:{{"70000"}}/api'}`:     "a port is 1 to 65535",
+		`post: {url: 'http://localhost:{{70000}}/api'}`:       "a port is 1 to 65535",
+		`post: {url: 'http://localhost:{{w.port}}/api'}`:      "",
+		`post: {url: 'http://localhost/{{"{{"}}'}`:            "",
+		`post: {url: 'http://localhost/{{"\u0000"}}'}`:        "is not an http:// or https:// URL",
+		`post: {url: 'http://localhost{{"/items"}}:65536'}`:   "",
+	} {
+		_, err := Parse([]byte(head + "menu: [{text: a, " + action + "}]\n"))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: err = %v, want %q", action, err, want)
+		}
+	}
+}
+
 // The empty name would go into the command's environment, and set nothing.
 func TestASettingAheadOfACommandNamesAVariable(t *testing.T) {
 	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"

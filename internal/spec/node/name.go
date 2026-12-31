@@ -104,7 +104,21 @@ func CheckAppName(name string) error {
 // CheckPath refuses a path, or a URL opened as one is, that names nothing: the
 // system reads either only up to its first NUL.
 func CheckPath(path, value string) error {
-	if strings.ContainsRune(value, 0) {
+	return checkPath(path, value, asWritten(value))
+}
+
+// CheckPathHoles is CheckPath for one that may have {{ }} holes, some of them
+// known at build. One known to come out blank is refused too, as one written so.
+func CheckPathHoles(path, value string) error {
+	parts := templateParts(value)
+	if isBlankText(parts) {
+		return fmt.Errorf("%s: %q comes out empty, so a click would do nothing", path, value)
+	}
+	return checkPath(path, value, parts)
+}
+
+func checkPath(path, value string, parts []part) error {
+	if textHas(parts, "\x00") {
 		return fmt.Errorf("%s: %q holds a NUL character, which no path or URL can", path, value)
 	}
 	return nil

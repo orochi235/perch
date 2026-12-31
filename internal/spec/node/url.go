@@ -12,23 +12,40 @@ import (
 // localhost:4747 reads as the scheme "localhost", so having one is not enough, and
 // url.Parse takes any digits for a port.
 func CheckHTTPURL(path, raw string) error {
-	u, err := httpURL(path, raw)
-	if err != nil {
-		return err
+	return checkHTTPURL(path, raw, raw)
+}
+
+// checkHTTPURL is CheckHTTPURL for the URL that raw, as the author wrote it, is.
+func checkHTTPURL(path, raw, full string) error {
+	u, ok := httpURL(full)
+	if !ok {
+		return notHTTPURL(path, raw)
 	}
 	return checkPort(path, raw, u.Port(), 1)
 }
 
 // CheckHTTPURLHoles is CheckHTTPURL for a URL that may have {{ }} holes. What a
-// hole gives is known only once the app polls, so it refuses only what the text
-// around the holes already rules out: a start no http:// or https:// has, no
-// host, text no host can hold, or a port already too large.
+// hole gives is known only once the app polls, unless it writes out a literal, so
+// it refuses only what the text around the holes already rules out: a start no
+// http:// or https:// has, no host, text no host can hold, or a port already too
+// large.
 func CheckHTTPURLHoles(path, raw string) error {
-	before, after, found := cutHole(raw)
-	if !found {
-		return CheckHTTPURL(path, raw)
+	var b strings.Builder
+	for _, p := range templateParts(raw) {
+		if strings.ContainsFunc(p.text, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+			return notHTTPURL(path, raw)
+		}
+		if p.hole {
+			b.WriteString(holeMark)
+		} else {
+			b.WriteString(p.text)
+		}
 	}
-	target := raw
+	target := b.String()
+	before, after, found := strings.Cut(target, holeMark)
+	if !found {
+		return checkHTTPURL(path, raw, target)
+	}
 	if start := strings.ToLower(before); !strings.HasPrefix(start, "http://") && !strings.HasPrefix(start, "https://") {
 		if !strings.HasPrefix("http://", start) && !strings.HasPrefix("https://", start) {
 			return notHTTPURL(path, raw)
@@ -40,10 +57,7 @@ func CheckHTTPURLHoles(path, raw string) error {
 		}
 		target = "http" + after
 	}
-	if strings.ContainsFunc(FillHoles(target, ""), func(r rune) bool { return r < ' ' || r == 0x7f }) {
-		return notHTTPURL(path, raw)
-	}
-	_, rest, _ := strings.Cut(FillHoles(target, holeMark), "://")
+	_, rest, _ := strings.Cut(target, "://")
 	authority, tail := rest, ""
 	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
 		authority, tail = rest[:i], rest[i:]
@@ -51,7 +65,7 @@ func CheckHTTPURLHoles(path, raw string) error {
 	at := strings.LastIndex(authority, "@") + 1
 	user, host := authority[:at], authority[at:]
 	// A digit fits anywhere in a user, a path, a query or a fragment.
-	if _, err := httpURL(path, "http://"+fillURLHoles(user)+"h"+fillURLHoles(tail)); err != nil {
+	if _, ok := httpURL("http://" + fillURLHoles(user) + "h" + fillURLHoles(tail)); !ok {
 		return notHTTPURL(path, raw)
 	}
 	port, ok := portAfterHost(host)
@@ -84,8 +98,8 @@ var bracketHoles = regexp.MustCompile(`^[0-9A-Fa-f:.]*(%25|(%2?)?\x00)([^\x01-\x
 func portAfterHost(host string) (port string, ok bool) {
 	if !strings.HasPrefix(host, "[") {
 		name, port, _ := strings.Cut(host, ":")
-		_, err := httpURL("", "http://"+fillURLHoles(name))
-		return port, err == nil
+		_, ok := httpURL("http://" + fillURLHoles(name))
+		return port, ok
 	}
 	inside, after, closed := strings.Cut(host[1:], "]")
 	if !closed {
@@ -94,8 +108,7 @@ func portAfterHost(host string) (port string, ok bool) {
 	if strings.Contains(inside, holeMark) {
 		ok = bracketHoles.MatchString(inside)
 	} else {
-		_, err := httpURL("", "http://["+inside+"]")
-		ok = err == nil
+		_, ok = httpURL("http://[" + inside + "]")
 	}
 	// A hole here can supply the :port, the start of the path, or nothing, so it
 	// says nothing about the text after it.
@@ -117,12 +130,9 @@ func notHTTPURL(path, raw string) error {
 	return fmt.Errorf("%s: %q is not an http:// or https:// URL with a host", path, raw)
 }
 
-func httpURL(path, raw string) (*url.URL, error) {
+func httpURL(raw string) (u *url.URL, ok bool) {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return nil, notHTTPURL(path, raw)
-	}
-	return u, nil
+	return u, err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
 }
 
 // checkPort refuses a port outside lo to 65535. "" is the scheme's own.
