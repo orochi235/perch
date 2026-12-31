@@ -22,7 +22,7 @@ enum JSONValue: Equatable, Blank {
 }
 
 extension JSONValue: Decodable {
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         if let c = try? decoder.singleValueContainer() {
             if c.decodeNil() {
                 self = .null

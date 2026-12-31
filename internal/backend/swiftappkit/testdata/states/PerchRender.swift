@@ -2,23 +2,23 @@
 
 import Foundation
 
-struct AgentResult {
+struct PerchAgentResult {
     var ok = false
     var code = -1
     var out = ""
     var err = ""
 }
 
-struct PlistResult {
+struct PerchPlistResult {
     var ok = false
 }
 
 struct Results {
-    var agent = AgentResult()
-    var plist = PlistResult()
+    var agent = PerchAgentResult()
+    var plist = PerchPlistResult()
 }
 
-extension AgentResult {
+extension PerchAgentResult {
     init(_ o: RunOutcome) {
         self.init()
         ok = o.ok
@@ -28,7 +28,7 @@ extension AgentResult {
     }
 }
 
-extension PlistResult {
+extension PerchPlistResult {
     init(exists: Bool) {
         self.init()
         ok = exists

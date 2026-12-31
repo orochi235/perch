@@ -6,6 +6,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // emitWindowMembers writes the stored properties Controller needs for a window.
@@ -18,18 +19,21 @@ func emitWindowMembers(b *swift.Buf, s *spec.Spec) {
 	w := s.Window
 	zoom := "nil"
 	if w.Zoom != nil {
-		zoom = fmt.Sprintf("ZoomConfig(min: %s, max: %s, step: %s)",
+		zoom = fmt.Sprintf("PerchZoomConfig(min: %s, max: %s, step: %s)",
 			swift.Double(w.Zoom.Min), swift.Double(w.Zoom.Max), swift.Double(w.Zoom.Step))
 	}
-	b.Line("private let window = WebWindow(")
+	b.Line("private let window = PerchWebWindow(")
 	b.In()
-	b.Line("url: %s,", celswift.SwiftString(w.URL))
+	b.Line("url: %s,", celswift.SwiftString(node.StrictHTTPURL(w.URL)))
 	b.Line("title: %s,", celswift.SwiftString(w.Title))
 	b.Line("width: %d, height: %d,", w.Width, w.Height)
 	b.Line("zoom: %s,", zoom)
-	b.Line("autosaveName: %s)", celswift.SwiftString(swift.Exported(s.App.Name)+"Window"))
+	// One window per app, in preferences app.id picks, so its name says nothing
+	// of the app. It was made from app.name once, and frames are saved under that.
+	b.Line("autosaveName: \"Window\",")
+	b.Line("formerAutosaveName: %s)", celswift.SwiftString(swift.Exported(s.App.Name)+"Window"))
 	b.Out()
-	b.Line("private var mirror: MenuMirror?")
+	b.Line("private var mirror: PerchMenuMirror?")
 	b.Line("")
 }
 
@@ -42,20 +46,20 @@ func emitWindowSetup(b *swift.Buf, s *spec.Spec) {
 	b.In()
 	b.Line("window.onVisibilityChange = { [weak self] visible in self?.setDockPresence(visible) }")
 	b.Line("Windows.handler = { [weak self] verb in self?.act(verb) }")
-	b.Line("let mirror = MenuMirror(")
+	b.Line("let mirror = PerchMenuMirror(")
 	b.In()
 	b.Line("nodes: { [weak self] in self.map { renderMenu($0.results) } ?? [] }%s,", gutterArg(s))
 	b.Line("repoll: { [weak self] in self?.poll() })")
 	b.Out()
 	b.Line("self.mirror = mirror")
-	b.Line("MainMenu.install(appName: %s, canZoom: window.canZoom, mirror: mirror, target: self)",
+	b.Line("PerchMainMenu.install(appName: %s, canZoom: window.canZoom, mirror: mirror, target: self)",
 		celswift.SwiftString(s.App.Name))
 	b.Out()
 	b.Line("}")
 	b.Line("")
 }
 
-// emitWindowActions writes the WindowActions conformance and the Dock policy.
+// emitWindowActions writes the PerchWindowActions conformance and the Dock policy.
 func emitWindowActions(b *swift.Buf, s *spec.Spec) {
 	if s.Window == nil {
 		return
@@ -131,19 +135,21 @@ func emitQuitDelegate(b *swift.Buf, s *spec.Spec) {
 	}
 	b.Line("func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {")
 	b.In()
-	b.Line("Quit.should(")
+	b.Line("let reply = Quit.should(")
 	b.In()
 	b.Line("renderQuit(results),")
 	b.Line("event: NSAppleEventManager.shared().currentAppleEvent,")
 	b.Line("then: { [weak self] ok in")
 	b.In()
 	b.Line("NSApp.reply(toApplicationShouldTerminate: ok)")
-	// The app stays up only when the action failed, which may still have
-	// changed what the watches see.
+	// Quitting is an action, and one that leaves the app up re-polls like any
+	// other: a failed one may have changed what the watches see.
 	b.Line("if !ok { self?.poll() }")
 	b.Out()
 	b.Line("})")
 	b.Out()
+	b.Line("if reply == .terminateCancel { poll() }")
+	b.Line("return reply")
 	b.Out()
 	b.Line("}")
 	b.Line("")

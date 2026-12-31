@@ -2,13 +2,13 @@
 
 import Foundation
 
-struct FleetData: Decodable, Equatable, Blank {
-    var jobs: [FleetDataJobs] = []
+struct PerchFleetData: Decodable, Equatable, Blank {
+    var jobs: [PerchFleetDataJobs] = []
 
     init() {}
 
-    static func == (a: FleetData, b: FleetData) -> Bool {
-        guard [FleetDataJobs].same(a.jobs, b.jobs) else { return false }
+    static func == (a: PerchFleetData, b: PerchFleetData) -> Bool {
+        guard [PerchFleetDataJobs].same(a.jobs, b.jobs) else { return false }
         return true
     }
 
@@ -16,19 +16,19 @@ struct FleetData: Decodable, Equatable, Blank {
         case key0 = "jobs"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .key0)) ?? []
+        self.jobs = (try? c.decode([PerchFleetDataJobs].self, forKey: .key0)) ?? []
     }
 }
 
-struct FleetDataJobs: Decodable, Equatable, Blank {
+struct PerchFleetDataJobs: Decodable, Equatable, Blank {
     var id: String = ""
     var node: String = ""
 
     init() {}
 
-    static func == (a: FleetDataJobs, b: FleetDataJobs) -> Bool {
+    static func == (a: PerchFleetDataJobs, b: PerchFleetDataJobs) -> Bool {
         guard String.same(a.id, b.id) else { return false }
         guard String.same(a.node, b.node) else { return false }
         return true
@@ -39,7 +39,7 @@ struct FleetDataJobs: Decodable, Equatable, Blank {
         case key1 = "node"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.node = (try? c.decode(String.self, forKey: .key1)) ?? ""

@@ -2,31 +2,31 @@
 
 import Foundation
 
-struct ServerResult {
+struct PerchServerResult {
     var ok = false
     var status = 0
     var out = ""
     var data: JSONValue = JSONValue.null
 }
 
-struct AgentResult {
+struct PerchAgentResult {
     var ok = false
     var code = -1
     var out = ""
     var err = ""
 }
 
-struct PlistResult {
+struct PerchPlistResult {
     var ok = false
 }
 
 struct Results {
-    var server = ServerResult()
-    var agent = AgentResult()
-    var plist = PlistResult()
+    var server = PerchServerResult()
+    var agent = PerchAgentResult()
+    var plist = PerchPlistResult()
 }
 
-extension ServerResult {
+extension PerchServerResult {
     init(_ o: HTTPOutcome) {
         self.init()
         ok = o.ok
@@ -38,7 +38,7 @@ extension ServerResult {
     }
 }
 
-extension AgentResult {
+extension PerchAgentResult {
     init(_ o: RunOutcome) {
         self.init()
         ok = o.ok
@@ -48,7 +48,7 @@ extension AgentResult {
     }
 }
 
-extension PlistResult {
+extension PerchPlistResult {
     init(exists: Bool) {
         self.init()
         ok = exists

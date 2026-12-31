@@ -3,6 +3,8 @@ package celswift
 import (
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/spec"
 )
 
 func TestLowerTemplateNoHoles(t *testing.T) {
@@ -203,5 +205,27 @@ func TestReadsIsWhatAnActionTakesBesideQuery(t *testing.T) {
 	}
 	if got, want := strings.Join(e.Reads(), ", "), `"\(fleet.data.label)", "\(String(fleet.data.count))"`; got != want {
 		t.Errorf("the body reads %s, want %s", got, want)
+	}
+}
+
+// The same of a row of an each:, whose fields are read through it.
+func TestReadsOfARowAreEachLargestPartWithoutQuery(t *testing.T) {
+	row := obj(field("a", spec.TypeString), field("b", spec.TypeString), field("n", spec.TypeInt), field("any", spec.TypeAny),
+		spec.Field{Name: "tags", Type: &spec.Type{Kind: spec.TypeList, Elem: &spec.Type{Kind: spec.TypeString}}})
+	for src, want := range map[string]string{
+		"{{it.a}}{{query}}{{it.a}}":                  `"\(it1.a)"`,
+		"{{query.size() > 5 ? it.a : it.b}}":         `it1.a, it1.b`,
+		"{{it.n > 2 && query == it.a ? 'x' : it.b}}": `String((it1.n > 2)), it1.a, it1.b`,
+		"{{query in it.tags}}":                       `String(reflecting: it1.tags)`,
+		"{{it.any[query].name}}":                     `String(reflecting: it1.any)`,
+		"{{it.a.startsWith(query)}}":                 `it1.a`,
+	} {
+		e := (&Env{}).WithEach(row, "it1").WithQuery("query2")
+		if _, err := e.LowerTemplate(src); err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if got := strings.Join(e.Reads(), ", "); got != want {
+			t.Errorf("%s reads %s, want %s", src, got, want)
+		}
 	}
 }

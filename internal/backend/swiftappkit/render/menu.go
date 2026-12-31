@@ -7,6 +7,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // menuGen hands out unique local names so nested submenus and each: loops do
@@ -32,7 +33,7 @@ type menuGen struct {
 // author's with the same one.
 type hook struct {
 	name   string
-	target string // Type.method
+	target string // Type.method, as menubar.yaml spells it
 	query  bool   // a field's, which hands it the text
 }
 
@@ -52,15 +53,25 @@ func (g *menuGen) hook(target string, query bool) string {
 	return name
 }
 
+// writeHooks writes each as a closure holding a call, the way the author would
+// write one: a reference to the method would drop its default arguments. Actions
+// run on the main thread, and saying so lets the method be a @MainActor one,
+// which a nonisolated closure may not call.
 func (g *menuGen) writeHooks() {
 	if len(g.hooks) > 0 {
 		g.b.Line("")
 	}
 	for _, h := range g.hooks {
+		typ, method, _ := strings.Cut(h.target, ".")
+		target := swift.Decl(typ) + "." + swift.Decl(method)
 		if h.query {
-			g.b.Line("private let %s: (String) -> Void = { %s($0) }", h.name, h.target)
+			text := "text"
+			if typ == text {
+				text += "_"
+			}
+			g.b.Line("private let %s: (String) -> Void = { %s in MainActor.assumeIsolated { () -> Void in %s(%s) } }", h.name, text, target, text)
 		} else {
-			g.b.Line("private let %s: () -> Void = %s", h.name, h.target)
+			g.b.Line("private let %s: () -> Void = { MainActor.assumeIsolated { () -> Void in %s() } }", h.name, target)
 		}
 	}
 }
@@ -340,7 +351,11 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 		return ".window(." + string(a.Window) + ")", nil
 
 	case spec.ActionPost:
-		url, err := e.LowerTemplate(a.PostURL)
+		target := a.PostURL
+		if !node.HasHole(target) {
+			target = node.StrictHTTPURL(target)
+		}
+		url, err := e.LowerTemplate(target)
 		if err != nil {
 			return "", fmt.Errorf("%s.post.url: %w", path, err)
 		}

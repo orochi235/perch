@@ -8,7 +8,7 @@ import Carbon.HIToolbox
 /// A system-wide shortcut, held until it is released. Carbon's hot keys need no
 /// Accessibility permission and consume the keystroke, which an NSEvent global
 /// monitor does neither of.
-final class Hotkey {
+final class PerchHotkey {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private let fire: () -> Void
@@ -32,7 +32,7 @@ final class Hotkey {
                   GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                     nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr
             else { return OSStatus(eventNotHandledErr) }
-            let hotkey = Unmanaged<Hotkey>.fromOpaque(me).takeUnretainedValue()
+            let hotkey = Unmanaged<PerchHotkey>.fromOpaque(me).takeUnretainedValue()
             guard id.signature == hotkey.id.signature, id.id == hotkey.id.id else { return OSStatus(eventNotHandledErr) }
             hotkey.press()
             return noErr

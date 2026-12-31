@@ -36,7 +36,6 @@ enum Origin {
     }
 }
 
-
 /// Drops separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
 /// and which items a poll leaves out is not knowable where they are written —
@@ -297,7 +296,6 @@ enum Reuse {
         let nodes: [MenuNode]
         let origin: Origin
     }
-
 
     /// Pairs those with the same key, in order, where there are as many now as
     /// before: once one came or went, nothing says which it was. free leaves out

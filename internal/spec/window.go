@@ -149,7 +149,8 @@ func (w *Window) Shortcuts() []WindowShortcut {
 }
 
 // checkHotkey refuses an app.hotkey the window's main menu needs: the system
-// hands it to the hotkey first, so the command would never see it.
+// hands it to the hotkey first, so the command would never see it. It knows only
+// the US layout; on any other, the running app decides.
 func (w *Window) checkHotkey(h Hotkey) error {
 	for _, s := range w.Shortcuts() {
 		if s.Keys == h {

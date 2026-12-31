@@ -2,13 +2,13 @@
 
 import Foundation
 
-struct HealthResult {
+struct PerchHealthResult {
     var ok = false
     var status = 0
     var out = ""
 }
 
-struct DaemonAgentResult {
+struct PerchDaemonAgentResult {
     var installed = false
     var loaded = false
     var running = false
@@ -20,7 +20,7 @@ struct DaemonAgentResult {
     var target = Launchd.target("dev.example.wall.daemon")
 }
 
-struct ClientAgentResult {
+struct PerchClientAgentResult {
     var installed = false
     var loaded = false
     var running = false
@@ -32,21 +32,21 @@ struct ClientAgentResult {
     var target = Launchd.target("dev.example.wall.client")
 }
 
-struct DaemonUse {
-    var agent = DaemonAgentResult()
+struct PerchDaemonUse {
+    var agent = PerchDaemonAgentResult()
 }
 
-struct ClientUse {
-    var agent = ClientAgentResult()
+struct PerchClientUse {
+    var agent = PerchClientAgentResult()
 }
 
 struct Results {
-    var health = HealthResult()
-    var daemon = DaemonUse()
-    var client = ClientUse()
+    var health = PerchHealthResult()
+    var daemon = PerchDaemonUse()
+    var client = PerchClientUse()
 }
 
-extension HealthResult {
+extension PerchHealthResult {
     init(_ o: HTTPOutcome) {
         self.init()
         ok = o.ok
@@ -55,7 +55,7 @@ extension HealthResult {
     }
 }
 
-extension DaemonAgentResult {
+extension PerchDaemonAgentResult {
     init(_ o: LaunchAgentOutcome) {
         self.init()
         installed = o.installed
@@ -66,7 +66,7 @@ extension DaemonAgentResult {
     }
 }
 
-extension ClientAgentResult {
+extension PerchClientAgentResult {
     init(_ o: LaunchAgentOutcome) {
         self.init()
         installed = o.installed
@@ -77,7 +77,7 @@ extension ClientAgentResult {
     }
 }
 
-extension DaemonUse {
+extension PerchDaemonUse {
     var uninstalled: Bool {
         return (!(self.agent.installed))
     }
@@ -98,7 +98,7 @@ extension DaemonUse {
     }
 }
 
-extension ClientUse {
+extension PerchClientUse {
     var uninstalled: Bool {
         return (!(self.agent.installed))
     }

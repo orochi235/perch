@@ -43,7 +43,7 @@ func evaluate(t *testing.T, exprs []string) []string {
 	e := celswift.NewEnv(s.Watches)
 	var b strings.Builder
 	fmt.Fprintf(&b, "import Foundation\nlet out = RunOutcome(ok: true, code: 0, out: #\"\"\"\n%s\n\"\"\"#, err: \"\")\n", expressionData)
-	b.WriteString("let w = WResult(out), raw = RawResult(out)\n")
+	b.WriteString("let w = PerchWResult(out), raw = PerchRawResult(out)\n")
 	for _, src := range exprs {
 		lowered, err := e.LowerExpr(src)
 		if err != nil {
@@ -105,7 +105,7 @@ import Foundation
 let out = RunOutcome(ok: true, code: 0, out: #"""
 ` + expressionData + `
 """#, err: "")
-let data = WResult(out).data
+let data = PerchWResult(out).data
 print([0, 1, 2, 3].map { i in data.jobs.prefix(i).contains(data.jobs[i]) }, data.jobs.prefix(4).contains(data.jobs[4]))
 print([data.rows[0]].holds(data.rows[1]), data.rows.holds(data.rows[1]))
 `

@@ -119,6 +119,17 @@ func TestBadgesRefuseAListOfTheWrongThing(t *testing.T) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
+	shaped := func(field string) string {
+		return "app: {name: p, id: a.b, icon: circle, interval: 3s}\nwatch: {w: {run: [echo], json: true, shape: {bs: [{" + field + "}]}}}\nmenu: [{text: a, badges: w.data.bs}]\n"
+	}
+	for field, declared := range map[string]string{"symbol": "bool", "fg": "int", "bg": "double", "at": "[string]"} {
+		kind := strings.Replace(declared, "[string]", "list", 1)
+		want := "badge's " + field + " must be a string, and the shape declares it " + kind
+		if err := emitErr(t, shaped("text: string, "+field+": "+declared)); !strings.Contains(err, want) {
+			t.Errorf("%s: %s gives %q, want %q", field, declared, err, want)
+		}
+	}
+	emit(t, shaped("text: int, symbol: any, fg: any, bg: string, at: any"))
 }
 
 func TestABadgesSideAndPlainLowerTheirHoles(t *testing.T) {

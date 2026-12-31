@@ -27,21 +27,21 @@ func ran(_ out: String, code: Int = 0) -> RunOutcome {
 }
 
 for out in [#"{"workers":[false]}"#, #"{"workers":[[]]}"#, #"{"workers":[{},{"a":1}]}"#] {
-    print("\(out) \(WResult(ran(out)).data.workers.count)")
+    print("\(out) \(PerchWResult(ran(out)).data.workers.count)")
 }
-print("rawValue=\(WebResult(HTTPOutcome(ok: true, status: 200, out: #"{"rawValue":3}"#)).data.rawValue)")
+print("rawValue=\(PerchWebResult(HTTPOutcome(ok: true, status: 200, out: #"{"rawValue":3}"#)).data.rawValue)")
 
 // A field may have the name of a member Swift gives every enum of keys.
-let names = NamesResult(ran(#"{"rawValue":"ready","stringValue":"s","intValue":1,"hashValue":2,"description":"d","default":"e","key0":"k"}"#)).data
+let names = PerchNamesResult(ran(#"{"rawValue":"ready","stringValue":"s","intValue":1,"hashValue":2,"description":"d","default":"e","key0":"k"}"#)).data
 print(names.rawValue, names.stringValue, names.intValue, names.hashValue, names.description, names.default, names.key0)
 
 // A failure may print the last good document too.
 for ok in [true, false] {
     let job = ran(#"{"n":7}"#, code: ok ? 0 : 1)
     let page = HTTPOutcome(ok: ok, status: ok ? 200 : 503, out: #"{"n":7}"#)
-    print("ok=\(ok) run=\(WResult(ran(#"{"workers":[{}]}"#, code: ok ? 0 : 1)).data.workers.count)",
-          "loose=\(LooseResult(job).data["n"].asString)", "out=\(LooseResult(job).out)",
-          "http=\(WebResult(page).data.n)", "looseHTTP=\(LooseWebResult(page).data["n"].asString)")
+    print("ok=\(ok) run=\(PerchWResult(ran(#"{"workers":[{}]}"#, code: ok ? 0 : 1)).data.workers.count)",
+          "loose=\(PerchLooseResult(job).data["n"].asString)", "out=\(PerchLooseResult(job).out)",
+          "http=\(PerchWebResult(page).data.n)", "looseHTTP=\(PerchLooseWebResult(page).data["n"].asString)")
 }
 `
 
@@ -79,7 +79,7 @@ const spellingProbe = `
 import Foundation
 
 var r = Results()
-r.w = WResult(RunOutcome(ok: true, code: 0, out: #"{"composed":"caf\u00e9","combining":"cafe\u0301","tags":["caf\u00e9"],"lists":[["caf\u00e9"]],"jobs":[{"id":"caf\u00e9","n":1}]}"#, err: ""))
+r.w = PerchWResult(RunOutcome(ok: true, code: 0, out: #"{"composed":"caf\u00e9","combining":"cafe\u0301","tags":["caf\u00e9"],"lists":[["caf\u00e9"]],"jobs":[{"id":"caf\u00e9","n":1}]}"#, err: ""))
 print(r.state_equal, r.state_ordered_same, r.state_tagged, r.state_unequal)
 let d = r.w.data
 print(d.tags.holds(d.composed), d.jobs.contains(d.jobs[0]), d.lists.holds([d.composed]), d.lists.holds([d.combining]))
@@ -118,7 +118,7 @@ let home = NSHomeDirectory(), domain = "gui/\(getuid())"
 print(r.plain.label, r.plain.plist == home + "/Library/LaunchAgents/dev.example.plain.plist", r.plain.domain == domain, r.plain.target == domain + "/dev.example.plain")
 print(r.moved.label, r.moved.plist == home + "/agents/moved.plist", r.moved.target == domain + "/dev.example.moved")
 print(r.daemon.agent.label, r.daemon.agent.plist == home + "/Library/LaunchAgents/dev.example.daemon.plist", r.daemon.agent.target == domain + "/dev.example.daemon")
-let polled = PlainResult(LaunchAgentOutcome(loaded: true))
+let polled = PerchPlainResult(LaunchAgentOutcome(loaded: true))
 print(polled.loaded, polled.label, polled.target == r.plain.target)
 `
 

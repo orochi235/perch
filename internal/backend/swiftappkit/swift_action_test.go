@@ -17,9 +17,9 @@ menu:
   - {text: Quit, quit: true}
 `
 
-func TestSwiftActionLowersToAMethodReference(t *testing.T) {
+func TestSwiftActionLowersToACall(t *testing.T) {
 	files := emit(t, swiftActionDoc)
-	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = Dash.showPreferences\n"} {
+	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = { MainActor.assumeIsolated { () -> Void in Dash.showPreferences() } }\n"} {
 		if !strings.Contains(files["PerchRender.swift"], want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, files["PerchRender.swift"])
 		}
@@ -47,7 +47,7 @@ menu:
 
 func TestSwiftActionInAFieldTakesTheText(t *testing.T) {
 	r := emit(t, swiftFieldDoc)["PerchRender.swift"]
-	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { Dash.find($0) }\n"} {
+	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { text in MainActor.assumeIsolated { () -> Void in Dash.find(text) } }\n"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, r)
 		}
@@ -71,20 +71,43 @@ app:
   id: dev.example.w
   icon: gear
   interval: 5s
-  quit: [{confirm: Quit now, buttons: [{text: Save, swift: AgentUse.save}]}]
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: PerchAgentUse.save}]}]
 watch:
   jobs: {run: [x], json: true, shape: {n: int}}
   w: {run: [x], json: true, shape: {String: string}}
 use:
   agent: {service: {label: dev.example.agent}}
 menu:
-  - {text: "{{jobs.data.n}} {{w.data.String}}", swift: JobsResult.show}
-  - {text: More, menu: [{text: Data, swift: JobsData.show}, {text: Plain, swift: PlainString.show}]}
+  - {text: "{{jobs.data.n}} {{w.data.String}}", swift: PerchJobsResult.show}
+  - {text: More, menu: [{text: Data, swift: PerchJobsData.show}, {text: Plain, swift: PerchPlainString.show}]}
 `, `
-enum JobsResult { static func show() {} }
-enum JobsData { static func show() {} }
-enum PlainString { static func show() {} }
-enum AgentUse { static func save() {} }
+enum PerchJobsResult { static func show() {} }
+enum PerchJobsData { static func show() {} }
+enum PerchPlainString { static func show() {} }
+enum PerchAgentUse { static func save() {} }
+`)
+}
+
+// Sources/ holds more than the types actions name, and perch reads none of it.
+func TestEmittedTypesLeaveOtherHandWrittenTypesAlone(t *testing.T) {
+	compileWithHand(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+watch:
+  jobs: {run: [x], json: true, shape: {n: int}}
+  dispatch: {run: [x], json: true, shape: {n: int}}
+use:
+  agent: {service: {label: dev.example.agent}}
+menu:
+  - {text: "{{jobs.data.n}} {{dispatch.data.n}}", swift: Exporter.show}
+`, `
+import Dispatch
+
+struct JobsData { var rows: [Int] = [] }
+struct JobsResult { var data = JobsData() }
+struct AgentUse {}
+enum Exporter {
+    static func show() { _ = (DispatchData.empty.count, JobsResult().data.rows) }
+}
 `)
 }
 
@@ -109,6 +132,76 @@ enum results { static func save() {} }
 enum sub1 { static func show() {} }
 enum hook1 { static func run() {} }
 enum query2 { static func find(_ text: String) {} }
+`)
+}
+
+// A window and a hotkey each bring types of their own, and main.swift has globals,
+// none of which an author can know to avoid.
+func TestAnActionsTypeMayHaveTheNameOfAFeature(t *testing.T) {
+	compileWithHand(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: cmd+shift+space}
+window: {url: "http://localhost:4747/", zoom: {min: 0.5, max: 2, step: 0.1}}
+menu:
+  - {text: Reload, swift: app.reload}
+  - {text: Reset, swift: controller.reset}
+  - {text: Configure, swift: Hotkey.configure}
+  - {text: Show, swift: WebWindow.show}
+  - {text: More, swift: MainMenu.more}
+`, `
+enum app { static func reload() {} }
+enum controller { static func reset() {} }
+enum Hotkey { static func configure() {} }
+enum WebWindow { static func show() {} }
+enum MainMenu { static func more() {} }
+struct MenuMirror {}
+struct ZoomConfig {}
+protocol WindowActions {}
+`)
+}
+
+// Decoder is no name of perch's, so an author may take it: what perch means by it
+// is Swift's own, in the runtime every app has and in both kinds of shape.
+func TestAnActionsTypeMayBeNamedDecoder(t *testing.T) {
+	hand := "enum Decoder { static func show() {} }\n"
+	doc := `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+menu: [{text: Show, swift: Decoder.show}]
+`
+	compileWithHand(t, doc, hand)
+	compileWithHand(t, doc+"watch: {w: {run: [x], json: true, shape: {n: int, empty: {}}}}\n", hand)
+}
+
+// Any static method that Type.method() calls will do: one with more parameters,
+// each with a default, one on the main actor, one that returns a value nobody
+// has to use, and one whose names Swift takes only in backticks.
+func TestSwiftActionTakesAnyMethodACallReaches(t *testing.T) {
+	compileWithHand(t, `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: Dash.refresh}, {text: Repeat, swift: default.repeat}]}]
+menu:
+  - {text: Refresh, swift: Dash.refresh}
+  - {text: Repeat, swift: default.repeat}
+  - {text: Show, swift: Dash.show}
+  - {text: Count, swift: Dash.count}
+  - {field: Find, swift: Dash.find}
+  - {field: In, swift: default.in}
+  - {field: Text, swift: text.find}
+`, `
+enum Dash {
+    static func refresh(force: Bool = false) {}
+    @MainActor static func show() {}
+    @discardableResult static func count() -> Int { 1 }
+    @MainActor static func find(_ query: String, exact: Bool = false) {}
+}
+enum `+"`default`"+` {
+    static func `+"`repeat`"+`() {}
+    static func `+"`in`"+`(_ query: String) {}
+}
+enum text { static func find(_ query: String) {} }
 `)
 }
 

@@ -11,7 +11,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var menuOpen = false
     private var polling = false
     private var pollQueued = false
-    private var hotkey: Hotkey?
+    private var hotkey: PerchHotkey?
 
     override init() {
         super.init()
@@ -29,7 +29,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        hotkey = Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey) { [weak self] in
+        hotkey = PerchHotkey(key: kVK_Space, modifiers: cmdKey | shiftKey) { [weak self] in
             self?.statusItem.button?.performClick(nil)
         }
         if hotkey == nil {
@@ -49,24 +49,27 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = FleetResult(Watcher.run(["onto", "top", "--json"], timeout: 60.0, endsWithApp: true))
+            let r = PerchFleetResult(Watcher.run(["onto", "top", "--json"], timeout: 60.0, endsWithApp: true))
             sync.async {
                 next.fleet = r
                 group.leave()
             }
         }
 
-        group.notify(queue: .main) { [weak self] in
-            guard let self else { return }
-            self.results = sync.sync { next }
-            self.refresh()
-            if let menu = self.statusItem.menu {
-                Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
-            }
-            self.polling = false
-            if self.pollQueued {
-                self.pollQueued = false
-                self.poll()
+        group.notify(queue: sync) { [weak self] in
+            let polled = next
+            Act.onMain {
+                guard let self else { return }
+                self.results = polled
+                self.refresh()
+                if let menu = self.statusItem.menu {
+                    Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
+                }
+                self.polling = false
+                if self.pollQueued {
+                    self.pollQueued = false
+                    self.poll()
+                }
             }
         }
     }
@@ -81,9 +84,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
 Watcher.stopWithApp()
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()
