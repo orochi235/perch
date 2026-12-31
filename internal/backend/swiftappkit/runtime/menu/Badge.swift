@@ -46,11 +46,14 @@ enum Badges {
         badge.plain ? run(badge, font: font) : attachment(badge, font: font)
     }
 
-    /// Plain text on the label's baseline, at its size, with digits of one
-    /// width so a number does not shift its row as it changes.
+    /// Plain text on the label's baseline, in its font, with digits of one width
+    /// so a number does not shift its row as it changes.
     static func run(_ badge: MenuBadge, font: NSFont) -> NSAttributedString {
         let ink = Tint.base(badge.fg) ?? .secondaryLabelColor
-        let digits = NSFont.monospacedDigitSystemFont(ofSize: font.pointSize, weight: .regular)
+        let even: [NSFontDescriptor.FeatureKey: Int] = [.typeIdentifier: kNumberSpacingType,
+                                                        .selectorIdentifier: kMonospacedNumbersSelector]
+        let digits = NSFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [even]]),
+                            size: font.pointSize) ?? font
         let out = NSMutableAttributedString()
         if let glyph = symbol(badge.symbol, ink: ink, font: digits) {
             let a = NSTextAttachment()

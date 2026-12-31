@@ -1,6 +1,9 @@
 package celswift
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLowerTemplateNoHoles(t *testing.T) {
 	got, err := runWatch(t).LowerTemplate("Restart server")
@@ -168,5 +171,37 @@ func TestLowerJSONReadsHolesAsWritten(t *testing.T) {
 	want := `"{\"m\":\"\(Act.jsonEscaped((fleet.ok ? "up" : "down")))\",\"h\":\"\(Act.jsonEscaped(String(((fleet.code < 2) && fleet.ok)))) <\\n\"}"`
 	if got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+}
+
+// What a field's action reads besides the typed text tells its rows apart: the
+// text around a hole, both arms of a choice, and what the typed text is held to.
+func TestReadsIsWhatAnActionTakesBesideQuery(t *testing.T) {
+	for src, want := range map[string]string{
+		"plain {{query}}":      ``,
+		"{{fleet.data.label}}": `"\(fleet.data.label)"`,
+		"a{{fleet.data.label}}-{{fleet.data.count}}b{{query}}c{{fleet.ok}}": `"a\(fleet.data.label)-\(String(fleet.data.count))b", "c\(String(fleet.ok))"`,
+		"{{query == 'x' ? 'all' : fleet.data.label}}":                       `fleet.data.label`,
+		"{{fleet.ok && query.startsWith(fleet.data.label)}}":                `String(fleet.ok), fleet.data.label`,
+		"{{size(query) > fleet.data.count}}":                                `String(fleet.data.count)`,
+		"{{query in fleet.data.tags}}":                                      `String(reflecting: fleet.data.tags)`,
+		"{{fleet.data.jobs[size(query)].id}}":                               `String(reflecting: fleet.data.jobs)`,
+	} {
+		e := shaped(t).WithQuery("q")
+		_, err := e.LowerTemplate(src)
+		got := strings.Join(e.Reads(), ", ")
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("%s reads\n %s\nwant\n %s", src, got, want)
+		}
+	}
+	e := shaped(t).WithQuery("q")
+	if _, _, err := e.LowerJSON(`{"{{fleet.data.label}}":"{{query}}","n":["{{fleet.data.count}}"]}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(e.Reads(), ", "), `"\(fleet.data.label)", "\(String(fleet.data.count))"`; got != want {
+		t.Errorf("the body reads %s, want %s", got, want)
 	}
 }

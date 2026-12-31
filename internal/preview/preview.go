@@ -78,6 +78,8 @@ type Action struct {
 	Window string   `json:"window,omitempty"` // the verb: open, close or reload
 	Swift  bool     `json:"swift,omitempty"`  // hand-written Swift, which a frame cannot say more about
 	Quit   bool     `json:"quit,omitempty"`
+	// Refused is why the app alerts instead of doing it, or "".
+	Refused string `json:"refused,omitempty"`
 }
 
 // Agent is an agent: action: what it does, and to which LaunchAgent.

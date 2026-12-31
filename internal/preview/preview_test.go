@@ -301,8 +301,8 @@ func TestRenderCoversTheOtherWatchKindsAndActions(t *testing.T) {
 	if down := frames[1].Face; down.Icon.Asset != "alarm" || !down.Dim {
 		t.Errorf("a 503 shows %+v", down)
 	}
-	if got := frames[1].Menu[3].Action; got == nil || got.Open == nil || *got.Open != "" {
-		t.Errorf("an open: whose target is empty does %+v, want it to open", got)
+	if got := frames[1].Menu[3].Action; got == nil || got.Open == nil || *got.Open != "" || got.Refused == "" {
+		t.Errorf("an open: whose target is empty does %+v, want it refused", got)
 	}
 	if gone := frames[2].Face; gone.Icon.Symbol != "circle.dashed" {
 		t.Errorf("a missing plist shows %+v", gone)

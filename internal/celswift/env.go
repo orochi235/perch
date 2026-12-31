@@ -9,6 +9,9 @@ import "github.com/orochi235/perch/v2/internal/spec"
 // name an expression can reach.
 type Env struct {
 	vars []binding
+	// reads collects what a field's action reads besides the typed text. Only
+	// WithQuery sets it.
+	reads *[]string
 }
 
 type binding struct {
@@ -38,7 +41,7 @@ func (e *Env) WithEach(elem *spec.Type, swiftName string) *Env {
 // WithQuery returns a copy of e with query bound to a field's typed text, for
 // lowering that field's action.
 func (e *Env) WithQuery(swiftName string) *Env {
-	out := &Env{vars: append([]binding(nil), e.vars...)}
+	out := &Env{vars: append([]binding(nil), e.vars...), reads: &[]string{}}
 	out.vars = append(out.vars, binding{name: "query", typ: &spec.Type{Kind: spec.TypeString}, swift: swiftName, local: true})
 	return out
 }

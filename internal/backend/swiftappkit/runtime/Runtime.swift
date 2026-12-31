@@ -269,6 +269,24 @@ extension JSONValue {
     }
 }
 
+extension JSONValue: CustomDebugStringConvertible {
+    /// The value as text that only an equal one has, its keys in an order of their
+    /// own: a Dictionary gives equal ones in different orders.
+    var debugDescription: String {
+        switch self {
+        case .null: return "null"
+        case .bool(let b): return String(b)
+        case .int(let i): return String(i)
+        case .double(let d): return String(d)
+        case .string(let s): return String(reflecting: s)
+        case .array(let a): return String(reflecting: a)
+        case .object(let o):
+            let members = o.sorted { $0.key.order($1.key) < 0 }.map { String(reflecting: $0.key) + ": " + String(reflecting: $0.value) }
+            return "{" + members.joined(separator: ", ") + "}"
+        }
+    }
+}
+
 // MARK: - Boxes
 
 /// A value one thread fills in and another reads. Used where a completion
@@ -434,12 +452,15 @@ enum Watcher {
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child, and with it any descendant that
-    /// left the group for one of its own. One that left the group and whose
+    /// left the group for one of its own, before the stop or during it. One that left the group and whose
     /// parent had exited by then belongs to launchd, with nothing to say this
     /// command started it, so it is left running. A child that exits on its own
     /// leaves its descendants a second to let go of its pipes, and then alone: a
     /// poll does not wait on a daemon.
-    static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
+    ///
+    /// endsWithApp is for a command nobody asked for by hand, a watch's: stopWithApp
+    /// stops it as the app quits, and one that would start after that does not.
+    static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
         // it was given and could do the wrong thing with it.
@@ -482,13 +503,20 @@ enum Watcher {
         var changed: [UnsafeMutablePointer<CChar>?] = []
         defer { changed.forEach { free($0) } }
         if !settings.isEmpty {
-            var variables = ProcessInfo.processInfo.environment
-            for setting in settings {
-                let halves = setting.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                variables[String(halves[0])] = String(halves[1])
+            // Whole NAME=value entries by the bytes of the name: a String takes two
+            // spellings of one name for the same.
+            var variables: [ArraySlice<UInt8>: [UInt8]] = [:]
+            func name(_ entry: [UInt8]) -> ArraySlice<UInt8> { entry.prefix { $0 != UInt8(ascii: "=") } }
+            var next = environ
+            while let entry = next.pointee {
+                let bytes = Array(UnsafeRawBufferPointer(start: entry, count: strlen(entry)))
+                // getenv reads the first of two.
+                if variables[name(bytes)] == nil { variables[name(bytes)] = bytes }
+                next += 1
             }
-            path = variables["PATH"]
-            changed = variables.map { strdup($0.key + "=" + $0.value) } + [nil]
+            for setting in settings.map({ Array($0.utf8) }) { variables[name(setting)] = setting }
+            path = variables[ArraySlice("PATH".utf8)].map { String(decoding: $0.dropFirst("PATH=".utf8.count), as: UTF8.self) }
+            changed = variables.values.map { strdup($0.map(CChar.init(bitPattern:)) + [0]) } + [nil]
         }
         var pid: pid_t = 0
         func start(_ file: String, _ args: [String]) -> Int32 {
@@ -498,14 +526,27 @@ enum Watcher {
             return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
         }
         var spawned = ENOENT
-        for file in files(named: command[0], on: path) {
-            var error = start(file, command)
-            // A script with no #! line is the shell's to run.
-            if error == ENOEXEC { error = start("/bin/sh", ["sh", file] + command.dropFirst()) }
-            // A later directory may hold one that runs.
-            if error == ENOENT || error == ENOTDIR { continue }
-            spawned = error
-            if error != EACCES { break }
+        func launch() {
+            for file in files(named: command[0], on: path) {
+                var error = start(file, command)
+                // A script with no #! line is the shell's to run. Behind --, since its
+                // path can start with a dash.
+                if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
+                // A later directory may hold one that runs.
+                if error == ENOENT || error == ENOTDIR { continue }
+                spawned = error
+                if error != EACCES { break }
+            }
+        }
+        if endsWithApp {
+            // Under the lock, so a quit finds each one listed or keeps it from starting.
+            ending.mutate { running in
+                guard running != nil else { return spawned = ECANCELED }
+                launch()
+                if spawned == 0 { running?[pid] = Family(of: pid) }
+            }
+        } else {
+            launch()
         }
         close(outFDs[1])
         close(errFDs[1])
@@ -530,15 +571,14 @@ enum Watcher {
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
-        var strays: [Started] = []
+        var family = Family(of: pid)
         while true {
             let open = fds.contains { $0.fd >= 0 }
-            // Once a timeout has begun, the group and the strays are stopped
+            // Once a timeout has begun, everything the child started is stopped
             // whether or not the child itself is still there to reap.
-            let stopping = termAt != nil && !killed && (killpg(pid, 0) == 0 || strays.contains { $0.isRunning })
+            let stopping = termAt != nil && !killed && family.isRunning
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
-            // No wait runs past the timeout, or a command that ended after it would
-            // be found finished instead of late.
+            // No wait runs past the timeout, so that a hung command is stopped at it.
             var wait = open ? 0.05 : 0.02
             if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
@@ -552,18 +592,29 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
-            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
+            // Read before looking, so one not found finished ran at least this long.
+            let now = Elapsed.now
+            let ended = exitedAt == nil ? endTime(of: pid) : nil
+            defer {
+                if ended != nil {
+                    // Unlisted while the pid is still this command's.
+                    if endsWithApp { ending.mutate { $0?[pid] = nil } }
+                    waitpid(pid, &status, 0)
+                    exitedAt = Elapsed.now
+                }
+            }
             guard let timeout else { continue }
-            if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
-                // Found before anything is signaled: the parents are what lead to them.
-                strays = Started.descendants(of: pid).filter { getpgid($0.pid) != pid }
-                killpg(pid, SIGTERM)
-                strays.forEach { $0.signal(SIGTERM) }
+            // Late by when it ended, however long after that this looks.
+            if termAt == nil, exitedAt == nil, (ended ?? now) - started >= timeout {
+                family.signal(SIGTERM)
                 termAt = Elapsed.now
-            } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
-                killpg(pid, SIGKILL)
-                strays.forEach { $0.signal(SIGKILL) }
-                killed = true
+            } else if let termAt, !killed {
+                if Elapsed.now - termAt >= 2 {
+                    family.signal(SIGKILL)
+                    killed = true
+                } else {
+                    family.look()
+                }
             }
         }
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
@@ -579,7 +630,7 @@ enum Watcher {
         let code = termAt != nil ? -1 : Int(signal == 0 ? (status >> 8) & 0xff : signal)
         var err = String(decoding: captured[1].data, as: UTF8.self)
         for note in notes {
-            if !err.isEmpty, !err.hasSuffix("\n") { err += "\n" }
+            if let last = err.utf8.last, last != UInt8(ascii: "\n") { err += "\n" }
             err += note + "\n"
         }
         return RunOutcome(
@@ -588,6 +639,53 @@ enum Watcher {
             out: String(decoding: captured[0].data, as: UTF8.self),
             err: err
         )
+    }
+
+    /// The running commands that end with the app, by pid. Nil once it is quitting.
+    private static let ending = Box<[pid_t: Family]?>([:])
+
+    private static var signals: [DispatchSourceSignal] = []
+
+    /// Has the watches' commands stopped when the app quits or is told to by a
+    /// signal, which it then ends by. They get the SIGTERM a timeout begins with, and
+    /// the app does not wait to see it heeded. An action's command is left to finish.
+    static func stopWithApp() {
+        func stop() {
+            ending.mutate { running in
+                for var family in (running ?? [:]).values { family.signal(SIGTERM) }
+                running = nil
+            }
+        }
+        _ = Observer(NSApplication.willTerminateNotification) { _ in stop() }
+        for number in [SIGINT, SIGTERM, SIGHUP] {
+            // One that is ignored stays so, as nohup asks, and one handled is handled.
+            var held = sigaction()
+            guard sigaction(number, nil, &held) == 0, held.__sigaction_u.__sa_handler == nil else { continue }
+            // Something to call, since a child would inherit an ignored signal.
+            signal(number) { _ in }
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .global(qos: .userInitiated))
+            source.setEventHandler {
+                stop()
+                signal(number, SIG_DFL)
+                kill(getpid(), number)
+            }
+            source.resume()
+            signals.append(source)
+        }
+    }
+
+    /// When a child ended, on the clock Elapsed reads, or nil while it runs. The
+    /// child stays to be reaped.
+    private static func endTime(of pid: pid_t) -> TimeInterval? {
+        var info = siginfo_t()
+        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0, info.si_pid == pid else { return nil }
+        var usage = rusage_info_v0()
+        let answered = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V0, $0) }
+        }
+        var tick = mach_timebase_info_data_t()
+        guard answered == 0, usage.ri_proc_exit_abstime > 0, mach_timebase_info(&tick) == 0 else { return Elapsed.now }
+        return Double(usage.ri_proc_exit_abstime) * Double(tick.numer) / Double(tick.denom) / 1e9
     }
 
     /// Whether a string ahead of the command sets a variable for it. One that
@@ -600,7 +698,9 @@ enum Watcher {
     private static func files(named command: String, on path: String?) -> [String] {
         if command.isEmpty { return [] }
         if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
-        return (path ?? "/usr/bin:/bin").split(separator: ":", omittingEmptySubsequences: false).map { ($0.isEmpty ? "." : $0) + "/" + command }
+        // By bytes, as a shell cuts it: a Character is the colon and any accent behind it.
+        return (path ?? "/usr/bin:/bin").utf8.split(separator: UInt8(ascii: ":"), omittingEmptySubsequences: false)
+            .map { ($0.isEmpty ? "." : String(Substring($0))) + "/" + command }
     }
 
     private static func failed(_ why: String) -> RunOutcome {
@@ -613,13 +713,13 @@ enum Watcher {
 
     /// A process known by its pid and when it started, since the pid alone may be
     /// another process's by the time it is signaled.
-    private struct Started {
+    private struct Started: Hashable {
         let pid: pid_t
         private let seconds: UInt64
         private let microseconds: UInt64
 
         /// Nil for a pid nothing runs under, a zombie's included.
-        private init?(_ pid: pid_t) {
+        init?(_ pid: pid_t) {
             var info = proc_bsdinfo()
             let size = Int32(MemoryLayout<proc_bsdinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_status != UInt32(SZOMB) else { return nil }
@@ -633,31 +733,49 @@ enum Watcher {
             return now.seconds == seconds && now.microseconds == microseconds
         }
 
-        func signal(_ number: Int32) {
-            if isRunning { kill(pid, number) }
-        }
-
-        /// Everything a process started that still has a living line of parents to it.
-        static func descendants(of pid: pid_t) -> [Started] {
-            var found: [Started] = []
-            var parents = [pid]
-            while let parent = parents.popLast() {
-                let children = children(of: parent).compactMap { Started($0) }
-                found += children
-                parents += children.map(\.pid)
-            }
-            return found
-        }
-
-        private static func children(of pid: pid_t) -> [pid_t] {
+        var children: [Started] {
             var room = 64
             while true {
                 var pids = [pid_t](repeating: 0, count: room)
                 let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
                 // A full buffer may have left some out.
-                if count < room { return Array(pids.prefix(max(0, count))) }
+                if count < room { return pids.prefix(max(0, count)).compactMap { Started($0) } }
                 room *= 2
             }
+        }
+    }
+
+    /// A command and what it started, while it is being stopped: its process group,
+    /// and every descendant seen since the stop began, whichever group each is in
+    /// now. Parents are what lead to them, so one is looked for while its parent
+    /// lives and remembered after.
+    private struct Family {
+        private let group: pid_t
+        private var members: Set<Started>
+
+        /// Made while the leader is there to reap, so its pid is no other process's.
+        init(of leader: pid_t) {
+            group = leader
+            members = Set([Started(leader)].compactMap { $0 })
+        }
+
+        mutating func look() {
+            var parents = members.filter(\.isRunning)
+            while let parent = parents.popFirst() {
+                for child in parent.children where members.insert(child).inserted { parents.insert(child) }
+            }
+        }
+
+        var isRunning: Bool { killpg(group, 0) == 0 || members.contains(where: \.isRunning) }
+
+        mutating func signal(_ number: Int32) {
+            look()
+            // One that left the group is out of its reach. SIGKILL goes to each as
+            // well, since one can leave between the two, and a second does no harm.
+            for member in members where member.isRunning && (number == SIGKILL || getpgid(member.pid) != group) {
+                kill(member.pid, number)
+            }
+            killpg(group, number)
         }
     }
 
@@ -686,23 +804,47 @@ enum Watcher {
         }
     }
 
+    /// Takes in a response's body as it arrives, up to outputCap: one past that is
+    /// given up on, since a part of a page is no answer. Each request has its own.
+    private final class Receiver: NSObject, URLSessionDataDelegate {
+        private let finish: (URLResponse?, Data, _ whole: Bool) -> Void
+        private var body = Data()
+        private var isOver = false
+
+        init(_ finish: @escaping (URLResponse?, Data, _ whole: Bool) -> Void) { self.finish = finish }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard !isOver else { return }
+            if body.count + data.count <= outputCap { return body.append(data) }
+            isOver = true
+            body = Data()
+            dataTask.cancel()
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            finish(task.response, body, error == nil && !isOver)
+        }
+    }
+
     static func http(_ urlString: String, timeout: TimeInterval = 10) -> HTTPOutcome {
         guard let url = URL(string: urlString) else { return HTTPOutcome() }
         // Boxed because the wait below can time out while the request is still
-        // in flight, leaving the handler to write after this call has returned.
+        // in flight, leaving the receiver to write after this call has returned.
         let box = Box(HTTPOutcome())
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
         // A poll asks what the page says now, however long it lets a copy be kept.
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request)
+        // With a completion handler the session would hold the whole body.
+        task.delegate = Receiver { response, body, whole in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
-                    outcome.ok = error == nil && (200..<300).contains(http.statusCode)
+                    outcome.ok = whole && (200..<300).contains(http.statusCode)
                 }
-                if let data { outcome.out = text(data, charset: response?.textEncodingName) }
+                outcome.out = text(body, charset: response?.textEncodingName)
             }
             done.signal()
         }
@@ -739,11 +881,14 @@ enum Watcher {
         o.enabled = !Launchd.disabled(label)
         var job = Launchd.Job()
         switch Launchd.lookUp(label, timeout: 10) {
-        case .loaded(let printed): job = Launchd.Job(printed: printed)
-        case .notLoaded: break
+        case .loaded(let printed):
+            job = Launchd.Job(printed: printed)
+            Launchd.jobs.mutate { $0[label] = job }
+        case .notLoaded:
+            Launchd.jobs.mutate { $0[label] = job }
+        // Not kept again: another watch's lookup may have had an answer since.
         case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
-        Launchd.jobs.mutate { $0[label] = job }
         o.loaded = job.loaded
         o.running = job.running
         o.pid = job.pid

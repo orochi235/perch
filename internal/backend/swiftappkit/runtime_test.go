@@ -5,7 +5,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -54,6 +56,19 @@ print("after a variable \(said(["PERCH_PROBE=x=y", bin + "/build=local", "z"]))"
 print("on its own PATH \(said(["PATH=/nowhere:" + bin, "-status", "now"]))")
 print("not executable \(said([bin + "/locked"]))")
 print("only variables ok=\(Watcher.run(["PERCH_PROBE=x"]).ok)")
+
+// An accent right behind the = or a colon is one Character with it.
+try! FileManager.default.createDirectory(atPath: bin + "/\u{301}dir", withIntermediateDirectories: true)
+tool("\u{301}dir/accented", "#!/bin/sh\necho found\n")
+print("accent first \(said(["LABEL=\u{301}a", "printenv", "LABEL"]).unicodeScalars.map { String($0.value, radix: 16) })")
+let home = FileManager.default.currentDirectoryPath
+FileManager.default.changeCurrentDirectoryPath(bin)
+print("accent in PATH \(said(["PATH=/nowhere:\u{301}dir", "accented"]))")
+try! FileManager.default.createDirectory(atPath: bin + "/-tools", withIntermediateDirectories: true)
+tool("-tools/status", "echo ran $1\n")
+print("dashed path \(said(["-tools/status", "now"]))")
+FileManager.default.changeCurrentDirectoryPath(home)
+print("two spellings \(said(["\u{e9}=1", "e\u{301}=2", "sh", "-c", "env | LC_ALL=C grep -c '^[^A-Z_a-df-z]*=[12]$'"]))")
 try! FileManager.default.removeItem(atPath: bin)
 
 let empty = Watcher.run([])
@@ -70,6 +85,13 @@ print("hung ok=\(hung.ok) code=\(hung.code) prompt=\(hungFor < 5) said=\(hung.er
 
 // One that ends by itself just past its timeout was still too slow.
 print("late codes=\(Set((0..<5).map { _ in Watcher.run(["sleep", "0.03"], timeout: 0.005).code }))")
+
+// The app is held up past the timeout, by a helper that outlives the command. What
+// decides is when the command ended, not when the app got to look.
+for (name, ends) in [("in time", 0.2), ("too late", 1.2)] {
+    let seen = Watcher.run(["sh", "-c", "(kill -STOP $PPID; sleep 1.8; kill -CONT $PPID) >/dev/null 2>&1 & sleep $0", "\(ends)"], timeout: 0.8)
+    print("looked late, ended \(name): \(seen.code) \(seen.err.contains("its timeout"))")
+}
 
 // Ignoring SIGTERM, which the shell's sleep inherits, leaves SIGKILL to end it.
 let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sleep 30"], timeout: 0.5) }
@@ -104,6 +126,16 @@ for (name, body) in [("polite", "exec sleep 33"), ("rude", "trap '' TERM; exec s
     print("\(name) session code=\(left.code) gone=\(away > 0 && kill(away, 0) != 0)")
     if away > 0 { kill(away, SIGKILL) }
 }
+
+// This one leaves the group only once it is told to stop, and hangs there, while
+// its parent waits for it.
+let fleeing = "$|=1; if (my $p = fork) { $SIG{TERM} = 'IGNORE'; print $p; waitpid $p, 0 }"
+    + " else { $SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; setpgrp(0, 0); sleep 35 }; sleep 35 }"
+let fled = Watcher.run(["/usr/bin/perl", "-e", fleeing], timeout: 1)
+let worker = pid_t(fled.out) ?? 0
+usleep(200_000)
+print("fled code=\(fled.code) gone=\(worker > 0 && kill(worker, 0) != 0)")
+if worker > 0 { kill(worker, SIGKILL) }
 
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
@@ -186,7 +218,7 @@ func outcome(_ action: MenuAction) -> String {
     RunLoop.main.run(until: Date().addingTimeInterval(0.1))
     return results.map(String.init).joined(separator: ",")
 }
-print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
+print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) nowhere=\(outcome(.open(""))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
 `
 
 func TestRuntimeBehavior(t *testing.T) {
@@ -215,15 +247,22 @@ func TestRuntimeBehavior(t *testing.T) {
 		"on its own PATH 0 no shebang now",
 		"not executable 126 perch: BIN/locked: Permission denied",
 		"only variables ok=false",
+		`accent first ["30", "20", "301", "61"]`,
+		"accent in PATH 0 found",
+		"dashed path 0 ran now",
+		"two spellings 0 2",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"late codes=[-1]",
+		"looked late, ended in time: 0 false",
+		"looked late, ended too late: -1 true",
 		"stubborn code=-1 prompt=true",
 		"orphan ok=true left=true prompt=true",
 		"tree code=-1 child gone=true",
 		"survivor code=-1 gone=true",
 		"polite session code=-1 gone=true",
 		"rude session code=-1 gone=true",
+		"fled code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",
@@ -263,7 +302,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"contains whole=false|false|true",
 		"item title=Go fired=1",
 		"run repolled=true",
-		"done run=true fail=false open=false badurl=false alerts=3",
+		"done run=true fail=false open=false nowhere=false badurl=false alerts=4",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -291,7 +330,7 @@ func show(_ nodes: [MenuNode]) -> String {
         case .submenu(let t, let items, let look, _):
             let mark = if case .symbol(let name)? = look.icon { "[" + name + "]" } else { "" }
             return t + mark + "(" + show(items) + ")"
-        case .field(let t, _, _): return "[" + t + "]"
+        case .field(let t, _, _, _): return "[" + t + "]"
         }
     }.joined(separator: ",")
 }
@@ -437,6 +476,13 @@ DispatchQueue.main.async { queued = answer(1) }
 let until = Date().addingTimeInterval(15)
 while queued == nil && Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
 print("queued \(queued ?? "never")")
+
+// Only Cancel may be called that, whatever a watch says.
+for labels in [["cancel ", " ", "Stop"], ["Cancel"]] {
+    Quit.ask = { print($0.buttons.map(\.title)); return .alertFirstButtonReturn }
+    let named = QuitPrompt(message: "Quit?", detail: "", buttons: labels.map { QuitChoice(text: $0, action: nil) })
+    print("first quits=\(Quit.should(named, event: nil) { _ in } == .terminateNow)")
+}
 `
 
 func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
@@ -450,6 +496,10 @@ fails later early=0 replies=[false]
 quit now early=0 replies=[]
 cancel cancel early=0 replies=[]
 queued later early=0 replies=[false]
+["Stop", "Cancel"]
+first quits=true
+["Quit", "Cancel"]
+first quits=true
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
@@ -568,5 +618,74 @@ func TestAssetNameResolvedAtRunTimeStaysInTheBundle(t *testing.T) {
 	want := "ok=image\n../evil=none\nok/..=none\n=none\n"
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// endingProbe ends the app, by a quit or a signal, with a watch's command and an
+// action's both running, each with a child of its own.
+const endingProbe = `
+import AppKit
+
+let how = CommandLine.arguments[1], dir = CommandLine.arguments[2]
+Watcher.stopWithApp()
+func start(_ name: String, watch: Bool) {
+    let script = "sleep 60 & echo $$ $! > \(dir)/\(name).new; mv \(dir)/\(name).new \(dir)/\(name); wait"
+    DispatchQueue.global().async { _ = Watcher.run(["sh", "-c", script], timeout: watch ? 60 : nil, endsWithApp: watch) }
+    while !FileManager.default.fileExists(atPath: dir + "/" + name) { usleep(10_000) }
+}
+start("watch", watch: true)
+start("action", watch: false)
+if how == "quit" {
+    NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+    print("after=\(Watcher.run(["echo", "ran"], endsWithApp: true).ok)")
+    exit(0)
+}
+kill(getpid(), SIGTERM)
+sleep(20)
+`
+
+func TestQuittingStopsWatchesAndLeavesActions(t *testing.T) {
+	bin := buildProbe(t, endingProbe)
+	for how, want := range map[string]string{"quit": "exit status 0", "signal": "signal: terminated"} {
+		t.Run(how, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := exec.Command(bin, how, dir)
+			out, _ := cmd.Output()
+			if got := cmd.ProcessState.String(); got != want {
+				t.Errorf("the app ended with %q, want %q", got, want)
+			}
+			if how == "quit" && string(out) != "after=false\n" {
+				t.Errorf("a watch started while quitting: %q", out)
+			}
+			running := func(name string) int {
+				b, err := os.ReadFile(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				n := 0
+				for _, f := range strings.Fields(string(b)) {
+					pid, _ := strconv.Atoi(f)
+					if syscall.Kill(pid, 0) == nil {
+						n++
+					}
+				}
+				return n
+			}
+			action, err := os.ReadFile(filepath.Join(dir, "action"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			leader, _ := strconv.Atoi(strings.Fields(string(action))[0])
+			t.Cleanup(func() { _ = syscall.Kill(-leader, syscall.SIGKILL) })
+			for end := time.Now().Add(5 * time.Second); running("watch") > 0 && time.Now().Before(end); {
+				time.Sleep(20 * time.Millisecond)
+			}
+			if n := running("watch"); n != 0 {
+				t.Errorf("%d of the watch's processes outlived the app", n)
+			}
+			if n := running("action"); n != 2 {
+				t.Errorf("%d of the action's 2 processes outlived the app", n)
+			}
+		})
 	}
 }

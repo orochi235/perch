@@ -8,9 +8,11 @@ import AppKit
 /// menu; an empty or blank field does nothing.
 final class FieldItem: NSMenuItem {
     let field = NSSearchField()
-    let origin: Origin
+    private(set) var origin: Origin
     /// What Enter does with the text.
     private(set) var make: (String) -> MenuAction
+    /// As MenuNode.field has it.
+    private(set) var reads: [String]?
     private var repoll: () -> Void
     /// Whether the field takes the keyboard as it comes on screen. OpeningFocus
     /// says so, for one field of a menu that is opening.
@@ -20,9 +22,11 @@ final class FieldItem: NSMenuItem {
     }
     private let host = FocusView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
 
-    init(placeholder: String, origin: Origin, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+    init(placeholder: String, origin: Origin, make: @escaping (String) -> MenuAction, reads: [String]?,
+         repoll: @escaping () -> Void) {
         self.origin = origin
         self.make = make
+        self.reads = reads
         self.repoll = repoll
         super.init(title: placeholder, action: nil, keyEquivalent: "")
         field.placeholderString = placeholder
@@ -42,7 +46,10 @@ final class FieldItem: NSMenuItem {
 
     /// Takes on what a poll that lands while the menu is open says of the field,
     /// leaving the text and the keyboard alone.
-    func update(placeholder: String, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+    func update(placeholder: String, origin: Origin, make: @escaping (String) -> MenuAction, reads: [String]?,
+                repoll: @escaping () -> Void) {
+        self.reads = reads
+        self.origin = origin
         self.make = make
         self.repoll = repoll
         guard placeholder != title else { return }

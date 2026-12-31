@@ -88,7 +88,8 @@ menu:
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. Every button listed quits, so none may be named Cancel, and
-none may be blank. A button's action runs before the app terminates; if it fails,
+none may be blank. One whose holes make it either is left out of the prompt. A
+button's action runs before the app terminates; if it fails,
 the alert names the command and the quit is canceled. With no `buttons:` the
 prompt offers one button named Quit.
 
@@ -206,6 +207,13 @@ Output past 4 MiB on either stream is dropped, and `.err` says that too. A poll
 that comes due while the last one is still out is skipped, so a slow command
 delays the next update instead of piling up. [Actions](#actions) have no
 timeout, since `brew upgrade` can rightly take ten minutes.
+
+An `http` watch whose body is over 4 MiB is ended there: `.ok` is false, `.out`
+is empty, and `.status` is still the one it answered with.
+
+When the app quits, or is ended by SIGINT, SIGTERM or SIGHUP, a `run` watch
+still going is sent SIGTERM along with anything it started, and the app does not
+wait for it. An action's command is left to finish.
 
 ### `shape`
 
@@ -622,7 +630,7 @@ written with no value is refused; leave the key out for a label:
 | Key | Takes |
 |---|---|
 | `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. |
-| `open` | A string: a URL, or a path with `~` expanded. |
+| `open` | A string: a URL, or a path with `~` expanded. One whose holes leave it empty opens nothing, and an alert says so. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. A 301 or 302 answer is a failure, since following one would drop the POST; 303, 307 and 308 are followed. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
 | `quit` | `true`. Ends the app. |

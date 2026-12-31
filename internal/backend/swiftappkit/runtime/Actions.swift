@@ -34,7 +34,27 @@ enum Act {
         }
     }
 
+    /// Why an action is not attempted, or nil for one that is. Asked as it is
+    /// chosen, since a hole can supply what is wrong with it, and by a preview.
+    static func refusal(_ action: MenuAction) -> String? {
+        switch action {
+        // As a path, it would be the directory the app runs in.
+        case .open(""): return "The target is empty."
+        // A receiver keeps one of two equal keys.
+        case .post(let url, _, let keys):
+            if let key = repeated(keys) { return "The body names the key \"\(key)\" twice in one object." }
+            guard let url = URL(string: url), ["http", "https"].contains(url.scheme?.lowercased()),
+                  url.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            return nil
+        default: return nil
+        }
+    }
+
     static func open(_ target: String, then done: @escaping Done) {
+        if let why = refusal(.open(target)) {
+            alert("Opening \"\(target)\"", why)
+            return done(false)
+        }
         let url: URL
         if let parsed = URL(string: target), parsed.scheme != nil {
             url = parsed
@@ -89,31 +109,37 @@ enum Act {
     /// URLSession follows a 301 or 302 with a GET that has no body, whose 200
     /// would pass for the post having arrived. Such a redirect is not followed,
     /// so its own status is the answer. A 303 says the post was taken and where
-    /// to read about it, and a 307 or 308 is posted again as it was.
-    private final class PostRedirects: NSObject, URLSessionTaskDelegate {
+    /// to read about it, and a 307 or 308 is posted again as it was. Once a 303
+    /// has made it a GET, no redirect has a post to drop.
+    ///
+    /// The body of the answer is dropped as it arrives, since nothing reads it. A
+    /// completion handler would have the session hold all of it.
+    private final class Posting: NSObject, URLSessionDataDelegate {
+        private let finish: (HTTPURLResponse?, Error?) -> Void
+
+        init(_ finish: @escaping (HTTPURLResponse?, Error?) -> Void) { self.finish = finish }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {}
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            finish(task.response as? HTTPURLResponse, error)
+        }
+
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(request.httpMethod == "POST" || response.statusCode == 303 ? request : nil)
+            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST"
+            completionHandler(drops && response.statusCode != 303 ? nil : request)
         }
     }
 
-    private static let posts = URLSession(configuration: .default, delegate: PostRedirects(), delegateQueue: nil)
 
     /// The body is JSON, or empty for an item that has none: any JSON document
-    /// has at least one character. A receiver keeps one of two equal keys, so a
-    /// body whose holes made an object name one twice is not sent.
+    /// has at least one character.
     static func post(_ urlString: String, body: String, keys: [[String]] = [], then done: @escaping Done) {
-        if let key = repeated(keys) {
-            alert("POST \(urlString)", "The body names the key \"\(key)\" twice in one object.")
-            done(false)
-            return
-        }
-        // Checked here because a hole can supply the scheme and the host.
-        guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased()),
-              url.host?.isEmpty == false else {
-            alert("POST \(urlString)", "Not an http:// or https:// URL with a host.")
-            done(false)
-            return
+        let why = refusal(.post(url: urlString, body: body, keys: keys))
+        guard why == nil, let url = URL(string: urlString) else {
+            alert("POST \(urlString)", why ?? "")
+            return done(false)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -121,9 +147,9 @@ enum Act {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body.data(using: .utf8)
         }
-        posts.dataTask(with: request) { _, response, error in
+        let task = URLSession.shared.dataTask(with: request)
+        task.delegate = Posting { http, error in
             onMain {
-                let http = response as? HTTPURLResponse
                 let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
                 if !ok {
@@ -133,7 +159,8 @@ enum Act {
                 }
                 done(ok)
             }
-        }.resume()
+        }
+        task.resume()
     }
 
     /// The first key that one of the objects has twice. By its bytes, since a
@@ -160,6 +187,10 @@ enum Act {
     /// The three things perch will do to a LaunchAgent. The verbs are the
     /// modern ones: `load`/`unload` also write launchd's disabled database,
     /// which is a second effect nobody asking for Start is asking for.
+    ///
+    /// None has a time limit, here or below: launchd finishes what it was asked
+    /// whether or not launchctl is there to hear, so giving up on one would let the
+    /// next change overtake it.
     static func agent(label: String, plist: String, verb: LaunchAgentVerb, then done: @escaping Done) {
         agentQueue(label).async {
             let outcome: RunOutcome
@@ -167,13 +198,13 @@ enum Act {
             case .start:
                 outcome = bootstrap(label: label, plist: plist)
             case .stop:
-                outcome = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
             case .restart:
                 outcome = restart(label: label, plist: plist)
             case .enable:
-                outcome = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "enable", Launchd.target(label)])
             case .disable:
-                outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)])
             }
             onMain {
                 if !outcome.ok { alert(verb.gerund + " " + label, outcome.err) }
@@ -188,13 +219,13 @@ enum Act {
     /// A failed bootout is only a failure if the label stays: launchctl also
     /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
-        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
         let deadline = Elapsed.now + 2
-        var unanswered: RunOutcome?
+        var unanswered: RunOutcome?, seenLoaded = false
         while case let left = deadline - Elapsed.now, left > 0 {
             switch Launchd.lookUp(label, timeout: left) {
             case .notLoaded: return bootstrap(label: label, plist: plist)
-            case .loaded: unanswered = nil
+            case .loaded: (unanswered, seenLoaded) = (nil, true)
             // -1 is a look this deadline cut short, which is no error to report.
             case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
             }
@@ -207,7 +238,9 @@ enum Act {
         }
         return RunOutcome(
             ok: false, code: -1, out: "",
-            err: "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
+            err: seenLoaded
+                ? "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
+                : "launchd did not say within two seconds whether it let go of \(label), so it was not bootstrapped again."
         )
     }
 
@@ -217,20 +250,36 @@ enum Act {
     /// When launchd does not say which it is, the setting is left alone, and a
     /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
-        let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
-        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
-        var (outcome, restored) = Launchd.lending(label) {
-            let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
-            // Restored even when enabling failed: one that timed out may have landed.
-            return (enabled.ok ? Watcher.run(start, timeout: 10) : enabled,
-                    Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10))
+        let plist = Launchd.expand(plist)
+        guard Launchd.lookUpDisabled(label) == true else {
+            return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
         }
-        guard !restored.ok else { return outcome }
+        var outcome = Launchd.lending(label) {
+            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist])
+        }
+        // Whether it was disabled again, then what launchctl said of that. Nothing,
+        // when the script did not get that far.
+        let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label) != false : restored[0] == "0"
+        if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
         outcome.ok = false
-        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.err)"
+        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.dropFirst().joined())"
         return outcome
     }
+
+    /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
+    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
+    /// its output would then raise. It disables even when enabling failed, since that
+    /// may have landed, and exits as the start did.
+    private static let startDisabled = """
+        trap '' PIPE
+        launchctl enable "$2" >/dev/null && launchctl bootstrap "$1" "$3" >/dev/null
+        started=$?
+        said=$(launchctl disable "$2" 2>&1 >/dev/null)
+        printf '%s\\n%s\\n' $? "$said"
+        exit $started
+        """
 
     static func perform(_ action: MenuAction, then done: @escaping Done) {
         switch action {
@@ -312,7 +361,13 @@ enum Quit {
         let alert = NSAlert()
         alert.messageText = prompt.message
         alert.informativeText = prompt.detail
-        let choices = prompt.buttons.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : prompt.buttons
+        // A hole can give a button the name of the one that does not quit, or none.
+        // The parser refuses the same of a label written out.
+        let named = prompt.buttons.filter {
+            let label = $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !label.isEmpty && label.caseInsensitiveCompare("Cancel") != .orderedSame
+        }
+        let choices = named.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : named
         for choice in choices {
             alert.addButton(withTitle: choice.text)
         }

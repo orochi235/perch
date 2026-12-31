@@ -230,10 +230,15 @@ func TestAWindowItemSaysWhatItDoes(t *testing.T) {
 	}
 }
 
-func TestAnOpenItemWithAnEmptyTargetStillOpens(t *testing.T) {
+func TestAnActionTheAppRefusesSaysWhy(t *testing.T) {
 	target := ""
-	if got := actionText(preview.Action{Open: &target}); got != "opens an empty target" {
-		t.Errorf("an open: item with an empty target says %q", got)
+	for want, a := range map[string]preview.Action{
+		"opens nothing: The target is empty.": {Open: &target, Refused: "The target is empty."},
+		"sends nothing: Not a URL.":           {Post: &preview.Post{URL: "x"}, Refused: "Not a URL."},
+	} {
+		if got := actionText(a); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }
 

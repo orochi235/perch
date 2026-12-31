@@ -80,7 +80,7 @@ private func encoded(_ icon: MenuIcon) -> [String: Any] {
 }
 
 private func encoded(_ face: Face) -> [String: Any] {
-    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": face.badge]
+    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": StatusButton.oneLine(face.badge)]
     if let tint = face.tint {
         out["tint"] = ["color": tint.name, "alpha": tint.alpha, "style": tint.style.rawValue,
                        "size": tint.size.rawValue, "corner": tint.corner.rawValue, "wrap": tint.wrap.rawValue, "menu": tint.menu]
@@ -88,7 +88,14 @@ private func encoded(_ face: Face) -> [String: Any] {
     return out
 }
 
+/// An action, with why the app would not attempt it where it would not.
 private func encoded(_ action: MenuAction) -> [String: Any] {
+    var out = verb(action)
+    if let why = Act.refusal(action) { out["refused"] = why }
+    return out
+}
+
+private func verb(_ action: MenuAction) -> [String: Any] {
     switch action {
     case .run(let argv): return ["run": argv]
     case .open(let target): return ["open": target]
@@ -119,8 +126,10 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         out = ["title": title, "items": items.map { encoded($0) }]
         if !l.gutter { out["gutter"] = false }
         look = l
-    case .field(let placeholder, let make, _):
-        return ["field": placeholder, "action": encoded(make("query"))]
+    case .field(let placeholder, let make, _, _):
+        // Refused only where other text would be too: what is typed can be the reason.
+        let action = make("query")
+        return ["field": placeholder, "action": Act.refusal(make("http://localhost")) == nil ? verb(action) : encoded(action)]
     }
     if let icon = look.icon { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }

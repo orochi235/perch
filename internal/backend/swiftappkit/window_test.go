@@ -224,8 +224,8 @@ var turn = 1
 func nodes() -> [MenuNode] {
     [
         .item(turn == 1 ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command]))),
-        .field("Search", { _ in .quit }, origin: .once(1)),
-        .submenu("More", [.field("Find", { _ in .quit }, origin: .once(3)), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))], origin: .once(2)),
+        .field("Search", { _ in .quit }, reads: [], origin: .once(1)),
+        .submenu("More", [.field("Find", { _ in .quit }, reads: [], origin: .once(3)), .item("poll \(turn)", .quit, look: Look(key: KeyCombo(key: "q", modifiers: [.command])))], origin: .once(2)),
     ]
 }
 func show(_ menu: NSMenu) -> String {

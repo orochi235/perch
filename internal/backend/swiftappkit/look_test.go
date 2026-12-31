@@ -48,6 +48,13 @@ for (text, plain) in [("Deploying\n2 pending", false), ("\r\nup\r\n\r\n3\r\n", f
     let preview = (menu[0]["badges"] as? [[String: Any]])?.map { $0["text"] as! String } ?? []
     print(Badges.shown(badges).map { $0.text }, preview)
 }
+for text in ["\n", "2\nup"] {
+    let face = frame("s", Face(icon: .symbol("circle"), badge: text), [])["face"] as! [String: Any]
+    print("status [\(face["badge"]!)]")
+}
+let count = Look(badges: [MenuBadge(text: "4", plain: true)], weight: "bold").title("")!
+    .fontAttributes(in: NSRange(location: 0, length: 1))[.font] as! NSFont
+print("bold count", count.fontDescriptor.symbolicTraits.contains(.bold))
 `
 
 // A pill is one line high, so a watch's two-line status is put on one.
@@ -56,6 +63,9 @@ func TestAPillsTextIsOneLine(t *testing.T) {
 ["up 3"] ["up 3"]
 [] []
 ["a\nb"] ["a\nb"]
+status []
+status [2 up]
+bold count true
 `
 	if got := runPreviewProbe(t, badgeLinesProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -77,6 +87,35 @@ func runPreviewProbe(t *testing.T, probe string) string {
 		t.Fatalf("the probe died: %v\n%s", err, out)
 	}
 	return string(out)
+}
+
+const refusedProbe = `
+import AppKit
+
+func refused(_ node: MenuNode) -> Any {
+    let menu = frame("s", Face(icon: .symbol("circle")), [node])["menu"] as! [[String: Any]]
+    return (menu[0]["action"] as! [String: Any])["refused"] ?? "sent"
+}
+func post(_ url: String, _ keys: [String]) -> MenuAction { .post(url: url, body: "{}", keys: [keys]) }
+print(refused(.item("a", post("http://x/", ["name", "name"]))))
+print(refused(.item("a", post("x", ["name"]))))
+print(refused(.item("a", post("http://x/", ["name", "query"]))))
+print(refused(.field("a", { post("http://x/", ["query", $0]) }, reads: [], origin: .once(1))))
+print(refused(.field("a", { post("/" + $0, []) }, reads: [], origin: .once(1))))
+`
+
+// What the app would alert about instead of doing, a page says too, from the same
+// check.
+func TestAPreviewSaysWhatTheAppRefuses(t *testing.T) {
+	want := `The body names the key "name" twice in one object.
+Not an http:// or https:// URL with a host.
+sent
+sent
+Not an http:// or https:// URL with a host.
+`
+	if got := runPreviewProbe(t, refusedProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
 }
 
 const computedLookProbe = `
