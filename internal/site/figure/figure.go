@@ -294,14 +294,16 @@ func rowClass(n preview.Node) string {
 }
 
 // lookAttrs carries a row's size, weight and indent, which are per-item
-// numbers and names that cannot each be a class.
+// numbers and names that cannot each be a class. The size and weight are the
+// title's alone, as in the app, where AppKit draws the rest of an item; the row
+// has them for the icon beside the title, which is placed by its size.
 func lookAttrs(n preview.Node) string {
 	var decls []string
 	if n.Size > 0 {
-		decls = append(decls, fmt.Sprintf("font-size: %.3fem", n.Size/13))
+		decls = append(decls, fmt.Sprintf("--size: %gpx", n.Size)) // a point is drawn as a pixel
 	}
 	if w, ok := cssWeights[n.Weight]; ok {
-		decls = append(decls, "font-weight: "+w)
+		decls = append(decls, "--weight: "+w)
 	}
 	if n.Indent > 0 {
 		decls = append(decls, fmt.Sprintf("--indent: %dpx", 10*n.Indent))

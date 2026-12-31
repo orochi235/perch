@@ -362,7 +362,6 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   border-radius: 0 6px 6px 6px;
   box-shadow: var(--shadow);
   font-size: 13px;
-  font-weight: 400; /* a submenu sits inside its row, whose weight is the label's alone */
 }
 
 .menu.gutter { --gutter: 12px; }
@@ -378,7 +377,10 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
    subtitle is under the title, and a submenu drawn in line under it all. An icon
    moves its own row's title alone: AppKit keeps no column for icons. */
 .row {
+  /* Set on every row, so one in a submenu takes none from the one it opens from. */
   --indent: 0px;
+  --size: 13px;
+  --weight: 400;
   display: grid;
   grid-template-columns: calc(var(--gutter) + var(--indent)) auto minmax(0, 1fr) auto auto;
   align-items: baseline;
@@ -388,9 +390,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   white-space: pre-wrap; /* spaces are the text's own, as in the app */
 }
 .row.label { color: var(--ink-faint); }
-.row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
+.row.header { --size: 11px; --weight: 700; color: var(--ink-faint); padding-top: 6px; }
 .row > * { grid-row: 1; }
-.row > .title { grid-column: 3; }
+.row > .title { grid-column: 3; font-size: var(--size); font-weight: var(--weight); }
 .row > .subtitle { grid-area: 2 / 3; font-size: 0.85em; color: var(--ink-faint); }
 .row > .key { grid-column: 4; margin-left: 16px; white-space: nowrap; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .row.field .input { grid-column: 2 / -1; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
@@ -407,7 +409,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .sep { margin: 5px 10px; border-top: 1px solid var(--menu-line); }
 .chev { grid-column: 5; margin: 0 -2px 0 8px; }
 /* Centered on the title's first line, which is 1.6em high. */
-.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
+.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8 * var(--size) - var(--half)) 6px 0 0; }
 .row > .icon.art, .row > .icon.patch { --half: 8px; }
 .row > .check { grid-column: 1; margin-left: -3px; }
 
