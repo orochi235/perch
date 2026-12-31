@@ -356,6 +356,7 @@ func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
 	key := func(k string) string { return `<span class="k">` + k + `</span>` + p(":") }
 	str := func(s string) string { return `<span class="s">&#34;` + s + `&#34;</span>` }
 	num := func(s string) string { return `<span class="n">` + s + `</span>` }
+	note := func(s string) string { return `<span class="c">` + s + `</span>` }
 	for _, c := range []struct{ name, src, want string }{
 		{"a quoted key", `'text': "Quit"`, key("&#39;text&#39;") + " " + str("Quit")},
 		{"quoted keys in a flow mapping", `{"text":"Quit", "quit":true}`, p("{") + key("&#34;text&#34;") + str("Quit") + p(",") + " " + key("&#34;quit&#34;") + num("true") + p("}")},
@@ -374,6 +375,16 @@ func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
 		{"a character of several bytes", "{é: 5, b: 6}", p("{") + key("é") + " " + num("5") + p(",") + " " + key("b") + " " + num("6") + p("}")},
 		{"an anchor and a tag", "a: &x 5\nb: !!str 5\nc: *x", key("a") + " &amp;x " + num("5") + "\n" + key("b") + " !!str 5\n" + key("c") + " *x"},
 		{"a second document", "a: 1\n---\nb: 2", key("a") + " " + num("1") + "\n" + p("---") + "\n" + key("b") + " " + num("2")},
+		{"a document opened on its first line", `--- {text: "Quit", quit: true} # c`, p("---") + " " + p("{") + key("text") + " " + str("Quit") + p(",") + " " + key("quit") + " " + num("true") + p("}") + " " + note("# c")},
+		{"an explicit key", "? text\n: Quit", p("?") + " " + `<span class="k">text</span>` + "\n" + p(":") + " Quit"},
+		{"a comment after a comma", "run: [echo,# the closing ] is below\n  \"hello\"]", key("run") + " " + p("[") + "echo" + p(",") + note("# the closing ] is below") + "\n  " + str("hello") + p("]")},
+		{"a block scalar under an anchored key", "&key text: |\n  # queued jobs\nopen: x", "&amp;key " + key("text") + " |\n  # queued jobs\n" + key("open") + " x"},
+		{"a block scalar in an anchored mapping", "a: &x\n  b: |\n   # one\n  c: 1", key("a") + " &amp;x\n  " + key("b") + " |\n   # one\n  " + key("c") + " " + num("1")},
+		{"a block scalar indented by number", "&k a: |2\n   # one\n# two", "&amp;k " + key("a") + " |2\n   # one\n" + note("# two")},
+		{"an empty block scalar", "a: |\nb: 1", key("a") + " |\n" + key("b") + " " + num("1")},
+		{"a colon ending an argument", "run: [echo, ready:]", key("run") + " " + p("[") + "echo" + p(",") + " ready:" + p("]")},
+		{"a plain scalar over several lines", "a: &x one\n  two:3\n\n  - four # c\nb: 1", key("a") + " &amp;x one\n  two:3\n\n  - four " + note("# c") + "\n" + key("b") + " " + num("1")},
+		{"a comment after a comma in what does not parse", "a: b: c\nrun: [echo,# ]\n ready:]", key("a") + " " + key("b") + " c\n" + key("run") + " " + p("[") + "echo" + p(",") + note("# ]") + "\n ready:" + p("]")},
 		{"what does not parse", "a: {{ x }} b\nc: 1e-1\nd: 1.2.3", key("a") + " " + p("{") + p("{") + " x " + p("}") + p("}") + " b\n" + key("c") + " " + num("1e-1") + "\n" + key("d") + " 1.2.3"},
 	} {
 		if got := HighlightYAML(c.src); got != c.want {
