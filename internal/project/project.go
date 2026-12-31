@@ -165,15 +165,24 @@ func checkDistinct(paths []string) error {
 	return nil
 }
 
-// readRegular is os.ReadFile for a regular file, or a link to one. Anything else
-// is refused before it is opened: a pipe would block until something wrote to it.
-func readRegular(file string) ([]byte, error) {
+// CheckArtwork refuses a file that is there but is neither a regular file nor a
+// link to one, before anything opens it: a pipe would block until something wrote
+// to it.
+func CheckArtwork(file string) error {
 	info, err := os.Stat(file)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
+		return fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
+	}
+	return nil
+}
+
+// readRegular is os.ReadFile for artwork CheckArtwork passes.
+func readRegular(file string) ([]byte, error) {
+	if err := CheckArtwork(file); err != nil {
+		return nil, err
 	}
 	return os.ReadFile(file)
 }
