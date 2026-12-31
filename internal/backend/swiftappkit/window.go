@@ -131,19 +131,21 @@ func emitQuitDelegate(b *swift.Buf, s *spec.Spec) {
 	}
 	b.Line("func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {")
 	b.In()
-	b.Line("Quit.should(")
+	b.Line("let reply = Quit.should(")
 	b.In()
 	b.Line("renderQuit(results),")
 	b.Line("event: NSAppleEventManager.shared().currentAppleEvent,")
 	b.Line("then: { [weak self] ok in")
 	b.In()
 	b.Line("NSApp.reply(toApplicationShouldTerminate: ok)")
-	// The app stays up only when the action failed, which may still have
-	// changed what the watches see.
+	// Quitting is an action, and one that leaves the app up re-polls like any
+	// other: a failed one may have changed what the watches see.
 	b.Line("if !ok { self?.poll() }")
 	b.Out()
 	b.Line("})")
 	b.Out()
+	b.Line("if reply == .terminateCancel { poll() }")
+	b.Line("return reply")
 	b.Out()
 	b.Line("}")
 	b.Line("")

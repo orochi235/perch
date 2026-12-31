@@ -90,8 +90,9 @@ polled [["Quit"], ["Quit"]]
 }
 
 // Quit.ask picks the first button, whose command fails, and terminate returns
-// once the quit is canceled.
-const failedQuitProbe = `
+// once the quit is canceled. Then it picks Cancel, and last the button that just
+// quits, asked of the delegate so that the probe outlives it.
+const stoppedQuitProbe = `
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let controller = Controller()
@@ -109,12 +110,29 @@ func polls(reach n: Int) -> Int {
 }
 print("launched", polls(reach: 1))
 app.terminate(nil)
-print("canceled", polls(reach: 2))
+print("failed", polls(reach: 2))
+
+extension Controller {
+    var idle: Bool { !polling }
+}
+func settle() {
+    let deadline = Date().addingTimeInterval(10)
+    while !controller.idle, Date() < deadline {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+}
+settle()
+Quit.ask = { _ in .alertThirdButtonReturn }
+app.terminate(nil)
+settle()
+print("canceled", polls(reach: 3))
+Quit.ask = { _ in .alertSecondButtonReturn }
+print("quits", controller.applicationShouldTerminate(app) == .terminateNow, controller.idle)
 `
 
-// The app stays up when a quit button's action fails, so it re-polls as it does
-// after any action, long before the interval would.
-func TestAFailedQuitButtonPolls(t *testing.T) {
+// The app stays up when a quit is canceled or its button's action fails, so it
+// re-polls as it does after any action, long before the interval would.
+func TestAQuitThatLeavesTheAppUpPolls(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "log")
 	doc := `
 app:
@@ -122,11 +140,11 @@ app:
   id: dev.example.w
   icon: gear
   interval: 1h
-  quit: [{confirm: Quit now, buttons: [{text: Stop and quit, run: ["false"]}]}]
+  quit: [{confirm: Quit now, buttons: [{text: Stop and quit, run: ["false"]}, {text: Quit}]}]
 watch: {w: {run: [sh, -c, "printf x >> ` + log + `"]}}
 `
-	want := "launched 1\nalert false\ncanceled 2\n"
-	if got := runController(t, doc, strings.ReplaceAll(failedQuitProbe, "LOG", log)); got != want {
+	want := "launched 1\nalert false\nfailed 2\ncanceled 3\nquits true true\n"
+	if got := runController(t, doc, strings.ReplaceAll(stoppedQuitProbe, "LOG", log)); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

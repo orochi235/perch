@@ -72,13 +72,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Draw.menu(renderMenu(results), into: menu) { [weak self] in self?.poll() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        Quit.should(
+        let reply = Quit.should(
             renderQuit(results),
             event: NSAppleEventManager.shared().currentAppleEvent,
             then: { [weak self] ok in
                 NSApp.reply(toApplicationShouldTerminate: ok)
                 if !ok { self?.poll() }
             })
+        if reply == .terminateCancel { poll() }
+        return reply
     }
 
 }
