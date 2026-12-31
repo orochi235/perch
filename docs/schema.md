@@ -555,7 +555,8 @@ menu:
 
 Only `url` is required. It is an `http://` or `https://` URL, whose port, if it
 names one, is 1 to 65535. The window opens at a zoom of 1.0 and Actual Size
-returns to it, so `min` is at most 1 and `max` at least 1.
+returns to it, so `min` is at most 1 and `max` at least 1. `min` must be below `max`, so they
+cannot both be 1.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an

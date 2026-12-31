@@ -926,6 +926,8 @@ watch: {worker: {launchagent: dev.a.worker}}
 func TestSchemaAgreesWithTheParserOnZoom(t *testing.T) {
 	for _, zoom := range []string{
 		`{min: 0.5, max: 2, step: 0.1}`,
+		`{min: 1, max: 1, step: 0.1}`,
+		`{min: 1.0, max: 1.0, step: 0.1}`,
 		`{min: 1, max: 2, step: 0.1}`,
 		`{min: 0.5, max: 1, step: 0.1}`,
 		`{min: 1.25, max: 2, step: 0.1}`,
