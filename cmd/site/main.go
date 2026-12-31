@@ -39,6 +39,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	// Before the build, which takes a while and replaces what is at -o.
+	var l net.Listener
+	if *serve != "" {
+		// Both loopbacks answer only when the host is unset or [::]; 127.0.0.1
+		// and localhost each pick one family and refuse the other.
+		var err error
+		if l, err = net.Listen("tcp", *serve); err != nil {
+			fmt.Fprintln(stderr, "site:", err)
+			return 1
+		}
+		defer l.Close()
+	}
+
 	built, err := site.Build(*root, *out)
 	if err != nil {
 		fmt.Fprintln(stderr, "site:", err)
@@ -46,26 +59,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, "built", *out)
 
-	if *serve == "" {
+	if l == nil {
 		return 0
 	}
-	if err := serveDir(built, *out, *serve, stdout); err != nil {
+	if err := serveDir(built, *out, l, stdout); err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
 	return 0
 }
 
-// serveDir serves dir on addr until it fails, and says where once the port is
-// open: addr may leave the port to the system, as 127.0.0.1:0 does. It calls dir
-// by name, which is how the user gave it.
-func serveDir(dir, name, addr string, stdout io.Writer) error {
-	// Both loopbacks answer only when the host is unset or [::]; 127.0.0.1
-	// and localhost each pick one family and refuse the other.
-	l, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
+// serveDir serves dir on l until it fails, and says where: the address may have
+// left the port to the system, as 127.0.0.1:0 does. It calls dir by name, which is
+// how the user gave it.
+func serveDir(dir, name string, l net.Listener, stdout io.Writer) error {
 	// A URL escapes the % ahead of an IPv6 address's zone.
 	at := url.URL{Scheme: "http", Host: l.Addr().String()}
 	fmt.Fprintf(stdout, "serving %s on %s\n", name, &at)
