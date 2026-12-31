@@ -771,19 +771,23 @@ time and lowers it to a plain Swift expression.
 expression perch cannot lower is a build error rather than a widget that shows
 nothing.
 
-The supported subset is field selection and indexing, literals,
-`== != < <= > >=`, `&& || !`, `in`, the ternary `? :`, and the functions
-`size()`, `has()`, `string()`, `startsWith()` and `contains()`. Anything else
-is refused with the offending expression quoted. perch does not claim to
-implement CEL; it claims to reject what it has not implemented.
+The supported subset is field selection and indexing, int, double, string
+and bool literals, `== != < <= > >=`, `&& || !`, `in`, the ternary `? :`, and
+the functions `size()`, `has()`, `string()`, `startsWith()` and `contains()`.
+Anything else is refused with the offending expression quoted. perch does not
+claim to implement CEL; it claims to reject what it has not implemented.
 
 What the typing settles:
 
 - An `int` compared against a `double` is refused rather than quietly widened.
 - `< <= > >=` order numbers and strings, never bools. Two untyped values order
   only when both are numbers or both are strings; any other pair compares false.
-- An untyped number is compared with an `int` by value, never rounded: 2.6 is
-  less than 3.
+- An untyped value is compared with a declared one or a literal by kind: numbers
+  by value, never rounded, so 2.6 is less than 3; strings with strings; bools
+  with bools, for `==` and `!=` only. Any other pair is unequal and has no
+  order: an untyped `"3"` is not equal to 3, and `true > 0` is false for an
+  untyped `true`. `null` or a missing key reads as the other side's zero value:
+  0, `""` or `false`.
 - Both arms of a `? :` must have the same type. Two objects match only when they
   are the same declaration: `w.data.a` and `w.data.b` differ even with the same
   fields.
@@ -792,6 +796,8 @@ What the typing settles:
   one, the operand is refused, and untyped, it is never found.
 - Strings compare and order by Unicode code point, in `in` as well: `é` written
   as one code point differs from `e` followed by a combining accent.
+- A whole `double` is written as text without a decimal point, declared or not:
+  `string(2.0)` is `2`.
 - `size()` of a string counts Unicode code points.
 - `startsWith()` and `contains()` take strings. Any other declared type is
   refused; convert it with `string()` first. An untyped value that is not a
@@ -806,7 +812,8 @@ What the typing settles:
 - An untyped key matches by code point, so `é` does not find a key written `e`
   with a combining accent. One object holding both spellings keeps only one.
 
-There is no `null` literal.
+There is no `null` literal, and no list, map or bytes literal either. Write
+membership in a fixed set as `x == 'a' || x == 'b'`.
 
 ## Files in a consuming repo
 

@@ -41,12 +41,40 @@ func (e *Env) LowerURL(src string) (string, error) {
 	})
 }
 
-// urlScheme is text that starts with a URL's scheme, and schemeStart is text
-// that what follows could still complete to one.
+// urlScheme is text that starts with a URL's scheme, schemeStart is text that
+// what follows could still complete to one, and schemeEnd is a character that
+// ends a scheme's name or rules one out.
 var (
 	urlScheme   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	schemeStart = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*)?$`)
+	schemeEnd   = regexp.MustCompile(`[^A-Za-z0-9+.-]`)
 )
+
+// schemeLead is the start of a template, as the inside of a Swift string literal,
+// up to the first literal character no scheme's name can hold: nothing past it
+// changes whether the text starts with a scheme. A hole goes in unwrapped, or
+// each query's wrapper would repeat every one before it.
+type schemeLead struct {
+	b       strings.Builder
+	settled bool
+}
+
+func (l *schemeLead) literal(text string) {
+	if l.settled {
+		return
+	}
+	if at := schemeEnd.FindStringIndex(text); at != nil {
+		text = text[:at[1]]
+		l.settled = true
+	}
+	l.b.WriteString(escapeInterpolated(text))
+}
+
+func (l *schemeLead) hole(lowered string) {
+	if !l.settled {
+		l.b.WriteString(`\(` + lowered + `)`)
+	}
+}
 
 // isQuery is whether expr is the typed text itself, not something made from it.
 func (e *Env) isQuery(expr string) bool {
@@ -153,15 +181,17 @@ func (e *Env) lowerTemplate(src string, wrap func(expr, before, lowered string) 
 
 // templateBody is the inside of the Swift string literal for src: lit prepares
 // literal text before it is escaped for Swift, and wrap encloses each hole, given
-// the inside of the literal up to it.
+// as much of the target up to it as settles whether that starts with a scheme.
 func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, before, lowered string) string) (string, error) {
 	var b strings.Builder
 	var fixed run
+	var lead schemeLead
 	rest := src
 	for {
 		before, after, found := strings.Cut(rest, "{{")
 		b.WriteString(escapeInterpolated(lit(before)))
 		fixed.text += escapeInterpolated(before)
+		lead.literal(before)
 		if !found {
 			e.read(fixed)
 			break
@@ -178,7 +208,8 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 		if err != nil {
 			return "", err
 		}
-		b.WriteString(`\(` + wrap(expr, b.String(), lowered) + `)`)
+		b.WriteString(`\(` + wrap(expr, lead.b.String(), lowered) + `)`)
+		lead.hole(lowered)
 		if err := e.readHole(&fixed, expr, lowered); err != nil {
 			return "", err
 		}

@@ -16,19 +16,13 @@ func (e *Env) lowerComparison(op string, l, r celast.Expr, src string) (value, e
 	if err != nil {
 		return value{}, err
 	}
-	// order compares by value. asInt would round 2.6 up to meet a threshold of 3.
-	switch {
-	case lv.typ.Kind == spec.TypeAny && rv.typ.Kind == spec.TypeInt:
-		return value{swift: "(" + lv.swift + ".order(" + rv.swift + ") " + op + " 0)", typ: typ(spec.TypeBool)}, nil
-	case lv.typ.Kind == spec.TypeInt && rv.typ.Kind == spec.TypeAny:
-		return value{swift: "(0 " + op + " " + rv.swift + ".order(" + lv.swift + "))", typ: typ(spec.TypeBool)}, nil
-	}
 	ls, rs, err := coercePair(lv, rv, src)
 	if err != nil {
 		return value{}, err
 	}
-	if lv.typ.Kind == spec.TypeString || rv.typ.Kind == spec.TypeString {
-		// coercePair made both a String, whose own operators are not CEL's.
+	untyped := lv.typ.Kind == spec.TypeAny || rv.typ.Kind == spec.TypeAny
+	if !untyped && lv.typ.Kind == spec.TypeString {
+		// A Swift String's own operators are not CEL's.
 		return value{swift: "(" + ls + ".order(" + rs + ") " + op + " 0)", typ: typ(spec.TypeBool)}, nil
 	}
 	if op == "==" || op == "!=" {
@@ -37,9 +31,9 @@ func (e *Env) lowerComparison(op string, l, r celast.Expr, src string) (value, e
 	switch {
 	case lv.typ.Kind == spec.TypeBool || rv.typ.Kind == spec.TypeBool:
 		return value{}, fmt.Errorf("%q: %s orders numbers and strings, not bools", src, op)
-	case lv.typ.Kind == spec.TypeAny && rv.typ.Kind == spec.TypeAny:
-		// JSONValue is not Comparable: two untyped values order only when both
-		// are numbers or both are strings, and any other pair is false.
+	case untyped:
+		// JSONValue is not Comparable: two values order only when both are
+		// numbers or both are strings, and any other pair is false.
 		return value{swift: "(" + ls + ".order(" + rs + ").map { $0 " + op + " 0 } ?? false)", typ: typ(spec.TypeBool)}, nil
 	}
 	return value{swift: "(" + ls + " " + op + " " + rs + ")", typ: typ(spec.TypeBool)}, nil
@@ -83,33 +77,34 @@ func bare(t *spec.Type) string {
 	return t.Kind.String()
 }
 
-// coercePair brings two operands to one Swift type. A dynamic operand meeting a
-// concrete one takes the concrete one's type, except an int, which
-// lowerComparison has already handled; two dynamic operands compare as JSONValue.
+// coercePair brings two operands to one Swift type. With an untyped one, both
+// compare as JSONValue, which keeps the kind the watch gave: reading it as the
+// other side's type would make a true or a "3" pass for a number.
 func coercePair(l, r value, src string) (string, string, error) {
+	lk, rk := l.typ.Kind, r.typ.Kind
 	switch {
-	case l.typ.Kind == r.typ.Kind && l.typ.Kind != spec.TypeObject && l.typ.Kind != spec.TypeList:
+	case lk == rk && lk != spec.TypeObject && lk != spec.TypeList:
 		return l.swift, r.swift, nil
-	case l.typ.Kind == spec.TypeAny && r.typ.Kind == spec.TypeAny:
-		return l.swift, r.swift, nil
-	case l.typ.Kind == spec.TypeAny:
-		s, err := coerceTo(l, r.typ.Kind, src)
-		return s, r.swift, err
-	case r.typ.Kind == spec.TypeAny:
-		s, err := coerceTo(r, l.typ.Kind, src)
-		return l.swift, s, err
+	case lk == spec.TypeAny:
+		zero, err := zeroJSON(rk, src)
+		return l.swift + ".or(" + zero + ")", asJSON(r), err
+	case rk == spec.TypeAny:
+		zero, err := zeroJSON(lk, src)
+		return asJSON(l), r.swift + ".or(" + zero + ")", err
 	}
-	return "", "", fmt.Errorf("%q: cannot compare a %v with a %v", src, l.typ.Kind, r.typ.Kind)
+	return "", "", fmt.Errorf("%q: cannot compare a %v with a %v", src, lk, rk)
 }
 
-func coerceTo(v value, k spec.TypeKind, src string) (string, error) {
+// zeroJSON is the JSONValue a null or a missing key compares as, against a
+// declared value of kind k.
+func zeroJSON(k spec.TypeKind, src string) (string, error) {
 	switch k {
 	case spec.TypeBool:
-		return v.swift + ".asBool", nil
-	case spec.TypeDouble:
-		return v.swift + ".asDouble", nil
+		return ".bool(false)", nil
+	case spec.TypeInt, spec.TypeDouble:
+		return ".int(0)", nil
 	case spec.TypeString:
-		return v.swift + ".asString", nil
+		return `.string("")`, nil
 	}
 	return "", fmt.Errorf("%q: cannot compare against a %v", src, k)
 }
@@ -133,6 +128,9 @@ func asString(v value, src string) (string, error) {
 		return v.swift, nil
 	case spec.TypeAny:
 		return v.swift + ".asString", nil
+	case spec.TypeDouble:
+		// String(2.0) is "2.0", where an untyped 2.0 reads as "2".
+		return asJSON(v) + ".asString", nil
 	case spec.TypeObject, spec.TypeList:
 		return "", fmt.Errorf("%q: a %v has no text form; select a field of it", src, v.typ.Kind)
 	}

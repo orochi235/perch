@@ -152,7 +152,7 @@ print("drowned notes=\(drowned.err.split(separator: "\n").map { $0.contains("cut
 // Whatever a watch prints reaches these, so neither may trap.
 print("huge int=\(JSONValue.parse("1e30").asInt)")
 print("huge string=\(JSONValue.parse("{\"v\": 1e30}")["v"].asString)")
-print("round string=\(JSONValue.parse("[2.0]")[0].asString)")
+print("round string=\(JSONValue.parse("[2.0]")[0].asString)|\(JSONValue(2.0).asString)|\(JSONValue(2.5).asString)")
 print("missing=\(JSONValue.parse("{}")["nope"].asString)|\(JSONValue.parse("{}")["nope"] != .null)")
 print("garbage=\(JSONValue.parse("not json") != .null)")
 print("outofrange=\(JSONValue.parse("[1]")[7] != .null)")
@@ -181,7 +181,18 @@ let crlf = "a\r\nb", accented = "Cafe\u{301}"
 print("includes=\(crlf.includes("\n"))|\(accented.includes("Cafe"))|\(accented.includes(""))|\(accented.includes("x"))")
 print("begins=\(crlf.begins("a\r"))|\(accented.begins("Cafe"))|\(accented.begins(""))|\(accented.begins("a"))")
 let load = JSONValue.parse("2.6")
-print("against int=\(load.order(3))|\(load.order(2))|\(JSONValue.parse("1e30").order(3))|\(JSONValue.parse("3").order(3))|\(JSONValue.null.order(0))")
+// An untyped value beside a declared number: 2 and 2.0 answer alike, whichever
+// side they are on.
+for v in ["true", "0", "2", "2.6", "1e30", "\"2.6\"", "null", "[2]"] {
+    let read = JSONValue.parse(v).or(.int(0))
+    let answers = [JSONValue(2), JSONValue(2.0)].map { n in
+        "\(read == n) \(n == read) \(read.order(n) ?? 9) \(n.order(read) ?? 9)"
+    }
+    print("\(v) against 2=\(answers[0]) alike=\(answers[0] == answers[1])")
+}
+print("exact=\(JSONValue.parse("9007199254740993").order(JSONValue(9007199254740992)) ?? 9)")
+print("null as zero=\(JSONValue.null.or(.int(0)) == JSONValue(0.0))|\(JSONValue.null.or(.string("")) == JSONValue(""))|\(JSONValue.null.or(.bool(false)) == JSONValue(false))")
+print("kinds=\(JSONValue(true).or(.string("")) == JSONValue("true"))|\(JSONValue(1).or(.bool(false)) == JSONValue(true))|\(JSONValue(true).order(JSONValue("a")) ?? 9)")
 print("equal=\(JSONValue.parse("[2]").contains(JSONValue(2.0)))|\(load == JSONValue(3))|\(JSONValue("2") == JSONValue(2))")
 let tags = ["a", "b"]
 print("untyped index=\(tags.at(JSONValue(1)))|\(tags.at(JSONValue(0.6)))|\(tags.at(JSONValue.null))")
@@ -270,7 +281,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		`drowned notes=["cut", "timeout"]`,
 		"huge int=0",
 		"huge string=1e+30",
-		"round string=2",
+		"round string=2|2|2.5",
 		"missing=|false",
 		"garbage=false",
 		"outofrange=false",
@@ -296,7 +307,17 @@ func TestRuntimeBehavior(t *testing.T) {
 		"code points=5",
 		"includes=true|true|true|false",
 		"begins=true|true|true|false",
-		"against int=-1|1|1|0|0",
+		"true against 2=false false 9 9 alike=true",
+		"0 against 2=false false -1 1 alike=true",
+		"2 against 2=true true 0 0 alike=true",
+		"2.6 against 2=false false 1 -1 alike=true",
+		"1e30 against 2=false false 1 -1 alike=true",
+		`"2.6" against 2=false false 9 9 alike=true`,
+		"null against 2=false false -1 1 alike=true",
+		"[2] against 2=false false 9 9 alike=true",
+		"exact=1",
+		"null as zero=true|true|true",
+		"kinds=false|false|9",
 		"equal=true|false|false",
 		"untyped index=b||",
 		"contains whole=false|false|true",
