@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -228,7 +227,7 @@ func (p *Project) Lock(ctx context.Context, waiting func(), leftover func(*Lefto
 var lock = files.Lock
 
 // recoverKilled deletes the staging directories killed builds left in menubar/.
-// A kill during publishInTwo leaves the only copy of Generated in one, which is
+// A kill on a volume that cannot exchange leaves the only copy of Generated in one, which is
 // put back first; if that fails, nothing is deleted.
 func (p *Project) recoverKilled(menubar string, leftover func(*Leftover)) error {
 	entries, err := os.ReadDir(menubar)
@@ -262,7 +261,7 @@ func (p *Project) recoverKilled(menubar string, leftover func(*Leftover)) error 
 	return nil
 }
 
-// newestLast is the most recently written tree that publishInTwo set aside in
+// newestLast is the most recently written tree that files.Replace set aside in
 // the staging directories, or "" when there is none.
 func newestLast(staged []string) string {
 	var newest string
@@ -271,7 +270,7 @@ func newestLast(staged []string) string {
 		// Every round's, though a volume with locks has only the first.
 		entries, _ := os.ReadDir(tmp) // one that cannot be read has none to give
 		for _, e := range entries {
-			if !strings.HasPrefix(e.Name(), nextName+lastSuffix) {
+			if !strings.HasPrefix(e.Name(), nextName+files.AsideSuffix) {
 				continue
 			}
 			if info, err := e.Info(); err == nil && (newest == "" || info.ModTime().After(at)) {
@@ -321,8 +320,9 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	if err != nil {
 		return err
 	}
+	stranded := false
 	defer func() {
-		if stranded := (*strandedError)(nil); errors.As(err, &stranded) {
+		if stranded {
 			return
 		}
 		left := os.RemoveAll(tmp)
@@ -343,21 +343,10 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 			return err
 		}
 	}
-	return publish(next, dir)
-}
-
-// publish puts next at dir in one step, so that dir is never missing, whenever
-// this is killed and whoever else is publishing. What was at dir is left beside
-// next, for the caller to delete.
-func publish(next, dir string) error {
-	err := exchange(next, dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err = os.Rename(next, dir); errors.Is(err, fs.ErrExist) {
-			err = exchange(next, dir) // another build made it meanwhile
-		}
-	}
-	if errors.Is(err, errors.ErrUnsupported) {
-		return publishInTwo(next, dir)
+	last, err := files.Replace(next, dir, exchange)
+	if err != nil && last != "" {
+		stranded = true
+		return fmt.Errorf("the previous %s is in %s, and could not be put back: %w", dir, last, err)
 	}
 	return err
 }
@@ -365,54 +354,12 @@ func publish(next, dir string) error {
 // exchange is files.Exchange, for a test to take away.
 var exchange = files.Exchange
 
-// publishInTwo is publish for a volume that cannot exchange two directories:
-// dir is missing for the moment between two renames. Another build may publish
-// in that moment where the volume has no locks either, and then what was set
-// aside is spent and this goes round again. Each round is another build done, so
-// they end.
-func publishInTwo(next, dir string) error {
-	for round := 1; ; round++ {
-		last := next + lastSuffix
-		if round > 1 {
-			last += strconv.Itoa(round)
-		}
-		moved := os.Rename(dir, last)
-		if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
-			return moved
-		}
-		err := os.Rename(next, dir)
-		if err == nil {
-			return nil
-		}
-		if errors.Is(err, fs.ErrExist) {
-			continue
-		}
-		if moved != nil {
-			return err
-		}
-		if back := os.Rename(last, dir); back != nil {
-			// With something at dir, another build got there first.
-			if _, gone := os.Lstat(dir); gone != nil {
-				return &strandedError{fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)}
-			}
-		}
-		return err
-	}
-}
-
 // A build is staged in menubar/<stagingPrefix>…/<nextName>, and what it replaces
-// is set aside beside that, with lastSuffix added.
+// is set aside beside that, with files.AsideSuffix added.
 const (
 	stagingPrefix = ".perch-build-"
 	nextName      = "next"
-	lastSuffix    = ".last"
 )
-
-// strandedError is a publish that left the last build's files where they are
-// the only copy.
-type strandedError struct{ error }
-
-func (e *strandedError) Unwrap() error { return e.error }
 
 // checkNotLinked refuses a menubar/ that is a link, wherever it leads: the
 // Generated/ in it is another directory's.

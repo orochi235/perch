@@ -62,7 +62,7 @@ func (e *env) launchctl() install.Launchctl {
 }
 
 func (e *env) waiter() install.Wait {
-	if e.wait.Tries > 0 {
+	if e.wait.Sleep != nil {
 		return e.wait
 	}
 	return install.DefaultWait()
@@ -336,19 +336,18 @@ func runInstall(args []string, e *env) error {
 	}
 
 	// Staged first, so a plist that cannot be written fails the install before
-	// the compile, and renamed as part of replacing the app, so one that cannot
+	// the compile, and published as part of replacing the app, so one that cannot
 	// be put in place then leaves the app already there.
 	app := appOf(p)
 	// The directory -C moved perch into, as perch run gives the app. It is
 	// unknown only when it has been deleted, and then there is none to give.
 	wd, _ := os.Getwd()
-	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
+	agent, err := install.StageAgent(plistPath, app.ID, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
 	if err != nil {
 		return err
 	}
-	defer os.Remove(staged)
-	commit := func() error { return os.Rename(staged, plistPath) }
-	built, err := stageApp(p, app, bundle, commit, e, s)
+	defer agent.Discard()
+	built, err := stageApp(p, app, bundle, agent.Publish, e, s)
 	if err != nil {
 		return err
 	}
@@ -450,7 +449,7 @@ func runUninstall(args []string, e *env) error {
 		return err
 	}
 	defer done()
-	if err := install.CheckAgent(plistPath); err != nil {
+	if err := install.CheckAgent(plistPath, id); err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
 	// The spec's app.name may have changed since the install; the plist still
@@ -460,12 +459,18 @@ func runUninstall(args []string, e *env) error {
 	if errors.As(unknown, &unread) {
 		return fmt.Errorf("nothing was removed: %w", unknown)
 	}
-	if recorded == "" {
+	byPlist := recorded != ""
+	if !byPlist {
 		recorded = bundle
 	}
 	// Asked before anything is touched: the plist is what finds the app on a
 	// retry, so it stays until every app here is known for ours or not.
 	claim, theirs := install.CheckOwner(recorded, id)
+	// An app deleted only in part may have lost its Info.plist. The LaunchAgent
+	// plist still says the rest is this app's; app.name alone would be a guess.
+	if byPlist && errors.Is(theirs, install.ErrUnidentified) {
+		claim = install.Ours
+	}
 	named := install.Absent
 	if recorded != bundle {
 		var err error
@@ -480,7 +485,7 @@ func runUninstall(args []string, e *env) error {
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
-	was, err := install.Unload(e.launchctl(), id)
+	was, err := install.Unload(e.launchctl(), id, e.waiter())
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}

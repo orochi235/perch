@@ -32,7 +32,7 @@ func TestCLIDrivesTheRealLaunchctl(t *testing.T) {
 	}
 
 	const absent = "dev.perch.test.never-registered"
-	if loaded, err := c.Loaded(absent); loaded || err != nil {
+	if loaded, err := c.Loaded(absent, time.Minute); loaded || err != nil {
 		t.Errorf("Loaded = %v, %v for a label launchd has never seen, want false", loaded, err)
 	}
 	if err := c.Bootout(absent); err == nil {
@@ -50,23 +50,17 @@ func TestCLIDrivesTheRealLaunchctl(t *testing.T) {
 	}
 }
 
-// Reload polls with this, so a zero Tries would bootstrap into the gap on the
-// first pass and a missing Sleep would spin.
+// Reload polls with this, so no time at all would give up on the first check
+// and a missing Sleep would spin.
 func TestDefaultWaitPollsForAboutTwoSeconds(t *testing.T) {
 	w := DefaultWait()
-	if w.Tries < 10 {
-		t.Errorf("Tries = %d, too few to outlast launchd letting go of a label", w.Tries)
+	if w.For < time.Second || w.For > 10*time.Second {
+		t.Errorf("the whole poll is %v, which is either too short to help or long enough to look hung", w.For)
 	}
-	if w.Sleep == nil {
-		t.Fatal("Sleep is nil; Reload would spin")
-	}
-	start := time.Now()
+	start := w.Now()
 	w.Sleep()
-	if d := time.Since(start); d < time.Millisecond {
-		t.Errorf("Sleep returned in %v; Reload would spin", d)
-	}
-	if total := time.Duration(w.Tries) * 50 * time.Millisecond; total < time.Second || total > 10*time.Second {
-		t.Errorf("the whole poll is %v, which is either too short to help or long enough to look hung", total)
+	if d := w.Now().Sub(start); d < time.Millisecond || d > w.For {
+		t.Errorf("Sleep returned in %v by the poll's own clock", d)
 	}
 }
 

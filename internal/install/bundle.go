@@ -97,9 +97,9 @@ func (l *Leftover) Error() string {
 func (l *Leftover) Unwrap() error { return l.Err }
 
 // BuildBundle stages a complete .app in a temporary directory and only then
-// replaces Dest, refusing one that is not this app. Two failures this avoids: a
-// failed build damaging a working install, and a resource dropped from the
-// build lingering in the old bundle.
+// exchanges it for Dest, refusing one that is not this app. Two failures this
+// avoids: a failed build damaging a working install, and a resource dropped from
+// the build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
 	b, err := StageBundle(o)
 	if err != nil {
@@ -117,7 +117,11 @@ type Staged struct {
 func (b *Staged) app() string { return filepath.Join(b.tmp, filepath.Base(b.o.Dest)) }
 
 // Discard deletes what was staged. After Publish there is nothing left to delete.
-func (b *Staged) Discard() { _ = os.RemoveAll(b.tmp) }
+func (b *Staged) Discard() {
+	if b.tmp != "" {
+		_ = os.RemoveAll(b.tmp)
+	}
+}
 
 // StageBundle is the slow half of BuildBundle, which changes nothing at Dest. The
 // caller has to Publish or Discard what it returns.
@@ -163,7 +167,16 @@ func (b *Staged) Publish() error {
 	if b.o.Ctx.Err() != nil {
 		return context.Cause(b.o.Ctx)
 	}
-	return publish(b.app(), b.o.Dest, b.o.App.ID, b.o.Commit)
+	only, err := publish(b.app(), b.o.Dest, b.o.App.ID, b.o.Commit)
+	tmp := b.tmp
+	if only != "" {
+		b.tmp = "" // it holds the only copy of an app, so nothing deletes it
+	}
+	if err != nil {
+		return err
+	}
+	b.tmp = ""
+	return discard(tmp) // the replaced app is in it now
 }
 
 // stage builds the whole of the .app at staged.
@@ -194,66 +207,65 @@ func stage(o BundleOpts, staged string) error {
 
 // refusal is what an install over something not its own fails with.
 func refusal(err error) error {
+	if errors.Is(err, ErrUnidentified) {
+		return fmt.Errorf("%w; move it out of the way first", err)
+	}
 	return fmt.Errorf("%w; give this app another app.name, or move that one away first", err)
 }
 
-// publish moves staged to dest and then calls commit, if there is one. A bundle
-// already there is set aside beside it, deleted only once both have worked, and
-// put back if either fails or if it is not id's: another app can have been
-// installed there during the compile.
-func publish(staged, dest, id string, commit func() error) error {
-	dir, err := os.MkdirTemp(filepath.Dir(dest), ".perch-old-")
-	if err != nil {
-		return err
+// publish puts staged at dest in one step and then calls commit, if there is
+// one. The app that was there is left beside staged, for the caller to delete,
+// and is put back if commit fails or if it is not id's. An error leaves dest as
+// it was, or names where the app that was there is and returns that as only: the
+// only copy, which is not to be deleted.
+func publish(staged, dest, id string, commit func() error) (only string, err error) {
+	// Again, since another app can have been installed there during the compile.
+	checked, _ := os.Lstat(dest)
+	if _, err := CheckOwner(dest, id); err != nil {
+		return "", refusal(err)
 	}
-	old := filepath.Join(dir, filepath.Base(dest))
-	aside := os.Rename(dest, old)
-	if aside != nil && !errors.Is(aside, fs.ErrNotExist) {
-		_ = os.Remove(dir)
-		return fmt.Errorf("replacing %s: %w", dest, aside)
-	}
-	if aside == nil {
-		if _, err := checkOwnerAt(old, dest, id); err != nil {
-			err = refusal(err)
-			// What is not ours is never deleted, whatever is at dest by now.
-			if back := os.Rename(old, dest); back != nil {
-				return fmt.Errorf("%w; what was there is now at %s: %w", err, old, back)
-			}
-			_ = os.Remove(dir)
-			return err
-		}
-	}
-	err = os.Rename(staged, dest)
-	if err == nil && commit != nil {
-		if err = commit(); err != nil {
-			// Back where the caller deletes it from, so that dest is free.
-			if back := os.Rename(dest, staged); back != nil {
-				err = fmt.Errorf("installing %s: %w; the new app is still there: %w", dest, err, back)
-				if aside == nil {
-					err = fmt.Errorf("%w; the previous app is at %s", err, old)
-				}
-				return err
-			}
-		}
-	}
+	old, err := files.Replace(staged, dest, exchange)
 	if err != nil {
 		err = fmt.Errorf("installing %s: %w", dest, err)
-		if aside == nil {
-			if back := os.Rename(old, dest); back != nil {
-				// With something at dest, another install got there first and
-				// the old app is spent. Otherwise this is the only copy.
-				if _, gone := os.Lstat(dest); gone != nil {
-					return fmt.Errorf("%w; the previous app is at %s: %w", err, old, back)
+		if old != "" {
+			err = fmt.Errorf("%w; the previous app is at %s", err, old)
+		}
+		return old, err
+	}
+	if old != "" {
+		// The lock keeps this the app that was checked, on a volume that has locks.
+		was, err := os.Lstat(old)
+		if err != nil || checked == nil || !os.SameFile(checked, was) {
+			if _, err := checkOwnerAt(old, dest, id); err != nil {
+				err = refusal(err)
+				if _, back := files.Replace(old, dest, exchange); back != nil {
+					return old, fmt.Errorf("%w; what was there is now at %s: %w", err, old, back)
 				}
+				return "", err
 			}
 		}
-		_ = os.RemoveAll(dir)
-		return err
 	}
-	return discard(dir)
+	if commit == nil {
+		return "", nil
+	}
+	if err := commit(); err != nil {
+		err = fmt.Errorf("installing %s: %w", dest, err)
+		if old == "" {
+			// Back where the caller deletes it from, so that dest is free.
+			if back := os.Rename(dest, staged); back != nil {
+				err = fmt.Errorf("%w; the new app is still there: %w", err, back)
+			}
+			return "", err
+		}
+		if _, back := files.Replace(old, dest, exchange); back != nil {
+			return old, fmt.Errorf("%w; the previous app is at %s: %w", err, old, back)
+		}
+		return "", err
+	}
+	return "", nil
 }
 
-// discard deletes the directory an old app was set aside in.
+// discard deletes the directory an old app is in.
 func discard(dir string) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return &Leftover{Path: dir, Err: err}

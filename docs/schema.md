@@ -1310,8 +1310,10 @@ color, read from the app's own defaults.
 
 `menubar/Icons` is the artwork for the status item and menu items. A [`window:`](#window) app also
 takes a Dock tile while its window is open, and that wants a different file:
-`menubar/AppIcon.png`, one square PNG at 1024×1024. `perch install` renders it
-into the ten sizes macOS asks for and names it in the bundle. There is no key
-for it — the file being there is what turns it on.
+`menubar/AppIcon.png`, one square PNG. `perch install` renders it into the ten
+sizes macOS asks for and names it in the bundle. The largest of those is
+1024×1024, so that is the size to export: another square size is scaled, and a
+smaller one looks softer. There is no key for it — the file being there is what
+turns it on.
 
 Without one the tile is the generic blank application icon.
