@@ -161,5 +161,34 @@ placeSidebar();
   document.documentElement.classList.add("one-submenu");
 }
 </script>
+
+<script>
+// The arrow keys scroll what has the focus, and Safari gives none to a box for
+// scrolling alone. Only one that is too wide for its place takes it, or Tab would
+// stop at every sample on the page.
+{
+  const boxes = [...document.querySelectorAll("main pre, main .table")];
+  const check = () => {
+    const wide = boxes.map((box) => box.scrollWidth > box.clientWidth);
+    boxes.forEach((box, i) => {
+      if (wide[i] === box.hasAttribute("tabindex") || box === document.activeElement) return;
+      if (wide[i]) {
+        box.tabIndex = 0;
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", box.matches("pre") ? "Code, scrolls sideways" : "Table, scrolls sideways");
+      } else {
+        for (const name of ["tabindex", "role", "aria-label"]) box.removeAttribute(name);
+      }
+    });
+  };
+  check();
+  // One that came to fit while it had the focus kept it until now.
+  document.addEventListener("focusout", (event) => { if (boxes.includes(event.target)) check(); });
+  if (window.ResizeObserver) {
+    const watch = new ResizeObserver(check);
+    for (const box of boxes) watch.observe(box);
+  } else addEventListener("resize", check);
+}
+</script>
 </body>
 </html>
