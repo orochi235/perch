@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -67,6 +68,14 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	title, err := node.StringOr(&raw.Title, "window.title", appName)
 	if err != nil {
 		return nil, err
+	}
+	const noHoles = "%s: takes no {{ }} holes; the window is set up once, before a watch has anything to fill them with"
+	if strings.Contains(url, "{{") {
+		return nil, fmt.Errorf(noHoles, "window.url")
+	}
+	// A default title is app.name's text, not one the author wrote here.
+	if raw.Title.Kind != 0 && strings.Contains(title, "{{") {
+		return nil, fmt.Errorf(noHoles, "window.title")
 	}
 	w := &Window{URL: url, Title: title, Width: width, Height: height}
 	if raw.Zoom.Kind != 0 {

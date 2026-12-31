@@ -91,7 +91,7 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:abcd/", "http://[::1", "http://[fe80::1%25en0]/", "http://[1.2.3.4]/", "http://a b/", "http://{{w.host}}/", "http://a%20b/", "http://\u00e9.example/", "http://a b@host/", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456"} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:abcd/", "http://[::1", "http://[fe80::1%25en0]/", "http://[1.2.3.4]/", "http://a b/", "http://{{w.host}}/", "http://a%20b/", "http://\u00e9.example/", "http://a b@host/", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456", "http://localhost:4747/{{w.page}}", "http://localhost:4747/{a}"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -952,7 +952,7 @@ app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(ke
 }
 
 func TestSchemaAgreesWithTheParserOnStringsWithADefault(t *testing.T) {
-	for _, v := range []string{`null`, `""`, `a`, `off`, `5`} {
+	for _, v := range []string{`null`, `""`, `a`, `off`, `5`, `"{{w.name}}"`, `"{a}"`} {
 		agreeOnFile(t, "title: "+v, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: "http://localhost:4747", title: `+v+`}

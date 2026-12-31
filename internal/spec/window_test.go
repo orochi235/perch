@@ -84,6 +84,8 @@ func TestWindowRefusals(t *testing.T) {
 		"blank size":        `window: {url: "http://x/", size: }`,
 		"fractional size":   `window: {url: "http://x/", size: [1280.5, 860]}`,
 		"zero size":         `window: {url: "http://x/", size: [0, 600]}`,
+		"hole in url":       `window: {url: "http://x/{{w.page}}"}`,
+		"hole in title":     `window: {url: "http://x/", title: "{{w.name}}"}`,
 		"zoom min over max": `window: {url: "http://x/", zoom: {min: 2.0, max: 0.5, step: 0.1}}`,
 		"zoom min over 1":   `window: {url: "http://x/", zoom: {min: 1.25, max: 2.0, step: 0.1}}`,
 		"zoom max under 1":  `window: {url: "http://x/", zoom: {min: 0.5, max: 0.9, step: 0.1}}`,
