@@ -41,6 +41,9 @@ const (
 	BadgeStart = "start"
 )
 
+// lineBreaks are what Swift's isNewline takes for one.
+const lineBreaks = "\n\v\f\r\u0085\u2028\u2029"
+
 type rawBadge struct {
 	Text   yaml.Node `yaml:"text"`
 	Symbol yaml.Node `yaml:"symbol"`
@@ -99,7 +102,8 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if err != nil {
 		return Badge{}, err
 	}
-	if label == "" && symbol == "" {
+	// The app draws line breaks as spaces between text, so alone they are nothing.
+	if strings.Trim(label, lineBreaks) == "" && symbol == "" {
 		return Badge{}, fmt.Errorf("%s: needs text:, symbol:, or both", path)
 	}
 	fg, bg, err := colors(&raw.FG, &raw.BG, path)

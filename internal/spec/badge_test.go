@@ -27,6 +27,7 @@ func TestBadgesTakeAListOrAnExpression(t *testing.T) {
 func TestBadgesRefuseWhatTheyCannotDraw(t *testing.T) {
 	for name, c := range map[string]struct{ item, want string }{
 		"nothing":     {"{text: a, badges: [{bg: teal}]}", "menu[0].badges[0]: needs text:, symbol:, or both"},
+		"line breaks": {`{badges: [{text: "\r\n\n"}]}`, "menu[0].badges[0]: needs text:, symbol:, or both"},
 		"bad color":   {"{text: a, badges: [{text: x, bg: chartreuse}]}", "menu[0].badges[0].bg"},
 		"alpha":       {"{text: a, badges: [{text: x, bg: '#ff000080'}]}", "menu[0].badges[0].bg"},
 		"plain text":  {"{text: a, badges: [{text: x, plain: yes please}]}", "menu[0].badges[0].plain: want true, false, or a condition in one {{ }} hole, got \"yes please\""},
