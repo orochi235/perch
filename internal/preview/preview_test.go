@@ -2,6 +2,7 @@ package preview
 
 import (
 	"os/exec"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -582,14 +583,15 @@ func TestRenderResolvesATemplatedIconPerElement(t *testing.T) {
 	out := `{"zones": [{"zone": "perch", "icon": "bird"}, {"zone": "slop", "icon": ""}]}`
 	frames := render(t, s, []State{state(t, s, "two", "zones:\n  out: '"+out+"'\n")})
 
-	want := []Icon{{Symbol: "bird"}, {Symbol: ""}, {Asset: "logo-perch"}, {Asset: "logo-slop"}}
+	// The app draws no icon for a name that resolves to nothing.
+	want := []*Icon{{Symbol: "bird"}, nil, {Asset: "logo-perch"}, {Asset: "logo-slop"}}
 	menu := frames[0].Menu
 	// Then the separator and Quit perch adds to a menu with none.
 	if len(menu) != len(want)+2 || menu[len(want)+1].Title != "Quit" {
 		t.Fatalf("got %d items, want %d and Quit: %+v", len(menu), len(want), menu)
 	}
 	for i, w := range want {
-		if menu[i].Icon == nil || *menu[i].Icon != w {
+		if !reflect.DeepEqual(menu[i].Icon, w) {
 			t.Errorf("%s's icon is %+v, want %+v", menu[i].Title, menu[i].Icon, w)
 		}
 	}
