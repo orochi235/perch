@@ -590,7 +590,7 @@ func TestStoppingAWaitForAnotherInstallKeepsTheOldApp(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("install: %d\n%s", got, h.stderr())
 	}
-	unlock, err := install.LockAgents(t.Context(), filepath.Join(h.home, "Library", "LaunchAgents"), func() {})
+	unlock, err := install.LockAgents(t.Context(), filepath.Join(h.home, "Library", "LaunchAgents", "x.plist"), h.home, "x", func() {}, func(error) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -932,7 +932,7 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
-	left, err := filepath.Glob(filepath.Join(apps, ".perch-build-*"))
+	left, err := filepath.Glob(filepath.Join(apps, ".perch-old-*"))
 	if err != nil || len(left) != 1 {
 		t.Fatalf("left beside the app: %v, %v; want the old one", left, err)
 	}

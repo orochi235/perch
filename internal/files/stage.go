@@ -3,7 +3,15 @@ package files
 import (
 	"errors"
 	"os"
+	"strings"
 )
+
+// IsTemp reports whether name is one os.MkdirTemp or os.CreateTemp makes of a
+// pattern that is only a prefix: digits follow it, and nothing else.
+func IsTemp(name, prefix string) bool {
+	number, ok := strings.CutPrefix(name, prefix)
+	return ok && number != "" && strings.Trim(number, "0123456789") == ""
+}
 
 // Stage writes body to a new file in dir, readable by all, and returns its path,
 // for the caller to rename into place or remove. It leaves none behind when it

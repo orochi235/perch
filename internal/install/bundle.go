@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/proc"
@@ -110,8 +111,9 @@ func BuildBundle(o BundleOpts) error {
 
 // Staged is a complete .app that is not at its Dest yet.
 type Staged struct {
-	o   BundleOpts
-	tmp string
+	o    BundleOpts
+	tmp  string
+	held *os.File // tmp, locked for as long as this is at work in it
 }
 
 func (b *Staged) app() string { return filepath.Join(b.tmp, filepath.Base(b.o.Dest)) }
@@ -119,8 +121,9 @@ func (b *Staged) app() string { return filepath.Join(b.tmp, filepath.Base(b.o.De
 // Discard deletes what was staged. After Publish there is nothing left to delete.
 func (b *Staged) Discard() {
 	if b.tmp != "" {
-		_ = os.RemoveAll(b.tmp)
+		_ = discard(b.tmp)
 	}
+	_ = b.held.Close()
 }
 
 // StageBundle is the slow half of BuildBundle, which changes nothing at Dest. The
@@ -143,11 +146,11 @@ func StageBundle(o BundleOpts) (_ *Staged, err error) {
 	if err := os.MkdirAll(filepath.Dir(o.Dest), 0o755); err != nil {
 		return nil, err
 	}
-	tmp, err := os.MkdirTemp(filepath.Dir(o.Dest), ".perch-build-")
+	tmp, held, err := hold(func() (string, error) { return os.MkdirTemp(filepath.Dir(o.Dest), buildPrefix) })
 	if err != nil {
 		return nil, err
 	}
-	b := &Staged{o: o, tmp: tmp}
+	b := &Staged{o: o, tmp: tmp, held: held}
 	err = stage(o, b.app())
 	// A stop outranks the error of whatever it cut short.
 	if o.Ctx.Err() != nil {
@@ -229,7 +232,10 @@ func publish(staged, dest, id string, commit func() error) (only string, err err
 	if err := check(dest); err != nil {
 		return "", err
 	}
-	old, only, err := replaceOurs(staged, dest, check)
+	keep := func(only string) string {
+		return filepath.Join(keepAside(filepath.Dir(only)), filepath.Base(only))
+	}
+	old, only, err := replaceOurs(staged, dest, check, keep)
 	if err != nil {
 		return only, fmt.Errorf("installing %s: %w", dest, err)
 	}
@@ -245,25 +251,37 @@ func publish(staged, dest, id string, commit func() error) (only string, err err
 			}
 			if theirs := check(staged); theirs != nil {
 				if _, back := files.Replace(staged, dest, exchange); back != nil {
-					return staged, fmt.Errorf("%w; %w; it is now at %s: %w", err, theirs, staged, back)
+					only := keep(staged)
+					return only, fmt.Errorf("%w; %w; it is now at %s: %w", err, theirs, only, back)
 				}
 			}
 			return "", err
 		}
-		spare, only, back := replaceOurs(old, dest, check)
+		spare, only, back := replaceOurs(old, dest, check, keep)
 		if back != nil {
 			if only == "" {
-				only = spare // dest holds something else, so the app stays where it is
+				spare = keep(spare) // dest holds something else, so the app stays where it is
+			} else {
+				spare = filepath.Join(filepath.Dir(only), filepath.Base(spare)) // moved with it
 			}
-			return only, fmt.Errorf("%w; the previous app is at %s: %w", err, spare, back)
+			return spare, fmt.Errorf("%w; the previous app is at %s: %w", err, spare, back)
 		}
 		return "", err
 	}
 	return "", nil
 }
 
-// discard deletes the directory an old app is in.
+// discard deletes a directory of apps that are of no more use. One staged in is
+// renamed first: cut short, this leaves part of an app, which the sweep of the
+// next install would otherwise take for one to put back.
 func discard(dir string) error {
+	if number, staged := strings.CutPrefix(filepath.Base(dir), buildPrefix); staged {
+		old := filepath.Join(filepath.Dir(dir), oldPrefix+number)
+		if err := os.Rename(dir, old); err != nil {
+			return &Leftover{Path: dir, Err: err}
+		}
+		dir = old
+	}
 	if err := os.RemoveAll(dir); err != nil {
 		return &Leftover{Path: dir, Err: err}
 	}
@@ -275,7 +293,7 @@ func discard(dir string) error {
 // is, and nothing could then claim the rest. What is left is a Leftover, and any
 // other error means the bundle is still in place.
 func RemoveBundle(bundle string) error {
-	dir, err := os.MkdirTemp(filepath.Dir(bundle), ".perch-old-")
+	dir, err := os.MkdirTemp(filepath.Dir(bundle), oldPrefix)
 	if err != nil {
 		return err
 	}

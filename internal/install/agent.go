@@ -12,16 +12,33 @@ import (
 	"github.com/orochi235/perch/v2/internal/files"
 )
 
+// lockDir is files.LockDir, for a test to take away.
+var lockDir = files.LockDir
+
 // LockAgents keeps other installs and uninstalls of this user out until unlock
 // is called. An app, its plist and what launchd has loaded are one thing, which
 // two checkouts of a project can share, so whatever changes them holds this from
-// its first look to its last change. dir is ~/Library/LaunchAgents, made if it is
-// not there. A project's own lock is always taken before it.
-func LockAgents(ctx context.Context, dir string, waiting func()) (unlock func(), err error) {
+// its first look to its last change. It locks the directory plist is in,
+// ~/Library/LaunchAgents, made if it is not there. A project's own lock is always
+// taken before it.
+//
+// With the lock, it also puts right what killed installs of the app id left there
+// and in apps, and calls left with whatever of that could not be. Without one,
+// what it finds may be another install's, still under way.
+func LockAgents(ctx context.Context, plist, apps, id string, waiting func(), left func(error)) (unlock func(), err error) {
+	dir := filepath.Dir(plist)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	return files.LockDir(ctx, dir, waiting)
+	unlock, locked, err := lockDir(ctx, dir, waiting)
+	if err != nil {
+		return nil, err
+	}
+	if locked {
+		sweepApps(apps, id, left)
+		sweepAgents(plist, id, left)
+	}
+	return unlock, nil
 }
 
 // CheckAgent refuses an agent path holding what perch never puts there, a
@@ -72,7 +89,8 @@ var exchange = files.Exchange
 // StagedAgent is a LaunchAgent plist written but not yet in place.
 type StagedAgent struct {
 	path, label string
-	unused      string // the plist to delete: the new one, or once published the one it replaced
+	unused      string   // the plist to delete: the new one, or once published the one it replaced
+	held        *os.File // the new one, locked for as long as it is staged
 }
 
 // StageAgent writes label's plist beside path, for Publish to put there. The
@@ -86,11 +104,11 @@ func StageAgent(path, label, body string) (*StagedAgent, error) {
 		return nil, err
 	}
 	// No .plist on the name: launchd loads every one in the directory at login.
-	staged, err := files.Stage(dir, ".perch-agent-", []byte(body))
+	staged, held, err := hold(func() (string, error) { return files.Stage(dir, agentPrefix, []byte(body)) })
 	if err != nil {
 		return nil, err
 	}
-	return &StagedAgent{path: path, label: label, unused: staged}, nil
+	return &StagedAgent{path: path, label: label, unused: staged, held: held}, nil
 }
 
 // Publish puts the plist in place, or leaves the one that is there.
@@ -102,7 +120,7 @@ func (a *StagedAgent) Publish() error {
 	if err := CheckAgent(a.path, a.label); err != nil {
 		return err
 	}
-	spare, _, err := replaceOurs(a.unused, a.path, func(at string) error { return checkAgentAt(at, a.path, a.label) })
+	spare, _, err := replaceOurs(a.unused, a.path, func(at string) error { return checkAgentAt(at, a.path, a.label) }, keepAside)
 	a.unused = spare
 	if err != nil {
 		return fmt.Errorf("cannot replace %s: %w", a.path, err)
@@ -116,6 +134,7 @@ func (a *StagedAgent) Discard() {
 	if a.unused != "" {
 		_ = os.Remove(a.unused)
 	}
+	_ = a.held.Close()
 }
 
 // AgentBundle is the app the plist at path starts, or "" when there is no

@@ -14,11 +14,12 @@ import (
 // spare is what is of no more use, for the caller to delete: what was replaced,
 // or next with an error. It is empty when nothing is left over. only, which
 // comes with an error that names it, is what was at path and could not be put
-// back, and is not to be deleted.
-func replaceOurs(next, path string, check func(at string) error) (spare, only string, err error) {
+// back, and is not to be deleted. keep has moved it where no sweep looks.
+func replaceOurs(next, path string, check func(at string) error, keep func(only string) string) (spare, only string, err error) {
 	old, err := files.Replace(next, path, exchange)
 	if err != nil {
 		if old != "" {
+			old = keep(old)
 			err = fmt.Errorf("%w; what was there is now at %s", err, old)
 		}
 		return next, old, err
@@ -29,6 +30,7 @@ func replaceOurs(next, path string, check func(at string) error) (spare, only st
 	if err := check(old); err != nil {
 		mine, back := files.Replace(old, path, exchange)
 		if back != nil {
+			old = keep(old)
 			return mine, old, fmt.Errorf("%w; what was there is now at %s: %w", err, old, back)
 		}
 		return mine, "", err

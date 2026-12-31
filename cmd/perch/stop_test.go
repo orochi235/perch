@@ -77,7 +77,7 @@ func TestStoppingEmissionLeavesNothingStaged(t *testing.T) {
 				t.Fatal(err)
 			}
 			if at != "main.swift" {
-				unlock, err := files.LockDir(t.Context(), menubar, func() {})
+				unlock, _, err := files.LockDir(t.Context(), menubar, func() {})
 				if err != nil {
 					t.Fatal(err)
 				}

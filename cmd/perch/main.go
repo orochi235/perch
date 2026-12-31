@@ -352,7 +352,7 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	defer built.Discard()
-	done, err := lockAgents(plistPath, e, s)
+	done, err := lockAgents(plistPath, bundle, app.ID, e, s)
 	if err != nil {
 		return err
 	}
@@ -413,10 +413,13 @@ func removeRenamed(was, bundle, id string, e *env) {
 	}
 }
 
-// lockAgents is install.LockAgents for the directory plistPath is in.
-func lockAgents(plistPath string, e *env, s *stops) (unlock func(), err error) {
-	return install.LockAgents(s.ctx, filepath.Dir(plistPath), func() {
+// lockAgents is install.LockAgents for one app. What a killed install left and
+// cannot be cleared away is only reported.
+func lockAgents(plistPath, bundle, id string, e *env, s *stops) (unlock func(), err error) {
+	return install.LockAgents(s.ctx, plistPath, filepath.Dir(bundle), id, func() {
 		fmt.Fprintln(e.out, "waiting for another perch install or uninstall…")
+	}, func(left error) {
+		fmt.Fprintf(e.out, "  %v\n", left)
 	})
 }
 
@@ -444,7 +447,7 @@ func runUninstall(args []string, e *env) error {
 	}
 	s := catchStops() // so that Ctrl-C does not end this halfway
 	defer s.release()
-	done, err := lockAgents(plistPath, e, s)
+	done, err := lockAgents(plistPath, bundle, id, e, s)
 	if err != nil {
 		return err
 	}

@@ -13,10 +13,10 @@ func TestACanceledLockIsNotTaken(t *testing.T) {
 	why := errors.New("stopped")
 	ctx, cancel := context.WithCancelCause(t.Context())
 	cancel(why)
-	if _, err := LockDir(ctx, dir, func() {}); !errors.Is(err, why) {
+	if _, _, err := LockDir(ctx, dir, func() {}); !errors.Is(err, why) {
 		t.Errorf("LockDir = %v, want the cause of the stop", err)
 	}
-	unlock, err := LockDir(t.Context(), dir, func() { t.Error("the canceled lock is still held") })
+	unlock, _, err := LockDir(t.Context(), dir, func() { t.Error("the canceled lock is still held") })
 	if err != nil {
 		t.Fatal(err)
 	}
