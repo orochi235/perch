@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -198,6 +199,27 @@ func TestAQuotedOrTaggedParameterStaysAString(t *testing.T) {
 				t.Errorf("error = %v, want json: to refuse a string", err)
 			}
 		})
+	}
+}
+
+// savedTemplates is a source whose every template changes each time it is read.
+type savedTemplates struct{ reads map[string]int }
+
+func (s savedTemplates) Template(name string) ([]byte, string, bool, error) {
+	s.reads[name]++
+	return []byte(fmt.Sprintf("menu: {default: [{text: %s %d}]}\n", name, s.reads[name])), name, true, nil
+}
+
+func (s savedTemplates) Names() []string { return nil }
+
+func TestUsesOfOneTemplateShareOneReading(t *testing.T) {
+	src := savedTemplates{map[string]int{}}
+	s, err := ParseWith([]byte(useHead+"use: {a: {x: {}}, b: {y: {}}, c: {x: {}}}\nmenu: [outlet]\n"), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := titles(s.Menu)[:3], []string{"x 1", "y 1", "x 1"}; !slices.Equal(got, want) {
+		t.Errorf("menu = %q, want %q", got, want)
 	}
 }
 
