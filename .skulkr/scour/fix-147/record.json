@@ -1,0 +1,575 @@
+{
+ "run": 147,
+ "areas": [
+  {
+   "area": "cmd.perch.part1",
+   "ledgerCommit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+     "defects": [
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init_test.go"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init_test.go"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/main_test.go"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/main_test.go",
+        "cmd/perch/stop_test.go"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "internal/install/owner.go",
+        "cmd/perch/main_test.go"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/main_test.go"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/argv_test.go"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/argv.go",
+        "cmd/perch/argv_test.go"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/bundle.go"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "- [D59] init accepts a bad schema created meanwhile (scour): fixed 0e0d2e9",
+       "sha": "0e0d2e9"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "- [D51] init keeps a schema it cannot read (scour): fixed 0e0d2e9",
+       "sha": "0e0d2e9"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "- [D54] init can leave an empty spec after a crash (scour): fixed 6a7ddeb. I mounted FAT32 and exFAT images: both have locks but neither exclusive rename nor links, so they take the plain-rename path.",
+       "sha": "6a7ddeb"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "- [D57] init leaves its staging file and drops the error (scour): fixed 6a7ddeb",
+       "sha": "6a7ddeb"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "- [D58] concurrent init leaves a spec with no schema (scour): fixed 6a7ddeb",
+       "sha": "6a7ddeb"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "- [D49] reinstall loses the old bundle's location when the plist is unreadable (scour): fixed 24df03e. Install now refuses with \"nothing was installed\", as uninstall does. The refusal comes after the compile, because the plist is read under the agents lock.",
+       "sha": "24df03e"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "- [D48] interrupted reinstall leaves launchd on a deleted bundle (scour): fixed d734e8d",
+       "sha": "d734e8d"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "- [D56] uninstall deletes a regular file at the recorded path (scour): fixed e58350a",
+       "sha": "e58350a"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "- [D53] shape help omits that the limit is on stdout (scour): fixed 89de980, in `docs/guide/commands.md` too",
+       "sha": "89de980"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "- [D50] schema refresh destroys the old file on a failed write (scour): fixed da5dc2c. A schema in a directory perch cannot write to is now refused instead of overwritten in place.",
+       "sha": "da5dc2c"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "- [D52] non-UTF-8 argument bytes are lost (scour): fixed 4583c17",
+       "sha": "4583c17"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "- [D47] an unquoted carriage return splits an argument (scour): fixed 747a06e",
+       "sha": "747a06e"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "- [D55] a named pipe reaches the image converter (scour): fixed f070ae7",
+       "sha": "f070ae7"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "- [D60] a delayed build overwrites newer Swift (scour): fixed 6753446. The project is loaded and lowered a second time under the lock, once per command (2 to 70 ms measured).",
+       "sha": "6753446"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour147-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8072478375000003,
+     "minutes": 15.662397916666665
+    }
+   ]
+  },
+  {
+   "area": "cmd.site",
+   "ledgerCommit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main_test.go"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] a bad serve address is found only after the build (scour): fixed 69e9bf0",
+       "sha": "69e9bf0"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "- [D7] the wildcard address is printed as the URL (scour): fixed f27e428",
+       "sha": "f27e428"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour147-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.25817826250000003,
+     "minutes": 2.2374854166666664
+    }
+   ]
+  },
+  {
+   "area": "site.assets",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+     "defects": [
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go",
+        "internal/site/render.go",
+        "internal/site/build.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "- [D49] states are hidden before the tabs work (scour): fixed e0be330",
+       "sha": "e0be330"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "- [D45] no way past the sidebar by keyboard (scour): fixed 36ba276",
+       "sha": "36ba276"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "- [D46] forced colors erase separators (scour): fixed 9795be2",
+       "sha": "9795be2"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "- [D52] a large toggle label overlaps its checkmark (scour): fixed c7fc25d. Measured on a node: AppKit does not scale the subtitle with the title, so the preview no longer does.",
+       "sha": "c7fc25d"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "- [D42] the Jobs submenu closes as the pointer nears it (scour): fixed 93f11ce. In Chromium and WebKit the plain Jobs row was already placed correctly vertically and only overlapped its row by 20px instead of 8px. The flyout is now also at least as tall as its row, so the lower lines of a wrapped title lead into it.",
+       "sha": "93f11ce"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "- [D50] a subtitle shifts the flyout down (scour): fixed 93f11ce (it was 36px below the row's top, now 6px above it)",
+       "sha": "93f11ce"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "- [D47] Safari 13 cannot reveal submenus (scour): fixed ec80997. No Safari 13 was available to test on; a test now keeps `:is()` and similar selectors out of `site.css`.",
+       "sha": "ec80997"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "- [D43] resizing scrolls to a link hidden under the header (scour): fixed 374f88b",
+       "sha": "374f88b"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "- [D51] a dismissed submenu cannot be reopened by keyboard (scour): fixed 55c9c67",
+       "sha": "55c9c67"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "- [D48] hover and focus open two submenus at once (scour): fixed 55c9c67",
+       "sha": "55c9c67"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "- [D44] wide code samples cannot be scrolled by keyboard (scour): fixed 3b9c3de",
+       "sha": "3b9c3de"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour147-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.41998044375,
+     "minutes": 12.306169791666665
+    }
+   ]
+  },
+  {
+   "area": "proc",
+   "ledgerCommit": "d1b7fdbcc6dc8ff53d89bea2f96b26bfff521ef8",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+     "defects": [
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "internal/proc/proc.go",
+        "cmd/perch/sample.go"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "internal/proc/proc.go"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "internal/install/tool.go",
+        "internal/install/launchctl.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "- [D2] a sample can succeed after its timeout (scour): fixed 2d105bc",
+       "sha": "2d105bc"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "- [D1] canceling leaves children in other process groups running (scour): fixed 2d105bc. Resource-cost: while a command is being stopped (two seconds at most), a process lookup for each descendant and a child listing for each live one, every 20 ms.",
+       "sha": "2d105bc"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "- [D3] cancellation hangs on captured output (scour): fixed 2d105bc",
+       "sha": "2d105bc"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour147-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3872673937500001,
+     "minutes": 3.356228125
+    }
+   ]
+  },
+  {
+   "area": "shape",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/shape/block_test.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] an overlong key loses its sample number (scour): fixed b8d789f",
+       "sha": "b8d789f"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] a saved UTF-16 response is rejected (scour): fixed 4c49e05. Confirmed in Swift that the app's decoder reads both byte orders with a BOM.",
+       "sha": "4c49e05"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour147-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.25817826250000003,
+     "minutes": 2.2374854166666664
+    }
+   ]
+  }
+ ],
+ "commit": "745dab16d2dd540d73b808a553a1aa13fa19c549",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T04:31:48.400Z",
+ "landing": "left out: scour147-group-b1 is not in main; red: batch/2026-12-31-scour147 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-31-scour147; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-147",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 0,
+   "verify": {
+    "ok": true,
+    "files": 28
+   },
+   "costUsd": 0.3620038,
+   "at": "2026-12-31T08:35:39.288Z"
+  }
+ ]
+}

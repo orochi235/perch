@@ -1,0 +1,381 @@
+{
+ "area": "cmd.site",
+ "commit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "files": [
+  "cmd/site/main.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.14443319999999998,
+   "minutes": 0.78705,
+   "at": "2026-12-31T03:50:59.443Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.13179059999999998,
+   "minutes": 0.87145,
+   "at": "2026-12-31T03:51:55.632Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1320134,
+   "minutes": 0.6926833333333333,
+   "at": "2026-12-31T03:52:42.346Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The site CLI allows its output to erase the source docs",
+   "where": "cmd/site/main.go:20 (main)",
+   "severity": "high",
+   "scenario": "Run the site builder with -o docs from the repository root. After reading and rendering the source, site.Build calls RemoveAll on the output before writing, deleting the Markdown and any uncommitted changes. The CLI should reject an output path covering its inputs.",
+   "fix": [
+    "internal/site/build.go",
+    "cmd/site/main.go"
+   ],
+   "size": "function",
+   "cause": "output accepts paths overlapping the inputs of a destructive rebuild",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D12",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Extra positional arguments to the site CLI can silently hide later flags",
+   "where": "cmd/site/main.go:17 (main)",
+   "severity": "medium",
+   "scenario": "`perch install widget -C widget` in a directory that also has a spec installs the current project's app. Go's flag parser stops at widget and both CLI entry points ignore the unparsed tail. An accidental positional argument should fail before build, install, or uninstall acts on the default target. The site command similarly ignores flags after a positional argument.",
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/site/main.go"
+   ],
+   "size": "function",
+   "cause": "leftover positional arguments are never checked",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D15",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Serving on a dynamic port prints an address that cannot reach the site",
+   "where": "cmd/site/main.go:49 (run)",
+   "severity": "low",
+   "scenario": "Pass -serve 127.0.0.1:0 to let the OS pick an available port. The command announces http://127.0.0.1:0 before binding, then serves on a different port without reporting it. It should print the listener's actual address after binding.",
+   "size": "function",
+   "cause": "advertised address is taken from flags before opening the listener",
+   "confidence": "sure",
+   "fix": [
+    "cmd/site/main.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D27",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The site server prints an invalid URL for a scoped IPv6 listener",
+   "where": "cmd/site/main.go:66 (serveDir)",
+   "severity": "low",
+   "scenario": "Serve the site on the Mac's link-local address with an interface scope, for example -serve '[fe80::1234%en0]:8080' when that address is assigned to en0. The listener opens, but the printed URL contains a raw %en0. A URL parser expects the percent introducing the zone to be encoded as %25, so the announced address cannot be used directly.",
+   "size": "line",
+   "cause": "socket address interpolated directly into URL syntax",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D52",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The site command can build into a different directory than its output path names",
+   "where": "cmd/site/main.go:41 (run)",
+   "severity": "low",
+   "scenario": "Use -o link/../preview with link pointing to a child of another directory. Preflight checks the path the OS resolves through the link, but publication cleans the same path lexically to preview in the current directory. When both destinations are absent, the build succeeds and prints the requested path, but opening that path finds no site.",
+   "fix": [
+    "cmd/site/main.go",
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "inconsistent resolution of the output path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D53",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "An unusable serve address is only discovered after the build, so the existing built site is still replaced",
+   "where": "cmd/site/main.go:42 (run)",
+   "severity": "low",
+   "scenario": "Run the documented build-and-serve command while another local server already holds port 8080. The command renders the previews and publishes a replacement at the output path before it attempts to bind, then exits with an address-in-use error. It should reserve the requested listener before doing the build so that a startup failure leaves the previous output intact.",
+   "fix": [
+    "cmd/site/main_test.go"
+   ],
+   "size": "function",
+   "cause": "listener acquisition happens after publication",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Serving on the documented wildcard listener prints the wildcard address as the URL to open in a browser",
+   "where": "cmd/site/main.go:70 (serveDir)",
+   "severity": "medium",
+   "scenario": "Start the documented `-serve [::]:8080` and open the printed URL from another device on the same network. The server is listening on the Mac's network interfaces, but the printed `http://[::]:8080` has no destination identifying the Mac. The command should report a usable local URL and identify the wildcard separately as its bind address.",
+   "fix": [
+    "cmd/site/main_test.go"
+   ],
+   "size": "function",
+   "cause": "wildcard bind address reused as a client destination",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  }
+ ],
+ "carried": {
+  "area": "cmd",
+  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+  "reviewAt": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.1486263,
+    "minutes": 2.7818833333333335,
+    "at": "2026-12-18T20:19:03.364Z",
+    "findings": 13
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.2340578,
+    "minutes": 2.6091333333333333,
+    "at": "2026-12-18T20:21:49.551Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.2032459,
+    "minutes": 4.6080000000000005,
+    "at": "2026-12-18T20:26:39.346Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.2467858,
+    "minutes": 1.3173,
+    "at": "2026-12-23T13:59:41.758Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.2193959,
+    "minutes": 1.1555000000000002,
+    "at": "2026-12-23T14:00:52.095Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.24071610000000002,
+    "minutes": 1.3555666666666668,
+    "at": "2026-12-23T14:02:13.820Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.24020039999999998,
+    "minutes": 1.3643,
+    "at": "2026-12-23T14:03:36.032Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.2316075,
+    "minutes": 1.2563166666666667,
+    "at": "2026-12-23T14:04:52.007Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.3116457,
+    "minutes": 2.1719999999999997,
+    "at": "2026-12-31T00:28:43.385Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 8
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.2872147,
+    "minutes": 1.7194333333333334,
+    "at": "2026-12-31T00:30:30.212Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.3779556,
+    "minutes": 2.893466666666667,
+    "at": "2026-12-31T00:33:25.656Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.28181490000000003,
+    "minutes": 1.7255666666666665,
+    "at": "2026-12-31T00:35:10.661Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.3308759,
+    "minutes": 2.0707,
+    "at": "2026-12-31T00:37:15.809Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   }
+  ],
+  "after": 13,
+  "lines": 511
+ },
+ "reviewAt": "4e19bbe7b807ecd20b9a237e458c3ea76da2e0a0",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "4e19bbe7b807ecd20b9a237e458c3ea76da2e0a0",
+   "kept": 1
+  }
+ ],
+ "lines": 73
+}

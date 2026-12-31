@@ -152,6 +152,66 @@
    "at": "2026-12-31T01:07:14.312Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.29244990000000004,
+   "minutes": 2.1079666666666665,
+   "at": "2026-12-31T03:58:37.123Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.198675,
+   "minutes": 1.4079,
+   "at": "2026-12-31T04:00:06.790Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.21583049999999998,
+   "minutes": 1.5046166666666667,
+   "at": "2026-12-31T04:01:43.584Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.27691319999999997,
+   "minutes": 1.7780666666666667,
+   "at": "2026-12-31T04:03:33.501Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.2591864,
+   "minutes": 1.7317666666666667,
+   "at": "2026-12-31T04:05:20.472Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1114,10 +1174,282 @@
      13
     ]
    }
+  },
+  {
+   "id": "D42",
+   "claim": "The Jobs submenu can close as the pointer moves straight toward it",
+   "where": "internal/site/assets/site.css:400 (.row > .submenu)",
+   "severity": "medium",
+   "scenario": "On the Jobs recipe at desktop width, hover a job row and move the pointer horizontally left from the title toward Logs. The absolutely positioned popup uses grid row 3 as its containing block, so top: -6px offsets it from below the title row. The pointer can leave the parent above the popup, closing it before it can enter. The popup should start beside the owning row so the pointer can cross directly.",
+   "size": "line",
+   "cause": "desktop popup positioned against inline submenu grid area",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Resizing can scroll to a sidebar link that was already hidden under the header",
+   "where": "internal/site/assets/layout.html:94 (sidebar IntersectionObserver)",
+   "severity": "low",
+   "scenario": "Focus a desktop sidebar link, then scroll down until the sticky header completely covers it while its rectangle is still inside the viewport. Resize across 940px. The observer still reports isIntersecting because the header's overlay does not clip the link's intersection rectangle. placeSidebar scrolls to the sidebar at the end of the article, pulling the reader away from what was visible before the resize.",
+   "size": "function",
+   "cause": "visibility test ignores sticky header",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Keyboard users can be unable to scroll wide code samples",
+   "where": "internal/site/assets/site.css:171 (pre horizontal scrolling)",
+   "severity": "medium",
+   "scenario": "Open the Jobs recipe in Safari at a narrow width and use only the keyboard. The long YAML lines sit inside a horizontally scrolling pre whose only child is code. Neither the pre nor its contents takes focus, so the arrow keys cannot pan that region to reveal the clipped end of the line.",
+   "fix": [
+    "internal/site/figure/figure.go",
+    "internal/site/render.go",
+    "internal/site/build.go"
+   ],
+   "size": "line",
+   "cause": "scroll containers have no keyboard focus target",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Desktop keyboard users must tab through the entire sidebar to reach article links",
+   "where": "internal/site/assets/layout.html:34 (sidebar and main)",
+   "severity": "low",
+   "scenario": "On a desktop-width documentation page, use Tab to reach the first link in the article. After the four header navigation links, focus must traverse all sidebar page and heading links before it reaches the article. A keyboard user needs a way to bypass the repeated navigation.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "repeated navigation precedes main with no skip link",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Forced colors erase the menu's separator lines",
+   "where": "internal/site/assets/site.css:391 (.sep)",
+   "severity": "low",
+   "scenario": "Read the busy Jobs preview in a Windows contrast theme in Edge. The divider above the job group and the divider above Quit are empty elements painted only with background. Forced colors replace their backgrounds with the canvas color, so the grouping the YAML's separator entries request disappears.",
+   "size": "line",
+   "cause": "separator uses a background fill without a border",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Safari 13 cannot reveal desktop preview submenus",
+   "where": "internal/site/assets/site.css:411 (submenu reveal selector)",
+   "severity": "low",
+   "scenario": "Open Jobs in desktop Safari 13, which layout.html explicitly handles for sidebar media-query changes. Hover or focus a job row. Safari 13 discards the reveal selector containing :is(), so the submenu stays display: none and the preview never shows Logs or Kill.",
+   "size": "line",
+   "cause": "sole reveal selector uses unsupported pseudo-class",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Hovering a second job opens its submenu over the submenu of the keyboard-focused job, covering it",
+   "where": "internal/site/assets/site.css:411 (desktop submenu visibility)",
+   "severity": "medium",
+   "scenario": "In the Jobs recipe's busy state on desktop, Tab to the first job and move the pointer over the second job while leaving focus on the first. Both submenus open to the same side. The two-item panels overlap because the job rows are only one line apart, and the later panel paints over part of the focused job's panel. The preview should show a single unobscured submenu at that menu level.",
+   "fix": [
+    "internal/site/assets/layout.html"
+   ],
+   "size": "function",
+   "cause": "independent hover and focus opening for sibling rows",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Preview state controls can hide all alternate states before the controls are usable",
+   "where": "internal/site/assets/layout.html:7 (preview script initialization)",
+   "severity": "low",
+   "scenario": "On the Jobs recipe, allow the head's inline script while blocking the individual state-button script with a script hash policy. The head adds `js`, which makes CSS hide the quiet and unreachable frames. The buttons remain visible but never switch frames, and the catch block cannot run for a blocked script. The preview should display all three named frames whenever its state controls cannot run.",
+   "size": "function",
+   "cause": "enhanced mode is enabled before its handlers are installed",
+   "confidence": "sure",
+   "recurs": "D31",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "internal/site/assets/site.css"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "A subtitle in a submenu row shifts the flyout below its trigger",
+   "where": "internal/site/assets/site.css:400 (submenu grid placement)",
+   "severity": "low",
+   "scenario": "Give a submenu item a subtitle as the schema permits, then hover the title at desktop width. The subtitle creates a second grid row, so line 3 exists and anchors the absolutely positioned flyout near the bottom of the trigger. Moving straight left from the title can leave the trigger above the flyout and close it before the pointer reaches it. The flyout should line up with its trigger as it does for items without subtitles.",
+   "size": "line",
+   "cause": "desktop absolute positioning inherits the grid placement for inline submenus",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A dismissed preview submenu cannot be reopened from its focused row with the keyboard",
+   "where": "internal/site/assets/layout.html:109 (submenu listeners)",
+   "severity": "medium",
+   "scenario": "On the desktop Jobs recipe, Tab to a job row to open its submenu and press Escape. Focus stays on the job row and the submenu closes. Enter and Space on that row do nothing, since reopening requires a new mouse entry or a focus transition from outside the row. A reader should be able to reopen the submenu from the focused row.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "the focusable submenu trigger has no keyboard activation behavior",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A large toggle label can overlap its checkmark in the preview",
+   "where": "internal/site/assets/site.css:396 (row checkmark)",
+   "severity": "low",
+   "scenario": "Add `size: 32` to the documented Start Worker at Login toggle and preview a state in which it is checked. The row scales the checkmark with the title but reserves a fixed 12px gutter. The enlarged checkmark extends into the title column, while the app applies this font size to the title and leaves the checkmark to AppKit.",
+   "size": "line",
+   "cause": "the checkmark inherits the customized title font size",
+   "confidence": "likely",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "A search field preview collapses spaces in its placeholder",
+   "where": "internal/site/assets/site.css:382 (preview search field)",
+   "severity": "low",
+   "scenario": "Change the documented search field to `field: \"Find  a  job\"` and render it as a preview. The app passes the string through to the native placeholder with both spaces in each gap. The browser collapses each gap to one space because the preview field inherits normal HTML whitespace handling.",
+   "size": "line",
+   "cause": "the search placeholder has no whitespace-preserving style",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "lines": 440,
- "reviewAt": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
+ "reviewAt": "4bfa21d8e9fcad3b2fc4c17cca553a7c309bd14e",
  "fixMoves": [
   {
    "run": 4,
@@ -1146,6 +1478,12 @@
    "from": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
    "to": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
    "kept": 0.969
+  },
+  {
+   "after": 13,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "4bfa21d8e9fcad3b2fc4c17cca553a7c309bd14e",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -1165,6 +1503,24 @@
    "after": 8,
    "from": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
    "to": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "changed": false
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": true
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
    "changed": false
   }
  ]

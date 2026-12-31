@@ -4,8 +4,8 @@ Repeated blind reviews of the area `site.assets` (2 files, 440 lines) at the fro
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
-Stopped: D26 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.09. `skulkr ledger report site.assets` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.26, or 40 occasions have run.
+Stopped: D43 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr ledger report site.assets` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        3 |   1 |       34 |  14 |   9 |       43.9 |    9.9 |    17.5% | $0.22 |    $0.06 |     1.4 |
 |  12 | codex  |        5 |   3 |       37 |  17 |   9 |       51.7 |   14.7 |    20.4% | $0.21 |    $0.06 |     1.2 |
 |  13 | codex  |        6 |   4 |       41 |  21 |   9 |       63.6 |   22.6 |    23.9% | $0.26 |    $0.06 |     1.6 |
+|  14 | codex  |        6 |   6 |       47 |  27 |   9 |       84.6 |   37.6 |    29.2% | $0.29 |    $0.06 |     2.1 |
+|  15 | codex  |        4 |   1 |       48 |  25 |  12 |       72.3 |   24.3 |    25.4% | $0.20 |    $0.06 |     1.4 |
+|  16 | codex  |        5 |   1 |       49 |  25 |  10 |       78.3 |   29.3 |    24.5% | $0.22 |    $0.07 |     1.5 |
+|  17 | codex  |        5 |   1 |       50 |  25 |  10 |       79.4 |   29.4 |    23.3% | $0.28 |    $0.07 |     1.8 |
+|  18 | codex  |        5 |   3 |       53 |  28 |  10 |       90.0 |   37.0 |    25.1% | $0.26 |    $0.07 |     1.7 |
 
 ## Estimates
 
@@ -36,8 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       16 |       47.2 |   31.2 |    50.1% |       – |
-| all sources | Chao2     |        13 |       41 |       13.0 |   22.6 |    23.9% |       – |
+| codex       | Chao2     |         5 |       12 |       20.4 |    8.4 |    26.1% |       – |
+| all sources | Chao2     |        18 |       53 |       18.0 |   37.0 |    25.1% |       – |
 
 ## Defects
 
@@ -86,3 +91,15 @@ Each source's column counts the occasions that found the defect.
 | D39 | Preview menus lose AppKit's shared icon column                                                           | internal/site/assets/site.css:384 (.row > .icon)                                                                 |    13 |     1 | low      |
 | D40 | Opaque menu tints can make preview text hard to read in light mode                                       | internal/site/assets/site.css:354 (.menu-tinted .menu)                                                           |    13 |     1 | low      |
 | D41 | Dark-mode links in article prose are identifiable only by color before hover                             | internal/site/assets/site.css:64 (base anchor styles)                                                            |    13 |     1 | low      |
+| D42 | The Jobs submenu can close as the pointer moves straight toward it                                       | internal/site/assets/site.css:400 (.row > .submenu)                                                              |    14 |     1 | medium   |
+| D43 | Resizing can scroll to a sidebar link that was already hidden under the header                           | internal/site/assets/layout.html:94 (sidebar IntersectionObserver)                                               |    14 |     5 | low      |
+| D44 | Keyboard users can be unable to scroll wide code samples                                                 | internal/site/assets/site.css:171 (pre horizontal scrolling)                                                     |    14 |     1 | medium   |
+| D45 | Desktop keyboard users must tab through the entire sidebar to reach article links                        | internal/site/assets/layout.html:34 (sidebar and main)                                                           |    14 |     1 | low      |
+| D46 | Forced colors erase the menu's separator lines                                                           | internal/site/assets/site.css:391 (.sep)                                                                         |    14 |     3 | low      |
+| D47 | Safari 13 cannot reveal desktop preview submenus                                                         | internal/site/assets/site.css:411 (submenu reveal selector)                                                      |    14 |     5 | low      |
+| D48 | Hovering a second job opens its submenu over the submenu of the keyboard-focused job, covering it        | internal/site/assets/site.css:411 (desktop submenu visibility)                                                   |    15 |     3 | medium   |
+| D49 | Preview state controls can hide all alternate states before the controls are usable                      | internal/site/assets/layout.html:7 (preview script initialization)                                               |    16 |     2 | low      |
+| D50 | A subtitle in a submenu row shifts the flyout below its trigger                                          | internal/site/assets/site.css:400 (submenu grid placement)                                                       |    17 |     1 | low      |
+| D51 | A dismissed preview submenu cannot be reopened from its focused row with the keyboard                    | internal/site/assets/layout.html:109 (submenu listeners)                                                         |    18 |     1 | medium   |
+| D52 | A large toggle label can overlap its checkmark in the preview                                            | internal/site/assets/site.css:396 (row checkmark)                                                                |    18 |     1 | low      |
+| D53 | A search field preview collapses spaces in its placeholder                                               | internal/site/assets/site.css:382 (preview search field)                                                         |    18 |     1 | low      |

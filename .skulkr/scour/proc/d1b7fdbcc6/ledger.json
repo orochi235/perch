@@ -1,0 +1,123 @@
+{
+ "area": "proc",
+ "commit": "d1b7fdbcc6dc8ff53d89bea2f96b26bfff521ef8",
+ "files": [
+  "internal/proc/proc.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.1024262,
+   "minutes": 0.7515666666666667,
+   "at": "2026-12-31T03:54:12.885Z",
+   "findings": 2
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.1276147,
+   "minutes": 0.8578,
+   "at": "2026-12-31T03:55:07.514Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.1643451,
+   "minutes": 1.0056,
+   "at": "2026-12-31T03:56:12.456Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Canceling a shape sample leaves children in other process groups running",
+   "where": "internal/proc/proc.go:47 (Wait)",
+   "severity": "medium",
+   "scenario": "Run the documented `perch shape --from` command against a Python helper that starts a worker with `subprocess.Popen(..., start_new_session=True)` and waits for it. Press Ctrl-C while the helper is still waiting. Perch stops the Python helper and returns, but the worker survives. A run watch's timeout stops a child it can still discover through its live parent even when the child is in another process group.",
+   "fix": [
+    "internal/proc/proc.go"
+   ],
+   "size": "design",
+   "cause": "cancellation signals only the original process group",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A shape sample can succeed after its timeout",
+   "where": "internal/proc/proc.go:41 (Wait)",
+   "severity": "low",
+   "scenario": "A command passed to `perch shape --from` prints valid JSON and exits successfully just after the one-minute deadline. If the waiting goroutine resumes after both the deadline and the exit result are ready, the select can return the successful exit, so perch infers a shape from a sample it should reject. The emitted watcher checks the command's end time against its deadline.",
+   "fix": [
+    "internal/proc/proc.go",
+    "cmd/perch/sample.go"
+   ],
+   "size": "design",
+   "cause": "select arbitrates simultaneous readiness without checking completion against the deadline",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Cancellation can hang waiting for captured output after the tool has died",
+   "where": "internal/proc/proc.go:64 (Wait)",
+   "severity": "medium",
+   "scenario": "An install uses a PATH-selected codesign wrapper that starts a detached logging helper inheriting stderr, then waits while the helper stays alive. Ctrl-C kills the wrapper, but toolOutput supplies a bytes.Buffer, so exec.Cmd.Wait also waits for Go's pipe copier. The detached helper keeps that pipe open and survives both group signals. After the two-second grace Wait receives from exited without a bound, so install can hang indefinitely instead of returning the cancellation cause and discarding the staged bundle. Bounding pipe drainage is also necessary when the helper has already been reparented before cancellation.",
+   "fix": [
+    "internal/install/tool.go",
+    "internal/install/launchctl.go"
+   ],
+   "size": "function",
+   "cause": "unbounded output pipe drainage after cancellation",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "lines": 69
+}

@@ -185,6 +185,42 @@
    "at": "2026-12-31T00:42:33.324Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.20565,
+   "minutes": 1.3971333333333333,
+   "at": "2026-12-31T01:30:30.039Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.1962999,
+   "minutes": 1.88695,
+   "at": "2026-12-31T01:32:27.513Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.22054079999999998,
+   "minutes": 1.7161,
+   "at": "2026-12-31T01:34:16.431Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -594,10 +630,53 @@
      15
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "An overlong key loses its sample location during shape inference",
+   "where": "internal/shape/infer.go:176 (settle)",
+   "severity": "low",
+   "scenario": "Run `perch shape` with several `--sample` files, one with a nested object keyed by a URL longer than 1024 characters. Once that field survives the merge, inference reports a clipped key prefix with neither the sample number nor the enclosing field path. For samples containing many URLs with the same prefix, the diagnostic should identify the offending sample and location.",
+   "size": "design",
+   "cause": "merged observations retain no source location",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "internal/shape/block_test.go"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Shape inference rejects a saved UTF-16 HTTP response, so it cannot be used to infer its watch's shape",
+   "where": "internal/shape/infer.go:220 (readable)",
+   "severity": "low",
+   "scenario": "An internal HTTP endpoint returns a UTF-16LE JSON body with a BOM and declares its charset. The HTTP watch's text decoder honors the charset, and the built app can read the resulting JSON. Saving the original response body and passing it to the documented `perch shape --sample` command fails on the UTF-16 BOM before the same JSON can be parsed. The BOM identifies the encoding without needing the saved response headers.",
+   "size": "function",
+   "cause": "UTF-8 validation runs before BOM-based encoding detection",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "lines": 319,
- "reviewAt": "b3cc1673af10c66a410c4e3c2976434209f30d59",
+ "reviewAt": "3d1266c7f92cd3fd5fbfef788e515c59037b60fb",
  "fixMoves": [
   {
    "run": 9,
@@ -619,6 +698,13 @@
    "from": "8fd397c599c769afc21671d195221b8842b4924e",
    "to": "57c3de35aff5adb464ccfa302562ea2e5bf0208c",
    "changed": true
+  },
+  {
+   "run": 103,
+   "after": 16,
+   "from": "b3cc1673af10c66a410c4e3c2976434209f30d59",
+   "to": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+   "changed": true
   }
  ],
  "drifts": [
@@ -632,6 +718,12 @@
    "after": 10,
    "from": "57c3de35aff5adb464ccfa302562ea2e5bf0208c",
    "to": "b3cc1673af10c66a410c4e3c2976434209f30d59",
+   "kept": 1
+  },
+  {
+   "after": 16,
+   "from": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+   "to": "3d1266c7f92cd3fd5fbfef788e515c59037b60fb",
    "kept": 1
   }
  ],
