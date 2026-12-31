@@ -334,9 +334,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 
 .badge { font-variant-numeric: tabular-nums; line-height: 1; }
 .badge, .tint-chip .chip { min-width: 0; }
-/* The app draws a badge on one line. Clipped across only, since hiding the
+/* The app draws a badge on one line, its spaces as given. Clipped across only, since hiding the
    overflow would cut descenders and move a pill off the label's baseline. */
-.badge, .pill { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
+.badge, .pill { white-space: pre; overflow-x: clip; text-overflow: ellipsis; }
 
 .menu {
   --gutter: 0px; /* set on every menu, so a submenu takes none from the one it opens from */
@@ -364,6 +364,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   position: relative;
   padding: 4px 12px 4px calc(12px + var(--gutter) + var(--indent));
   color: var(--ink);
+  white-space: pre-wrap; /* AppKit draws a label's spaces as given */
 }
 .row.label { color: var(--ink-faint); }
 .row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
