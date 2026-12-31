@@ -91,6 +91,66 @@
    "at": "2026-12-23T13:54:26.006Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2074861,
+   "minutes": 1.02135,
+   "at": "2026-12-31T00:12:32.875Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.1843342,
+   "minutes": 0.9220999999999999,
+   "at": "2026-12-31T00:13:30.297Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.20314100000000002,
+   "minutes": 1.1784833333333333,
+   "at": "2026-12-31T00:14:42.663Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.20012370000000002,
+   "minutes": 1.3290166666666667,
+   "at": "2026-12-31T00:16:04.904Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.19324490000000002,
+   "minutes": 1.1075,
+   "at": "2026-12-31T00:17:12.608Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -422,10 +482,196 @@
      8
     ]
    }
+  },
+  {
+   "id": "D15",
+   "claim": "Interrupting a build leaves generated Swift files stranded outside the Generated directory",
+   "where": "internal/project/project.go:190 (WriteGenerated)",
+   "severity": "low",
+   "scenario": "Cancel a build with Ctrl-C after its staging directory is made, or kill it just after the swap. The build command has no signal handler at this point, so the deferred removal never runs. The temporary directory holds a partial new build or the entire previous one, and subsequent builds leave it in menubar indefinitely.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "staging cleanup depends entirely on process unwinding",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A cleanup failure reports the build as failed even though Generated has already been replaced",
+   "where": "internal/project/project.go:195 (WriteGenerated)",
+   "severity": "medium",
+   "scenario": "Rebuild a checkout whose existing Generated directory was made read-only and still holds Swift files. With a writable menubar directory, the swap can publish the new tree, but removing the previous tree requires write permission inside it. WriteGenerated returns the cleanup error and perch run or install stops before compilation, even though Generated has already changed. The failure should distinguish a published build with leftover files from a failed publication.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "publication and post-publication cleanup share one error outcome",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Two distinct valid icon names can collapse to one file in the installed app",
+   "where": "internal/project/project.go:92 (CheckIcons)",
+   "severity": "low",
+   "scenario": "Keep logo.png and Logo.png as different valid images in a checkout on a case-sensitive Mac volume, and reference both names in app and status icons. CheckIcons approves both exact paths. A usual install to a case-insensitive home volume writes both to the same Resources entry, silently losing one image. Installation should preserve both or reject the collision.",
+   "fix": [
+    "internal/install/bundle.go"
+   ],
+   "size": "function",
+   "cause": "icon validation uses source-volume identity while copying can overwrite destination aliases",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Interrupting the fallback two-step publication can leave the project with no Generated directory",
+   "where": "internal/project/project.go:235 (publishInTwo)",
+   "severity": "low",
+   "scenario": "Rebuild a project on a volume without directory exchange support and interrupt the command after it renames Generated to next.last but before it moves next into place. The previous generated Swift survives under the private staging directory, but Generated is missing, and no later invocation recovers the saved tree. Until a successful regeneration, the checkout cannot compile from its generated Swift.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "two-step publication has no interruption recovery",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An icon path pointing to a named pipe makes the readability check block on open, hanging the build before validation",
+   "where": "internal/project/project.go:128 (checkReadable)",
+   "severity": "low",
+   "scenario": "A project has an unreferenced logo.png link to a named pipe left by a local asset-generation workflow, with no writer running. WithExt lists it because the target is not a directory. The readability check blocks opening it, so even a spec using only SF Symbols hangs. A literal reference reaches the same blocking open via checkPNG. Build should return an error naming the path that cannot be bundled as a regular file.",
+   "size": "function",
+   "cause": "blocking open before checking the target file type",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "internal/files/files.go",
+    "internal/install/bundle.go"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "An install can bundle a different PNG from the one the build validated",
+   "where": "internal/project/project.go:41 (Load), internal/project/project.go:153 (Lock)",
+   "severity": "low",
+   "scenario": "Start an install while an earlier build holds the project lock. The waiting install already checked its reference to logo.png. Replace that PNG with an empty or truncated export before the earlier build finishes. Once the waiter acquires the lock, copyIcons reads and bundles the replacement without decoding it, and Icon.asset can draw no status image. Validate the bytes that go into the staged bundle so the install fails with the asset path.",
+   "fix": [
+    "cmd/perch/main.go",
+    "cmd/perch/bundle.go",
+    "internal/install/bundle.go"
+   ],
+   "size": "design",
+   "cause": "validation and bundling read mutable artwork separately",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Concurrent fallback publication can fail and strand an old build",
+   "where": "internal/project/project.go:235 (publishInTwo)",
+   "severity": "medium",
+   "scenario": "On a volume without directory exchange or advisory locks, two perch builds publish to an existing Generated directory. The first renames it aside. The second sees the destination missing and publishes its nonempty directory. The first then fails both to publish and to restore the previous directory, leaving it under .perch-build-*/next.last. The two builds should take turns through the whole replacement, as documented.",
+   "size": "design",
+   "cause": "unsynchronized two-step publication",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/files/lock_darwin.go"
+   ]
   }
  ],
  "lines": 142,
- "reviewAt": "ddbb0ce281c1df9d6165c10901bca886d0b8cfcb",
+ "reviewAt": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
  "fixMoves": [
   {
    "run": 8,
@@ -440,6 +686,13 @@
    "from": "c9e95b74c4e6f7876c048980f09896e2f9134685",
    "to": "ef059992238adeffa522a76ddd0b6f5fad4d7d3b",
    "changed": true
+  },
+  {
+   "run": 76,
+   "after": 8,
+   "from": "ddbb0ce281c1df9d6165c10901bca886d0b8cfcb",
+   "to": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -448,6 +701,23 @@
    "from": "ef059992238adeffa522a76ddd0b6f5fad4d7d3b",
    "to": "ddbb0ce281c1df9d6165c10901bca886d0b8cfcb",
    "kept": 0.979
+  },
+  {
+   "after": 8,
+   "from": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+   "to": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
+   "kept": 0.981
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+   "to": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
+   "changed": false
   }
  ]
 }

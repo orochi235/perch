@@ -1,0 +1,128 @@
+{
+ "run": 109,
+ "areas": [
+  {
+   "area": "project",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "cmd/perch/bundle.go",
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/files/files.go",
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "internal/files/lock_darwin.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] An install can bundle a PNG other than the one validated (scour): fixed 312ed24. `Load` now reads each PNG once and bundling writes those bytes. Resource-cost: every `.png` in `menubar/Icons` stays in memory from `Load` until bundling ends, and each unreferenced one is now read in full per `Load` or `CheckIcons`.",
+       "sha": "312ed24"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] Two icon names collapsing to one file in the installed app (scour): fixed 312ed24. Names differing only in case are refused at build, which `docs/schema.md` now says. As a backstop, bundling also refuses names the volume treats as the same.",
+       "sha": "312ed24"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] An icon path to a named pipe hangs the build (scour): fixed 312ed24. Anything that is not a regular file, or a link to one, is refused by name before it is opened.",
+       "sha": "312ed24"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] Interrupting a build strands generated Swift outside `Generated` (scour): fixed 13d6ba9. In a throwaway script sending Ctrl-C during the write, the old binary stranded files in 21 of 30 runs and the new one in 0 of 30. The next build clears what a kill leaves, except on a volume without locks, where it could belong to a live build.",
+       "sha": "13d6ba9"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] Interrupting the two-step publication leaves no `Generated` (scour): fixed 13d6ba9. This is the same rule as D3 and D8: ordinary stops now wait for the write to finish. After a kill, the next build puts the saved copy back once it holds the lock. On a volume without locks, nothing is put back.",
+       "sha": "13d6ba9"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] A cleanup failure reports a published build as failed (scour): fixed 4871b55. The command says where the old files are and carries on.",
+       "sha": "4871b55"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] Concurrent fallback publication fails and strands an old build (scour): fixed 516c056. This is D7's rule in the fallback path: a build that finds another's tree in place moves it aside and tries again.",
+       "sha": "516c056"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour109-project-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7963542,
+     "minutes": 15.43385
+    }
+   ]
+  }
+ ],
+ "commit": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
+ "on": "main",
+ "started": "2026-12-31T01:00:19.798Z"
+}
