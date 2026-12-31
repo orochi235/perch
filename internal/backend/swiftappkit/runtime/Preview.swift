@@ -8,7 +8,7 @@ import AppKit
 import Foundation
 
 /// What one poll of one watch returned, as a docs page writes it.
-struct Sample: Decodable {
+struct Sample: Swift.Decodable {
     var code: Int?
     var out: String?
     var err: String?
@@ -21,7 +21,7 @@ struct Sample: Decodable {
     var pid: Int?
 }
 
-struct SampleState: Decodable {
+struct SampleState: Swift.Decodable {
     var name: String
     var watches: [String: Sample]
 }

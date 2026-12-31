@@ -11,7 +11,7 @@ import Foundation
 
 /// The value an undeclared watch binds. A watch with a `shape:` decodes into a
 /// generated struct instead and never touches this.
-enum JSONValue: Equatable, Blank {
+enum JSONValue: Swift.Equatable, Blank {
     case null
     case bool(Bool)
     case int(Int)
@@ -21,7 +21,7 @@ enum JSONValue: Equatable, Blank {
     case object([String: JSONValue])
 }
 
-extension JSONValue: Decodable {
+extension JSONValue: Swift.Decodable {
     init(from decoder: Swift.Decoder) throws {
         if let c = try? decoder.singleValueContainer() {
             if c.decodeNil() {
@@ -64,7 +64,7 @@ extension JSONValue: Decodable {
 
 /// What reading past the end of a declared list gives instead of trapping: the
 /// element type's zero value, the same thing a missing field decodes to.
-protocol Blank: Equatable {
+protocol Blank: Swift.Equatable {
     init()
     /// Whether two values are equal as CEL has it, which == is not for a String.
     static func same(_ a: Self, _ b: Self) -> Bool
@@ -731,7 +731,7 @@ enum Watcher {
 
     /// A process known by its pid and when it started, since the pid alone may be
     /// another process's by the time it is signaled.
-    private struct Started: Hashable {
+    private struct Started: Swift.Hashable {
         let pid: pid_t
         private let seconds: UInt64
         private let microseconds: UInt64
@@ -839,7 +839,7 @@ enum Watcher {
             dataTask.cancel()
         }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Swift.Error?) {
             finish(task.response, body, error == nil && !isOver)
         }
     }

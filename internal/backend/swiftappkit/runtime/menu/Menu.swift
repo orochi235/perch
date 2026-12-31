@@ -226,7 +226,7 @@ final class SubmenuItem: NSMenuItem {
 /// Texts compared each by its bytes. Swift's == takes two spellings of one
 /// character for the same, but a command they are handed to does not, nor does a
 /// menubar.yaml's own ==.
-struct Spelled: Hashable {
+struct Spelled: Swift.Hashable {
     private let texts: [[UInt8]]
 
     init(_ texts: [String]) { self.texts = texts.map { Array($0.utf8) } }
@@ -285,7 +285,7 @@ enum Reuse {
 
     /// What a repeated field goes by: what it does and, on a first pass, what it
     /// reads as.
-    private struct FieldKey: Hashable {
+    private struct FieldKey: Swift.Hashable {
         let reads: Spelled?
         let placeholder: Spelled?
     }
@@ -374,7 +374,7 @@ enum Reuse {
     }
 
     /// A field inside a submenu: which one it is, and what it does.
-    private struct Held: Hashable {
+    private struct Held: Swift.Hashable {
         let number: Int
         let reads: Spelled?
         /// The labels it is under, where the action does not say what it does.

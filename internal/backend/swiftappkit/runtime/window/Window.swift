@@ -188,19 +188,19 @@ final class PerchWebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WK
         pageFailed = answeredError
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Swift.Error) {
         // One stopped partway stays as didCommit judged it.
         if !isCancellation(error) { pageFailed = true }
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Swift.Error) {
         if !isCancellation(error) { pageFailed = true }
     }
 
     /// Whether a navigation ended because it was canceled, or turned into
     /// something other than a page, such as a link to a download (WebKit's 102,
     /// which has no public name). Neither says anything about what is shown.
-    private func isCancellation(_ error: Error) -> Bool {
+    private func isCancellation(_ error: Swift.Error) -> Bool {
         let error = error as NSError
         return error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
             || error.domain == "WebKitErrorDomain" && error.code == 102

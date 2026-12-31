@@ -115,13 +115,13 @@ enum Act {
     /// The body of the answer is dropped as it arrives, since nothing reads it. A
     /// completion handler would have the session hold all of it.
     private final class Posting: NSObject, URLSessionDataDelegate {
-        private let finish: (HTTPURLResponse?, Error?) -> Void
+        private let finish: (HTTPURLResponse?, Swift.Error?) -> Void
 
-        init(_ finish: @escaping (HTTPURLResponse?, Error?) -> Void) { self.finish = finish }
+        init(_ finish: @escaping (HTTPURLResponse?, Swift.Error?) -> Void) { self.finish = finish }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {}
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Swift.Error?) {
             finish(task.response as? HTTPURLResponse, error)
         }
 

@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct PerchMData: Decodable, Equatable, Blank {
+struct PerchMData: Swift.Decodable, Swift.Equatable, Blank {
     var rows: [PerchMDataRows] = []
 
     init() {}
@@ -12,7 +12,7 @@ struct PerchMData: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "rows"
     }
 
@@ -22,7 +22,7 @@ struct PerchMData: Decodable, Equatable, Blank {
     }
 }
 
-struct PerchMDataRows: Decodable, Equatable, Blank {
+struct PerchMDataRows: Swift.Decodable, Swift.Equatable, Blank {
     var text: String = ""
     var state: String = ""
     var port: String = ""
@@ -40,7 +40,7 @@ struct PerchMDataRows: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "text"
         case key1 = "state"
         case key2 = "port"
@@ -58,7 +58,7 @@ struct PerchMDataRows: Decodable, Equatable, Blank {
     }
 }
 
-struct PerchMDataRowsBadges: Decodable, Equatable, Blank {
+struct PerchMDataRowsBadges: Swift.Decodable, Swift.Equatable, Blank {
     var text: String = ""
     var symbol: String = ""
     var bg: String = ""
@@ -74,7 +74,7 @@ struct PerchMDataRowsBadges: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "text"
         case key1 = "symbol"
         case key2 = "bg"
