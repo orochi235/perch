@@ -151,6 +151,13 @@ func (it Item) Path() string { return it.path }
 // whether it is one. None is left once template.PlaceMenu has run.
 func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
+// Shows reports whether the item draws anything as written. A value with a hole
+// counts, since what it gives is known only once the app polls.
+func (it Item) Shows() bool {
+	return it.IsField || strings.TrimSpace(it.Text) != "" || strings.TrimSpace(it.Look.Subtitle) != "" ||
+		!it.Icon.IsZero() || !it.Badges.IsZero()
+}
+
 // itemFields keeps each value as its node: decoded, a key written empty reads
 // as one left out, and a number or a boolean as text.
 type itemFields struct {
@@ -305,6 +312,9 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 		if err := checkToggle(f, act, sub, path); err != nil {
 			return Item{}, err
 		}
+	}
+	if f.Text.Kind == 0 {
+		text = defaultLabel(act, tog)
 	}
 	return Item{Text: text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: separator, When: when, Each: each, Menu: sub, Action: act, path: path}, nil
 }
@@ -496,10 +506,11 @@ func parseAgentAction(src, path string) (string, AgentVerb, error) {
 	return "", "", fmt.Errorf("%s.agent: %q is not something perch can do to a LaunchAgent; it does %s", path, rest, strings.Join(verbList(), ", "))
 }
 
-// swiftPath is Type.method: two Swift identifiers and one dot. Dotted rather
+// swiftPath is Type.method: two Swift identifiers and one dot. A letter is one
+// of any script, and what else Swift asks of a name is left to swiftc. Dotted rather
 // than bare so a hand-written name cannot collide with an emitted one —
 // Controller, Results, Draw, Watcher, renderFace, renderMenu.
-var swiftPath = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$`)
+var swiftPath = regexp.MustCompile(`^[\p{L}_][\p{L}\p{M}\p{N}_]*\.[\p{L}_][\p{L}\p{M}\p{N}_]*$`)
 
 func parseSwiftAction(src, path string) (string, error) {
 	if !swiftPath.MatchString(src) {

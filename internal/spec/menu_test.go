@@ -153,13 +153,25 @@ menu:
 	}
 }
 
+// Swift takes letters of any script in a name, a combining accent included.
+func TestSwiftActionTakesAccentedNames(t *testing.T) {
+	for _, name := range []string{"Caf\u00e9.\u00f6ffnen", "Cafe\u0301.ouvrir", "_A1._b"} {
+		s := parse(t, "app: {name: a, id: dev.a, icon: circle, interval: 1s}\nmenu: [{text: P, swift: "+name+"}]\n")
+		if got := s.Menu[0].Action.Swift; got != name {
+			t.Errorf("swift = %q, want %q", got, name)
+		}
+	}
+}
+
 func TestSwiftActionRefusals(t *testing.T) {
 	cases := map[string]string{
-		"bare name":    `{text: P, swift: showPreferences}`,
-		"leading dot":  `{text: P, swift: ".showPreferences"}`,
-		"trailing dot": `{text: P, swift: "Dash."}`,
-		"not an ident": `{text: P, swift: "Dash.show preferences"}`,
-		"two actions":  `{text: P, swift: Dash.show, quit: true}`,
+		"bare name":     `{text: P, swift: showPreferences}`,
+		"leading dot":   `{text: P, swift: ".showPreferences"}`,
+		"trailing dot":  `{text: P, swift: "Dash."}`,
+		"not an ident":  `{text: P, swift: "Dash.show preferences"}`,
+		"leading digit": `{text: P, swift: Dash.2show}`,
+		"two dots":      `{text: P, swift: Dash.a.b}`,
+		"two actions":   `{text: P, swift: Dash.show, quit: true}`,
 	}
 	for name, item := range cases {
 		t.Run(name, func(t *testing.T) {

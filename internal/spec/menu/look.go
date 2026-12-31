@@ -38,7 +38,7 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if weight != "" && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
+	if f.Weight.Kind != 0 && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
 		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, weight, FontWeights)
 	}
 	subtitle, err := node.String(&f.Subtitle, path+".subtitle")
@@ -82,12 +82,12 @@ func checkLook(f itemFields, l Look, act Action, sub []Item, repeated bool, path
 			return fmt.Errorf("%s.key: the item has no action for a shortcut to run", path)
 		}
 	}
-	// A header: that always holds makes the item only a label. A condition
-	// may share an item with a submenu or an action, which are dropped on the
-	// rows where it holds, so one each: can give both headings and rows.
-	if l.Header != "" {
-		value, literal := node.LiteralBool(l.Header)
-		always := literal && value
+	// A header: that never holds makes no header, and one that always holds makes
+	// the item only a label. A condition may share an item with a submenu or an
+	// action, which are dropped on the rows where it holds, so one each: can give
+	// both headings and rows.
+	value, literal := node.LiteralBool(l.Header)
+	if always, never := literal && value, literal && !value; l.Header != "" && !never {
 		switch {
 		case f.Toggle.Kind != 0:
 			return fmt.Errorf("%s.header: a section header is a label; it takes no toggle:", path)

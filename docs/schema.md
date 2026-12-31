@@ -88,8 +88,9 @@ menu:
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. Every button listed quits, so none may be named Cancel, and
-none may be blank. One whose holes make it either is left out of the prompt. A
-button's action runs before the app terminates; if it fails,
+none may be blank. One whose holes give either is left out of the prompt, since
+nobody could tell it from Cancel; if that leaves none, the prompt offers the one
+named Quit. A button's action runs before the app terminates; if it fails,
 the alert names the command and the quit is canceled. With no `buttons:` the
 prompt offers one button named Quit.
 
@@ -501,7 +502,8 @@ click flips the same field either way. Anything richer — `worker.enabled &&
 worker.running`, a comparison — is refused, because a click would have nothing
 single to flip; use `when:` to decide whether the item shows. It shows only
 while the plist is installed, and with no `text:` it is labeled Start at Login,
-or Don't Start at Login when negated.
+or Don't Start at Login when negated. `text: ""` on an `agent:` or `toggle:` item
+keeps it unlabeled, to show only its icon and badges.
 
 launchd refuses to bootstrap a disabled job, so Start and Restart on one enable
 it, bootstrap it, and disable it again: the job runs now and still stays off at
@@ -560,9 +562,13 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
+These are fixed when perch builds, so neither `url` nor `title` takes `{{ }}`
+holes.
+
 Only `url` is required. It is an `http://` or `https://` URL, whose port, if it
 names one, is 1 to 65535. The window opens at a zoom of 1.0 and Actual Size
-returns to it, so `min` is at most 1 and `max` at least 1.
+returns to it, so `min` is at most 1 and `max` at least 1. `min` must be below `max`, so they
+cannot both be 1.
 
 Declaring a window also emits a main menu — App, File, Edit, View, Window, and
 the status item's own menu mirrored under **Status**. Not optional: an
@@ -1042,7 +1048,9 @@ servers:
 
 The badges are drawn into the item's own title, so a badged item highlights,
 opens its submenu and takes the keyboard like any other. An item may leave out
-`text:` and show only its icon and badges. A `field:` item takes no badges.
+`text:` and show only its icon and badges, but one that acts has to show
+something: with a blank `text:` and no icon, badges or subtitle it is refused. An
+`agent:` or `toggle:` item that leaves `text:` out has its default label. A `field:` item takes no badges.
 
 ### Size and weight
 
@@ -1073,7 +1081,7 @@ rows headers and start a group at each one:
   `header: true` takes no action or submenu. A condition may sit beside
   either, and on the rows where it holds the action or submenu is dropped,
   so one `each:` can draw headings and the rows under them. A header takes no
-  `key:` or `toggle:`.
+  `key:` or `toggle:`; `header: false` is no header, and sits beside either.
 - `separator:` draws a separator line before its own item, which still shows
   below it: it adds a line, it does not turn the item into one. On an
   `each:`, the first row it draws takes none, so the `each:` decides only the lines between

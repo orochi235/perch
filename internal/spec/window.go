@@ -68,6 +68,15 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, f := range []struct {
+		key string
+		n   *yaml.Node
+		v   string
+	}{{"url", &raw.URL, url}, {"title", &raw.Title, title}} {
+		if f.n.Kind != 0 && node.HasHole(f.v) {
+			return nil, fmt.Errorf("window.%s: takes no {{ }} holes; the window's values are fixed at build", f.key)
+		}
+	}
 	w := &Window{URL: url, Title: title, Width: width, Height: height}
 	if raw.Zoom.Kind != 0 {
 		if node.IsNull(&raw.Zoom) {

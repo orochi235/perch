@@ -7,16 +7,19 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// String reads a string field, or "" for one left out. Decoding into a Go
-// string would also take an unquoted 123 or true, which the schema refuses.
+// String reads a string field, or "" for one left out. A null is refused, since
+// it would read as left out, and "" is a value like any other. Decoding into a
+// Go string would also take an unquoted 123 or true, which the schema refuses.
 func String(n *yaml.Node, path string) (string, error) {
 	if n.Kind == yaml.AliasNode {
 		n = n.Alias
 	}
-	if n.Kind == 0 || IsNull(n) {
+	if n.Kind == 0 {
 		return "", nil
 	}
 	switch tag := n.ShortTag(); tag {
+	case "!!null":
+		return "", fmt.Errorf("%s: want a string, got nothing", path)
 	case "!!int", "!!float", "!!bool":
 		return "", fmt.Errorf("%s: want a string, got %s; quote it: %q", path, yamlTags[tag[2:]], n.Value)
 	case "!!seq", "!!map":
@@ -29,14 +32,10 @@ func String(n *yaml.Node, path string) (string, error) {
 	return s, nil
 }
 
-// StringOr is String for a key whose default, when left out, is def. A null is
-// refused, and "" is a value like any other.
+// StringOr is String for a key whose default, when left out, is def.
 func StringOr(n *yaml.Node, path, def string) (string, error) {
 	if n.Kind == 0 {
 		return def, nil
-	}
-	if IsNull(n) {
-		return "", fmt.Errorf("%s: want a string, got nothing; leave the key out for its default", path)
 	}
 	return String(n, path)
 }

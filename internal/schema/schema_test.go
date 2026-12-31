@@ -322,6 +322,19 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://me%{{worker.label}}:%4{{worker.label}}@h/"}}`,
 		`{text: a, post: {url: "http://[fe80::1%{{worker.label}}]/"}}`,
 		`{text: a, post: {url: "http://h:%{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.label}}/reload"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.label}}"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.label}}80/reload"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]:8080/reload"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]:65536/reload"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]:{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]{{worker.label}}/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}:{{worker.label}}]/"}}`,
+		`{text: a, post: {url: "http://me@[{{worker.label}}%25en0]/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]x/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]:x/"}}`,
+		`{text: a, post: {url: "http://h:{{worker.pid}}:80/"}}`,
 		`{text: a, post: {url: "http://h:65535{{worker.pid}}/"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
@@ -339,6 +352,17 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: " "}}`,
 		`{text: a, agent: ""}`,
 		`{text: a, swift: ""}`,
+		`{text: a, swift: "Caf\u00e9.\u00f6ffnen"}`,
+		`{text: a, swift: "Cafe\u0301.ouvrir2"}`,
+		`{text: a, swift: "_A1._b"}`,
+		`{text: a, swift: "2A.b"}`,
+		`{text: a, swift: "Caf\u00e9.2b"}`,
+		`{text: a, swift: "Caf\u00e9 .b"}`,
+		`{text: a, swift: "Caf\u00e9.a.b"}`,
+		`{text: a, swift: "Caf\u00e9"}`,
+		"{text: a, swift: \"`A`.b\"}",
+		`{text: a, swift: "A.b-c"}`,
+		`{text: a, swift: "A.b[c"}`,
 		`{text: a, window: ""}`,
 		`{text: a, toggle: ""}`,
 		`{text: a, quit: ~}`,
@@ -354,6 +378,16 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, each: ""}`,
 		`{text: a, each: ~}`,
 		`{text: a, each: 5}`,
+		`{text: ~}`,
+		`{text: ~, run: [x]}`,
+		`{text: a, weight: ~}`,
+		`{text: a, weight: ""}`,
+		`{text: a, subtitle: ~}`,
+		`{text: a, subtitle: ""}`,
+		`{text: a, post: {url: ~}}`,
+		`{text: "", icon: circle, agent: worker.stop}`,
+		`{text: ~, agent: worker.stop}`,
+		`{text: ~, toggle: worker.enabled}`,
 		`{toggle: "!worker.enabled"}`,
 		`{toggle: "! worker.enabled"}`,
 		`{toggle: " worker.enabled "}`,
@@ -442,6 +476,20 @@ func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
 	}
 }
 
+// An item that acts has to show something to click.
+func TestSchemaAgreesWithTheParserOnBlankRows(t *testing.T) {
+	for _, does := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...) {
+		agreeOnItem(t, `{`+does+`}`)
+		agreeOnItem(t, `{text: "", `+does+`}`)
+	}
+	for _, beside := range []string{
+		`text: " "`, `text: "{{worker.label}}"`, `icon: circle`, `subtitle: ""`, `subtitle: b`,
+		`badges: []`, `badges: [{text: b}]`, `badges: worker.badges`, `text: "", icon: circle`,
+	} {
+		agreeOnItem(t, `{run: [x], `+beside+`}`)
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 	for _, action := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`}, actions...) {
 		agreeOnItem(t, `{field: Search, `+action+`}`)
@@ -483,6 +531,13 @@ func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
 		`{text: a, key: cmd+r, each: "", run: [x]}`,
 		`{text: a, key: cmd+r, header: false, run: [x]}`,
 		`{text: a, key: cmd+r, header: "", run: [x]}`,
+		`{text: a, key: cmd+r, header: "false", run: [x]}`,
+		`{text: a, key: cmd+r, header: "(false)", run: [x]}`,
+		`{text: a, key: cmd+r, header: worker.ok, run: [x]}`,
+		`{text: a, header: false, toggle: worker.enabled}`,
+		`{text: a, header: "(false)", toggle: worker.enabled}`,
+		`{text: a, header: true, toggle: worker.enabled}`,
+		`{text: a, header: "!false", toggle: worker.enabled}`,
 	} {
 		agreeOnItem(t, item)
 	}
@@ -759,7 +814,13 @@ state: `+states+`
 		`[{confirm: Quit now}]`,
 		`[{confirm: " "}]`,
 		`[{confirm: ""}]`,
+		`[{confirm: ~}]`,
 		`[{confirm: Quit now, detail: ""}]`,
+		`[{confirm: Quit now, detail: ~}]`,
+		`[{confirm: Quit now, buttons: ~}]`,
+		`[{confirm: Quit now, buttons: ""}]`,
+		`[{confirm: Quit now, buttons: {text: b}}]`,
+		`[{confirm: Quit now, buttons: []}]`,
 		`[{when: w.ok, confirm: Stop it}, {confirm: Quit now}]`,
 		`[{when: w.ok, confirm: Stop it}]`,
 	} {
@@ -878,6 +939,8 @@ watch: {worker: {launchagent: dev.a.worker}}
 func TestSchemaAgreesWithTheParserOnZoom(t *testing.T) {
 	for _, zoom := range []string{
 		`{min: 0.5, max: 2, step: 0.1}`,
+		`{min: 1, max: 1, step: 0.1}`,
+		`{min: 1.0, max: 1.0, step: 0.1}`,
 		`{min: 1, max: 2, step: 0.1}`,
 		`{min: 0.5, max: 1, step: 0.1}`,
 		`{min: 1.25, max: 2, step: 0.1}`,
@@ -899,6 +962,22 @@ window: {url: "http://localhost:4747", title: `+v+`}
 `)
 		agreeOnFile(t, "sign: "+v, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s, sign: `+v+`}
+`)
+	}
+}
+
+// The window is set up from fixed strings, so a hole in one would show its source.
+// Braces that make no whole hole are text.
+func TestSchemaAgreesWithTheParserOnWindowHoles(t *testing.T) {
+	for _, v := range []string{"a {{w.out}}", "{{w.out}}", "a {{b", "a }} b", "{{ '}}' }}"} {
+		q := strconv.Quote(v)
+		agreeOnFile(t, "title: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: "http://localhost:4747", title: `+q+`}
+`)
+		agreeOnFile(t, "url query: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: `+strconv.Quote("http://localhost:4747/?q="+v)+`}
 `)
 	}
 }

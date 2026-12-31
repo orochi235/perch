@@ -30,10 +30,10 @@ type QuitButton struct {
 }
 
 type rawQuitRule struct {
-	When    yaml.Node   `yaml:"when"`
-	Confirm yaml.Node   `yaml:"confirm"`
-	Detail  yaml.Node   `yaml:"detail"`
-	Buttons []yaml.Node `yaml:"buttons"`
+	When    yaml.Node `yaml:"when"`
+	Confirm yaml.Node `yaml:"confirm"`
+	Detail  yaml.Node `yaml:"detail"`
+	Buttons yaml.Node `yaml:"buttons"`
 }
 
 func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
@@ -63,8 +63,11 @@ func ParseQuit(n *yaml.Node) ([]QuitRule, error) {
 			return nil, err
 		}
 		rule := QuitRule{When: when, Confirm: confirm, Detail: detail}
-		for j := range raw.Buttons {
-			b, err := parseQuitButton(&raw.Buttons[j], fmt.Sprintf("%s.buttons[%d]", path, j))
+		if raw.Buttons.Kind != 0 && raw.Buttons.Kind != yaml.SequenceNode {
+			return nil, fmt.Errorf("%s.buttons: want a list of buttons; leave the key out for one named Quit", path)
+		}
+		for j, c := range raw.Buttons.Content {
+			b, err := parseQuitButton(c, fmt.Sprintf("%s.buttons[%d]", path, j))
 			if err != nil {
 				return nil, err
 			}

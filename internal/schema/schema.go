@@ -39,8 +39,9 @@ const (
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
 
 	// holeAuthority is a user, host and port that may have holes, one right after
-	// a % being the rest of an escape.
-	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
+	// a % being the rest of an escape. One right after a ] may supply the :port or
+	// the start of the path, so anything may follow it.
+	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\](` + hole + `[^/?#]*)?|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
 	// schemeStart is as much of http or https as may stand ahead of a hole that
 	// supplies the rest.
 	schemeStart = `([Hh]([Tt]([Tt]([Pp][Ss]?)?)?)?)?`
@@ -55,6 +56,11 @@ const (
 	negative  = `-0*([1-9][0-9]{0,99}(\\.[0-9]*)?|` + fraction + `)`
 	notFinite = `[nN][aA][nN]|[+-]?[iI][nN][fF]([iI][nN][iI][tT][yY])?`
 )
+
+// swiftName is a Swift identifier. Not every editor's regexp engine knows \p{L},
+// so it takes any character outside ASCII, where the build takes only letters,
+// marks and digits.
+const swiftName = `[^\\x00-@\\[-^\\x60{-\\x7f][^\\x00-/:-@\\[-^\\x60{-\\x7f]*`
 
 const body = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
@@ -114,7 +120,7 @@ const body = `{
                     "open": {"$ref": "#/definitions/path"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
-                    "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
+                    "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$"}
                   }
                 }
               }
@@ -207,19 +213,20 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"$ref": "#/definitions/httpURL", "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747."},
-        "title": {"type": "string", "description": "Window title; defaults to app.name."},
+        "url": {"allOf": [{"$ref": "#/definitions/httpURL"}], "not": {"pattern": "` + hole + `"}, "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747. It takes no {{ }} holes."},
+        "title": {"type": "string", "not": {"pattern": "` + hole + `"}, "description": "Window title; defaults to app.name. It takes no {{ }} holes."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
           "type": "object",
-          "description": "Page zoom bounds, which must take in 1.0, the size the window opens at. Omit for no zoom controls.",
+          "description": "Page zoom bounds, min below max, which must take in 1.0, the size the window opens at. Omit for no zoom controls.",
           "required": ["min", "max", "step"],
           "additionalProperties": false,
           "properties": {
             "min": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
             "max": {"type": "number", "minimum": 1},
             "step": {"type": "number", "exclusiveMinimum": 0}
-          }
+          },
+          "not": {"required": ["min", "max"], "properties": {"min": {"minimum": 1}, "max": {"maximum": 1}}}
         }
       }
     },
@@ -290,7 +297,7 @@ const body = `{
           {
             "type": "object",
             "not": {"anyOf": [
-              {"required": ["header"], "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
+              {"required": ["header"], "properties": {"header": {"not": {"$ref": "#/definitions/never"}}}, "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
               {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
               {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
               {"required": ["post"], "anyOf": [{"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
@@ -301,6 +308,7 @@ const body = `{
               {"required": ["menu"], "properties": {"menu": {"minItems": 1}}, "anyOf": [{"required": ["toggle"]}, {"required": ["header"], "properties": {"header": {"$ref": "#/definitions/always"}}}]},
               {"required": ["field"], "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["icon"]}, {"required": ["badges"], "properties": {"badges": {"minItems": 1}}}, {"required": ["size"]}, {"required": ["indent"]}, {"required": ["weight"], "properties": {"weight": {"minLength": 1}}}, {"required": ["subtitle"], "properties": {"subtitle": {"minLength": 1}}}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}, {"required": ["header"]}, {"required": ["enabled"]}, {"required": ["toggle"]}, {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["window"]}, {"not": {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["swift"]}]}}]},
               {"required": ["key"], "properties": {"key": {"minLength": 1}}, "anyOf": [{"required": ["each"]}, {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}, {"not": {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}, {"required": ["toggle"]}]}}]},
+              {"anyOf": [{"required": ["run"]}, {"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}, {"required": ["toggle"]}], "not": {"anyOf": [{"required": ["field"]}, {"required": ["icon"]}, {"required": ["text"], "properties": {"text": {"pattern": "\\S"}}}, {"required": ["subtitle"], "properties": {"subtitle": {"pattern": "\\S"}}}, {"required": ["badges"], "properties": {"badges": {"minItems": 1}}}, {"anyOf": [{"required": ["agent"]}, {"required": ["toggle"]}], "not": {"required": ["text"]}}]}},
               {"required": ["gutter", "menu"], "properties": {"gutter": {"enum": [false]}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}}
             ]},
             "dependencies": {"gutter": {"required": ["menu"], "properties": {"menu": {"minItems": 1}}}},
@@ -333,7 +341,7 @@ const body = `{
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},
-              "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$", "description": "A static method in menubar/Sources/, written Type.method."},
+              "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "description": "A static method in menubar/Sources/, written Type.method."},
               "window": {"enum": ["open", "close", "reload"], "description": "Act on the declared window."}
             }
           },
@@ -344,6 +352,7 @@ const body = `{
     "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
     "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
     "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
+    "never": {"description": "A condition that is literally false.", "anyOf": [{"enum": [false]}, {"type": "string", "pattern": "^[\\s(]*false[\\s)]*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",

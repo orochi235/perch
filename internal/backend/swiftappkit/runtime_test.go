@@ -689,3 +689,53 @@ func TestQuittingStopsWatchesAndLeavesActions(t *testing.T) {
 		})
 	}
 }
+
+// quitLabelProbe prints the buttons each prompt offers and what the nth does.
+const quitLabelProbe = `
+import AppKit
+
+_ = NSApplication.shared
+Act.alert = { _, _ in print("alerted") }
+
+func quit(_ labels: [String], pick: Int) {
+    var offered = ""
+    Quit.ask = { alert in
+        offered = alert.buttons.map(\.title).joined(separator: "|")
+        return NSApplication.ModalResponse(rawValue: 1000 + pick)
+    }
+    var ran = "nothing"
+    let buttons = labels.map { label in QuitChoice(text: label, action: .swift { ran = label }) }
+    let reply = Quit.should(QuitPrompt(message: "Quit?", detail: "", buttons: buttons), event: nil) { _ in }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    print("\(offered): \(["cancel", "now", "later"][Int(reply.rawValue)]) ran \(ran)")
+}
+
+quit(["", "Stop"], pick: 0)
+quit([" cancel ", "Stop"], pick: 0)
+quit(["Stop", "Cancel", "Leave"], pick: 1)
+quit(["Stop", "\n"], pick: 1)
+quit(["Cancel", " "], pick: 0)
+quit(["Cancel"], pick: 1)
+quit(["Cancel Jobs"], pick: 0)
+`
+
+// A label's holes can give Cancel or nothing, which the build cannot see. Every
+// button listed quits, so one that reads so is left out, and each answer still
+// runs its own button's action.
+func TestAQuitButtonThatReadsAsCancelOrNothingIsLeftOut(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, quitLabelProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `Stop|Cancel: later ran Stop
+Stop|Cancel: later ran Stop
+Stop|Leave|Cancel: later ran Leave
+Stop|Cancel: cancel ran nothing
+Quit|Cancel: now ran nothing
+Quit|Cancel: cancel ran nothing
+Cancel Jobs|Cancel: later ran Cancel Jobs
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}

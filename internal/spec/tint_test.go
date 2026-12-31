@@ -79,7 +79,7 @@ func TestTintRefusesWhatItCannotDraw(t *testing.T) {
 		`{color: red, opacity: true}`:               "want a number",
 		`123456`:                                    `app.tint: want a string, got a number; quote it: "123456"`,
 		`{color: 123456}`:                           "app.tint.color: want a string, got a number",
-		`{color: null}`:                             "color: required",
+		`{color: null}`:                             "app.tint.color: want a string, got nothing",
 		`{color: red, size: 3}`:                     "app.tint.size: want a string, got a number",
 		`{color: red, menu: null}`:                  "app.tint.menu: want true or false, got nothing",
 		`{color: red, menu: "yes"}`:                 "app.tint.menu: want true or false, got a string",
