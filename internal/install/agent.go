@@ -12,7 +12,12 @@ import (
 // CheckAgent refuses an agent path holding what perch never puts there, a
 // directory above all: a plist could not be renamed over one, and removing it
 // would take whatever it holds. A link is fine, since both act on the link.
-func CheckAgent(path string) error {
+//
+// It refuses another agent's plist too. The path is named by the label, and a
+// volume that ignores case has one file for two labels that launchd tells apart.
+// A plist whose label cannot be read is taken for a damaged one of label's own,
+// which installing again repairs.
+func CheckAgent(path, label string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -27,14 +32,17 @@ func CheckAgent(path string) error {
 		}
 		return fmt.Errorf("%s is %s, not a LaunchAgent plist; move it out of the way first", path, kind)
 	}
+	if is, err := plistValue(path, "Label"); err == nil && is != label {
+		return fmt.Errorf("%s is the LaunchAgent of %s, not %s; give this app an app.id that differs in more than case, or uninstall that one first", path, is, label)
+	}
 	return nil
 }
 
 // StageAgent writes a LaunchAgent plist beside path and returns where, for the
 // caller to rename into place or remove. It fails when path could not be
 // replaced, so whatever depends on the plist can wait until it is known to land.
-func StageAgent(path, body string) (staged string, err error) {
-	if err := CheckAgent(path); err != nil {
+func StageAgent(path, label, body string) (staged string, err error) {
+	if err := CheckAgent(path, label); err != nil {
 		return "", err
 	}
 	dir := filepath.Dir(path)
@@ -42,9 +50,6 @@ func StageAgent(path, body string) (staged string, err error) {
 		return "", err
 	}
 	old, err := os.Lstat(path)
-	if err == nil && old.IsDir() {
-		return "", fmt.Errorf("cannot replace %s: it is a directory", path)
-	}
 	// A locked file refuses the rename as it refuses every change, and setting
 	// the mode it already has asks without making one.
 	if err == nil && old.Mode().IsRegular() {

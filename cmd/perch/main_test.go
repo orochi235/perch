@@ -502,6 +502,32 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 	}
 }
 
+// Two ids that differ only in case are two agents to launchd and, on most Macs,
+// one plist, so the second may neither replace nor remove the first's.
+func TestAnotherAgentsPlistIsLeftAlone(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	theirs := install.AgentPlist("dev.Onto.menubar", filepath.Join(h.home, "Applications", "Other.app", "Contents", "MacOS", "Other"), "/bin", "/")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(plist), 0o755), os.WriteFile(plist, []byte(theirs), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	for cmd, want := range map[string]string{"install": "dev.Onto.menubar, not dev.onto.menubar", "uninstall": "nothing was removed"} {
+		h.errOut.Reset()
+		if got := h.run(cmd); got != 1 || !strings.Contains(h.stderr(), want) {
+			t.Errorf("%s: status = %d, stderr = %q, want %q", cmd, got, h.stderr(), want)
+		}
+		if body, err := os.ReadFile(plist); err != nil || string(body) != theirs {
+			t.Errorf("%s: the other agent's plist is now %q, %v", cmd, body, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); err == nil {
+		t.Error("the app was installed without its agent")
+	}
+	if len(h.booted) != 0 || len(h.loaded) != 0 {
+		t.Errorf("launchctl calls = %v %v, want none", h.booted, h.loaded)
+	}
+}
+
 // backupAtPlist puts a directory holding a file where the plist goes, and
 // returns the file.
 func backupAtPlist(t *testing.T, h *harness) string {

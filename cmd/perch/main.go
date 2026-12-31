@@ -311,7 +311,7 @@ func runInstall(args []string, e *env) error {
 	// The directory -C moved perch into, as perch run gives the app. It is
 	// unknown only when it has been deleted, and then there is none to give.
 	wd, _ := os.Getwd()
-	staged, err := install.StageAgent(plistPath, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
+	staged, err := install.StageAgent(plistPath, app.ID, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
 	if err != nil {
 		return err
 	}
@@ -369,7 +369,7 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	if err := install.CheckAgent(plistPath); err != nil {
+	if err := install.CheckAgent(plistPath, id); err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
 	// The spec's app.name may have changed since the install; the plist still
