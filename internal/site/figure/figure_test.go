@@ -1,6 +1,7 @@
 package figure
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -253,10 +254,22 @@ func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
 }
 
 func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
-	got := iconHTML(Art{Root: "../", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
+	got := iconHTML(Art{Root: "../", Files: map[string]image.Point{"wall": {X: 32, Y: 32}}, Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
 	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+}
+
+// The app fits the dark file in the light one's box, so a switch of appearance
+// moves nothing beside it.
+func TestDarkArtworkKeepsTheShapeOfTheLight(t *testing.T) {
+	art := Art{Files: map[string]image.Point{"wall": {X: 32, Y: 16}}, Dark: map[string]bool{"wall": true}}
+	for ink, dark := range map[string]string{"": `srcset="icons/wall~dark.png"`, whiteInk: `src="icons/wall~dark.png"`} {
+		art.ink = ink
+		if got := iconHTML(art, preview.Icon{Asset: "wall"}); !strings.Contains(got, dark) || !strings.Contains(got, `style="aspect-ratio: 32 / 16"`) {
+			t.Errorf("ink %q: got %s, want the dark file in the light one's shape", ink, got)
 		}
 	}
 }
@@ -265,7 +278,7 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 // in, whatever the system's, and a chip that hides the bar picks for its icon.
 func TestArtworkOnAnOpaqueTintFollowsIt(t *testing.T) {
 	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
-	art := Art{Files: map[string]bool{"wall": true}, Dark: map[string]bool{"wall": true}}
+	art := Art{Files: map[string]image.Point{"wall": {X: 32, Y: 32}}, Dark: map[string]bool{"wall": true}}
 	wall := preview.Icon{Asset: "wall"}
 	for _, c := range []struct {
 		name string
@@ -376,7 +389,7 @@ func TestABadgeHasAGapOnlyBesideTheLabel(t *testing.T) {
 
 // A template can name an asset that ships no file, which the app leaves out.
 func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
-	art := Art{Files: map[string]bool{"wall": true}}
+	art := Art{Files: map[string]image.Point{"wall": {X: 32, Y: 32}}}
 	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
 		t.Errorf("the artwork is missing: %s", got)
 	}

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"image"
+	"image/png"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -108,7 +110,10 @@ func (s *Site) render(root string) error {
 	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
 		return err
 	}
-	art := artOf(s.icons)
+	art, err := artOf(s.icons)
+	if err != nil {
+		return err
+	}
 	for _, p := range s.pages {
 		for _, b := range p.blocks {
 			switch b.kind {
@@ -382,17 +387,32 @@ func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes"
 
 // artOf is what previews can draw from icons. The <name>~dark.png beside an
 // asset is what the app draws in dark mode, and no asset of its own.
-func artOf(icons []string) figure.Art {
-	art := figure.Art{Files: map[string]bool{}, Dark: map[string]bool{}}
+func artOf(icons []string) (figure.Art, error) {
+	art := figure.Art{Files: map[string]image.Point{}, Dark: map[string]bool{}}
 	for _, f := range icons {
 		name := strings.TrimSuffix(filepath.Base(f), ".png")
 		if light, ok := strings.CutSuffix(name, "~dark"); ok {
 			art.Dark[light] = true
-		} else {
-			art.Files[name] = true
+			continue
 		}
+		size, err := sizeOf(f)
+		if err != nil {
+			return art, fmt.Errorf("%s: %w", f, err)
+		}
+		art.Files[name] = size
 	}
-	return art
+	return art, nil
+}
+
+// sizeOf is the size a PNG says it is, in pixels.
+func sizeOf(file string) (image.Point, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return image.Point{}, err
+	}
+	defer f.Close()
+	config, err := png.DecodeConfig(f)
+	return image.Pt(config.Width, config.Height), err
 }
 
 func (s *Site) writeAssets(root, out string) error {

@@ -291,6 +291,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .icon.patch > svg { width: 72%; height: 72%; margin: 14%; }
 .icon.art { width: auto; height: 13px; border-radius: 2px; }
 .icon.art > img { display: block; height: 100%; border-radius: inherit; }
+.icon.art, .icon.art > img { object-fit: contain; }
 .pill { flex: none; display: inline-block; max-width: 100%; padding: 0 .5em; border-radius: .4em;
   font-size: 0.77em; font-weight: 600; line-height: 1.4em; font-variant-numeric: tabular-nums; }
 .pill .glyph { display: inline-block; width: .8em; height: .8em; vertical-align: 0; }

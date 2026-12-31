@@ -5,6 +5,7 @@ package figure
 import (
 	"fmt"
 	"html"
+	"image"
 	"regexp"
 	"strings"
 
@@ -14,9 +15,9 @@ import (
 
 // Art is the artwork a page's previews draw from.
 type Art struct {
-	Root  string          // the page's way back to the site's root, which holds icons/
-	Files map[string]bool // the assets that ship a <name>.png
-	Dark  map[string]bool // and those that ship a <name>~dark.png
+	Root  string                 // the page's way back to the site's root, which holds icons/
+	Files map[string]image.Point // the size of each asset's <name>.png
+	Dark  map[string]bool        // the assets that ship a <name>~dark.png too
 
 	// ink is what a tint that hides the menu behind it has the menu drawn in,
 	// or "" where the menu follows the reader's light or dark.
@@ -114,15 +115,18 @@ func dimmed(dim bool) string {
 
 // iconHTML draws artwork as itself, in the variant the app would pick for what
 // it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
+// Dark artwork is fitted in the shape of the light, whose size the app gives both.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
 		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
+		size := art.Files[icon.Asset]
+		shape := fmt.Sprintf(` style="aspect-ratio: %d / %d"`, size.X, size.Y)
 		switch {
 		case !art.Dark[icon.Asset] || art.ink == blackInk:
 		case art.ink == whiteInk:
-			src += "~dark"
+			return fmt.Sprintf(`<img class="icon art" src="%s~dark.png" alt=""%s>`, src, shape)
 		default:
-			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""></picture>`, src, src)
+			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""%s></picture>`, src, src, shape)
 		}
 		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
 	}
@@ -221,8 +225,10 @@ func nodeHTML(art Art, n preview.Node) string {
 	}
 	title := withBadges(html.EscapeString(n.Title), n.Badges)
 	// A templated asset can name no file, and the app draws no icon for it.
-	if n.Icon != nil && (n.Icon.Symbol != "" || art.Files[n.Icon.Asset]) {
-		title = iconHTML(art, *n.Icon) + title
+	if n.Icon != nil {
+		if _, ok := art.Files[n.Icon.Asset]; ok || n.Icon.Symbol != "" {
+			title = iconHTML(art, *n.Icon) + title
+		}
 	}
 	if n.On != nil {
 		mark := ""

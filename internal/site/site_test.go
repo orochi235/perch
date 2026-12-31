@@ -1,6 +1,9 @@
 package site
 
 import (
+	"image"
+	"image/png"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -812,11 +815,22 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	}
 }
 
+// pngOf is a blank PNG of a size.
+func pngOf(t *testing.T, w, h int) string {
+	t.Helper()
+	var b strings.Builder
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
 // The brackets are a pattern to filepath.Glob, and the checkout's path is not.
 func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
+	art := map[string]string{"wall.png": pngOf(t, 3, 2), "wall~dark.png": pngOf(t, 4, 1), "plain.png": pngOf(t, 1, 1)}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		putFile(t, filepath.Join(iconsDir(checkout), name), name)
+		putFile(t, filepath.Join(iconsDir(checkout), name), art[name])
 	}
 	s := pageOf("text\n")
 	if err := s.render(checkout); err != nil {
@@ -826,13 +840,20 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		wantFile(t, filepath.Join(out, "icons", name), name)
+		wantFile(t, filepath.Join(out, "icons", name), art[name])
 	}
-	art := artOf(s.icons)
-	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {
-		t.Errorf("assets are %v, want wall and plain", art.Files)
+	found, err := artOf(s.icons)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(art.Dark) != 1 || !art.Dark["wall"] {
-		t.Errorf("assets with a dark variant are %v, want wall alone", art.Dark)
+	if want := (map[string]image.Point{"wall": {X: 3, Y: 2}, "plain": {X: 1, Y: 1}}); !maps.Equal(found.Files, want) {
+		t.Errorf("assets are %v, want %v", found.Files, want)
+	}
+	if len(found.Dark) != 1 || !found.Dark["wall"] {
+		t.Errorf("assets with a dark variant are %v, want wall alone", found.Dark)
+	}
+	putFile(t, filepath.Join(iconsDir(checkout), "bad.png"), "not a png")
+	if err := pageOf("text\n").render(checkout); err == nil || !strings.Contains(err.Error(), "bad.png") {
+		t.Errorf("render = %v, want the file that is no PNG named", err)
 	}
 }
