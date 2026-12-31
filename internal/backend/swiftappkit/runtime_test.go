@@ -125,6 +125,16 @@ for (name, body) in [("polite", "exec sleep 33"), ("rude", "trap '' TERM; exec s
     if away > 0 { kill(away, SIGKILL) }
 }
 
+// This one leaves the group only once it is told to stop, and hangs there, while
+// its parent waits for it.
+let fleeing = "$|=1; if (my $p = fork) { $SIG{TERM} = 'IGNORE'; print $p; waitpid $p, 0 }"
+    + " else { $SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; setpgrp(0, 0); sleep 35 }; sleep 35 }"
+let fled = Watcher.run(["/usr/bin/perl", "-e", fleeing], timeout: 1)
+let worker = pid_t(fled.out) ?? 0
+usleep(200_000)
+print("fled code=\(fled.code) gone=\(worker > 0 && kill(worker, 0) != 0)")
+if worker > 0 { kill(worker, SIGKILL) }
+
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
 let keyed = JSONValue.parse("{\"k\": [10, 20]}")
@@ -250,6 +260,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"survivor code=-1 gone=true",
 		"polite session code=-1 gone=true",
 		"rude session code=-1 gone=true",
+		"fled code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",

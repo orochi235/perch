@@ -434,7 +434,7 @@ enum Watcher {
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child, and with it any descendant that
-    /// left the group for one of its own. One that left the group and whose
+    /// left the group for one of its own, before the stop or during it. One that left the group and whose
     /// parent had exited by then belongs to launchd, with nothing to say this
     /// command started it, so it is left running. A child that exits on its own
     /// leaves its descendants a second to let go of its pipes, and then alone: a
@@ -538,12 +538,12 @@ enum Watcher {
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
-        var strays: [Started] = []
+        var family = Family(of: pid)
         while true {
             let open = fds.contains { $0.fd >= 0 }
-            // Once a timeout has begun, the group and the strays are stopped
+            // Once a timeout has begun, everything the child started is stopped
             // whether or not the child itself is still there to reap.
-            let stopping = termAt != nil && !killed && (killpg(pid, 0) == 0 || strays.contains { $0.isRunning })
+            let stopping = termAt != nil && !killed && family.isRunning
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
             // No wait runs past the timeout, so that a hung command is stopped at it.
             var wait = open ? 0.05 : 0.02
@@ -571,15 +571,15 @@ enum Watcher {
             guard let timeout else { continue }
             // Late by when it ended, however long after that this looks.
             if termAt == nil, exitedAt == nil, (ended ?? now) - started >= timeout {
-                // Found before anything is signaled: the parents are what lead to them.
-                strays = Started.descendants(of: pid).filter { getpgid($0.pid) != pid }
-                killpg(pid, SIGTERM)
-                strays.forEach { $0.signal(SIGTERM) }
+                family.signal(SIGTERM)
                 termAt = Elapsed.now
-            } else if let termAt, !killed, Elapsed.now - termAt >= 2 {
-                killpg(pid, SIGKILL)
-                strays.forEach { $0.signal(SIGKILL) }
-                killed = true
+            } else if let termAt, !killed {
+                if Elapsed.now - termAt >= 2 {
+                    family.signal(SIGKILL)
+                    killed = true
+                } else {
+                    family.look()
+                }
             }
         }
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
@@ -645,13 +645,13 @@ enum Watcher {
 
     /// A process known by its pid and when it started, since the pid alone may be
     /// another process's by the time it is signaled.
-    private struct Started {
+    private struct Started: Hashable {
         let pid: pid_t
         private let seconds: UInt64
         private let microseconds: UInt64
 
         /// Nil for a pid nothing runs under, a zombie's included.
-        private init?(_ pid: pid_t) {
+        init?(_ pid: pid_t) {
             var info = proc_bsdinfo()
             let size = Int32(MemoryLayout<proc_bsdinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_status != UInt32(SZOMB) else { return nil }
@@ -665,31 +665,49 @@ enum Watcher {
             return now.seconds == seconds && now.microseconds == microseconds
         }
 
-        func signal(_ number: Int32) {
-            if isRunning { kill(pid, number) }
-        }
-
-        /// Everything a process started that still has a living line of parents to it.
-        static func descendants(of pid: pid_t) -> [Started] {
-            var found: [Started] = []
-            var parents = [pid]
-            while let parent = parents.popLast() {
-                let children = children(of: parent).compactMap { Started($0) }
-                found += children
-                parents += children.map(\.pid)
-            }
-            return found
-        }
-
-        private static func children(of pid: pid_t) -> [pid_t] {
+        var children: [Started] {
             var room = 64
             while true {
                 var pids = [pid_t](repeating: 0, count: room)
                 let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
                 // A full buffer may have left some out.
-                if count < room { return Array(pids.prefix(max(0, count))) }
+                if count < room { return pids.prefix(max(0, count)).compactMap { Started($0) } }
                 room *= 2
             }
+        }
+    }
+
+    /// A command and what it started, while it is being stopped: its process group,
+    /// and every descendant seen since the stop began, whichever group each is in
+    /// now. Parents are what lead to them, so one is looked for while its parent
+    /// lives and remembered after.
+    private struct Family {
+        private let group: pid_t
+        private var members: Set<Started>
+
+        /// Made while the leader is there to reap, so its pid is no other process's.
+        init(of leader: pid_t) {
+            group = leader
+            members = Set([Started(leader)].compactMap { $0 })
+        }
+
+        mutating func look() {
+            var parents = members.filter(\.isRunning)
+            while let parent = parents.popFirst() {
+                for child in parent.children where members.insert(child).inserted { parents.insert(child) }
+            }
+        }
+
+        var isRunning: Bool { killpg(group, 0) == 0 || members.contains(where: \.isRunning) }
+
+        mutating func signal(_ number: Int32) {
+            look()
+            // One that left the group is out of its reach. SIGKILL goes to each as
+            // well, since one can leave between the two, and a second does no harm.
+            for member in members where member.isRunning && (number == SIGKILL || getpgid(member.pid) != group) {
+                kill(member.pid, number)
+            }
+            killpg(group, number)
         }
     }
 
