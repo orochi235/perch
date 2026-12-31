@@ -1007,7 +1007,8 @@ servers:
 
 Written as an expression, it names a list whose elements carry the same
 fields, so the data decides how many badges a row gets and what they say. A
-declared shape may leave out any field but `text`:
+declared shape may leave out any field but `text`, which may be a number;
+`symbol`, `fg`, `bg` and `at` are each a `string` or `any`:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}

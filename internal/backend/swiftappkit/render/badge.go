@@ -53,8 +53,16 @@ func badgesFromExpr(src string, e *celswift.Env, name func(string) string) (stri
 	inner := e.WithEach(elem, v)
 	fields := make([]string, 0, 5)
 	for _, key := range []string{"text", "symbol", "fg", "bg", "at"} {
-		if key != "text" && elem.Kind == spec.TypeObject && !hasField(elem, key) {
-			continue
+		if key != "text" && elem.Kind == spec.TypeObject {
+			t := fieldType(elem, key)
+			if t == nil {
+				continue
+			}
+			// The text can be a number, but the others are each a name, and no
+			// number or bool written as text is one.
+			if t.Kind != spec.TypeString && t.Kind != spec.TypeAny {
+				return "", fmt.Errorf("%q: each badge's %s must be a string, and the shape declares it %v", src, key, t.Kind)
+			}
 		}
 		lowered, err := inner.LowerText("it." + key)
 		if err != nil {
@@ -62,7 +70,7 @@ func badgesFromExpr(src string, e *celswift.Env, name func(string) string) (stri
 		}
 		fields = append(fields, key+": "+lowered)
 	}
-	if elem.Kind == spec.TypeAny || hasField(elem, "plain") {
+	if elem.Kind == spec.TypeAny || fieldType(elem, "plain") != nil {
 		plain, err := inner.LowerCondition("it.plain")
 		if err != nil {
 			return "", fmt.Errorf("%q: each badge's plain: %w", src, err)
@@ -72,11 +80,12 @@ func badgesFromExpr(src string, e *celswift.Env, name func(string) string) (stri
 	return fmt.Sprintf("%s.map { %s in MenuBadge(%s) }", list, v, strings.Join(fields, ", ")), nil
 }
 
-func hasField(t *spec.Type, name string) bool {
+// fieldType is the declared type of a field of t, or nil for one it leaves out.
+func fieldType(t *spec.Type, name string) *spec.Type {
 	for _, f := range t.Fields {
 		if f.Name == name {
-			return true
+			return f.Type
 		}
 	}
-	return false
+	return nil
 }
