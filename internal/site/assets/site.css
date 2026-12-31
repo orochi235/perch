@@ -355,33 +355,41 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   --menu-line: color-mix(in srgb, var(--tint-ink) 25%, transparent);
 }
 
+/* A row's columns: its checkmark and indent, icon, title, shortcut and arrow. The
+   subtitle is under the title, and a submenu drawn in line under it all. An icon
+   moves its own row's title alone: AppKit keeps no column for icons. */
 .row {
   --indent: 0px;
-  display: flow-root;
+  display: grid;
+  grid-template-columns: calc(var(--gutter) + var(--indent)) auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
   position: relative;
-  padding: 4px 12px 4px calc(12px + var(--gutter) + var(--indent));
+  padding: 4px 12px;
   color: var(--ink);
 }
 .row.label { color: var(--ink-faint); }
 .row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
-.row > .subtitle { display: block; font-size: 0.85em; color: var(--ink-faint); }
-.row > .key { float: right; margin-left: 16px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.row.field .input { display: block; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
+.row > * { grid-row: 1; }
+.row > .title { grid-column: 3; }
+.row > .subtitle { grid-area: 2 / 3; font-size: 0.85em; color: var(--ink-faint); }
+.row > .key { grid-column: 4; margin-left: 16px; white-space: nowrap; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.row.field .input { grid-column: 2 / -1; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .row.field .glass { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
 .row.field .glass > svg { display: block; width: 100%; height: 100%; }
 .row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); outline: none; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle, .run, .pill.outline) { color: inherit; }
+:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
+:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
 .sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
-/* Out of the flow, so the row keeps its strip clear and it sits on the first line. */
-.chev { position: absolute; right: 10px; top: 4px; }
-.row.header > .chev { top: 6px; }
-.row:has(> .chev) { padding-right: calc(10px + 1em); }
-.row > .icon { margin-right: 6px; vertical-align: -2px; }
-.row > .check { position: absolute; left: 9px; }
+.chev { grid-column: 5; margin: 0 -2px 0 8px; }
+/* Centered on the title's first line, which is 1.6em high. */
+.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
+.row > .icon:is(.art, .patch) { --half: 8px; }
+.row > .check { grid-column: 1; margin-left: -3px; }
 
 /* The preview sits at the page's right edge, so a submenu opens to the left, as
    macOS opens one with no room on its right. */
+.row > .submenu { grid-area: 3 / 1 / auto / -1; }
 .submenu {
   display: none;
   position: absolute;

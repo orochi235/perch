@@ -197,7 +197,7 @@ func menuHTML(art Art, nodes []preview.Node, gutter *bool) string {
 		b.WriteString(nodeHTML(art, n))
 	}
 	if len(nodes) == 0 {
-		b.WriteString(`<div class="row label">no items</div>`)
+		b.WriteString(`<div class="row label"><span class="title">no items</span></div>`)
 	}
 	b.WriteString(`</div>`)
 	return b.String()
@@ -224,7 +224,7 @@ func nodeHTML(art Art, n preview.Node) string {
 		glass, _ := symbolSVG("magnifyingglass")
 		return `<div class="row field"` + tip + `><span class="input"><span class="glass">` + glass + `</span>` + html.EscapeString(*n.Field) + `</span></div>`
 	}
-	title := withBadges(html.EscapeString(n.Title), n.Badges)
+	title := `<span class="title">` + withBadges(html.EscapeString(n.Title), n.Badges) + `</span>`
 	// A templated asset can name no file, and the app draws no icon for it.
 	if n.Icon != nil && (n.Icon.Symbol != "" || art.Files[n.Icon.Asset]) {
 		title = iconHTML(art, *n.Icon) + title
@@ -236,8 +236,6 @@ func nodeHTML(art Art, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	// The key and the submenu's arrow are placed on the line they are written
-	// on, so they precede the subtitle's.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
 	}

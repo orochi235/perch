@@ -1106,8 +1106,8 @@ rows:
 macOS keeps a column at the left of a menu for checkmarks. `gutter: false`
 drops it, so the rows sit left: on `app:` for the top-level menu, or on an item
 for the submenu it opens. A `toggle:` item draws its checkmark in that column,
-so one in a menu without a gutter is refused. The column macOS keeps for icons
-is separate, and stays.
+so one in a menu without a gutter is refused. An icon has no column on macOS 27:
+it moves only its own row's label over, with a gutter or without.
 
 ### Icon assets
 

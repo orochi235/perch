@@ -320,7 +320,7 @@ func TestABadgesSymbolIsSpacedOnlyFromText(t *testing.T) {
 func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		got := nodeHTML(Art{}, preview.Node{Title: "Jobs", Subtitle: "3 running", Enabled: &enabled, Items: []preview.Node{{Title: "Logs"}}})
-		if want := `Jobs<span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
+		if want := `Jobs</span><span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
 			t.Errorf("enabled %t: missing %s in %s", enabled, want, got)
 		}
 	}
@@ -382,7 +382,7 @@ func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
 	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
 		t.Errorf("the artwork is missing: %s", got)
 	}
-	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label">a</div>` {
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label"><span class="title">a</span></div>` {
 		t.Errorf("got %s, want the row with no icon", got)
 	}
 }
