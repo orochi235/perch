@@ -1,51 +1,39 @@
 /* perch docs. Dark is the comp; light is the same page in daylight. */
 
+/* Which of a color's two values below is drawn. var() falls back to its second
+   part where the name is `initial`, and gives nothing where the name is empty. */
+:root, .menu-light .menu { --light: initial; --dark: ; }
+@media (prefers-color-scheme: dark) {
+  :root { --light: ; --dark: initial; }
+}
+.menu-dark .menu { --light: ; --dark: initial; }
+
 :root {
   color-scheme: light dark;
 
   --header: 60px; /* its height, until layout.html measures it */
-
-  --bg: #faf7f2;
-  --bg-sunk: #f2ece3;
-  --panel: #fffdfa;
-  --line: #e3dad0;
-  --ink: #241f1b;
-  --ink-soft: #5c5147;
-  --ink-faint: #74685c;
-  --accent: #a15531;
-  --on-accent: #fffdfa; /* text on an --accent fill */
-  --accent-soft: #eaa47c;
-  --code-bg: #fffdfa;
-  --key: #b2542f;
-  --string: #4a7a43;
-  --number: #8a6d2f;
-  --comment: #786c60;
-  --menu-bg: #fbf9f7;
-  --menu-line: #e0d8ce;
-  --shadow: 0 10px 30px rgba(60, 40, 25, .12);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17120f;
-    --bg-sunk: #120e0c;
-    --panel: #1e1815;
-    --line: #2f2621;
-    --ink: #ece3da;
-    --ink-soft: #b6a89c;
-    --ink-faint: #988a7d;
-    --accent: #e79a6c;
-    --on-accent: #17120f;
-    --accent-soft: #b46f47;
-    --code-bg: #1a1512;
-    --key: #e79a6c;
-    --string: #9cbf83;
-    --number: #d8b36a;
-    --comment: #92857a;
-    --menu-bg: #241d19;
-    --menu-line: #362b25;
-    --shadow: 0 10px 30px rgba(0, 0, 0, .45);
-  }
+/* Set again on a menu that keeps its own appearance, whatever the reader's. */
+:root, .menu-opaque .menu {
+  --bg: var(--light, #faf7f2) var(--dark, #17120f);
+  --bg-sunk: var(--light, #f2ece3) var(--dark, #120e0c);
+  --panel: var(--light, #fffdfa) var(--dark, #1e1815);
+  --line: var(--light, #e3dad0) var(--dark, #2f2621);
+  --ink: var(--light, #241f1b) var(--dark, #ece3da);
+  --ink-soft: var(--light, #5c5147) var(--dark, #b6a89c);
+  --ink-faint: var(--light, #74685c) var(--dark, #988a7d);
+  --accent: var(--light, #a15531) var(--dark, #e79a6c);
+  --on-accent: var(--light, #fffdfa) var(--dark, #17120f); /* text on an --accent fill */
+  --accent-soft: var(--light, #eaa47c) var(--dark, #b46f47);
+  --code-bg: var(--light, #fffdfa) var(--dark, #1a1512);
+  --key: var(--light, #b2542f) var(--dark, #e79a6c);
+  --string: var(--light, #4a7a43) var(--dark, #9cbf83);
+  --number: var(--light, #8a6d2f) var(--dark, #d8b36a);
+  --comment: var(--light, #786c60) var(--dark, #92857a);
+  --menu-bg: var(--light, #fbf9f7) var(--dark, #241d19);
+  --menu-line: var(--light, #e0d8ce) var(--dark, #362b25);
+  --shadow: var(--light, 0 10px 30px rgba(60, 40, 25, .12)) var(--dark, 0 10px 30px rgba(0, 0, 0, .45));
 }
 
 * { box-sizing: border-box; }

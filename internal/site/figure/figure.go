@@ -46,7 +46,7 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
 			if menuArt.ink = tintInk(f.Face.Tint); menuArt.ink != "" {
-				menuTint += " menu-opaque"
+				menuTint += " menu-opaque" + appearance(menuArt.ink)
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
@@ -65,6 +65,15 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 	}
 	b.WriteString(`</figure>`)
 	return b.String()
+}
+
+// appearance is the class that draws a menu light or dark whatever the reader's,
+// as the app does under a tint that needs this ink: MenuGlass.appearance.
+func appearance(ink string) string {
+	if ink == whiteInk {
+		return " menu-dark"
+	}
+	return " menu-light"
 }
 
 func on(first bool) string {

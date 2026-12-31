@@ -146,6 +146,20 @@ func TestEachOfSeveralFramesNamesItsState(t *testing.T) {
 	}
 }
 
+// White ink at 0.6 of its tint is on whatever the menu under it is.
+func TestAnOpaqueTintSettlesTheMenusAppearance(t *testing.T) {
+	for _, c := range []struct {
+		color string
+		alpha float64
+		want  string
+	}{{"#707070", 0.6, "menu-tinted menu-opaque menu-dark"}, {"yellow", 0.6, "menu-tinted menu-opaque menu-light"}, {"#707070", 0.5, "menu-tinted"}} {
+		got := HTML(Art{}, "", []preview.Frame{{Face: preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Menu: true}}}})
+		if !strings.Contains(got, `<div class="frame is-on `+c.want+`" `) {
+			t.Errorf("%s at %v: want a frame that is %s in %s", c.color, c.alpha, c.want, got)
+		}
+	}
+}
+
 func TestADotIsDrawnOnArtwork(t *testing.T) {
 	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {
