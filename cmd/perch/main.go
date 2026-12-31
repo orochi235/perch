@@ -216,6 +216,11 @@ func enter(dir string) (string, error) {
 // that one leaves nothing half done in a directory meant to be committed, and
 // the caller releases them.
 func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err error) {
+	waiting := func() { fmt.Fprintln(e.out, "waiting for another build of this project…") }
+	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
+	if err := recoverGenerated(dir, waiting, leftover); err != nil {
+		return nil, nil, nil, err
+	}
 	p, err = project.Load(dir)
 	if err != nil {
 		return nil, nil, nil, err
@@ -224,11 +229,8 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
-	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
 	s = catchStops()
-	unlock, err = p.Lock(s.ctx, func() {
-		fmt.Fprintln(e.out, "waiting for another build of this project…")
-	}, leftover)
+	unlock, err = p.Lock(s.ctx, waiting, leftover)
 	if err != nil {
 		s.release()
 		return nil, nil, nil, err
@@ -251,6 +253,16 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
 	return p, unlock, s, nil
+}
+
+// recoverGenerated is project.Recover, whole or not at all when a stop comes.
+func recoverGenerated(dir string, waiting func(), leftover func(*project.Leftover)) error {
+	s := catchStops()
+	defer s.release()
+	if err := project.Recover(s.ctx, dir, waiting, leftover); err != nil {
+		return err
+	}
+	return s.caught()
 }
 
 func runBuild(args []string, e *env) error {

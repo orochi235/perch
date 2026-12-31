@@ -234,6 +234,31 @@ func (p *Project) Lock(ctx context.Context, waiting func(), leftover func(*Lefto
 	return unlock, nil
 }
 
+// Recover puts back a Generated that a killed build left only in a staging
+// directory, as Lock does. It needs no spec, so it can come before anything in
+// one fails the build. It is for when there is such a directory and no
+// Generated, and does nothing otherwise, so that nothing waits for it.
+func Recover(ctx context.Context, root string, waiting func(), leftover func(*Leftover)) error {
+	p := &Project{Root: root}
+	if _, err := os.Lstat(p.GeneratedDir()); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	menubar := filepath.Dir(p.GeneratedDir())
+	if info, err := os.Lstat(menubar); err != nil || !info.IsDir() {
+		return nil
+	}
+	found, unread, err := findStaged(menubar)
+	if err != nil || len(found)+len(unread) == 0 {
+		return nil // Lock reports a menubar/ that cannot be read
+	}
+	unlock, err := p.Lock(ctx, waiting, leftover)
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
+
 // lock is files.Lock, for a test to take away.
 var lock = files.Lock
 

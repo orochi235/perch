@@ -625,6 +625,27 @@ menu: [{text: Quit, quit: true}]
 	}
 }
 
+// A kill between two renames leaves the last build's files only in a staging
+// directory. A mistake in the spec since must not keep them there.
+func TestABuildThatFailsStillPutsBackWhatAKilledOneLeft(t *testing.T) {
+	h := newHarness(t, strings.Replace(exampleSpec, "fleet.data.jobs.size()}} running", "fleet.data.jbos.size()}} running", 1))
+	h.write("menubar/.perch-build-1/next.last/main.swift", "// last")
+	if got := h.run("build"); got != 1 || !strings.Contains(h.stderr(), "jbos") {
+		t.Errorf("status = %d, stderr = %q, want the spec's error", got, h.stderr())
+	}
+	if b, err := os.ReadFile(filepath.Join(h.dir, "menubar", "Generated", "main.swift")); err != nil || string(b) != "// last" {
+		t.Errorf("main.swift = %q, %v, want the last build's", b, err)
+	}
+
+	if err := os.RemoveAll(filepath.Join(h.dir, "menubar")); err != nil {
+		t.Fatal(err)
+	}
+	h.run("build")
+	if _, err := os.Lstat(filepath.Join(h.dir, "menubar")); err == nil {
+		t.Error("a build that failed made menubar/")
+	}
+}
+
 // app.name names the bundle and two specs can share one, so neither installing
 // nor uninstalling the second may touch the app the first agent runs.
 func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
