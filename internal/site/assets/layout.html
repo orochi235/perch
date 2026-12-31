@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{plain .Title}} · perch</title>
-<script>document.documentElement.classList.add("js")</script>
+<script>
+// The state tabs on a preview. The class hides every state but the one chosen, so
+// what chooses is installed first, in this same script: where this is blocked or
+// fails, the page shows every state, named.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".state");
+  if (!button) return;
+  const preview = button.closest(".preview");
+  for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+  for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
+});
+document.documentElement.classList.add("js");
+</script>
 <link rel="stylesheet" href="{{.Root}}site.css">
 </head>
 <body>
@@ -53,30 +65,11 @@
   </main>
 </div>
 
-<footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
-
-<script>
-// The state tabs on a preview. They come first, in a script of their own, so
-// nothing else that fails can leave the other states hidden with dead tabs. If
-// these fail, the page goes back to showing every state, named.
-try {
-  for (const preview of document.querySelectorAll(".preview")) {
-    preview.addEventListener("click", (event) => {
-      const button = event.target.closest(".state");
-      if (!button) return;
-      for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
-      for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
-    });
-  }
-} catch (err) {
-  document.documentElement.classList.remove("js");
-  throw err;
-}
-</script>
-
 <script>
 // Below this width site.css shows the sidebar under the article, so it moves
-// there in the document too, or Tab would reach it first.
+// there in the document too, or Tab would reach it first. The class has site.css do
+// its part only once this can. It runs ahead of the footer, so that the sidebar is
+// not seen above the article for long.
 const narrow = matchMedia("(max-width: 940px)");
 let seen = false; // whether the focused sidebar link was on screen when last drawn
 const placeSidebar = () => {
@@ -100,8 +93,11 @@ if (window.IntersectionObserver) {
 }
 if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
 else narrow.addListener(placeSidebar); // Safari 13
+document.documentElement.classList.add("sidebar-moves");
 placeSidebar();
 </script>
+
+<footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
 
 <script>
 // Escape closes a preview's open submenu: the one with the focus before one
