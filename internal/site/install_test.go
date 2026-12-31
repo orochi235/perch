@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // putFile writes a file and the directories above it.
@@ -95,6 +97,42 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 		}
 		wantFile(t, filepath.Join(out, "notes.md"), "mine")
 	})
+}
+
+// Both builds began while out was empty, and notes were saved there since.
+func TestInstallWaitsForAnotherToPutBackWhatItDisplaced(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("no lock to wait for")
+	}
+	parent := t.TempDir()
+	first, second, out := filepath.Join(parent, "a", "new"), filepath.Join(parent, "b", "new"), filepath.Join(parent, "_site")
+	putSite(t, first, "first")
+	putSite(t, second, "second")
+	putFile(t, filepath.Join(out, "notes.md"), "mine")
+
+	other := make(chan error, 1)
+	began := false
+	withMoves(t, func(from, to string) error {
+		err := os.Rename(from, to)
+		if from == first && err == nil && !began { // the first is live, and not yet judged
+			began = true
+			go func() { other <- install(second, output{out, out}) }()
+			select {
+			case err := <-other:
+				t.Errorf("the second install did not wait: %v", err)
+				other <- err
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		return err
+	}, unsupported)
+
+	for name, err := range map[string]error{"first": install(first, output{out, out}), "second": <-other} {
+		if err == nil || !strings.Contains(err.Error(), "not a built site") {
+			t.Errorf("the %s install = %v, want the notes refused", name, err)
+		}
+	}
+	wantFile(t, filepath.Join(out, "notes.md"), "mine")
 }
 
 // The volume can turn read-only once the new site is live.

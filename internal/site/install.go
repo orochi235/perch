@@ -31,9 +31,16 @@ func (e *strandedError) Unwrap() error { return e.err }
 // install moves built to out, and what was at out into the directory holding
 // built. It refuses to displace anything but an earlier build, and judges that by
 // the directory it displaced: out may have been filled since Build looked. A
-// strandedError means the directory holding built must be kept.
+// strandedError means the directory holding built must be kept. Another install
+// beside it waits, or it could take out while this one is still judging what was
+// there, and be undone with it.
 func install(built string, out output) error {
-	err := rename(built, out.dir)
+	unlock, err := lockDir(filepath.Dir(out.dir))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	err = rename(built, out.dir)
 	if err == nil {
 		return nil
 	}
@@ -52,11 +59,26 @@ func install(built string, out output) error {
 	if err != nil {
 		return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting it back: %w", refused, err)}
 	}
-	// Something else may have replaced this build at out in the meantime.
+	// Something that takes no lock may have replaced this build in the meantime.
 	if err := checkDisplaced(back, out.said); err != nil {
 		return &strandedError{filepath.Dir(built), err}
 	}
 	return refused
+}
+
+// lockDir keeps other installs in dir out until unlock is called. The lock is on
+// the directory itself, so it leaves no file, and a volume without locks goes
+// without.
+func lockDir(dir string) (unlock func(), err error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := files.Lock(f, func() {}); err != nil && !errors.Is(err, errors.ErrUnsupported) {
+		_ = f.Close()
+		return nil, fmt.Errorf("locking %s: %w", dir, err)
+	}
+	return func() { _ = f.Close() }, nil
 }
 
 // checkDisplaced is checkReplaceable for what was at the output called said, now at dir. Deleting
