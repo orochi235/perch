@@ -6,7 +6,9 @@ package shape
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strconv"
 	"strings"
@@ -95,6 +97,9 @@ type observedField struct {
 	seen *observed
 }
 
+// sampleOrder says which sample a number in an error means.
+const sampleOrder = "samples count every --from, then every --sample"
+
 func inferType(docs [][]byte) (*spec.Type, error) {
 	if len(docs) == 0 {
 		return nil, fmt.Errorf("need at least one sample")
@@ -104,6 +109,9 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 	for i, doc := range docs {
 		one, err := parseDocument(doc)
 		if err != nil {
+			if len(docs) > 1 {
+				err = fmt.Errorf("sample %d: %w; %s", i+1, err, sampleOrder)
+			}
 			return nil, err
 		}
 		// Below the root a disagreement widens to any. At the root that would
@@ -113,7 +121,7 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 			first = root
 		}
 		if root != first {
-			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; samples count every --from, then every --sample", i+1, root, first)
+			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; %s", i+1, root, first, sampleOrder)
 		}
 		t = unify(t, one)
 	}
@@ -256,6 +264,12 @@ func parseDocument(doc []byte) (*observed, error) {
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	t, err := parse(dec, 0)
+	if endsEarly(err) {
+		if len(bytes.Trim(doc, " \t\r\n")) == 0 {
+			return nil, fmt.Errorf("the sample is empty")
+		}
+		return nil, fmt.Errorf("the sample ends before its JSON is complete")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -267,6 +281,16 @@ func parseDocument(doc []byte) (*observed, error) {
 		return nil, fmt.Errorf("trailing content after the JSON document: %q", clip(string(rest), 40))
 	}
 	return t, nil
+}
+
+// endsEarly reports whether err is one Go's decoder gives a document that stops
+// short: an EOF, or between two tokens a syntax error known only by its text.
+func endsEarly(err error) bool {
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		return syntax.Error() == "unexpected end of JSON input"
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // maxDepth is how many lists and objects deep the built app reads: Foundation's

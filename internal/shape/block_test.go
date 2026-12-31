@@ -143,9 +143,38 @@ func TestInferRejectsTrailingContent(t *testing.T) {
 }
 
 func TestInferRejectsTruncatedJSON(t *testing.T) {
-	for _, doc := range []string{`{`, `{"a":`, `{"a": [1,`, `[`, ``} {
-		if got, err := Infer([]byte(doc)); err == nil {
-			t.Errorf("%q: want an error, inferred %q", doc, got)
+	const cut, empty = "the sample ends before its JSON is complete", "the sample is empty"
+	for doc, want := range map[string]string{
+		`{`: cut, `{"a"`: cut, `{"a":`: cut, `{"a": 1`: cut, `{"a": 1,`: cut, `{"a": [1,`: cut,
+		`[`: cut, `[1`: cut, `"x`: cut, `tru`: cut, ``: empty, " \n": empty,
+	} {
+		if got, err := Infer([]byte(doc)); err == nil || err.Error() != want {
+			t.Errorf("%q: got %q, %v, want %s", doc, got, err, want)
+		}
+	}
+}
+
+// Every way a sample can be refused has to say which of several it was.
+func TestInferNamesTheSampleItCannotRead(t *testing.T) {
+	good := `{"a": 1}`
+	for _, c := range []struct {
+		docs []string
+		want string
+	}{
+		{[]string{good, `{"a": [1,`}, "sample 2: the sample ends"},
+		{[]string{`{"a": [1,`, good}, "sample 1: the sample ends"},
+		{[]string{good, good, ``}, "sample 3: the sample is empty"},
+		{[]string{good, `{"a": x}`}, "sample 2: invalid character"},
+		{[]string{good, "\"\xe9\""}, "sample 2: the sample is not UTF-8"},
+		{[]string{good, `{} {}`}, "sample 2: trailing content"},
+	} {
+		var docs [][]byte
+		for _, d := range c.docs {
+			docs = append(docs, []byte(d))
+		}
+		got, err := InferAll(docs)
+		if err == nil || !strings.HasPrefix(err.Error(), c.want) || !strings.Contains(err.Error(), "every --from, then every --sample") {
+			t.Errorf("%q: got %q, %v, want %s", c.docs, got, err, c.want)
 		}
 	}
 }
