@@ -94,6 +94,66 @@
    "at": "2026-12-23T14:31:11.085Z",
    "matcher": "claude-opus-5-6",
    "findings": 10
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4331027,
+   "minutes": 2.7895,
+   "at": "2026-12-31T00:53:54.571Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3577063,
+   "minutes": 2.38825,
+   "at": "2026-12-31T00:56:20.882Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3158067,
+   "minutes": 2.2474166666666666,
+   "at": "2026-12-31T00:58:38.596Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2992113,
+   "minutes": 1.9215666666666666,
+   "at": "2026-12-31T01:00:36.085Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.33687449999999997,
+   "minutes": 2.1275166666666667,
+   "at": "2026-12-31T01:02:44.465Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -924,10 +984,370 @@
      8
     ]
    }
+  },
+  {
+   "id": "D34",
+   "claim": "Status preview skips the runtime's badge whitespace normalization",
+   "where": "internal/site/figure/figure.go:94 (barHTML)",
+   "severity": "low",
+   "scenario": "A status badge expression returns just a newline, such as a count command whose fixture supplies a blank line. StatusButton.oneLine drops the empty lines and the app draws no badge. Preview.swift serializes the raw badge and barHTML emits a badge span anyway, leaving spacing by the icon. Unicode line separators inside a badge are also passed to HTML instead of being converted to spaces as in the app.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "function",
+   "cause": "preview consumes the unnormalized badge",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Run tooltips turn environment assignments with spaces into command names",
+   "where": "internal/site/figure/figure.go:334 (commandLine)",
+   "severity": "low",
+   "scenario": "A menu action `run: [\"MESSAGE=hello world\", /usr/bin/printenv, MESSAGE]` passes spec validation and the runtime sets MESSAGE for printenv. The tooltip gives the shell form `'MESSAGE=hello world' /usr/bin/printenv MESSAGE`. Quoting the entire first word makes a shell try to run a command named MESSAGE=hello world. The assignment name and equals sign must remain outside the quotes, or the tooltip must represent the environment separately.",
+   "size": "function",
+   "cause": "environment assignments formatted as ordinary arguments",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "internal/site/figure/figure.go"
+   ]
+  },
+  {
+   "id": "D36",
+   "claim": "Dynamic artwork previews can show a file the app refuses to draw",
+   "where": "internal/site/figure/figure.go:220 (nodeHTML)",
+   "severity": "low",
+   "scenario": "A docs recipe ships `build.pass.png` and uses `icon: {asset: \"{{it.image}}\"}` with a fixture resolving to `build.pass`. The build checks the dynamic asset only once its name is known at runtime, where MenuIcon.asset rejects periods. The website checks only the basename inventory and draws the image beside the item anyway.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "inventory lookup omits asset-name validation",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Inline YAML document starts hide the structure of the opening mapping from the highlighter",
+   "where": "internal/site/figure/highlight.go:168 (line)",
+   "severity": "low",
+   "scenario": "A YAML fence begins with `--- {text: \"Quit\", quit: true}`. The YAML decoder sees two keys and a boolean, but the scanner recognizes document-start punctuation only when it occupies the entire line. It consumes `--- {text` as a single unclassified scalar and never enters flow mode, losing highlighting for the mapping and its values.",
+   "size": "function",
+   "cause": "document marker matched against the entire line",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "internal/site/figure/highlight.go"
+   ]
+  },
+  {
+   "id": "D38",
+   "claim": "Explicit YAML mapping keys lose their key highlighting",
+   "where": "internal/site/figure/highlight.go:241 (value)",
+   "severity": "low",
+   "scenario": "A YAML fence uses an explicit key, with `? text` followed by `: Quit` on the next line. The decoder classifies text as a key starting after the question mark. The scanner consumes the question mark and text as one scalar starting at column one, so it never finds that key's parser classification.",
+   "size": "function",
+   "cause": "explicit key indicator treated as scalar text",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Menu label previews collapse intentional spaces inside labels",
+   "where": "internal/site/figure/figure.go:218 (nodeHTML)",
+   "severity": "low",
+   "scenario": "A menu row uses `text: \"Build    Passing\"`, for example to line up a status column. Swift passes the string to the AppKit title without collapsing those spaces, but the site emits text under the default HTML whitespace rules and shows only one space.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "default browser whitespace collapsing",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Plain badges inherit label weight in the preview",
+   "where": "internal/site/figure/figure.go:158 (withBadges)",
+   "severity": "low",
+   "scenario": "An item uses `weight: bold` and a plain numeric badge. Badges.run in the app draws the badge at the label's point size with a regular-weight monospaced-digit font. The preview assigns the badge a run class that enables tabular digits but inherits the row's bold weight, so the count is bold as well.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "plain badge weight inherits from the row",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A comment immediately after a flow separator is read as YAML content",
+   "where": "internal/site/figure/highlight.go:196 (highlighter.value)",
+   "severity": "low",
+   "scenario": "A valid flow argv spans two lines, with `run: [echo,# the closing ] is below` followed by `  \"hello\"]`. yaml.v3 consumes everything after the hash as a comment. The highlighter requires whitespace immediately before the hash, so it treats the comment's bracket as punctuation and ends the flow collection on the wrong line.",
+   "fix": [
+    "internal/site/figure/highlight.go"
+   ],
+   "size": "function",
+   "cause": "the comment test ignores scanner token boundaries after flow punctuation",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Colons in flow-list arguments are highlighted as mapping separators",
+   "where": "internal/site/figure/highlight.go:293 (endsKey)",
+   "severity": "low",
+   "scenario": "Enter `run: [echo, ready:]` in a docs example. yaml.v3 reads the second argv entry as the plain string `ready:`, but the highlighter colors its colon as mapping punctuation because it is followed by a closing bracket. The example visually presents punctuation as YAML structure even though it belongs to the command argument.",
+   "fix": [
+    "internal/site/figure/highlight.go"
+   ],
+   "size": "function",
+   "cause": "the plain scalar end rule accepts flow delimiters after a colon where yaml.v3 requires whitespace or end of input",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Dark artwork can change a preview's icon width",
+   "where": "internal/site/figure/figure.go:113 (iconHTML)",
+   "severity": "low",
+   "scenario": "A documented icon pair has a square light PNG and a wide dark PNG. AppKit keeps the light image's dimensions and fits the dark artwork inside that fixed rectangle. The preview uses each source's own aspect ratio at the same CSS height, so switching appearance changes the icon width and shifts the label or status badge.",
+   "fix": [
+    "internal/site/build.go",
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "the preview keeps file presence without retaining the light artwork's aspect ratio",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "An anchored key can turn literal text into a highlighted comment",
+   "where": "internal/site/figure/highlight.go:215 (value)",
+   "severity": "low",
+   "scenario": "A snippet contains `&key text: |` followed by an indented line `  # queued jobs`. YAML treats that line as literal content. The highlighter uses the column of `text` after the anchor as the parent indentation and closes the block before the two-space-indented content, coloring the literal as a comment.",
+   "size": "function",
+   "cause": "key token offset used as block indentation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Strongly tinted menus change their text color while keeping the opposite background appearance",
+   "where": "internal/site/figure/figure.go:48 (HTML)",
+   "severity": "medium",
+   "scenario": "In dark mode, preview a menu tinted with `{color: \"#777777\", opacity: 0.6, menu: true}`. The preview selects black ink, then composites the 60% gray over its dark menu background. Black text has poor contrast on the resulting dark gray, especially for disabled rows. The running app switches the menu appearance to Aqua when it picks black ink, so the underlying glass is light.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "tint appearance applied to foreground and artwork only",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A plain label reading separator is highlighted as a menu directive",
+   "where": "internal/site/figure/highlight.go:74 (class)",
+   "severity": "low",
+   "scenario": "A menu contains both \"- separator\" and \"- text: separator\". The former draws a divider. The latter draws the literal label separator, just like any other plain text label, but both words take the special literal color because classification ignores their YAML positions.",
+   "size": "function",
+   "cause": "the separator directive is recognized by text alone",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A dynamic menu icon that resolves to an unknown SF Symbol aborts the docs build",
+   "where": "internal/site/figure/symbols.go:53 (MissingSymbols)",
+   "severity": "medium",
+   "scenario": "A documented templated menu icon resolves to \"not.a.symbol\" in one state. AppKit draws the row without an icon, but Preview.swift encodes the requested name and MissingSymbols rejects the page for lacking a Lucide stand-in. Menu icons that AppKit omits should not require stand-ins. A valid SF Symbol that AppKit draws should still require one.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "function",
+   "cause": "missing-symbol validation sees requested menu icons before AppKit lookup",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Bodyless POST tooltips describe an empty object of the verb",
+   "where": "internal/site/figure/figure.go:316 (actionText)",
+   "severity": "low",
+   "scenario": "A documented post action with only a url sends a request without a body. The tooltip reads \"posts  to https://example.com/refresh\" because it interpolates the empty body into the body-bearing sentence. It should identify the POST and its target directly.",
+   "size": "line",
+   "cause": "a body-bearing description is used for both POST variants",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "lines": 517,
- "reviewAt": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
+ "reviewAt": "3b730bacf06d4c2054ab852b66b63b22461317f6",
  "fixMoves": [
   {
    "run": 10,
@@ -942,6 +1362,13 @@
    "from": "8c784d267abb9d36399bef6111e5f04fae5653bc",
    "to": "dd6b143d89d148056874f667d9aa3616ed6f2822",
    "changed": true
+  },
+  {
+   "run": 65,
+   "after": 8,
+   "from": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": true
   }
  ],
  "drifts": [
@@ -950,6 +1377,59 @@
    "from": "dd6b143d89d148056874f667d9aa3616ed6f2822",
    "to": "cef0f6ee92baddd2ca23fcabd47e4b0a05ed7c0b",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "3b730bacf06d4c2054ab852b66b63b22461317f6",
+   "kept": 0.977
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D16",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": false
+  },
+  {
+   "id": "D19",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": false
+  },
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": false
+  },
+  {
+   "id": "D24",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "to": "768b5e59d902cc4c335057bdbb5d4868fd6eb6d5",
+   "changed": false
   }
  ]
 }

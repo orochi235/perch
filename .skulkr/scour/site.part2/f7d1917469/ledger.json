@@ -1,0 +1,897 @@
+{
+ "area": "site.part2",
+ "commit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+ "files": [
+  "internal/site/links.go",
+  "internal/site/load.go",
+  "internal/site/nav.go",
+  "internal/site/render.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2814054,
+   "minutes": 1.52135,
+   "at": "2026-12-30T23:56:46.898Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2644014,
+   "minutes": 1.3913333333333333,
+   "at": "2026-12-30T23:58:11.198Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2567876,
+   "minutes": 1.6843666666666666,
+   "at": "2026-12-30T23:59:53.008Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.24335299999999999,
+   "minutes": 1.5965,
+   "at": "2026-12-31T00:01:29.465Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2904644,
+   "minutes": 2.03315,
+   "at": "2026-12-31T00:03:32.930Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.24378909999999998,
+   "minutes": 1.4630166666666666,
+   "at": "2026-12-31T01:10:49.670Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A code comment can cut a reference page in half",
+   "where": "internal/site/load.go:97 (schemaSection)",
+   "severity": "medium",
+   "scenario": "Add the line `## Running locally` as a YAML comment inside a fenced example in a reference section. The section stops at the comment despite the publication check correctly ignoring it, losing the rest of that example and section from the page.",
+   "size": "function",
+   "cause": "section slicing ignores fence state",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/load.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D6",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Links to unpublished Markdown files lose their target heading",
+   "where": "internal/site/render.go:87 (Site.rewrite)",
+   "severity": "medium",
+   "scenario": "Refine the schema introduction's link to the design document by adding a valid heading fragment. The generated GitHub link still opens the top of the design file because the fallback omits the fragment.",
+   "size": "line",
+   "cause": "fallback assembled from the path alone",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D8",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "The same heading in two reference sections redirects local links to the later section",
+   "where": "internal/site/load.go:48 (Load)",
+   "severity": "medium",
+   "scenario": "Add a Usage heading under both Watch and Menu and link locally to `#usage` from the Watch section. The shared source-and-slug lookup is overwritten by Menu, so the rendered link jumps to Menu even though the Watch page contains its own Usage heading.",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "size": "design",
+   "cause": "one global slot for headings that share a source and slug",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D12",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Links to Setext headings land at the top of the page",
+   "where": "internal/site/load.go:154 (headings)",
+   "severity": "low",
+   "scenario": "Add a Setext heading such as `Examples` followed by an underline in a guide, then link to `guide/first-app.md#examples` from the schema. Goldmark can assign an ID to the heading, but the loader indexes only ATX headings, so the site sends the reader to the guide's top.",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "size": "design",
+   "cause": "separate heading parser for the link index",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D13",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Relative Markdown images fail when published at a different URL",
+   "where": "internal/site/render.go:55 (Transform)",
+   "severity": "medium",
+   "scenario": "Add an inline image in a guide page using a relative path to an illustration that exists in the docs source tree. Links to unpublished files are rewritten to GitHub, but image destinations retain the source-relative path and the illustration is never copied, so the site build rejects a valid Markdown image.",
+   "size": "function",
+   "cause": "destination rewriting handles links only",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D17",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Duplicate section slugs silently drop reference content",
+   "where": "internal/site/load.go:156 (Site.checkSchemaIsPublished)",
+   "severity": "medium",
+   "scenario": "An editor adds another top-level `## Icons` section while reorganizing the schema. The coverage check treats both sections as published because they share a slug, while schemaSection returns only the first. The second section should be published or cause a build error.",
+   "size": "function",
+   "cause": "section coverage checks slug membership without checking uniqueness",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D23",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Rewritten links to local pages lose their query string",
+   "where": "internal/site/render.go:103 (Site.rewrite)",
+   "severity": "low",
+   "scenario": "A guide link to `install.md?from=overview#signing-and-why-a-rebuild-can-lose-a-permission` is rewritten to the right page and heading with the query removed. The same loss happens for whole-page links. Rewriting the path should preserve the query.",
+   "size": "function",
+   "cause": "local rewrite branches reconstruct only the path and fragment",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D24",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Markdown reference definitions stop working across schema sections",
+   "where": "internal/site/load.go:100 (schemaSection)",
+   "severity": "medium",
+   "scenario": "A schema editor uses `[Install][install-guide]` in App and puts `[install-guide]: guide/install.md` at the bottom of the reference, as is common for Markdown reference links. GitHub resolves the link in the complete document. The published App page shows literal bracketed text because the parser only receives the App slice, and the link checker sees no link to validate.",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "size": "design",
+   "cause": "splitting the source before parsing drops document-wide link definitions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D30",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Valid tab-separated schema headings bypass section coverage",
+   "where": "internal/site/load.go:113 (sectionStarts)",
+   "severity": "medium",
+   "scenario": "An editor changes the space after the hashes of a new second-level heading to a tab. Goldmark and GitHub still render it as a level-two heading, but the site folds its content into the previous page and never requires a nav entry for it.",
+   "size": "function",
+   "cause": "section discovery tests a literal space instead of Markdown heading syntax",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D31",
+    "sightings": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Relative SVG image URLs lose their view fragment",
+   "where": "internal/site/render.go:138 (Site.publishImage)",
+   "severity": "low",
+   "scenario": "A guide includes `![Menu](assets/diagram.svg#menu)` to show a named SVG view. The asset is copied correctly, but the emitted URL drops the fragment, so the browser shows the SVG's default view.",
+   "size": "line",
+   "cause": "image publication rebuilds the URL from its path alone",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D32",
+    "sightings": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A later placeholder can be substituted into an earlier code example",
+   "where": "internal/site/render.go:59 (renderMarkdown)",
+   "severity": "low",
+   "scenario": "A raw HTML example or an earlier fence's generated HTML contains the literal comment matching a later placeholder before the later fence's position. Sequential replacement searches all generated HTML from the beginning, can consume that earlier occurrence, and leaves the real later fence as an invisible comment.",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "size": "function",
+   "cause": "placeholder substitution has no collision protection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D37",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "HTML blocks can hide real schema sections from publication",
+   "where": "internal/site/load.go:110 (sectionStarts)",
+   "severity": "low",
+   "scenario": "A docs maintainer puts a literal line of Markdown beginning with a fence marker in a multiline HTML comment before the Watch section. Goldmark treats it as comment text, but the section scanner treats it as a real opener and can hide Watch up to the next compatible closing marker, making Load fail to find that section.",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "size": "design",
+   "cause": "section scanning ignores Markdown HTML block context",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D38",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Markdown headings indented by up to three spaces evade schema section coverage",
+   "where": "internal/site/load.go:113 (sectionStarts)",
+   "severity": "low",
+   "scenario": "Add a valid Markdown level-two section written with two leading spaces. Goldmark recognizes the heading, but schema splitting and coverage both ignore it. Its content is attached to the preceding page and its heading is left unpromoted.",
+   "size": "function",
+   "cause": "column-zero prefix scan differs from Markdown parsing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D43",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Splitting the schema into pages loses the original fragment of later headings that share a name, so links to them no longer resolve",
+   "where": "internal/site/load.go:50 (Load)",
+   "severity": "medium",
+   "scenario": "Add a `### Examples` heading under both app and watch, then link from the guide to `../schema.md#examples-1`, the second heading in the unsplit document. Each slice gets a fresh heading-ID context, so both pages publish `#examples` and neither is indexed under `#examples-1`. The link falls back to the schema intro with the missing fragment and the site build fails. The valid source link should land on the watch page's Examples heading.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/site_test.go"
+   ],
+   "size": "design",
+   "cause": "source fragment lookup indexed only by independently generated output heading IDs",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "The link check accepts a directory as a valid target where an index file is required",
+   "where": "internal/site/links.go:148 (tree.serves)",
+   "severity": "low",
+   "scenario": "A staged site contains `docs/art/index.html/example.png`, where `index.html` is a directory, and a page links to `docs/art/`. The directory index lookup sees that the name `docs/art/index.html` exists and accepts the link. It should reject it because there is no index file to serve.",
+   "size": "line",
+   "cause": "directory index lookup ignores entry type",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A mistyped link to a repository file passes the site build without an error",
+   "where": "internal/site/render.go:160 (Site.rewrite)",
+   "severity": "medium",
+   "scenario": "In the schema's existing link to the shipped template, mistype `service.yaml` as `servcie.yaml`. Since that repository path has no site page, the rewrite emits an absolute GitHub blob URL. The link checker skips that URL and the build succeeds, leaving readers a 404. A relative reference to a missing repository file should fail the build.",
+   "size": "function",
+   "cause": "GitHub fallback assumes every unresolved relative file exists",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "internal/site/site_test.go",
+    "internal/site/render.go"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "Markdown image paths containing character references are copied under the wrong filename",
+   "where": "internal/site/render.go:166 (Site.publishImage)",
+   "severity": "medium",
+   "scenario": "Add `![Before and after](art/before&amp;after.png)` to a guide with `art/before&after.png` beside it. Goldmark's normal image renderer resolves the entity to an ampersand. The asset queue uses the raw destination before that step and the build tries to read the literal filename `before&amp;after.png`, failing despite the referenced image existing.",
+   "size": "function",
+   "cause": "asset lookup happens before Markdown destination decoding",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Images written as raw HTML bypass asset publishing",
+   "where": "internal/site/render.go:112 (Site.rewriteLinks)",
+   "severity": "medium",
+   "scenario": "A guide uses `<img src=\"art/menu.png\" width=\"320\" alt=\"Menu\">` to size a screenshot kept beside its Markdown in `docs/guide/art/`. Goldmark emits the tag as written, but the site builder never queues the screenshot to copy or adjusts the URL to where it is published. The post-build check rejects the page even though its source image exists. The equivalent Markdown image publishes successfully.",
+   "size": "function",
+   "cause": "asset rewrite only visits Markdown image nodes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "The link checker rejects links to valid named HTML anchors",
+   "where": "internal/site/links.go:97 (readPage)",
+   "severity": "low",
+   "scenario": "Add `<a name=\"old-install\"></a>` to retain a bookmark after renaming a guide heading, and link to `#old-install`. The HTML survives rendering and browsers recognize the named anchor, but the tokenizer's target map records only IDs, so the build fails with `no such heading`.",
+   "size": "function",
+   "cause": "fragment target extraction omits anchor name attributes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "internal/site/site_test.go",
+    "internal/site/links.go"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "The link checker rejects uppercase forms of the top-of-page fragment",
+   "where": "internal/site/links.go:61 (checkLinks)",
+   "severity": "low",
+   "scenario": "Add a Back to top link with destination `#TOP` to a page that has no heading with that ID. Browsers recognize the special fragment case-insensitively, but the check only exempts lowercase `top` and fails the build.",
+   "size": "function",
+   "cause": "case-sensitive comparison for the HTML top fragment",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "internal/site/links.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "A duplicate nav entry can replace an entire schema page without failing the build",
+   "where": "internal/site/load.go:40 (Load)",
+   "severity": "medium",
+   "scenario": "When adding a page for a new schema section, copy the app nav entry and change its source section and label but leave its URL as `menubar/app/`. Both sections now count as published. The writer writes both to the same `index.html`, so the later section overwrites app. If neither page has links to headings absent from the surviving page, the checker accepts both sidebar entries pointing to the same content. Loading should reject the duplicate output path.",
+   "size": "function",
+   "cause": "navigation entries are never checked for unique output paths",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     6
+    ]
+   },
+   "fix": [
+    "internal/site/site_test.go"
+   ]
+  },
+  {
+   "id": "D22",
+   "claim": "Publishing one schema section twice passes the publication check",
+   "where": "internal/site/load.go:153 (checkSchemaIsPublished)",
+   "severity": "low",
+   "scenario": "While adding a sidebar route, copy the watch entry to a second URL and leave Schema set to \"watch\". Both pages publish the same content, and links from other source files to `schema.md#watch` then have two targets. Load should reject the duplicate route to the section when checking the nav.",
+   "size": "function",
+   "cause": "publication counts collapsed into a boolean",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Markdown backslash escapes in link or image destinations can make existing images fail the build",
+   "where": "internal/site/render.go:113 (rewriteLinks)",
+   "severity": "medium",
+   "scenario": "Add `![Health chart](health&#32;chart.png)` beside an existing file named `health chart.png`. Goldmark ordinarily resolves the character reference when rendering the image. The rewrite instead parses its raw destination, treats the hash as a fragment delimiter, and queues a nonexistent file named `health&`. The same ordering can corrupt escaped link destinations.",
+   "size": "function",
+   "cause": "URL parsing precedes Markdown destination decoding",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   },
+   "fix": [
+    "internal/site/site_test.go",
+    "internal/site/render.go"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "Raw HTML links and anchors are not rewritten to follow a schema section to its new page",
+   "where": "internal/site/render.go:107 (rewriteLinks)",
+   "severity": "medium",
+   "scenario": "Write `<a href=\"#shape\">Shape</a>` under App in the schema, for example to use HTML attributes on the link. The whole Markdown document links to the Shape heading, but the site emits the raw link on the App page without rewriting it to Watch. Conversely, a Markdown link to a custom `<span id=\"watch-example\">` under Watch cannot find it from App because the anchor index only includes Markdown headings. Both valid source links fail the built-site check.",
+   "fix": [
+    "internal/site/load.go",
+    "internal/site/render.go",
+    "internal/site/site_test.go"
+   ],
+   "size": "design",
+   "cause": "link rewriting and anchor indexing only consider Markdown nodes",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "The link check rejects valid text fragment links",
+   "where": "internal/site/links.go:62 (checkLinks)",
+   "severity": "low",
+   "scenario": "Add a raw HTML link to `#launchagents:~:text=launchd` on the Builtins page to point to text under the heading. Browsers that support text fragments treat the portion after `:~:` as a directive. The checker instead looks for the entire string as an element ID and fails the build even though the heading exists.",
+   "fix": [
+    "internal/site/site_test.go"
+   ],
+   "size": "line",
+   "cause": "fragment directives included in element ID lookup",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Broken video poster URLs pass the link check",
+   "where": "internal/site/links.go:93 (readPage)",
+   "severity": "low",
+   "scenario": "Add a raw HTML screencast with a valid local video src and a misspelled relative poster URL. The browser requests the missing image, but the build checks the video alone and publishes it without its poster.",
+   "fix": [
+    "internal/site/site_test.go",
+    "internal/site/links.go"
+   ],
+   "size": "line",
+   "cause": "poster omitted from URL attributes",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Inert template IDs can satisfy links that cannot scroll anywhere",
+   "where": "internal/site/links.go:95 (readPage)",
+   "severity": "low",
+   "scenario": "A docs page defines an example component with `<template><div id=\"example\"></div></template>` and links to `#example` without ever instantiating the template. The build passes because the tokenizer records the ID, but the browser keeps template contents in a separate fragment outside the document's fragment targets.",
+   "fix": [
+    "internal/site/links.go"
+   ],
+   "size": "function",
+   "cause": "token IDs collected without document context",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Wrapping a reference section heading changes its navigation key",
+   "where": "internal/site/load.go:179 (anchor)",
+   "severity": "low",
+   "scenario": "A docs author rewrites the existing “Files in a consuming repo” section as a setext heading with a source line break between “a” and “consuming”. It renders with the same words and spacing, but the section key becomes `files-in-aconsuming-repo`. The nav still asks for `files-in-a-consuming-repo` and Load fails.",
+   "fix": [
+    "internal/site/load.go"
+   ],
+   "size": "line",
+   "cause": "heading line breaks dropped instead of treated as spaces",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Heading links copied from GitHub fail for accented words and underscores",
+   "where": "internal/site/render.go:61 (Page.parse)",
+   "severity": "medium",
+   "scenario": "A recipe author adds a “Café setup” heading and links to `#café-setup`, its GitHub fragment. Goldmark's ID generator drops the accented character and renders `caf-setup`, so the generated site fails its link check. An identifier heading like `CACHE_DIR` similarly gets `cache-dir` on the site and `cache_dir` on GitHub.",
+   "fix": [
+    "internal/site/render.go"
+   ],
+   "size": "design",
+   "cause": "source and site use different heading slug rules",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "carried": {
+  "area": "site",
+  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+  "reviewAt": "23235bc03fe788644b807a5b227aeb935df419a5",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.1589287,
+    "minutes": 2.34265,
+    "at": "2026-12-18T20:52:42.596Z",
+    "findings": 13
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.21342830000000002,
+    "minutes": 2.1560333333333332,
+    "at": "2026-12-18T20:54:53.070Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.23702189999999998,
+    "minutes": 3.2923999999999998,
+    "at": "2026-12-18T20:58:29.420Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.2684786,
+    "minutes": 1.7429333333333334,
+    "at": "2026-12-23T14:23:18.528Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 15
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.2031963,
+    "minutes": 1.17455,
+    "at": "2026-12-23T14:24:29.458Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.19948539999999998,
+    "minutes": 0.9848666666666666,
+    "at": "2026-12-23T14:25:28.774Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 9
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.2364984,
+    "minutes": 1.3578166666666667,
+    "at": "2026-12-23T14:26:50.596Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 14
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.220099,
+    "minutes": 1.0307166666666667,
+    "at": "2026-12-23T14:27:52.653Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   }
+  ],
+  "after": 8,
+  "lines": 850
+ },
+ "lines": 666,
+ "reviewAt": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+ "drifts": [
+  {
+   "after": 5,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+   "kept": 1
+  }
+ ]
+}

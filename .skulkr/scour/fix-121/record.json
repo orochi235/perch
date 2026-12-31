@@ -1,0 +1,485 @@
+{
+ "run": 121,
+ "areas": [
+  {
+   "area": "site.part2",
+   "ledgerCommit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e4764e47f0189b6549190872bb901e782516630f",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/site/links.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/site/site_test.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/site/links.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": true,
+       "files": [
+        "internal/site/site_test.go",
+        "internal/site/links.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/site/site_test.go",
+        "internal/site/links.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go",
+        "internal/site/render.go",
+        "internal/site/site_test.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/site/links.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": true,
+       "files": [
+        "internal/site/site_test.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": true,
+       "files": [
+        "internal/site/render.go",
+        "internal/site/site_test.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/site/load.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/site/site_test.go",
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "internal/site/site_test.go",
+        "internal/site/render.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] uppercase `#TOP` rejected (scour): fixed c61feee",
+       "sha": "c61feee"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] text-fragment links rejected (scour): fixed c61feee. The directive also stays on links rewritten to another page.",
+       "sha": "c61feee"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] ids inside `<template>` satisfy links (scour): fixed c61feee",
+       "sha": "c61feee"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] `<a name>` anchors rejected (scour): fixed c61feee",
+       "sha": "c61feee"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] broken video poster passes the link check (scour): fixed 4cec853",
+       "sha": "4cec853"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] raw HTML links and anchors do not follow a section to its page (scour): fixed 4cec853",
+       "sha": "4cec853"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] raw HTML images are not published (scour): fixed 4cec853",
+       "sha": "4cec853"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] a directory named `index.html` accepted as an index file (scour): fixed 074e3de",
+       "sha": "074e3de"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] duplicate nav URL overwrites a page (scour): fixed b595801",
+       "sha": "b595801"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] one schema section published twice (scour): fixed b595801",
+       "sha": "b595801"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] split pages lose the numbered fragment of a repeated heading (scour): fixed 22aa982",
+       "sha": "22aa982"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] wrapped heading changes its nav key (scour): fixed 22aa982",
+       "sha": "22aa982"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] accented and underscored GitHub fragments fail (scour): fixed 22aa982",
+       "sha": "22aa982"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] markdown escapes in destinations break images and links (scour): fixed 28dd0ad",
+       "sha": "28dd0ad"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] character references in image paths copy the wrong filename (scour): fixed 28dd0ad",
+       "sha": "28dd0ad"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] mistyped link to a repository file passes the build (scour): fixed e4124ed",
+       "sha": "e4124ed"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour121-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8853228387096774,
+     "minutes": 10.960670967741935
+    }
+   ]
+  },
+  {
+   "area": "site.figure",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e4764e47f0189b6549190872bb901e782516630f",
+     "defects": [
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/highlight.go"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": true,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] strongly tinted menu keeps the opposite background (scour): fixed 9783d1e. The class each ink gives is tested; the CSS was not viewed in a browser.",
+       "sha": "9783d1e"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] status badge skips the runtime's one-line rule (scour): fixed 94af983",
+       "sha": "94af983"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] preview draws an asset name the app refuses (scour): fixed 94af983",
+       "sha": "94af983"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] unknown templated menu symbol aborts the docs build (scour): fixed 94af983",
+       "sha": "94af983"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] dark artwork changes the icon's width (scour): fixed 12b03e7. The build now also fails, naming the file, on an icon that is not a readable PNG.",
+       "sha": "12b03e7"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] plain badge inherits the label's weight (scour): fixed d0f3a1f. CSS only: no test, and not viewed in a browser.",
+       "sha": "d0f3a1f"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] spaces in labels collapse (scour): fixed 6c5ec74. CSS only: no test, and not viewed in a browser. A line break inside a label now also shows as a break in the preview; I did not check that against AppKit.",
+       "sha": "6c5ec74"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] a label reading \"separator\" colored as a directive (scour): fixed 2dd1144. Entries of a template's `menu: {default: […]}` lists still count as menu items.",
+       "sha": "2dd1144"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] `--- {` hides the opening mapping (scour): fixed ada1b41",
+       "sha": "ada1b41"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] comment straight after a flow comma read as content (scour): fixed ada1b41",
+       "sha": "ada1b41"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] anchored key turns literal text into a comment (scour): fixed ada1b41",
+       "sha": "ada1b41"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] explicit `? key` loses its highlighting (scour): fixed ada1b41",
+       "sha": "ada1b41"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] `ready:` in a flow list colored as a mapping (scour): fixed ada1b41",
+       "sha": "ada1b41"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] bodyless POST tooltip has a gap (scour): fixed e528a99",
+       "sha": "e528a99"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] environment assignment quoted whole in run tooltips (scour): fixed 0984214. A name no shell can set, such as `a.b=1`, is shown through `env`.",
+       "sha": "0984214"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour121-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.7674901612903227,
+     "minutes": 10.275629032258065
+    }
+   ]
+  }
+ ],
+ "commit": "e4764e47f0189b6549190872bb901e782516630f",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T01:50:01.652Z",
+ "landing": "left out: scour121-group-b1 is not in main; red: batch/2026-12-31-scour121 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-31-scour121; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-121",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 17
+   },
+   "costUsd": 0.3327946,
+   "at": "2026-12-31T03:37:39.153Z"
+  }
+ ]
+}
