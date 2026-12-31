@@ -193,6 +193,14 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, weight: chunky}`,
 		`{text: a, badges: [{text: b, bg: "{{worker.ok\n  ? 'green' : 'red'}}"}]}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+		`{text: a, badges: [{text: "\n"}]}`,
+		`{text: a, badges: [{text: "\r\n\n"}]}`,
+		`{text: a, badges: [{text: "\v\f\u0085\u2028\u2029"}]}`,
+		`{text: a, badges: [{text: "\n", plain: true}]}`,
+		`{text: a, badges: [{text: "\n", symbol: bolt}]}`,
+		`{text: a, badges: [{text: "a\n"}]}`,
+		`{text: a, badges: [{text: " "}]}`,
+		`{text: a, badges: [{text: "{{worker.label}}\n"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
 		`{text: a, badges: [{text: b, plain: "{{ true }}", bg: teal}]}`,
@@ -593,7 +601,7 @@ func TestSchemaAgreesWithTheParserOnBlankRows(t *testing.T) {
 	}
 	for _, beside := range []string{
 		`text: " "`, `text: "{{worker.label}}"`, `icon: circle`, `subtitle: ""`, `subtitle: b`,
-		`badges: []`, `badges: [{text: b}]`, `badges: worker.badges`, `text: "", icon: circle`,
+		`badges: []`, `badges: [{text: b}]`, `badges: [{text: "\n"}]`, `badges: worker.badges`, `text: "", icon: circle`,
 	} {
 		agreeOnItem(t, `{run: [x], `+beside+`}`)
 	}
