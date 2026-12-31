@@ -377,14 +377,11 @@ func runInstall(args []string, e *env) error {
 	if was != "" {
 		removeRenamed(was, bundle, app.ID, e)
 	}
-	// A stop too late to keep the old app still leaves the new one and its
-	// plist agreeing.
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
 
-	// Between the bootout and the end of the bootstrap the agent is stopped, or
-	// on at login when it was off, so a stop from here waits for Reload.
+	// Once the new app is in place a stop waits for Reload: until then launchd
+	// runs the replaced one, which may be deleted by now, and between the bootout
+	// and the end of the bootstrap the agent is stopped, or on at login when it was
+	// off.
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
 		return err

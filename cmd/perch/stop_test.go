@@ -193,6 +193,28 @@ func TestStoppingASignatureKeepsTheOldInstall(t *testing.T) {
 	}
 }
 
+// By the time the new app is in place the old one is gone, and launchd still
+// starts that one until it is told otherwise.
+func TestStoppingAPublishedInstallStillLoadsIt(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	lc := &interrupted{harness: h}
+	h.env.launchd = lc
+	h.env.out = &stopsAt{t: t, at: "renamed.app"} // said once it is published
+	if got := h.run("install"); got != 130 || h.stderr() != "" {
+		t.Errorf("status = %d, stderr = %q, want a quiet 130", got, h.stderr())
+	}
+	if got := strings.Join(lc.calls, " "); got != "bootout enable bootstrap disable" {
+		t.Errorf("launchctl calls = %q, want the whole reload", got)
+	}
+	if left, err := os.ReadDir(filepath.Join(h.home, "Applications")); err != nil || len(left) != 1 || left[0].Name() != "renamed.app" {
+		t.Errorf("~/Applications holds %v, %v; want only the renamed app", left, err)
+	}
+}
+
 // The app must not flash up after the user has already stopped perch.
 func TestAStopBeforeTheChildKeepsItFromStarting(t *testing.T) {
 	s := catchStops()
