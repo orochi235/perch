@@ -191,20 +191,19 @@ enum Act {
     /// None has a time limit, here or below: launchd finishes what it was asked
     /// whether or not launchctl is there to hear, so giving up on one would let the
     /// next change overtake it.
+    ///
+    /// Each looks and changes with Launchd's lock held: an install takes the agent
+    /// down and up again under it, and a change in between would undo part of that.
     static func agent(label: String, plist: String, verb: LaunchAgentVerb, then done: @escaping Done) {
         agentQueue(label).async {
-            let outcome: RunOutcome
-            switch verb {
-            case .start:
-                outcome = bootstrap(label: label, plist: plist)
-            case .stop:
-                outcome = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
-            case .restart:
-                outcome = restart(label: label, plist: plist)
-            case .enable:
-                outcome = Watcher.run(["launchctl", "enable", Launchd.target(label)])
-            case .disable:
-                outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)])
+            let outcome = Launchd.locked { lock -> RunOutcome in
+                switch verb {
+                case .start: return bootstrap(label: label, plist: plist, lock: lock)
+                case .stop: return Watcher.run(["launchctl", "bootout", Launchd.target(label)])
+                case .restart: return restart(label: label, plist: plist, lock: lock)
+                case .enable: return Watcher.run(["launchctl", "enable", Launchd.target(label)])
+                case .disable: return Watcher.run(["launchctl", "disable", Launchd.target(label)])
+                }
             }
             onMain {
                 if !outcome.ok { alert(verb.gerund + " " + label, outcome.err) }
@@ -218,13 +217,13 @@ enum Act {
     /// polls until the label is genuinely gone rather than bootstrapping blind.
     /// A failed bootout is only a failure if the label stays: launchctl also
     /// fails one for a job already stopped, or still stopping.
-    private static func restart(label: String, plist: String) -> RunOutcome {
+    private static func restart(label: String, plist: String, lock: Int32?) -> RunOutcome {
         let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
         let deadline = Elapsed.now + 2
         var unanswered: RunOutcome?, seenLoaded = false
         while case let left = deadline - Elapsed.now, left > 0 {
             switch Launchd.lookUp(label, timeout: left) {
-            case .notLoaded: return bootstrap(label: label, plist: plist)
+            case .notLoaded: return bootstrap(label: label, plist: plist, lock: lock)
             case .loaded: (unanswered, seenLoaded) = (nil, true)
             // -1 is a look this deadline cut short, which is no error to report.
             case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
@@ -249,13 +248,13 @@ enum Act {
     /// it for the bootstrap and disables it again, which leaves it running.
     /// When launchd does not say which it is, the setting is left alone, and a
     /// disabled label fails to bootstrap.
-    private static func bootstrap(label: String, plist: String) -> RunOutcome {
+    private static func bootstrap(label: String, plist: String, lock: Int32?) -> RunOutcome {
         let plist = Launchd.expand(plist)
         guard Launchd.lookUpDisabled(label) == true else {
             return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
         }
         var outcome = Launchd.lending(label) {
-            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist])
+            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist], holding: lock)
         }
         // Whether it was disabled again, then what launchctl said of that. Nothing,
         // when the script did not get that far.
@@ -269,7 +268,8 @@ enum Act {
     }
 
     /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
-    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
+    /// three, since the app can quit before the last, so it has the lock as well as
+    /// the app, for as long as it runs. It ignores SIGPIPE, which
     /// its output would then raise. It disables even when enabling failed, since that
     /// may have landed, and exits as the start did.
     private static let startDisabled = """

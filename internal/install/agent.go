@@ -20,7 +20,8 @@ var lockDir = files.LockDir
 // two checkouts of a project can share, so whatever changes them holds this from
 // its first look to its last change. It locks the directory plist is in,
 // ~/Library/LaunchAgents, made if it is not there. A project's own lock is always
-// taken before it.
+// taken before it. A widget locks the directory too, around each agent: action,
+// in Launchd.locked of the emitted runtime.
 //
 // With the lock, it also puts right what killed installs of the app id left there
 // and in apps, and calls left with whatever of that could not be. Without one,
