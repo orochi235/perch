@@ -246,6 +246,11 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .state:hover { color: var(--ink); }
 .state[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 
+/* What is chosen shows by its colors alone, which forced colors replace. */
+@media (forced-colors: active) {
+  .state[aria-pressed="true"], .sidebar a.current { color: HighlightText; background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+}
+
 /* The bar and the item in it are a fixed height, because the real menu bar is:
    switching state tabs must not move the menu below it. */
 .bar {
@@ -376,7 +381,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .row.field .input { grid-column: 2 / -1; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .row.field .glass { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
 .row.field .glass > svg { display: block; width: 100%; height: 100%; }
-.row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); outline: none; }
+.row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); }
+/* Seen only where forced colors have replaced the fill. */
+.row.sub:focus { outline: 2px solid transparent; outline-offset: -2px; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
