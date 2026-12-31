@@ -416,6 +416,7 @@ func TestARepeatedHeadingKeepsItsNumberOnItsOwnPage(t *testing.T) {
 		{guide, "schema.md#usage-2", "../watch/#usage-2"},
 		{app, "#usage-1", "../watch/#usage-1"},
 		{app, "#usage", "#usage"},
+		{app, "#usage-1:~:text=a%20b", "../watch/#usage-1:~:text=a%20b"},
 		{watch, "#usage", "#usage-1"},
 	} {
 		if got, err := s.rewrite(c.from, c.link); err != nil || got != c.want {
@@ -483,6 +484,14 @@ func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
 		"the last of several":      {`<img srcset="a.png 1x, gone.png 2x">`, "gone.png"},
 		"an id in single quotes":   {`<h1 id='here'><a href="#here">`, ""},
 		"an escaped id":            {`<h1 id="a&amp;b"><a href="#a%26b">`, ""},
+		"a named anchor":           {`<a name="here"></a><a href="#here">`, ""},
+		"another element's name":   {`<input name="here"><a href="#here">`, "#here"},
+		"the top, in capitals":     {`<a href="#TOP">`, ""},
+		"text under a heading":     {`<h1 id="here"><a href="#here:~:text=a%20b,c"><a href="#:~:text=d">`, ""},
+		"text under no heading":    {`<a href="#here:~:text=a">`, "#here:~:text=a"},
+		"an id in a template":      {`<template><p id="here"></template><a href="#here">`, "#here"},
+		"an id after a template":   {`<template><template></template></template><p id="here"><a href="#here">`, ""},
+		"a link in a template":     {`<template><a href="gone.html"></template>`, ""},
 		"an id that is data":       {`<h1 data-id="here"><a href="#here">`, "#here"},
 		"a data attribute":         {`<img data-src="gone.png">`, ""},
 		"a comment":                {`<!-- <a href="gone.html"> -->`, ""},

@@ -146,7 +146,9 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	if !ok || strings.HasPrefix(u.Path, "/") {
 		return dest, nil // off the site, or for checkLinks to name
 	}
-	source, frag := p.Source, u.Fragment
+	written, directive := fragment(u)
+	frag, _ := url.PathUnescape(written)
+	source := p.Source
 	if u.Path != "" {
 		source = filepath.ToSlash(filepath.Join(filepath.Dir(p.Source), u.Path))
 	}
@@ -155,11 +157,9 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	own := slices.IndexFunc(targets, func(t target) bool { return t.page == p })
 	switch {
 	case own >= 0:
-		u.Fragment, u.RawFragment = targets[own].id, ""
-		return moved(u, ""), nil
+		return moved(pointedAt(u, targets[own].id, directive), ""), nil
 	case len(targets) == 1:
-		u.Fragment, u.RawFragment = targets[0].id, ""
-		return moved(u, p.linkTo(targets[0].page)), nil
+		return moved(pointedAt(u, targets[0].id, directive), p.linkTo(targets[0].page)), nil
 	case len(targets) > 1:
 		var urls []string
 		for _, t := range targets {
@@ -214,6 +214,14 @@ func (s *Site) publishImage(p *Page, dest string) string {
 		s.images = append(s.images, source)
 	}
 	return moved(u, p.root()+source)
+}
+
+// pointedAt is u with the fragment that names id, and a directive after it.
+func pointedAt(u *url.URL, id, directive string) *url.URL {
+	to := *u
+	to.RawFragment = (&url.URL{Fragment: id}).EscapedFragment() + directive
+	to.Fragment, _ = url.PathUnescape(to.RawFragment)
+	return &to
 }
 
 // moved is the relative link u with its path, written unescaped, now path. Its
