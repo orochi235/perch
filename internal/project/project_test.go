@@ -186,7 +186,11 @@ func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "main.swift"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		// A staging directory's time is when something was last moved into it.
 		at := time.Now().Add(-age)
+		if staging := filepath.Dir(dir); staging != menubar(p) {
+			dir = staging
+		}
 		if err := os.Chtimes(dir, at, at); err != nil {
 			t.Fatal(err)
 		}
@@ -227,6 +231,83 @@ func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
 		put(t, p, ".perch-build-1/next.last", "last", 0)
 		locked(t, p)
 		holds(t, p, "current")
+	})
+	t.Run("set aside twice", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "earlier", 0)
+		put(t, p, ".perch-build-1/next.last2", "last", 0)
+		locked(t, p)
+		holds(t, p, "last")
+	})
+	// What is renamed to be deleted may be deleted in part.
+	t.Run("killed again while clearing away", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, ".perch-build-1/old.last", "part", 0)
+		put(t, p, ".perch-build-2/next.last", "last", time.Hour)
+		locked(t, p)
+		holds(t, p, "last")
+	})
+	t.Run("someone's own", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, ".perch-build-backup", "mine", 0)
+		put(t, p, ".perch-build-7/next.last", "a build's", 0)
+		put(t, p, ".perch-build-7/notes", "mine", 0)
+		locked(t, p)
+		for _, name := range []string{".perch-build-backup", ".perch-build-7/next.last", ".perch-build-7/notes"} {
+			if _, err := os.Stat(filepath.Join(menubar(p), name, "main.swift")); err != nil {
+				t.Errorf("%s was touched: %v", name, err)
+			}
+		}
+		if _, err := os.Lstat(p.GeneratedDir()); err == nil {
+			t.Error("Generated was made from someone's own files")
+		}
+	})
+	t.Run("unreadable", func(t *testing.T) {
+		if os.Getuid() == 0 {
+			t.Skip("root reads any directory")
+		}
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "older", time.Hour)
+		put(t, p, ".perch-build-2/next.last", "last", 0)
+		unreadable := filepath.Join(menubar(p), ".perch-build-2")
+		if err := os.Chmod(unreadable, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(unreadable, 0o700) })
+		if _, err := p.Lock(t.Context(), func() {}, func(*Leftover) {}); err == nil || !strings.Contains(err.Error(), unreadable) {
+			t.Errorf("Lock = %v, want it to name what it cannot read", err)
+		}
+		if beside, err := os.ReadDir(menubar(p)); err != nil || len(beside) != 2 {
+			t.Errorf("menubar/ holds %v, %v, want both directories as they were", beside, err)
+		}
+
+		put(t, p, "Generated", "current", 0)
+		var left []string
+		unlock, err := p.Lock(t.Context(), func() {}, func(l *Leftover) { left = append(left, l.Path) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		unlock()
+		if !reflect.DeepEqual(left, []string{unreadable}) {
+			t.Errorf("reported %v, want %s", left, unreadable)
+		}
+	})
+	t.Run("cannot be cleared away", func(t *testing.T) {
+		exchange = func(a, b string) error { return errors.ErrUnsupported }
+		t.Cleanup(func() { exchange = files.Exchange })
+		p := scratch(t)
+		put(t, p, "Generated", "locked", 0)
+		if err := syscall.Chflags(filepath.Join(p.GeneratedDir(), "main.swift"), 2); err != nil { // uchg
+			t.Skipf("chflags: %v", err)
+		}
+		var left *Leftover
+		if err := p.WriteGenerated([]backend.File{{Name: "main.swift", Body: []byte("new")}}); !errors.As(err, &left) {
+			t.Fatalf("WriteGenerated = %v, want a *Leftover", err)
+		}
+		t.Cleanup(func() { _ = syscall.Chflags(filepath.Join(left.Path, "old.last", "main.swift"), 0) })
+		if whole, _ := filepath.Glob(filepath.Join(left.Path, "next.last*")); len(whole) != 0 {
+			t.Errorf("%v can still be taken for the last build's", whole)
+		}
 	})
 	// What is there may be a build under way, which nothing keeps out.
 	t.Run("no locks", func(t *testing.T) {

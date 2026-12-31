@@ -839,7 +839,8 @@ Generated Swift is committed, so the repo builds without perch installed.
 Builds of one project take turns: one started while another is still compiling
 says so and waits for it. Ctrl-C while `Generated/` is being replaced takes
 effect once it has been, and what a build killed outright leaves in `menubar/`,
-in a directory named `.perch-build-…`, the next one clears away.
+in a directory named `.perch-build-` and a number, the next one clears away. One
+that holds anything a build does not put there is yours, and stays.
 
 ### Hooking the app from `Sources/`
 
