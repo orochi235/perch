@@ -45,6 +45,8 @@ func TestSampleRunsACommandAsARunWatchDoes(t *testing.T) {
 		"settings ahead of the command": {argv: []string{"GREETING=hi", "A=", "bin/greet", "B=1"}, out: "hi, B=1\n"},
 		"a PATH set for the command":    {argv: []string{"PATH=shadow:bin:/usr/bin:/bin", "greet", "you"}, out: "hello, you\n"},
 		"an empty PATH entry":           {argv: []string{"PATH=nowhere:", "bin/greet", "you"}, out: "hello, you\n"},
+		"a brace is only text":          {argv: []string{"{{name=value}}", "printenv", "{{name"}, out: "value}}\n"},
+		"a brace setting alone":         {argv: []string{"{{name=value}}"}, wantErr: "names no command"},
 		"a path holding =":              {argv: []string{filepath.Join(h.dir, "bin", "a=b")}, out: "ran\n"},
 		"no #! line":                    {argv: []string{"PATH=bin:/usr/bin:/bin", "plain", "text"}, out: "plain text\n"},
 		"a loud stderr":                 {argv: []string{"bin/noisy"}, out: "quiet\n"},
