@@ -281,7 +281,7 @@ menu:
 // click on a checked "Don't Start at Login" enables the job.
 func TestANegatedToggleShowsInvertedAndFlipsTheField(t *testing.T) {
 	r := emit(t, toggleDoc)["PerchRender.swift"]
-	want := `.toggle("Don't Start at Login", on: !(results.worker.enabled), .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: results.worker.enabled ? .disable : .enable))`
+	want := `.toggle("Don't Start at Login", on: !(results.worker.enabled), .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: results.worker.enabled ? .disable : .enable), origin: .once(1))`
 	if !strings.Contains(r, want) {
 		t.Errorf("Render.swift does not emit\n%s\n%s", want, r)
 	}

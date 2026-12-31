@@ -45,3 +45,22 @@ func TestServingOnAPortTheSystemPicksPrintsAnAddressThatAnswers(t *testing.T) {
 		}
 	}
 }
+
+// Ctrl-C is what the user asked for, so it is no build failure, and the site
+// there stays.
+func TestAStoppedBuildSaysNothing(t *testing.T) {
+	tools, out := t.TempDir(), filepath.Join(t.TempDir(), "_site")
+	// The build runs go for the usage text it quotes.
+	script := "#!/bin/sh\nkill -INT $PPID\nexec sleep 60\n"
+	if err := os.WriteFile(filepath.Join(tools, "go"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	var stdout, stderr strings.Builder
+	if got := run([]string{"-C", "../..", "-o", out}, &stdout, &stderr); got != 130 || stdout.String()+stderr.String() != "" {
+		t.Errorf("status = %d, said %q and %q; want 130 and nothing", got, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("%s: %v, want nothing built", out, err)
+	}
+}

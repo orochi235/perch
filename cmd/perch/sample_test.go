@@ -71,7 +71,7 @@ func TestSampleRunsACommandAsARunWatchDoes(t *testing.T) {
 	for name, during := range map[string]func(context.CancelCauseFunc) time.Duration{
 		"stopped after 1s, a run watch's default timeout": func(context.CancelCauseFunc) time.Duration { return time.Second },
 		"stopped: interrupt": func(cancel context.CancelCauseFunc) time.Duration {
-			time.AfterFunc(time.Second, func() { cancel(stopped{syscall.SIGINT}) })
+			time.AfterFunc(time.Second, func() { cancel(stopped{Sig: syscall.SIGINT}) })
 			return time.Minute
 		},
 	} {

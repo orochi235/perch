@@ -652,7 +652,7 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. What a hole gives is one string whatever it holds: `["{{query}}", date]` runs what was typed, even `TZ=UTC`, and never sets a variable by it. In `["TZ={{query}}", date]` the `TZ=` is written, so it sets one. |
 | `open` | A string: a URL, or a path with `~` expanded. One whose holes leave it empty opens nothing, and an alert says so. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. A 301 or 302 answer is a failure, since following one would drop the POST; 303, 307 and 308 are followed. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
@@ -1090,7 +1090,11 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 
 `indent:` is a level from 0 to 15, or an expression giving one, whose result
 outside the range is brought to its nearest end. `subtitle:` is a smaller second
-line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
+line under the label, with `{{ }}` holes, on macOS 14.4 and later. A label with
+`badges:`, `size:` or `weight:` shows one only on macOS 15 and later. Where a
+subtitle does not show, the rest of the item does.
+
+`key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Its letter, digit or punctuation
 mark is the character typed, as in any Mac menu, so it follows the keyboard
 layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US

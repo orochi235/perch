@@ -336,6 +336,84 @@ let deploy = menu.items[0].submenu!.items[1]
 poll(project("Web 2", 1))
 poll(project("Web 2", 2))
 print("retitled around:", menu.items[0].submenu!.items[1] === deploy, deploy.title)
+
+// A person's place in the menu is a highlighted action, and Enter must do what it did.
+func act(_ title: String, _ argv: [String], _ origin: Origin, _ look: Look = Look()) -> MenuNode { .item(title, .run(argv), look: look, origin: origin) }
+func lit(_ what: String, _ before: [MenuNode], _ at: Int, _ after: [MenuNode], now: Int) {
+    draw(before)
+    let old = menu.items[at]
+    menu.lit = old
+    poll(after)
+    print(what, menu.items[now] === old, menu.removed.contains { $0 === old }, menu.items[now].title)
+}
+let reload = Origin.once(1)
+lit("lit, counted:", [act("Reload (1)", ["r"], reload)], 0, [act("Reload (2)", ["r"], reload)], now: 0)
+lit("lit, below another:", [act("Reload", ["r"], reload)], 0, [act("New", ["n"], .once(2)), .separator, act("Reload", ["r"], reload)], now: 2)
+func kills(_ ids: [String]) -> [MenuNode] { ids.map { act("Kill", ["kill", $0], .each(1, rows: ["Kill"])) } }
+lit("lit, moved:", kills(["1", "2", "3"]), 0, kills(["3", "2", "1"]), now: 2)
+lit("lit, one goes:", kills(["1", "2"]), 1, kills(["2"]), now: 0)
+lit("lit, another job:", kills(["1"]), 0, kills(["2"]), now: 0)
+lit("lit twin:", kills(["1", "1"]), 1, kills(["1"]), now: 0)
+lit("lit, no longer acts:", [act("Go", ["g"], reload)], 0, [.item("Go", nil)], now: 0)
+func hook(_ labels: [String]) -> [MenuNode] { labels.map { .item($0, .swift({}), origin: .each(1, rows: [$0])) } }
+lit("lit hook:", hook(["a", "b"]), 1, hook(["b", "c"]), now: 0)
+lit("lit hook's twin goes:", hook(["a", "a"]), 1, hook(["a"]), now: 0)
+draw([act("Go", ["old"], reload, Look(weight: "bold", key: KeyCombo(key: "g", modifiers: [.command, .shift]))),
+      .toggle("At Login", on: true, .run(["off"]), look: Look(indent: 2), origin: .once(2))])
+let was = menu.items
+poll([act("Go", ["false"], reload), .toggle("At Login", on: false, .run(["on"]), origin: .once(2))])
+print("cleared:", menu.items == was, menu.items[0].keyEquivalent.isEmpty, menu.items[0].attributedTitle == nil, menu.items[1].indentationLevel, menu.items[1].state == .off)
+Act.alert = { command, _ in print("ran", command) }
+_ = menu.items[0].target!.perform(menu.items[0].action)
+RunLoop.main.run(until: Date().addingTimeInterval(1))
+
+// Text is for an action, wherever a poll puts that.
+func sites(_ named: [(String, String, String?)]) -> [MenuNode] {
+    named.map { title, does, also in
+        .submenu(title, [find("Project", .each(2, rows: [title]), does)] + (also.map { [find("Site", .each(3, rows: [title]), $0)] } ?? []),
+                 origin: .each(1, rows: [title]))
+    }
+}
+draw([find("Web", .each(1, rows: ["Web"]), "s"), find("Docs", .each(1, rows: ["Docs"]), "s")])
+let docs = menu.items[1] as! FieldItem
+docs.field.stringValue = "typed"
+poll([find("All", .each(1, rows: ["All"]), "s")])
+print("merged:", texts(), menu.items[0] === docs)
+let cafes = [one, two].map { find("Caf" + $0, .each(1, rows: ["Row"]), "s") }
+draw([cafes[0]]); type(); poll([cafes[1]]); poll(cafes)
+print("respelled, then a twin:", fields(menu).map(\.field.stringValue))
+draw(sites([("Web", "a", "b")])); type()
+poll([.submenu("X", [find("Project", .each(2, rows: ["X"]), "a")], origin: .each(1, rows: ["X"])),
+      .submenu("Y", [find("Site", .each(3, rows: ["Y"]), "b")], origin: .each(1, rows: ["Y"]))])
+print("split:", texts())
+draw(sites([("Web", "a", "s"), ("Docs", "b", "t")])); type()
+poll(sites([("Web 2", "a", "t"), ("Docs 2", "b", "s")]))
+print("exchanged:", texts())
+func grouped(_ named: [(String, [String])]) -> [MenuNode] {
+    named.map { title, ids in
+        .submenu(title, [find("Project", .each(2, rows: [title]), title)] + ids.map { find("Job", .each(3, rows: [title, $0]), $0) },
+                 origin: .each(1, rows: [title]))
+    }
+}
+draw(grouped([("A", ["41", "42"]), ("B", ["43"])])); type()
+let stay = menu.items
+poll(grouped([("A", ["41"]), ("B", ["42", "43"])]))
+print("moved:", texts(), menu.items == stay)
+draw(grouped([("A", ["41"]), ("B", ["42", "43"])])); type(); poll(grouped([("A", ["42", "41"]), ("B", ["43"])])); print("moved back:", texts())
+
+// A closure hides what it does, so a twin that comes or goes anywhere tells.
+func hooked(_ named: [(String, Bool)]) -> [MenuNode] {
+    named.map { id, has in
+        .submenu("Same", [find("Project", .each(2, rows: ["Same"]), id)]
+            + (has ? [.field("Search", { _ in .swift({}) }, reads: nil, origin: .each(3, rows: ["Same"]))] : []), origin: .each(1, rows: ["Same"]))
+    }
+}
+for (name, before, after) in [("goes", true, false), ("arrives", false, true), ("stays", true, true)] {
+    draw(hooked([("a", true), ("b", before)]))
+    (menu.items[0].submenu!.items[1] as! FieldItem).field.stringValue = "typed"
+    poll(hooked([("a", true), ("b", after)]))
+    print("a twin elsewhere \(name):", texts())
+}
 `
 
 // A row keeps its place on screen and its typed text through a poll, whatever it
@@ -365,8 +443,72 @@ titles respelled: true
 alike acts, one goes: false
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
+lit, counted: true false Reload (2)
+lit, below another: true false Reload
+lit, moved: true false Kill
+lit, one goes: true false Kill
+lit, another job: false true Kill
+lit twin: true false Kill
+lit, no longer acts: false true Go
+lit hook: true false b
+lit hook's twin goes: false true a
+cleared: true true true 0 true
+ran false
+merged: All[typed] true
+respelled, then a twin: ["", "s"]
+split: X[a] Y[b]
+exchanged: Web 2[a,t] Docs 2[b,s]
+moved: A[A,41] B[B,42,43] true
+moved back: A[A,42,41] B[B,43]
+a twin elsewhere goes: Same[,] Same[]
+a twin elsewhere arrives: Same[,] Same[,]
+a twin elsewhere stays: Same[,typed] Same[,]
 `
 	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// inUseProbe polls a menu while the field one submenu holds has the keyboard, as one
+// has whose submenu is open. The window that gives it that is never shown.
+const inUseProbe = `
+import AppKit
+
+NSApplication.shared.setActivationPolicy(.prohibited)
+let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 60), styleMask: .titled, backing: .buffered, defer: false)
+func find(_ name: String, _ number: Int, _ title: String, _ does: String) -> MenuNode {
+    .field(name, { .run(["find", $0, does]) }, reads: [does], origin: .each(number, rows: [title]))
+}
+func menus(_ named: [(String, String, [String])]) -> [MenuNode] {
+    named.map { title, project, ids in
+        .submenu(title, [find("Project", 2, title, project)] + ids.map { find("Job", 3, title, $0) }, origin: .each(1, rows: [title]))
+    }
+}
+func poll(_ what: String, _ before: [MenuNode], use: (Int, Int), _ after: [MenuNode], now: (Int, Int)) {
+    let menu = NSMenu()
+    Draw.menu(before, into: menu, repoll: {})
+    let open = menu.items[use.0], item = open.submenu!.items[use.1] as! FieldItem
+    window.contentView = item.view
+    window.makeFirstResponder(item.field)
+    item.field.currentEditor()!.insertText("typed")
+    Draw.refresh(after, into: menu, repoll: {})
+    let at = menu.items[now.0]
+    print(what, at === open, at.submenu!.items[now.1] === item, item.field.stringValue, item.field.currentEditor() != nil, at.title)
+}
+poll("exchanged", menus([("Web", "a", ["s"]), ("Docs", "b", ["t"])]), use: (0, 0), menus([("Web 2", "a", ["t"]), ("Docs 2", "b", ["s"])]), now: (0, 0))
+poll("moved", menus([("A", "a", ["41", "42"]), ("B", "b", ["43"])]), use: (0, 2), menus([("A", "a", ["41"]), ("B", "b", ["42", "43"])]), now: (1, 1))
+poll("shared", menus([("A", "a", ["s"]), ("B", "b", ["s"])]), use: (1, 1), menus([("All", "c", ["s"])]), now: (0, 1))
+`
+
+// The submenu of the field being typed in is the one that stays open, wherever a
+// poll puts that field's action.
+func TestAPollKeepsTheSubmenuBeingTypedIn(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, inUseProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	if want := "exchanged true true typed true Web 2\nmoved true true typed true B\nshared true true typed true All\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
@@ -537,6 +679,53 @@ func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
 	}
 }
 
+// litProbe opens a menu, highlights an action with the arrow keys, posted to the app
+// itself, and polls twice: with the action as written, and as an item no poll knows.
+const litProbe = `
+import AppKit
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+status.button?.title = "probe"
+let menu = NSMenu()
+func nodes(_ n: Int, _ origin: Origin?) -> [MenuNode] {
+    (0..<n).map { .item("Row \($0)", nil) } + [.item("Reload (\(n))", .run(["true"]), look: Look(weight: n > 1 ? "bold" : ""), origin: origin), .item("Last", .quit, origin: .once(2))]
+}
+Draw.menu(nodes(1, .once(1)), into: menu, repoll: {})
+status.menu = menu
+
+func after(_ seconds: Double, _ body: @escaping () -> Void) {
+    RunLoop.main.add(Timer(timeInterval: seconds, repeats: false) { _ in body() }, forMode: .common)
+}
+func down() {
+    let text = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+        app.postEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: text,
+            charactersIgnoringModifiers: text, isARepeat: false, keyCode: 125)!, atStart: false)
+    }
+}
+func lit() -> String { menu.highlightedItem?.title ?? "none" }
+after(1) { down() }
+after(1.5) { print("lit=\(lit())"); Draw.refresh(nodes(2, .once(1)), into: menu, repoll: {}) }
+after(2) { print("polled=\(lit())"); Draw.refresh(nodes(3, nil), into: menu, repoll: {}) }
+after(2.5) { print("replaced=\(lit())"); exit(0) }
+after(10) { print("timeout"); exit(1) }
+DispatchQueue.main.async { status.button?.performClick(nil) }
+app.run()
+`
+
+// AppKit drops the highlight with the item that has it, and keeps it on one that
+// changes where it is.
+func TestAPollKeepsTheHighlightedAction(t *testing.T) {
+	requireScreen(t)
+	out, _ := exec.Command(buildProbe(t, litProbe)).CombinedOutput()
+	if want := "lit=Reload (1)\npolled=Reload (2)\nreplaced=none\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 const fieldDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: cmd+shift+space}
 watch:
@@ -592,11 +781,11 @@ menu: [{field: Find, post: {url: "http://localhost/", body: {limit: 10, "{{query
 
 const readsDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
-watch: {w: {run: [x], json: true, shape: {rows: [{name: string, site: string, any: any}]}}}
+watch: {w: {run: [x], json: true, shape: {rows: [{name: string, site: string, any: any, local: bool, path: string}]}}}
 menu:
   - each: w.data.rows
     field: "{{it.name}}"
-    run: [search, "{{query == 'query' ? 'all' : it.site}}", "{{it.any[query]}}", "{{query}}"]
+    run: [search, "{{query == 'query' ? 'all' : it.site}}", "{{it.any[query]}}", "{{it.local ? it.path : query}}", "{{query}}"]
 `
 
 const readsProbe = `
@@ -621,6 +810,10 @@ poll("another site", rows(a), rows(b))
 poll("swapped", rows(a, b), rows(b, a))
 poll("renamed", rows(a), rows(#"{"name":"m","site":"A","any":{"l":[2,"x"],"k":1}}"#))
 poll("other data", rows(a), rows(#"{"name":"n","site":"A","any":{"k":2,"l":[2,"x"]}}"#))
+func at(_ local: Bool, _ path: String) -> [MenuNode] { rows(#"{"name":"n","site":"A","any":{},"local":\#(local),"path":"\#(path)"}"#) }
+poll("a path no text reaches", at(false, "p"), at(false, "q"))
+poll("a path in use", at(true, "p"), at(true, "q"))
+poll("now local", at(false, "p"), at(true, "p"))
 `
 
 // An action can use the typed text in a choice, so what it does with one text does
@@ -630,6 +823,9 @@ func TestTypedTextStaysWhereEveryTextWouldDoTheSame(t *testing.T) {
 swapped ["text1", "text0"]
 renamed ["text0"]
 other data [""]
+a path no text reaches ["text0"]
+a path in use [""]
+now local [""]
 `
 	if got := runEmitted(t, readsDoc, readsProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)

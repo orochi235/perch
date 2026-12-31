@@ -1,16 +1,15 @@
 package site
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"html"
 	"html/template"
 	"image"
-	"image/png"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -31,7 +31,11 @@ var assets embed.FS
 // already there once the new one is whole and its links hold. It refuses an out
 // holding anything else. It returns the absolute path of the site, since out may
 // lead elsewhere once the site is in place: "." leads to the directory replaced.
-func Build(root, out string) (string, error) {
+// An error that is a *Leftover, not one wrapping it, comes with a site that is in
+// place all the same. Canceling ctx ends the build, with the cause as its error,
+// until the site starts moving into place: that is a few renames, which are
+// finished or undone.
+func Build(ctx context.Context, root, out string) (string, error) {
 	dest, err := resolveOutput(out)
 	if err != nil {
 		return "", err
@@ -39,19 +43,38 @@ func Build(root, out string) (string, error) {
 	if err := checkReplaceable(dest); err != nil {
 		return "", err
 	}
+	// One path for every reader: go build runs in root, which the system finds,
+	// and the pages are read from paths under it, where a ".." is dropped by name.
+	if root, err = resolve(root); err != nil {
+		return "", err
+	}
 	s, err := Load(root)
 	if err != nil {
 		return "", err
 	}
 	defer s.clean()
-	if err := s.render(root); err != nil {
+	if err := s.render(ctx, root); err != nil {
 		return "", err
 	}
-	if err := s.publish(root, dest); err != nil {
+	err = s.publish(ctx, root, dest)
+	if _, live := err.(*Leftover); err != nil && !live {
 		return "", err
 	}
-	return dest.dir, nil
+	return dest.dir, err
 }
+
+// Leftover is the directory a build worked in, where it could not be deleted.
+// It can hold the site that was replaced, and no later build looks for it.
+type Leftover struct {
+	Dir string
+	Err error
+}
+
+func (l *Leftover) Error() string {
+	return fmt.Sprintf("could not delete %s, which nothing uses now: %v", l.Dir, l.Err)
+}
+
+func (l *Leftover) Unwrap() error { return l.Err }
 
 // output is the directory a build replaces. No link leads to dir's parent, so
 // its path can be taken apart by name; said is what the user called it.
@@ -64,13 +87,9 @@ func resolveOutput(said string) (output, error) {
 	if said == "" {
 		return output{}, errors.New("the output directory has no name")
 	}
-	path := said
-	if !filepath.IsAbs(path) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return output{}, err
-		}
-		path = wd + "/" + path // unlike filepath.Join, which drops each ".." by name
+	path, err := absolute(said)
+	if err != nil {
+		return output{}, err
 	}
 	parent, last := filepath.Split(strings.TrimRight(path, "/"))
 	if last == "." || last == ".." {
@@ -80,10 +99,30 @@ func resolveOutput(said string) (output, error) {
 	return output{dir: filepath.Join(dir, last), said: said}, err
 }
 
+// resolve is files.Resolve for a path that may start from the working directory.
+func resolve(path string) (string, error) {
+	path, err := absolute(path)
+	if err != nil {
+		return "", err
+	}
+	return files.Resolve(path)
+}
+
+// absolute is path from the root, each ".." still in it: filepath.Abs drops
+// them by name, and one after a link leads elsewhere.
+func absolute(path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return path, nil
+	}
+	wd, err := os.Getwd()
+	return wd + "/" + path, err
+}
+
 // publish writes the site beside out and moves it there only once its links
 // hold, so a build that fails leaves the last good site being served. The
 // directory it works in goes with it, unless that holds something of the user's.
-func (s *Site) publish(root string, out output) (err error) {
+// Where only deleting that directory fails, the error is a *Leftover.
+func (s *Site) publish(ctx context.Context, root string, out output) (err error) {
 	parent := filepath.Dir(out.dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
@@ -93,8 +132,16 @@ func (s *Site) publish(root string, out output) (err error) {
 		return err
 	}
 	defer func() {
-		if kept := (*strandedError)(nil); !errors.As(err, &kept) {
-			_ = os.RemoveAll(work)
+		if kept := (*strandedError)(nil); errors.As(err, &kept) {
+			return
+		}
+		if gone := os.RemoveAll(work); gone != nil {
+			left := &Leftover{Dir: work, Err: gone}
+			if err == nil {
+				err = left
+			} else {
+				err = fmt.Errorf("%w; %w", err, left)
+			}
 		}
 	}()
 
@@ -105,7 +152,7 @@ func (s *Site) publish(root string, out output) (err error) {
 	if err := checkLinks(built); err != nil {
 		return err
 	}
-	return install(built, out)
+	return install(ctx, built, out)
 }
 
 // marker is the file a build leaves at the root of its output, and nothing else
@@ -139,17 +186,17 @@ type previewJob struct {
 	art   figure.Art // less its Base, which is the page's
 }
 
-func (s *Site) render(root string) error {
+func (s *Site) render(ctx context.Context, root string) error {
 	var jobs []previewJob
 	var err error
-	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
+	if s.icons, err = project.ReadIcons(iconsDir(root)); err != nil {
 		return err
 	}
-	art, err := artOf(s.icons)
-	if err != nil {
-		return err
-	}
+	art := artOf(s.icons)
 	for _, p := range s.pages {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
 		for _, b := range p.blocks {
 			switch b.kind {
 			case specBlock:
@@ -165,25 +212,25 @@ func (s *Site) render(root string) error {
 				if len(b.states) > 0 {
 					// Only a preview draws its artwork; an example beside no
 					// states may name files that live in the reader's repo.
-					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
+					if err := project.CheckIcons(sp, iconsDir(root), s.icons); err != nil {
 						return fmt.Errorf("%s: %w", b.where(p), err)
 					}
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
 					continue
 				}
-				b.html = codeHTML("yaml", b.shown())
+				b.html = codeHTML("yaml", b.text)
 			case helpBlock:
-				text, err := s.help(root, b.text)
+				text, err := s.help(ctx, root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			case codeBlock:
-				b.html = codeHTML(b.lang, b.shown())
+				b.html = codeHTML(b.lang, b.text)
 			}
 		}
 	}
-	if err := runPreviews(jobs); err != nil {
+	if err := runPreviews(ctx, jobs); err != nil {
 		return err
 	}
 	for _, p := range s.pages {
@@ -213,7 +260,7 @@ func buildable(root, src string) (*spec.Spec, error) {
 // runPreviews compiles and runs each page's previews. Every one is a swiftc
 // run, so they go concurrently, and the cache means a rebuild after an edit to
 // the prose compiles nothing at all.
-func runPreviews(jobs []previewJob) error {
+func runPreviews(ctx context.Context, jobs []previewJob) error {
 	if len(jobs) == 0 {
 		return nil
 	}
@@ -231,7 +278,7 @@ func runPreviews(jobs []previewJob) error {
 			defer wg.Done()
 			tokens <- struct{}{}
 			defer func() { <-tokens }()
-			if err := job.run(r); err != nil {
+			if err := job.run(ctx, r); err != nil {
 				mu.Lock()
 				if failed == nil {
 					failed = err
@@ -244,7 +291,7 @@ func runPreviews(jobs []previewJob) error {
 	return failed
 }
 
-func (j previewJob) run(r preview.Renderer) error {
+func (j previewJob) run(ctx context.Context, r preview.Renderer) error {
 	where := j.block.where(j.page)
 	states := make([]preview.State, 0, len(j.block.states))
 	for _, fence := range j.block.states {
@@ -254,7 +301,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		}
 		states = append(states, state)
 	}
-	frames, err := r.Render(j.spec, states)
+	frames, err := r.Render(ctx, j.spec, states)
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
@@ -264,7 +311,7 @@ func (j previewJob) run(r preview.Renderer) error {
 	}
 	art := j.art
 	art.Base = j.page.root() + iconsPath
-	j.block.html = figure.HTML(art, j.block.shown(), frames)
+	j.block.html = figure.HTML(art, j.block.text, frames)
 	return nil
 }
 
@@ -279,22 +326,25 @@ func cacheDir() string {
 // help is what `perch <command> -h` prints, so the flags a page shows are the
 // binary's own. It takes the command's name alone: a flag before the -h can take
 // it for a value, and then the command runs.
-func (s *Site) help(root, command string) (string, error) {
+func (s *Site) help(ctx context.Context, root, command string) (string, error) {
 	if strings.HasPrefix(command, "-") || len(strings.Fields(command)) != 1 {
 		return "", fmt.Errorf("a help fence names one command, as in `help build`, not %q", command)
 	}
-	bin, err := s.perch(root)
+	bin, err := s.perch(ctx, root)
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command(bin, command, "-h").CombinedOutput()
+	out, err := proc.CombinedOutput(ctx, proc.Grouped(bin, command, "-h"))
+	if ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	}
 	if err != nil {
 		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}
 	return strings.TrimRight(string(out), "\n"), nil
 }
 
-func (s *Site) perch(root string) (string, error) {
+func (s *Site) perch(ctx context.Context, root string) (string, error) {
 	if s.perchBin != "" {
 		return s.perchBin, nil
 	}
@@ -304,9 +354,11 @@ func (s *Site) perch(root string) (string, error) {
 	}
 	s.perchDir = dir
 	bin := filepath.Join(dir, "perch")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/perch")
+	cmd := proc.Grouped("go", "build", "-o", bin, "./cmd/perch")
 	cmd.Dir = root
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := proc.CombinedOutput(ctx, cmd); ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	} else if err != nil {
 		return "", fmt.Errorf("building perch for its own usage text: %w\n%s", err, out)
 	}
 	s.perchBin = bin
@@ -433,33 +485,25 @@ const iconsPath = "docs/recipes/icons/"
 func iconsDir(root string) string { return filepath.Join(root, filepath.FromSlash(iconsPath)) }
 
 // artOf is what previews can draw from icons. The <name>~dark.png beside an
-// asset is what the app draws in dark mode, and no asset of its own.
-func artOf(icons []string) (figure.Art, error) {
+// asset is what the app draws in dark mode, and no asset of its own. A file that
+// is no usable PNG is left out, so a templated name for it draws no icon, or the
+// light one, as in the app. The app is a little laxer: NSImage loads a PNG that is
+// cut short after its first rows, and draws those.
+func artOf(icons []files.File) figure.Art {
 	art := figure.Art{Files: map[string]image.Point{}, Dark: map[string]bool{}}
-	for _, f := range icons {
-		name := strings.TrimSuffix(filepath.Base(f), ".png")
+	for _, icon := range icons {
+		img, err := project.DecodePNG(icon.Body)
+		if err != nil {
+			continue
+		}
+		name := strings.TrimSuffix(icon.Name, ".png")
 		if light, ok := strings.CutSuffix(name, "~dark"); ok {
 			art.Dark[light] = true
 			continue
 		}
-		size, err := sizeOf(f)
-		if err != nil {
-			return art, fmt.Errorf("%s: %w", f, err)
-		}
-		art.Files[name] = size
+		art.Files[name] = img.Bounds().Size()
 	}
-	return art, nil
-}
-
-// sizeOf is the size a PNG says it is, in pixels.
-func sizeOf(file string) (image.Point, error) {
-	f, err := os.Open(file)
-	if err != nil {
-		return image.Point{}, err
-	}
-	defer f.Close()
-	config, err := png.DecodeConfig(f)
-	return image.Pt(config.Width, config.Height), err
+	return art
 }
 
 func (s *Site) writeAssets(root, out string) error {
@@ -467,39 +511,46 @@ func (s *Site) writeAssets(root, out string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(out, "site.css"), css, 0o644); err != nil {
+	if err := writeNew(filepath.Join(out, "site.css"), css); err != nil {
 		return err
 	}
 
+	// By the path it has in the repo and on the site.
+	artwork := map[string]bool{}
+	for _, icon := range s.icons {
+		artwork[iconsPath+icon.Name] = true
+		if err := writeNew(filepath.Join(iconsDir(out), icon.Name), icon.Body); err != nil {
+			return err
+		}
+	}
 	for _, image := range s.images {
-		body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(image)))
+		if artwork[image] {
+			continue
+		}
+		body, err := project.ReadRegular(filepath.Join(root, filepath.FromSlash(image)))
 		if err != nil {
 			return fmt.Errorf("a page shows a file that cannot be read: %w", err)
 		}
-		dest := filepath.Join(out, filepath.FromSlash(image))
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dest, body, 0o644); err != nil {
-			return err
-		}
-	}
-
-	if len(s.icons) == 0 {
-		return nil
-	}
-	icons := iconsDir(out)
-	if err := os.MkdirAll(icons, 0o755); err != nil {
-		return err
-	}
-	for _, src := range s.icons {
-		body, err := os.ReadFile(src)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(icons, filepath.Base(src)), body, 0o644); err != nil {
+		if err := writeNew(filepath.Join(out, filepath.FromSlash(image)), body); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeNew writes a file the site does not have yet. The repo can tell apart two
+// names that the output's volume takes for one, and then one of them is lost.
+func writeNew(path string, body []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("the site already has a file by this name, or one this volume takes for it; rename one: %w", err)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(body)
+	return errors.Join(err, f.Close())
 }

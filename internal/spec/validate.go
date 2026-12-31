@@ -166,7 +166,7 @@ func checkSharedKeys(items []menu.Item) error {
 func (s *Spec) validateAction(a menu.Action, path, scope string) error {
 	switch a.Kind {
 	case ActionRun:
-		return node.CheckArgv(path+".run", a.Run)
+		return node.CheckArgvHoles(path+".run", a.Run)
 	case ActionOpen:
 		return node.CheckPath(path+".open", a.Open)
 	case ActionPost:

@@ -296,10 +296,11 @@ private final class Box<T> {
 
     init(_ initial: T) { value = initial }
 
-    func mutate(_ body: (inout T) -> Void) {
+    @discardableResult
+    func mutate<Result>(_ body: (inout T) -> Result) -> Result {
         lock.lock()
         defer { lock.unlock() }
-        body(&value)
+        return body(&value)
     }
 
     var current: T {
@@ -360,8 +361,10 @@ enum Launchd {
         case noAnswer(RunOutcome)
     }
 
-    static func lookUp(_ label: String, timeout: TimeInterval) -> Lookup {
-        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout, endsWithApp: true)
+    /// endsWithApp is true for a poll, and false for an action, which goes on
+    /// without the app and would take a lookup cut short for launchd's silence.
+    static func lookUp(_ label: String, timeout: TimeInterval, endsWithApp: Bool) -> Lookup {
+        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout, endsWithApp: endsWithApp)
         if printed.ok { return .loaded(printed.out) }
         return printed.code == noSuchService ? .notLoaded : .noAnswer(printed)
     }
@@ -391,16 +394,35 @@ enum Launchd {
     /// The last answer each polled label got.
     fileprivate static let jobs = Box<[String: Job]>([:])
 
-    /// The last answer launchd gave for each label asked about.
+    /// One lock per polled label. Two watches can name one job, and polls of it that
+    /// overlapped could keep the older of two answers.
+    private static let turns = Box<[String: NSLock]>([:])
+
+    /// Runs body, which asks launchd of a label and keeps what it said, once any
+    /// other poll of that label is done.
+    fileprivate static func inTurn<T>(_ label: String, _ body: () -> T) -> T {
+        let turn = turns.mutate { turns in
+            let turn = turns[label] ?? NSLock()
+            turns[label] = turn
+            return turn
+        }
+        turn.lock()
+        defer { turn.unlock() }
+        return body()
+    }
+
+    /// The last answer each polled label got as to whether it is disabled.
     private static let answers = Box<[String: Bool]>([:])
 
     /// Whether launchd's disabled database holds the label off, which is what
     /// keeps it from loading at login. A lookup that fails says nothing new, so
     /// the last answer stands, and a label never answered for is enabled. One
-    /// enabled only while it is bootstrapped is still off.
-    static func disabled(_ label: String) -> Bool {
+    /// enabled only while it is bootstrapped is still off. For a poll, in its turn.
+    fileprivate static func disabled(_ label: String) -> Bool {
         if isLent(loans.current[label]) { return true }
-        return lookUpDisabled(label) ?? answers.current[label] ?? false
+        guard let answer = lookUpDisabled(label, endsWithApp: true) else { return answers.current[label] ?? false }
+        answers.mutate { $0[label] = answer }
+        return answer
     }
 
     /// How many times each disabled label has been enabled for a bootstrap or
@@ -422,9 +444,10 @@ enum Launchd {
     /// What launchd says now, or nil when it did not answer or answered while the
     /// label was lent: what a change to the setting has to go by. A label it has no entry for is enabled. Older
     /// macOS writes `=> true` where 27 writes `=> disabled`.
-    static func lookUpDisabled(_ label: String) -> Bool? {
+    /// endsWithApp is as in lookUp.
+    static func lookUpDisabled(_ label: String, endsWithApp: Bool) -> Bool? {
         let before = loans.current[label]
-        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10, endsWithApp: true)
+        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10, endsWithApp: endsWithApp)
         guard printed.ok, !isLent(before), loans.current[label] == before else { return nil }
         var disabled = false
         let key = "\"" + label + "\" => "
@@ -435,58 +458,62 @@ enum Launchd {
             disabled = value == "disabled" || value == "true"
             break
         }
-        answers.mutate { $0[label] = disabled }
         return disabled
     }
 }
 
 enum Watcher {
-    /// Output past this is read and dropped, so a child that never stops
+    /// Output past this is dropped, so a child that never stops
     /// printing neither stalls on a full pipe nor grows the app without bound.
     static let outputCap = 4 << 20
 
     /// Runs argv directly — never a shell. The command is looked up on PATH, and
-    /// strings like LANG=C ahead of it set variables for it. One it cannot find
-    /// gives code 127, and one it cannot execute 126, as a shell does.
+    /// strings like LANG=C ahead of it set variables for it: only the first so many as
+    /// settings says, or any where it is nil, as a watch has no holes to change what
+    /// was written. One it cannot find gives code 127, and one it cannot execute 126,
+    /// as a shell does.
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child, and with it any descendant that
-    /// left the group for one of its own, before the stop or during it. One that left the group and whose
-    /// parent had exited by then belongs to launchd, with nothing to say this
-    /// command started it, so it is left running. A child that exits on its own
+    /// left the group for one of its own, before the stop or during it. One that
+    /// left the group and whose parent had exited before the stop began belongs to
+    /// launchd, with nothing to say this command started it, so it is left running. A child that exits on its own
     /// leaves its descendants a second to let go of its pipes, and then alone: a
     /// poll does not wait on a daemon.
     ///
     /// endsWithApp is for what a watch runs: nobody is left to read it, or to hold
     /// it to its timeout. stopWithApp stops it as the app ends, and one that would
-    /// start after that does not. An action's goes on without the app.
+    /// start after that does not. An action's goes on without the app, so its output
+    /// goes to files: a pipe the app left would end it at the next thing it printed.
     ///
     /// perch shape runs a command the same way to sample it, in Go: a change here
     /// goes in cmd/perch/sample.go too.
-    static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
+    static func run(_ argv: [String], settings count: Int? = nil, timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
         // it was given and could do the wrong thing with it.
         if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
             return failed("perch: argument \(i) holds a NUL character, which no command can be given")
         }
-        let settings = argv.prefix(while: setsVariable)
+        let settings = argv.prefix(count ?? argv.count).prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
         guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
-        var outFDs: [Int32] = [-1, -1]
-        var errFDs: [Int32] = [-1, -1]
-        guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
-        guard pipe(&errFDs) == 0 else {
-            outFDs.forEach { close($0) }
-            return failed("pipe: " + String(cString: strerror(errno)))
+        var streams: [Stream] = []
+        for _ in ["stdout", "stderr"] {
+            guard let stream = endsWithApp ? Stream.pipe() : Stream.file() else {
+                let why = String(cString: strerror(errno))
+                streams.forEach { $0.close() }
+                return failed("perch: no \(endsWithApp ? "pipe" : "temporary file") for the command's output: \(why)")
+            }
+            streams.append(stream)
         }
 
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
-        posix_spawn_file_actions_adddup2(&actions, outFDs[1], 1)
-        posix_spawn_file_actions_adddup2(&actions, errFDs[1], 2)
+        posix_spawn_file_actions_adddup2(&actions, streams[0].write, 1)
+        posix_spawn_file_actions_adddup2(&actions, streams[1].write, 2)
 
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
@@ -522,9 +549,12 @@ enum Watcher {
             changed = variables.values.map { strdup($0.map(CChar.init(bitPattern:)) + [0]) } + [nil]
         }
         var pid: pid_t = 0
+        // Read ahead of each try, so a pause right after the spawn counts as running.
+        var started = Elapsed.now
         func start(_ file: String, _ args: [String]) -> Int32 {
             var cargs = args.map { strdup($0) } + [nil]
             defer { cargs.forEach { free($0) } }
+            started = Elapsed.now
             guard !changed.isEmpty else { return posix_spawn(&pid, file, &actions, &attr, &cargs, environ) }
             return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
         }
@@ -535,27 +565,28 @@ enum Watcher {
                 // A script with no #! line is the shell's to run. Behind --, since its
                 // path can start with a dash.
                 if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
-                // A later directory may hold one that runs.
-                if error == ENOENT || error == ENOTDIR { continue }
+                // A later directory may hold one that runs. A path was the only place.
+                if error == ENOENT || error == ENOTDIR, file != command[0] { continue }
                 spawned = error
                 if error != EACCES { break }
             }
         }
+        var family: Family?
         if endsWithApp {
             // Under the lock, so a quit finds each one listed or keeps it from starting.
             ending.mutate { running in
                 guard running != nil else { return spawned = ECANCELED }
                 launch()
-                if spawned == 0 { running?[pid] = Family(of: pid) }
+                if spawned != 0 { return }
+                family = Family(of: pid)
+                running?[ObjectIdentifier(family!)] = family
             }
         } else {
             launch()
+            if spawned == 0 { family = Family(of: pid) }
         }
-        close(outFDs[1])
-        close(errFDs[1])
-        guard spawned == 0 else {
-            close(outFDs[0])
-            close(errFDs[0])
+        guard spawned == 0, let family else {
+            streams.forEach { $0.close() }
             var why = failed("perch: \(command[0]): \(String(cString: strerror(spawned)))\n")
             // Too few processes or too little memory says nothing of the command.
             if spawned != EAGAIN, spawned != ENOMEM { why.code = spawned == ENOENT ? 127 : 126 }
@@ -564,25 +595,36 @@ enum Watcher {
 
         // Both pipes drain at once. Reading one to EOF and then the other
         // deadlocks a child that fills the second pipe's buffer meanwhile.
-        var fds = [outFDs[0], errFDs[0]].map { fd -> pollfd in
-            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-            return pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        var fds = !endsWithApp ? [] : streams.map { stream -> pollfd in
+            close(stream.write)
+            _ = fcntl(stream.read, F_SETFL, fcntl(stream.read, F_GETFL) | O_NONBLOCK)
+            return pollfd(fd: stream.read, events: Int16(POLLIN), revents: 0)
         }
         var captured = [Capture(), Capture()]
-        let started = Elapsed.now
         var status: Int32 = 0
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
-        var family = Family(of: pid)
+        var isListed = endsWithApp
+        /// Quitting signals the family from another thread, so it changes under the lock.
+        func tracked<T>(_ body: (Family) -> T) -> T { ending.mutate { _ in body(family) } }
+        func unlist() {
+            guard isListed else { return }
+            ending.mutate { $0?[ObjectIdentifier(family)] = nil }
+            isListed = false
+        }
         while true {
             let open = fds.contains { $0.fd >= 0 }
             // Once a timeout has begun, everything the child started is stopped
             // whether or not the child itself is still there to reap.
-            let stopping = termAt != nil && !killed && family.isRunning
-            if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
+            let stopping = termAt != nil && !killed && tracked { $0.isRunning() }
+            if let exitedAt, !stopping {
+                // Until now a quit had what the timeout is still stopping to signal too.
+                unlist()
+                if !open || Elapsed.now - exitedAt > 1 { break }
+            }
             // No wait runs past the timeout, so that a hung command is stopped at it.
-            var wait = open ? 0.05 : 0.02
+            var wait = open || !endsWithApp && exitedAt == nil ? 0.05 : 0.02
             if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
                 _ = poll(&fds, nfds_t(fds.count), Int32((wait * 1000).rounded(.up)))
@@ -595,32 +637,37 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
+            if !endsWithApp { for i in streams.indices { captured[i].trim(streams[i].read) } }
             // Read before looking, so one not found finished ran at least this long.
             let now = Elapsed.now
             let ended = exitedAt == nil ? endTime(of: pid) : nil
             defer {
                 if ended != nil {
-                    // Unlisted while the pid is still this command's.
-                    if endsWithApp { ending.mutate { $0?[pid] = nil } }
-                    waitpid(pid, &status, 0)
+                    // What a command that ended by itself leaves is left alone, by a quit too.
+                    if termAt == nil { unlist() }
+                    status = tracked { $0.reap() }
                     exitedAt = Elapsed.now
                 }
             }
             guard let timeout else { continue }
             // Late by when it ended, however long after that this looks.
             if termAt == nil, exitedAt == nil, (ended ?? now) - started >= timeout {
-                family.signal(SIGTERM)
+                tracked { $0.signal(SIGTERM) }
                 termAt = Elapsed.now
             } else if let termAt, !killed {
                 if Elapsed.now - termAt >= 2 {
-                    family.signal(SIGKILL)
+                    tracked { $0.signal(SIGKILL) }
                     killed = true
                 } else {
-                    family.look()
+                    tracked { $0.look() }
                 }
             }
         }
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
+        if !endsWithApp {
+            for i in streams.indices { captured[i].read(streams[i].read) }
+            streams.forEach { $0.close() }
+        }
 
         var notes: [String] = []
         for (i, name) in ["stdout", "stderr"].enumerated() where captured[i].dropped > 0 {
@@ -644,8 +691,9 @@ enum Watcher {
         )
     }
 
-    /// The running commands that end with the app, by pid. Nil once it is ending.
-    private static let ending = Box<[pid_t: Family]?>([:])
+    /// What ends with the app: the running commands that do, and those a timeout is
+    /// still stopping. Nil once it is ending. Its lock is also every Family's.
+    private static let ending = Box<[ObjectIdentifier: Family]?>([:])
     private static var signals: [DispatchSourceSignal] = []
 
     /// Has the app, however it is told to end, first stop the commands that end
@@ -655,7 +703,7 @@ enum Watcher {
     static func stopWithApp() {
         func stop() {
             ending.mutate { running in
-                for var family in (running ?? [:]).values { family.signal(SIGTERM) }
+                for family in (running ?? [:]).values { family.signal(SIGTERM) }
                 running = nil
             }
         }
@@ -751,11 +799,16 @@ enum Watcher {
             return now.seconds == seconds && now.microseconds == microseconds
         }
 
-        var children: [Started] {
+        var children: [Started] { Self.listed { proc_listchildpids(pid, $0, $1) } }
+
+        static func inGroup(_ group: pid_t) -> [Started] { listed { proc_listpgrppids(group, $0, $1) } }
+
+        /// What a libproc listing writes to a buffer of so many bytes, by its count.
+        private static func listed(_ list: (UnsafeMutablePointer<pid_t>, Int32) -> Int32) -> [Started] {
             var room = 64
             while true {
                 var pids = [pid_t](repeating: 0, count: room)
-                let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
+                let count = Int(list(&pids, Int32(room * MemoryLayout<pid_t>.size)))
                 // A full buffer may have left some out.
                 if count < room { return pids.prefix(max(0, count)).compactMap { Started($0) } }
                 room *= 2
@@ -763,13 +816,19 @@ enum Watcher {
         }
     }
 
-    /// A command and what it started, while it is being stopped: its process group,
-    /// and every descendant seen since the stop began, whichever group each is in
-    /// now. Parents are what lead to them, so one is looked for while its parent
-    /// lives and remembered after.
-    private struct Family {
+    /// A command and what it started, while it is being stopped: every process in
+    /// its group, and every descendant of one, seen since the stop began, whichever
+    /// group each is in now. The group and the parents are what lead to them, so one
+    /// is looked for while it is in the group or its parent lives, and remembered
+    /// after. One is shared by the thread that waits on the command and the one that
+    /// ends the app.
+    private final class Family {
         private let group: pid_t
         private var members: Set<Started>
+        private var isReaped = false
+        /// Whether the group was seen empty once its leader was reaped. Its id may be
+        /// another's from then on, so it is not listed or signaled again.
+        private var isGone = false
 
         /// Made while the leader is there to reap, so its pid is no other process's.
         init(of leader: pid_t) {
@@ -777,23 +836,68 @@ enum Watcher {
             members = Set([Started(leader)].compactMap { $0 })
         }
 
-        mutating func look() {
+        /// Reaps the leader, whose pid is the group's id for as long as either is there.
+        func reap() -> Int32 {
+            var status: Int32 = 0
+            waitpid(group, &status, 0)
+            isReaped = true
+            return status
+        }
+
+        private func groupIsRunning() -> Bool {
+            if isGone { return false }
+            if killpg(group, 0) == 0 { return true }
+            isGone = isReaped
+            return false
+        }
+
+        func look() {
             var parents = members.filter(\.isRunning)
+            if groupIsRunning() {
+                for member in Started.inGroup(group) where members.insert(member).inserted { parents.insert(member) }
+            }
             while let parent = parents.popFirst() {
                 for child in parent.children where members.insert(child).inserted { parents.insert(child) }
             }
         }
 
-        var isRunning: Bool { killpg(group, 0) == 0 || members.contains(where: \.isRunning) }
+        func isRunning() -> Bool { groupIsRunning() || members.contains(where: \.isRunning) }
 
-        mutating func signal(_ number: Int32) {
+        func signal(_ number: Int32) {
             look()
             // One that left the group is out of its reach. SIGKILL goes to each as
             // well, since one can leave between the two, and a second does no harm.
-            for member in members where member.isRunning && (number == SIGKILL || getpgid(member.pid) != group) {
+            for member in members where member.isRunning && (number == SIGKILL || isGone || getpgid(member.pid) != group) {
                 kill(member.pid, number)
             }
-            killpg(group, number)
+            if !isGone { killpg(group, number) }
+        }
+    }
+
+    /// Where a command writes one of its outputs, and where the app reads it.
+    private struct Stream {
+        let read, write: Int32
+
+        static func pipe() -> Stream? {
+            var ends: [Int32] = [-1, -1]
+            return Darwin.pipe(&ends) == 0 ? Stream(read: ends[0], write: ends[1]) : nil
+        }
+
+        /// A file with no name, which takes output whether or not the app is there.
+        /// The app trims it as it runs the command. Once the app or the command is
+        /// gone nothing does, and it is freed when the last process to hold it exits.
+        static func file() -> Stream? {
+            var path = Array((NSTemporaryDirectory() + "perch-output.XXXXXX").utf8CString)
+            // Appending, so that output goes on from the end of a trimmed file.
+            let fd = mkostemp(&path, O_APPEND | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            unlink(path)
+            return Stream(read: fd, write: fd)
+        }
+
+        func close() {
+            Darwin.close(read)
+            if write != read { Darwin.close(write) }
         }
     }
 
@@ -801,13 +905,34 @@ enum Watcher {
         var data = Data()
         var dropped = 0
 
+        /// Cuts a file back to outputCap, so a command that never stops printing
+        /// does not fill the disk.
+        mutating func trim(_ fd: Int32) {
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_size > Watcher.outputCap else { return }
+            dropped += Int(info.st_size) - Watcher.outputCap
+            ftruncate(fd, off_t(Watcher.outputCap))
+        }
+
+        /// Reads the whole of a file, up to outputCap.
+        mutating func read(_ fd: Int32) {
+            trim(fd)
+            var chunk = [UInt8](repeating: 0, count: 1 << 16)
+            while data.count < Watcher.outputCap {
+                let n = pread(fd, &chunk, min(chunk.count, Watcher.outputCap - data.count), off_t(data.count))
+                if n < 0, errno == EINTR { continue }
+                guard n > 0 else { return }
+                data.append(contentsOf: chunk[0..<n])
+            }
+        }
+
         /// Reads what the pipe holds now, up to a bound: a child can refill it as
         /// fast as it empties, and the other pipe and the timeout wait on this.
         /// False once it reaches EOF.
         mutating func drain(_ fd: Int32) -> Bool {
             var chunk = [UInt8](repeating: 0, count: 1 << 16)
             for _ in 0..<64 {
-                let n = read(fd, &chunk, chunk.count)
+                let n = Darwin.read(fd, &chunk, chunk.count)
                 if n > 0 {
                     let room = max(0, Watcher.outputCap - data.count)
                     data.append(contentsOf: chunk[0..<min(n, room)])
@@ -836,11 +961,13 @@ enum Watcher {
             if body.count + data.count <= outputCap { return body.append(data) }
             isOver = true
             body = Data()
+            // Said here, since the end of a canceled task may come after the poll's own.
+            finish(dataTask.response, body, false)
             dataTask.cancel()
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            finish(task.response, body, error == nil && !isOver)
+            if !isOver { finish(task.response, body, error == nil) }
         }
     }
 
@@ -894,17 +1021,20 @@ enum Watcher {
     /// still loaded. A lookup that fails says nothing new, so what the last one
     /// found stands.
     static func launchAgent(label: String, plist: String) -> LaunchAgentOutcome {
+        Launchd.inTurn(label) { askLaunchd(label: label, plist: plist) }
+    }
+
+    private static func askLaunchd(label: String, plist: String) -> LaunchAgentOutcome {
         var o = LaunchAgentOutcome()
         o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
         var job = Launchd.Job()
-        switch Launchd.lookUp(label, timeout: 10) {
+        switch Launchd.lookUp(label, timeout: 10, endsWithApp: true) {
         case .loaded(let printed):
             job = Launchd.Job(printed: printed)
             Launchd.jobs.mutate { $0[label] = job }
         case .notLoaded:
             Launchd.jobs.mutate { $0[label] = job }
-        // Not kept again: another watch's lookup may have had an answer since.
         case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
         o.loaded = job.loaded
@@ -919,7 +1049,11 @@ enum Watcher {
 /// An NSMenuItem that carries its own closure, so the generated menu builder
 /// does not need a selector per action.
 final class ActionItem: NSMenuItem {
-    private let handler: () -> Void
+    var handler: () -> Void
+    /// As the last poll had it, for the next to know the item by; nil for one that no
+    /// poll draws.
+    var origin: Origin?
+    var does: Spelled?
 
     init(title: String, handler: @escaping () -> Void) {
         self.handler = handler
@@ -969,7 +1103,9 @@ enum WindowVerb {
 }
 
 enum MenuAction {
-    case run([String])
+    /// settings is how many strings are written ahead of the command to set
+    /// variables for it. What a hole gives does not add to them.
+    case run([String], settings: Int = 0)
     case open(String)
     /// keys has the keys of each object in body that has a hole in one.
     case post(url: String, body: String, keys: [[String]] = [])

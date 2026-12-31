@@ -78,14 +78,14 @@ func renderMenu(_ results: Results) -> [MenuNode] {
         menu.append(.item("not running", nil, look: Look(icon: MenuIcon.symbol("exclamationmark.triangle"))))
     }
     menu.append(.separator)
-    menu.append(.item("Open", .open("http://127.0.0.1:8765"), look: Look(icon: MenuIcon.symbol("safari"))))
+    menu.append(.item("Open", .open("http://127.0.0.1:8765"), look: Look(icon: MenuIcon.symbol("safari")), origin: .once(1)))
     if results.agent.ok {
-        menu.append(.item("Restart", .run(["launchctl", "kickstart", "-k", "gui/501/dev.brainhouse"])))
+        menu.append(.item("Restart", .run(["launchctl", "kickstart", "-k", "gui/501/dev.brainhouse"]), origin: .once(2)))
     }
     var sub1: [MenuNode] = []
-    sub1.append(.item("Ping", .post(url: "http://127.0.0.1:8765/api/ping", body: "{\"source\":\"menubar\"}")))
-    menu.append(.submenu("Server", sub1, look: Look(icon: MenuIcon.asset("alarm")), origin: .once(1)))
+    sub1.append(.item("Ping", .post(url: "http://127.0.0.1:8765/api/ping", body: "{\"source\":\"menubar\"}"), origin: .once(4)))
+    menu.append(.submenu("Server", sub1, look: Look(icon: MenuIcon.asset("alarm")), origin: .once(3)))
     menu.append(.separator)
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Quit", .quit, origin: .once(5)))
     return tidy(menu)
 }

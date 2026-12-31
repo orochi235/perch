@@ -198,7 +198,7 @@ func TestReadsIsWhatAnActionTakesBesideQuery(t *testing.T) {
 		"{{fleet.data.label}}": `"\(fleet.data.label)"`,
 		"a{{fleet.data.label}}-{{fleet.data.count}}b{{query}}c{{fleet.ok}}": `"a\(fleet.data.label)-\(String(fleet.data.count))b", "c\(String(fleet.ok))"`,
 		"{{query == 'x' ? 'all' : fleet.data.label}}":                       `fleet.data.label`,
-		"{{fleet.ok && query.startsWith(fleet.data.label)}}":                `String(fleet.ok), fleet.data.label`,
+		"{{fleet.ok && query.startsWith(fleet.data.label)}}":                `String(fleet.ok), (fleet.ok ? fleet.data.label : "")`,
 		"{{size(query) > fleet.data.count}}":                                `String(fleet.data.count)`,
 		"{{query in fleet.data.tags}}":                                      `String(reflecting: fleet.data.tags)`,
 		"{{fleet.data.jobs[size(query)].id}}":                               `String(reflecting: fleet.data.jobs)`,
@@ -229,10 +229,16 @@ func TestReadsOfARowAreEachLargestPartWithoutQuery(t *testing.T) {
 	for src, want := range map[string]string{
 		"{{it.a}}{{query}}{{it.a}}":                  `"\(it1.a)"`,
 		"{{query.size() > 5 ? it.a : it.b}}":         `it1.a, it1.b`,
-		"{{it.n > 2 && query == it.a ? 'x' : it.b}}": `String((it1.n > 2)), it1.a, it1.b`,
-		"{{query in it.tags}}":                       `String(reflecting: it1.tags)`,
-		"{{it.any[query].name}}":                     `String(reflecting: it1.any)`,
-		"{{it.a.startsWith(query)}}":                 `it1.a`,
+		"{{it.n > 2 && query == it.a ? 'x' : it.b}}": `String((it1.n > 2)), ((it1.n > 2) ? it1.a : ""), it1.b`,
+		// No text reaches the arm a condition without query rules out.
+		"{{it.n > 2 ? (query == it.a ? 'x' : 'y') : it.b}}":        `String((it1.n > 2)), ((it1.n > 2) ? it1.a : ""), ((it1.n > 2) ? "" : it1.b)`,
+		"{{it.any ? query : it.a}}":                                `String(it1.any.asBool), (it1.any.asBool ? "" : it1.a)`,
+		"{{it.n > 2 ? (it.any ? it.a : query) : it.b}}":            `String((it1.n > 2)), ((it1.n > 2) ? String(it1.any.asBool) : ""), ((it1.n > 2) ? (it1.any.asBool ? it1.a : "") : ""), ((it1.n > 2) ? "" : it1.b)`,
+		"{{query == it.a || it.n > 2}}":                            `String((it1.n > 2)), ((it1.n > 2) ? "" : it1.a)`,
+		"{{it.n > 2 && query != '' && query == it.a && it.n < 9}}": `String(((it1.n > 2) && (it1.n < 9))), (((it1.n > 2) && (it1.n < 9)) ? it1.a : "")`,
+		"{{query in it.tags}}":                                     `String(reflecting: it1.tags)`,
+		"{{it.any[query].name}}":                                   `String(reflecting: it1.any)`,
+		"{{it.a.startsWith(query)}}":                               `it1.a`,
 	} {
 		e := (&Env{}).WithEach(row, "it1").WithQuery("query2")
 		if _, err := e.LowerTemplate(src); err != nil {

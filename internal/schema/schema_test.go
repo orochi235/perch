@@ -193,6 +193,14 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, weight: chunky}`,
 		`{text: a, badges: [{text: b, bg: "{{worker.ok\n  ? 'green' : 'red'}}"}]}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
+		`{text: a, badges: [{text: "\n"}]}`,
+		`{text: a, badges: [{text: "\r\n\n"}]}`,
+		`{text: a, badges: [{text: "\v\f\u0085\u2028\u2029"}]}`,
+		`{text: a, badges: [{text: "\n", plain: true}]}`,
+		`{text: a, badges: [{text: "\n", symbol: bolt}]}`,
+		`{text: a, badges: [{text: "a\n"}]}`,
+		`{text: a, badges: [{text: " "}]}`,
+		`{text: a, badges: [{text: "{{worker.label}}\n"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: ""}]}`,
 		`{text: a, badges: [{text: b, plain: "{{ true }}", bg: teal}]}`,
@@ -593,7 +601,7 @@ func TestSchemaAgreesWithTheParserOnBlankRows(t *testing.T) {
 	}
 	for _, beside := range []string{
 		`text: " "`, `text: "{{worker.label}}"`, `icon: circle`, `subtitle: ""`, `subtitle: b`,
-		`badges: []`, `badges: [{text: b}]`, `badges: worker.badges`, `text: "", icon: circle`,
+		`badges: []`, `badges: [{text: b}]`, `badges: [{text: "\n"}]`, `badges: worker.badges`, `text: "", icon: circle`,
 	} {
 		agreeOnItem(t, `{run: [x], `+beside+`}`)
 	}
@@ -832,6 +840,16 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 	for _, watch := range []string{
 		`{run: [x], timeout: 2m, json: true, shape: {n: int}}`,
+		`{run: ["KEY{{a=b}}"]}`,
+		`{run: ["KEY{{a=b}}", tool]}`,
+		`{run: ["{{name=value}}"]}`,
+		`{run: ["LANG={{locale}}", "{{profile=dev}}"]}`,
+		`{run: ["{{x}}/a=b"]}`,
+		`{run: ["/opt/{{x}}=b"]}`,
+		`{run: ["=b"]}`,
+		`{run: ["a\n=b"]}`,
+		`{run: [" ", LANG=C]}`,
+		`{run: [docker, ps, --format, "{{json .}}"]}`,
 		`{http: "http://x", json: true, shape: {n: int}}`,
 		`{http: "http://x", timeout: 2m}`,
 		`{exists: /tmp/x, timeout: 2m}`,
@@ -1010,6 +1028,12 @@ func TestTemplateArgvAllowsAParam(t *testing.T) {
 		`["$${bin}=debug"]`:              false,
 		`["LANG=${lang}"]`:               false,
 		`["x${bin}=debug"]`:              false,
+	})
+	templateTakes(t, "definitions.watchArgv", map[string]bool{
+		`["${bin}=debug"]`:             true,
+		`["{{name=value}}"]`:           false,
+		`["{{name}}${bin}=debug"]`:     false,
+		`["{{name=value}}", "${bin}"]`: true,
 	})
 }
 

@@ -16,7 +16,7 @@ final class FieldItem: NSMenuItem {
     private var repoll: () -> Void
     /// Whether the field takes the keyboard as it comes on screen. OpeningFocus
     /// says so, for one field of a menu that is opening.
-    fileprivate(set) var takesFocus: Bool {
+    var takesFocus: Bool {
         get { host.focus != nil }
         set { host.focus = newValue ? field : nil }
     }
@@ -52,9 +52,18 @@ final class FieldItem: NSMenuItem {
         self.origin = origin
         self.make = make
         self.repoll = repoll
-        guard placeholder != title else { return }
+        // As Reuse compares it: the next poll goes by the spelling this one had.
+        guard Spelled([placeholder]) != Spelled([title]) else { return }
         title = placeholder
         field.placeholderString = placeholder
+    }
+
+    /// Takes the field out of the menu it is in, keeping its text.
+    func leave() {
+        guard let menu else { return }
+        let text = field.stringValue
+        menu.removeItem(self)
+        field.stringValue = text
     }
 
     @objc func enter() {

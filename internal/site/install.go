@@ -12,7 +12,7 @@ import (
 
 // The moves an install is made of, for a test to come between.
 var (
-	rename   = os.Rename
+	rename   = files.Place
 	exchange = files.Exchange
 )
 
@@ -34,13 +34,17 @@ func (e *strandedError) Unwrap() error { return e.err }
 // the directory it displaced: out may have been filled since Build looked. A
 // strandedError means the directory holding built must be kept. Another install
 // beside it waits, or it could take out while this one is still judging what was
-// there, and be undone with it.
-func install(built string, out output) error {
-	unlock, err := lockDir(filepath.Dir(out.dir))
+// there, and be undone with it. Canceling ctx ends the wait, and does nothing
+// once the first move has begun.
+func install(ctx context.Context, built string, out output) error {
+	unlock, err := files.LockDir(ctx, filepath.Dir(out.dir), func() {})
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
 	err = rename(built, out.dir)
 	if err == nil {
 		return nil
@@ -67,21 +71,6 @@ func install(built string, out output) error {
 	return refused
 }
 
-// lockDir keeps other installs in dir out until unlock is called. The lock is on
-// the directory itself, so it leaves no file, and a volume without locks goes
-// without.
-func lockDir(dir string) (unlock func(), err error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, err
-	}
-	if err := files.Lock(context.Background(), f, func() {}); err != nil && !errors.Is(err, errors.ErrUnsupported) {
-		_ = f.Close()
-		return nil, fmt.Errorf("locking %s: %w", dir, err)
-	}
-	return func() { _ = f.Close() }, nil
-}
-
 // checkDisplaced is checkReplaceable for what was at the output called said, now at dir. Deleting
 // a link takes nothing it leads to, and a relative one leads elsewhere now.
 func checkDisplaced(dir, said string) error {
@@ -93,8 +82,9 @@ func checkDisplaced(dir, said string) error {
 
 // swap puts built at out, and returns where that left what was there. It is one
 // step where the system and the volume can, so out always names a whole site.
-// Where they cannot, out is absent for the moment between two renames. Nothing
-// follows the move to out, so an error means built is not there.
+// Where they cannot, out is absent for the moment between two renames, and what
+// something else puts there then is kept. Nothing follows the move to out, so an
+// error means built is not there.
 func swap(built, out string) (displaced string, err error) {
 	if err := exchange(built, out); !errors.Is(err, errors.ErrUnsupported) {
 		return built, err

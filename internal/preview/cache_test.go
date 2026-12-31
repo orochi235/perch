@@ -1,6 +1,8 @@
 package preview
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +39,7 @@ func showing(state string) string {
 
 func renderCached(t *testing.T, r Renderer, s *spec.Spec) string {
 	t.Helper()
-	frames, err := r.Render(s, []State{{Name: "x"}})
+	frames, err := r.Render(t.Context(), s, []State{{Name: "x"}})
 	if err != nil || len(frames) != 1 {
 		t.Fatalf("Render = %+v, %v; want one frame", frames, err)
 	}
@@ -88,7 +90,7 @@ func TestACachedPreviewThatFailsIsNotCompiledAgain(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r.CacheDir, entryName(t, s)), []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, err := r.Render(s, nil)
+	_, err := r.Render(t.Context(), s, nil)
 	if err == nil || !strings.Contains(err.Error(), "unreadable states") || compiles() != 0 {
 		t.Errorf("err = %v after %d compiles, want the preview's own failure and none", err, compiles())
 	}
@@ -159,5 +161,31 @@ func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 		if _, err := os.Stat(stale); !os.IsNotExist(err) {
 			t.Errorf("%s, unused for %v, is still there: %v", filepath.Base(stale), 2*keepUnused, err)
 		}
+	}
+}
+
+// A preview killed by the stop looks like one the cache cannot run.
+func TestStoppingACachedPreviewCompilesNothing(t *testing.T) {
+	compiles := fakeSwiftc(t)
+	s := parse(t, cachedDoc)
+	r := Renderer{CacheDir: t.TempDir()}
+	started := filepath.Join(t.TempDir(), "started")
+	body := "#!/bin/sh\ntouch '" + started + "'\nexec sleep 60\n"
+	if err := os.WriteFile(filepath.Join(r.CacheDir, entryName(t, s)), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	why := errors.New("stopped")
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel(why)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	if _, err := r.Render(ctx, s, nil); err != why || compiles() != 0 {
+		t.Errorf("err = %v after %d compiles, want the stop and none", err, compiles())
 	}
 }

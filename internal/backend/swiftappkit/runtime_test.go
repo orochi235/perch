@@ -23,6 +23,13 @@ import Foundation
 let noisy = Watcher.run(["sh", "-c", "head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo done"])
 print("noisy ok=\(noisy.ok) out=\(noisy.out.trimmingCharacters(in: .whitespacesAndNewlines)) err=\(noisy.err.count)")
 
+// A watch's output comes through pipes and an action's through files, and both have
+// to take one stream filling before the other, and stop at the cap.
+let noisyWatch = Watcher.run(["sh", "-c", "head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo done"], endsWithApp: true)
+print("noisy watch ok=\(noisyWatch.ok) out=\(noisyWatch.out.trimmingCharacters(in: .whitespacesAndNewlines)) err=\(noisyWatch.err.count)")
+let floodWatch = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'"], endsWithApp: true)
+print("flood watch ok=\(floodWatch.ok) out=\(floodWatch.out.count) said=\(floodWatch.err.contains("stdout cut at"))")
+
 let failed = Watcher.run(["sh", "-c", "echo oops >&2; exit 3"])
 print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 
@@ -37,7 +44,18 @@ print("dashed code=\(dashed.code) err=\(dashed.err.trimmingCharacters(in: .white
 let missing = Watcher.run(["no-such-command"])
 print("missing command code=\(missing.code) err=\(missing.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let assigned = Watcher.run(["PERCH_PROBE=set", "sh", "-c", "echo $PERCH_PROBE"])
+let within = Watcher.run(["/usr/bin/true/status"])
+print("inside a file code=\(within.code) err=\(within.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
+
+// How many strings may do that is settled where they are written: a hole's text is
+// the command, whatever is in it, and one with a = after it may come out as a path.
+let typed = Watcher.run(["TZ=UTC", "echo", "ran"], settings: 0)
+print("typed code=\(typed.code) err=\(typed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+let behind = Watcher.run(["PERCH_PROBE=set", "a=b", "echo", "ran"], settings: 1)
+print("behind a setting code=\(behind.code) err=\(behind.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+print("came out a setting \(Watcher.run(["PERCH_PROBE=C", "printenv", "PERCH_PROBE"], settings: 1).out.trimmingCharacters(in: .whitespacesAndNewlines))")
+print("came out a path \(Watcher.run(["/no/such=C", "printenv"], settings: 1).code)")
 
 let bin = NSTemporaryDirectory() + "perch-\(getpid())"
 try! FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
@@ -98,7 +116,7 @@ let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sl
 print("stubborn code=\(stubborn.code) prompt=\(stubbornFor < 8)")
 
 // The sleep outlives sh and holds both pipes; the watch must not wait for it.
-let (orphan, orphanFor) = timed { Watcher.run(["sh", "-c", "sleep 30 & echo $!"]) }
+let (orphan, orphanFor) = timed { Watcher.run(["sh", "-c", "sleep 30 & echo $!"], endsWithApp: true) }
 let stray = pid_t(orphan.out.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
 print("orphan ok=\(orphan.ok) left=\(stray > 0 && kill(stray, 0) == 0) prompt=\(orphanFor < 5)")
 if stray > 0 { kill(stray, SIGKILL) }
@@ -136,6 +154,20 @@ let worker = pid_t(fled.out) ?? 0
 usleep(200_000)
 print("fled code=\(fled.code) gone=\(worker > 0 && kill(worker, 0) != 0)")
 if worker > 0 { kill(worker, SIGKILL) }
+
+// A worker whose own parent has exited is known by the group it is still in. One
+// leaves that group as it is told to stop, and hangs. The other has a child that
+// left it before.
+let hangs = "$SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; setpgrp(0, 0); sleep 36 }; print $$; sleep 36"
+let hides = "if (my $p = fork) { waitpid $p, 0 } else { setpgrp(0, 0); print $$; exec 'sleep', '37' }"
+for (name, body) in [("moved", hangs), ("hidden", hides)] {
+    let orphaned = "$|=1; if (my $p = fork) { waitpid $p, 0; sleep 38 } elsif (fork) { exit } else { \(body) }"
+    let left = Watcher.run(["/usr/bin/perl", "-e", orphaned], timeout: 1)
+    let away = pid_t(left.out) ?? 0
+    usleep(200_000)
+    print("\(name) orphan code=\(left.code) gone=\(away > 0 && kill(away, 0) != 0)")
+    if away > 0 { kill(away, SIGKILL) }
+}
 
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
@@ -230,6 +262,8 @@ func outcome(_ action: MenuAction) -> String {
     return results.map(String.init).joined(separator: ",")
 }
 print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) nowhere=\(outcome(.open(""))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
+Act.alert = { _, detail in print("alert \(detail.trimmingCharacters(in: .whitespacesAndNewlines))") }
+_ = outcome(.run(["sh", "-c", "echo out; echo why >&2; exit 4"]))
 `
 
 func TestRuntimeBehavior(t *testing.T) {
@@ -248,11 +282,18 @@ func TestRuntimeBehavior(t *testing.T) {
 
 	want := []string{
 		"noisy ok=true out=done err=300000",
+		"noisy watch ok=true out=done err=300000",
+		"flood watch ok=true out=4194304 said=true",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
 		"dashed code=127 err=perch: -i: No such file or directory",
 		"missing command code=127 err=perch: no-such-command: No such file or directory",
+		"inside a file code=126 err=perch: /usr/bin/true/status: Not a directory",
 		"assigned ok=true out=set",
+		"typed code=127 err=perch: TZ=UTC: No such file or directory",
+		"behind a setting code=127 err=perch: a=b: No such file or directory",
+		"came out a setting C",
+		"came out a path 127",
 		"path with = 0 built a=b",
 		"after a variable 0 built z x=y",
 		"on its own PATH 0 no shebang now",
@@ -274,6 +315,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"polite session code=-1 gone=true",
 		"rude session code=-1 gone=true",
 		"fled code=-1 gone=true",
+		"moved orphan code=-1 gone=true",
+		"hidden orphan code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",
@@ -324,6 +367,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"item title=Go fired=1",
 		"run repolled=true",
 		"done run=true fail=false open=false nowhere=false badurl=false alerts=4",
+		"alert why",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
@@ -346,8 +390,8 @@ func show(_ nodes: [MenuNode]) -> String {
     nodes.map { node in
         switch node {
         case .separator: return "-"
-        case .item(let t, _, let look): return t + (look.badges.isEmpty ? "" : "{" + look.badges.map(\.text).joined() + "}")
-        case .toggle(let t, let on, _, _): return (on ? "✓" : "") + t
+        case .item(let t, _, let look, _): return t + (look.badges.isEmpty ? "" : "{" + look.badges.map(\.text).joined() + "}")
+        case .toggle(let t, let on, _, _, _): return (on ? "✓" : "") + t
         case .submenu(let t, let items, let look, _):
             let mark = if case .symbol(let name)? = look.icon { "[" + name + "]" } else { "" }
             return t + mark + "(" + show(items) + ")"

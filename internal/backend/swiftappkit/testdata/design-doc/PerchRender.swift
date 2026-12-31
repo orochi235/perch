@@ -45,12 +45,12 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     menu.append(.separator)
     for it1 in results.fleet.data.jobs {
         var sub2: [MenuNode] = []
-        sub2.append(.item("Logs", .run(["onto", "logs", "\(it1.id)"])))
-        sub2.append(.item("Prune", .run(["onto", "prune", "\(it1.id)"])))
-        sub2.append(.item("Kill", .run(["onto", "kill", "\(it1.id)"])))
+        sub2.append(.item("Logs", .run(["onto", "logs", "\(it1.id)"]), origin: .each(2, rows: ["\(it1.node) — \(it1.cmd)"])))
+        sub2.append(.item("Prune", .run(["onto", "prune", "\(it1.id)"]), origin: .each(3, rows: ["\(it1.node) — \(it1.cmd)"])))
+        sub2.append(.item("Kill", .run(["onto", "kill", "\(it1.id)"]), origin: .each(4, rows: ["\(it1.node) — \(it1.cmd)"])))
         menu.append(.submenu("\(it1.node) — \(it1.cmd)", sub2, origin: .each(1, rows: ["\(it1.node) — \(it1.cmd)"])))
     }
     menu.append(.separator)
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Quit", .quit, origin: .once(5)))
     return tidy(menu)
 }

@@ -125,7 +125,7 @@ func run(args []string, e *env) int {
 		}
 		var stop stopped
 		if errors.As(err, &stop) {
-			return 128 + int(stop.sig) // what a shell reports for the signal
+			return stop.Status()
 		}
 		fmt.Fprintf(e.err, "perch: %v\n", err)
 		return 1

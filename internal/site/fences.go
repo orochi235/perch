@@ -16,8 +16,10 @@ import (
 // into the markdown instead: a markdown HTML block ends at the first blank
 // line, and code has blank lines in it.
 type block struct {
-	kind   blockKind
-	text   string // what the fence holds, or the command to quote help for
+	kind blockKind
+	// What the fence holds, whole, since a reader copies it and the last line's end
+	// can be part of a YAML value; or the command to quote help for.
+	text   string
 	lang   string // of a codeBlock
 	line   int
 	states []stateFence // of a specBlock
@@ -43,9 +45,6 @@ func (b *block) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, b.
 
 // where is the state's own place in its source.
 func (f stateFence) where(p *Page) string { return fmt.Sprintf("%s:%d", p.Source, f.line) }
-
-// shown is the block's text as a page sets it, without its last line's end.
-func (b *block) shown() string { return strings.TrimSuffix(b.text, "\n") }
 
 // takeFences replaces every fenced block in doc, parsed from src, with a
 // blockNode. A yaml fence directly followed by state fences is one block: the
@@ -96,7 +95,7 @@ func takeFences(doc ast.Node, src []byte, first int) []*block {
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
 			b.lang = "yaml"
-		case kind == "help" && rest != "":
+		case kind == "help":
 			b.kind, b.text = helpBlock, rest
 		default:
 			b.lang = info

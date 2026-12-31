@@ -2,6 +2,7 @@ package celswift
 
 import (
 	"slices"
+	"strings"
 
 	celast "cel.dev/cel-go/common/ast"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -50,18 +51,107 @@ func (e *Env) readHole(r *run, expr, lowered string) error {
 	}
 	e.read(*r)
 	*r = run{}
-	return e.readBeside(x, expr)
+	return e.readBeside(x, expr, func(read string) string { return read })
 }
 
-func (e *Env) readBeside(x celast.Expr, src string) error {
-	if readsQuery(x) {
-		for _, part := range operands(x) {
-			if err := e.readBeside(part, src); err != nil {
-				return err
-			}
-		}
-		return nil
+// readBeside adds the largest parts of x that do not read the typed text. used
+// wraps each in the conditions it is under, so that a part of a branch no text can
+// reach is read as "" while that holds, whatever it is worth.
+func (e *Env) readBeside(x celast.Expr, src string, used func(read string) string) error {
+	if !readsQuery(x) {
+		return e.readPart(x, src, used)
 	}
+	if x.Kind() == celast.CallKind {
+		switch c := x.AsCall(); c.FunctionName() {
+		case "_?_:_":
+			if !readsQuery(c.Args()[0]) {
+				return e.readBranches(c.Args(), src, used)
+			}
+		case "_&&_", "_||_":
+			return e.readLogical(x, src, used)
+		}
+	}
+	for _, part := range operands(x) {
+		if err := e.readBeside(part, src, used); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readBranches reads a ?: whose condition no text decides.
+func (e *Env) readBranches(args []celast.Expr, src string, used func(string) string) error {
+	cond, err := e.readCondition(args[:1], "", src, used)
+	if err != nil {
+		return err
+	}
+	if err := e.readBeside(args[1], src, func(read string) string { return used("(" + cond + " ? " + read + ` : "")`) }); err != nil {
+		return err
+	}
+	return e.readBeside(args[2], src, func(read string) string { return used("(" + cond + ` ? "" : ` + read + ")") })
+}
+
+// readLogical reads a run of && or ||. An operand that no text decides can settle
+// the whole of it, on whichever side of the others it is.
+func (e *Env) readLogical(x celast.Expr, src string, used func(string) string) error {
+	name := x.AsCall().FunctionName()
+	var fixed, typed []celast.Expr
+	var split func(celast.Expr)
+	split = func(x celast.Expr) {
+		switch {
+		case !readsQuery(x):
+			fixed = append(fixed, x)
+		case x.Kind() == celast.CallKind && x.AsCall().FunctionName() == name:
+			for _, operand := range x.AsCall().Args() {
+				split(operand)
+			}
+		default:
+			typed = append(typed, x)
+		}
+	}
+	split(x)
+	inner := used
+	if len(fixed) > 0 {
+		cond, err := e.readCondition(fixed, strings.Trim(name, "_"), src, used)
+		if err != nil {
+			return err
+		}
+		inner = func(read string) string { return used("(" + cond + " ? " + read + ` : "")`) }
+		if name == "_||_" {
+			inner = func(read string) string { return used("(" + cond + ` ? "" : ` + read + ")") }
+		}
+	}
+	for _, x := range typed {
+		if err := e.readBeside(x, src, inner); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readCondition adds what the operands of op come to as one condition, and returns
+// it in Swift, as the action itself has it.
+func (e *Env) readCondition(operands []celast.Expr, op, src string, used func(string) string) (string, error) {
+	parts := make([]string, len(operands))
+	for i, x := range operands {
+		v, err := e.lower(x, src)
+		if err != nil {
+			return "", err
+		}
+		if parts[i], err = asBool(v, src); err != nil {
+			return "", err
+		}
+	}
+	cond := strings.Join(parts, " "+op+" ")
+	if len(parts) > 1 {
+		cond = "(" + cond + ")"
+	}
+	e.addRead(used("String(" + cond + ")"))
+	return cond, nil
+}
+
+// readPart adds an expression that does not read the typed text.
+func (e *Env) readPart(x celast.Expr, src string, used func(string) string) error {
 	if x.Kind() == celast.LiteralKind {
 		return nil
 	}
@@ -71,12 +161,12 @@ func (e *Env) readBeside(x celast.Expr, src string) error {
 	}
 	switch v.typ.Kind {
 	case spec.TypeString:
-		e.addRead(v.swift)
+		e.addRead(used(v.swift))
 	case spec.TypeAny, spec.TypeList, spec.TypeObject:
 		// These have no text a template would show, or less than they hold.
-		e.addRead("String(reflecting: " + v.swift + ")")
+		e.addRead(used("String(reflecting: " + v.swift + ")"))
 	default:
-		e.addRead("String(" + v.swift + ")")
+		e.addRead(used("String(" + v.swift + ")"))
 	}
 	return nil
 }

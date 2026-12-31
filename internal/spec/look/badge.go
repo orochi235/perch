@@ -41,6 +41,10 @@ const (
 	BadgeStart = "start"
 )
 
+// newlines are the characters Swift's isNewline takes, which the app leaves out of
+// a badge.
+const newlines = "\n\r\v\f\u0085\u2028\u2029"
+
 type rawBadge struct {
 	Text   yaml.Node `yaml:"text"`
 	Symbol yaml.Node `yaml:"symbol"`
@@ -99,7 +103,10 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if err != nil {
 		return Badge{}, err
 	}
-	if label == "" && symbol == "" {
+	if symbol == "" && strings.Trim(label, newlines) == "" {
+		if label != "" {
+			return Badge{}, fmt.Errorf("%s: text: is only line breaks, which draw nothing", path)
+		}
 		return Badge{}, fmt.Errorf("%s: needs text:, symbol:, or both", path)
 	}
 	fg, bg, err := colors(&raw.FG, &raw.BG, path)

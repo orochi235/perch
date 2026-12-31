@@ -24,9 +24,9 @@ enum Act {
 
     /// Every action completes, and the menu re-polls on completion so acting on
     /// it visibly changes it. A non-zero exit raises an alert naming the command.
-    static func run(_ argv: [String], then done: @escaping Done) {
+    static func run(_ argv: [String], settings: Int = 0, then done: @escaping Done) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = Watcher.run(argv)
+            let outcome = Watcher.run(argv, settings: settings)
             onMain {
                 if !outcome.ok { alert(argv.joined(separator: " "), outcome.err) }
                 done(outcome.ok)
@@ -223,7 +223,7 @@ enum Act {
         let deadline = Elapsed.now + 2
         var unanswered: RunOutcome?, seenLoaded = false
         while case let left = deadline - Elapsed.now, left > 0 {
-            switch Launchd.lookUp(label, timeout: left) {
+            switch Launchd.lookUp(label, timeout: left, endsWithApp: false) {
             case .notLoaded: return bootstrap(label: label, plist: plist)
             case .loaded: (unanswered, seenLoaded) = (nil, true)
             // -1 is a look this deadline cut short, which is no error to report.
@@ -251,7 +251,7 @@ enum Act {
     /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let plist = Launchd.expand(plist)
-        guard Launchd.lookUpDisabled(label) == true else {
+        guard Launchd.lookUpDisabled(label, endsWithApp: false) == true else {
             return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
         }
         var outcome = Launchd.lending(label) {
@@ -260,7 +260,7 @@ enum Act {
         // Whether it was disabled again, then what launchctl said of that. Nothing,
         // when the script did not get that far.
         let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label) != false : restored[0] == "0"
+        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label, endsWithApp: false) != false : restored[0] == "0"
         if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
         outcome.ok = false
@@ -269,8 +269,8 @@ enum Act {
     }
 
     /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
-    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
-    /// its output would then raise. It disables even when enabling failed, since that
+    /// three, since the app can quit before the last, and it ignores SIGPIPE, so
+    /// no reader that goes away stops it part way. It disables even when enabling failed, since that
     /// may have landed, and exits as the start did.
     private static let startDisabled = """
         trap '' PIPE
@@ -283,7 +283,7 @@ enum Act {
 
     static func perform(_ action: MenuAction, then done: @escaping Done) {
         switch action {
-        case .run(let argv): run(argv, then: done)
+        case .run(let argv, let settings): run(argv, settings: settings, then: done)
         case .open(let target): open(target, then: done)
         case .post(let url, let body, let keys): post(url, body: body, keys: keys, then: done)
         case .agent(let label, let plist, let verb): agent(label: label, plist: plist, verb: verb, then: done)

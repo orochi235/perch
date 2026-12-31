@@ -76,17 +76,17 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     }
     menu.append(.separator)
     if results.state_stopped && (results.worker.installed && !(results.worker.loaded)) {
-        menu.append(.item("Start", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .start)))
+        menu.append(.item("Start", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .start), origin: .once(1)))
     }
     if (results.state_running || results.state_idle) && results.worker.loaded {
-        menu.append(.item("Stop", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .stop)))
+        menu.append(.item("Stop", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .stop), origin: .once(2)))
     }
     if !(results.state_uninstalled) && results.worker.installed {
-        menu.append(.item("Restart", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .restart)))
+        menu.append(.item("Restart", .agent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist", verb: .restart), origin: .once(3)))
     }
     if results.worker.loaded {
-        menu.append(.item("Blame", .run(["launchctl", "blame", "\(results.worker.target)"])))
+        menu.append(.item("Blame", .run(["launchctl", "blame", "\(results.worker.target)"]), origin: .once(4)))
     }
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Quit", .quit, origin: .once(5)))
     return tidy(menu)
 }

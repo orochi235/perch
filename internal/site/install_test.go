@@ -1,6 +1,7 @@
 package site
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // putFile writes a file and the directories above it.
@@ -61,7 +64,7 @@ func unsupported(_, _ string) error { return errors.ErrUnsupported }
 func swapWays(t *testing.T, test func(t *testing.T)) {
 	t.Run("exchange", test)
 	t.Run("renames", func(t *testing.T) {
-		withMoves(t, os.Rename, unsupported)
+		withMoves(t, files.Place, unsupported)
 		test(t)
 	})
 }
@@ -72,7 +75,7 @@ func TestInstallReplacesABuildWhereverItIs(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		for _, front := range []string{"first", "second"} {
 			putSite(t, built, front)
-			if err := install(built, output{out, out}); err != nil {
+			if err := install(t.Context(), built, output{out, out}); err != nil {
 				t.Fatal(err)
 			}
 			wantFile(t, filepath.Join(out, "index.html"), front)
@@ -88,7 +91,7 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		putSite(t, built, "new")
 		putFile(t, filepath.Join(out, "notes.md"), "mine")
-		err := install(built, output{out, out})
+		err := install(t.Context(), built, output{out, out})
 		if err == nil || !strings.Contains(err.Error(), out+" is not empty and not a built site") {
 			t.Errorf("install = %v, want %s refused", err, out)
 		}
@@ -113,10 +116,10 @@ func TestInstallWaitsForAnotherToPutBackWhatItDisplaced(t *testing.T) {
 	other := make(chan error, 1)
 	began := false
 	withMoves(t, func(from, to string) error {
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		if from == first && err == nil && !began { // the first is live, and not yet judged
 			began = true
-			go func() { other <- install(second, output{out, out}) }()
+			go func() { other <- install(t.Context(), second, output{out, out}) }()
 			select {
 			case err := <-other:
 				t.Errorf("the second install did not wait: %v", err)
@@ -127,7 +130,7 @@ func TestInstallWaitsForAnotherToPutBackWhatItDisplaced(t *testing.T) {
 		return err
 	}, unsupported)
 
-	for name, err := range map[string]error{"first": install(first, output{out, out}), "second": <-other} {
+	for name, err := range map[string]error{"first": install(t.Context(), first, output{out, out}), "second": <-other} {
 		if err == nil || !strings.Contains(err.Error(), "not a built site") {
 			t.Errorf("the %s install = %v, want the notes refused", name, err)
 		}
@@ -146,11 +149,11 @@ func TestInstallMovesNothingOnceTheNewSiteIsLive(t *testing.T) {
 		if live {
 			return errors.New("read-only file system")
 		}
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		live = err == nil && to == out
 		return err
 	}, unsupported)
-	if err := install(built, output{out, out}); err != nil {
+	if err := install(t.Context(), built, output{out, out}); err != nil {
 		t.Errorf("install = %v for a site that is live", err)
 	}
 	wantFile(t, filepath.Join(out, "index.html"), "new")
@@ -178,7 +181,7 @@ func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
 	out := filepath.Join(parent, "_site")
 	putSite(t, out, "old")
 	withMoves(t, func(from, to string) error {
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		if from == out {
 			putSite(t, out, "another build's")
 		}
@@ -186,10 +189,10 @@ func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
 	}, unsupported)
 
 	s := linkedSite()
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, output{out, out})
+	err := s.publish(t.Context(), checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
@@ -202,21 +205,171 @@ func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
 	out := filepath.Join(parent, "_site")
 	putFile(t, filepath.Join(out, "notes.md"), "mine")
 	swaps := 0
-	withMoves(t, os.Rename, func(a, b string) error {
+	withMoves(t, files.Place, func(a, b string) error {
 		if swaps++; swaps > 1 {
 			return errors.New("disk trouble")
 		}
 		aside := a + ".aside"
-		return errors.Join(os.Rename(a, aside), os.Rename(b, a), os.Rename(aside, b))
+		return errors.Join(files.Place(a, aside), files.Place(b, a), files.Place(aside, b))
 	})
 	s := linkedSite()
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, output{out, out})
+	err := s.publish(t.Context(), checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
 	}
 	wantFile(t, filepath.Join(left[0], "new", "notes.md"), "mine")
+}
+
+// Another account's site can be moved aside, but not its files deleted.
+func TestPublishNamesWhatItCannotDelete(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can delete anything")
+	}
+	for name, fails := range map[string]bool{"a new site": false, "none": true} {
+		t.Run(name, func(t *testing.T) {
+			parent, checkout := t.TempDir(), t.TempDir()
+			out := filepath.Join(parent, "_site")
+			putSite(t, out, "old")
+			withMoves(t, func(from, to string) error {
+				if from == out || fails {
+					putFile(t, filepath.Join(from, "locked", "page.html"), "")
+					locked := filepath.Join(from, "locked")
+					t.Cleanup(func() {
+						found, _ := filepath.Glob(out + ".tmp-*/*/locked")
+						for _, dir := range found {
+							_ = os.Chmod(dir, 0o755)
+						}
+					})
+					if err := os.Chmod(locked, 0o555); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if fails {
+					return errors.New("disk trouble")
+				}
+				return files.Place(from, to)
+			}, func(_, _ string) error {
+				if fails {
+					return errors.New("disk trouble")
+				}
+				return errors.ErrUnsupported
+			})
+			s := linkedSite()
+			if err := s.render(t.Context(), checkout); err != nil {
+				t.Fatal(err)
+			}
+			err := s.publish(t.Context(), checkout, output{out, out})
+			left, _ := filepath.Glob(out + ".tmp-*")
+			if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
+				t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
+			}
+			// Only a site that is in place comes with a bare Leftover.
+			if _, live := err.(*Leftover); live == fails {
+				t.Errorf("publish = %#v", err)
+			}
+			if body, err := os.ReadFile(filepath.Join(out, "index.html")); err != nil || (string(body) == "old") != fails {
+				t.Errorf("the front page is %q, %v", body, err)
+			}
+		})
+	}
+}
+
+// The output is empty for a moment, and what appears in it then is not the
+// build's to replace, whatever it was that stood there before.
+func TestInstallKeepsAFileMadeBetweenItsRenames(t *testing.T) {
+	for name, c := range map[string]struct {
+		put     func(out string) error
+		appears int    // the move from out that the file follows
+		left    string // where what stood there is then
+	}{
+		"a link moved aside": {func(out string) error { return os.Symlink("elsewhere", out) }, 1, "new.old"},
+		"a file put back":    {func(out string) error { return os.WriteFile(out, []byte("mine"), 0o644) }, 2, "new.old"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+			putSite(t, built, "new")
+			if err := c.put(out); err != nil {
+				t.Fatal(err)
+			}
+			was, err := os.Lstat(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			from := 0
+			withMoves(t, func(a, b string) error {
+				err := files.Place(a, b)
+				if a == out && err == nil {
+					if from++; from == c.appears {
+						putFile(t, out, "theirs")
+					}
+				}
+				return err
+			}, unsupported)
+			err = install(t.Context(), built, output{out, out})
+			stranded := (*strandedError)(nil)
+			if !errors.As(err, &stranded) || stranded.work != filepath.Dir(built) {
+				t.Fatalf("install = %v, want what it could not put back named", err)
+			}
+			wantFile(t, out, "theirs")
+			if now, err := os.Lstat(filepath.Join(stranded.work, c.left)); err != nil || !os.SameFile(was, now) {
+				t.Errorf("what stood there is not in %s: %v", stranded.work, err)
+			}
+		})
+	}
+}
+
+// Ctrl-C can land in the moment out is empty, or before anything has moved.
+func TestAStoppedInstallLeavesAWholeSite(t *testing.T) {
+	why := errors.New("stopped")
+	for name, c := range map[string]struct {
+		theirs bool // files of the user's at out, to be put back
+		want   string
+	}{
+		"replacing a site":   {false, "new"},
+		"putting files back": {true, "mine"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+			putSite(t, built, "new")
+			if c.theirs {
+				putFile(t, filepath.Join(out, "index.html"), "mine")
+			} else {
+				putSite(t, out, "old")
+			}
+			ctx, cancel := context.WithCancelCause(t.Context())
+			defer cancel(nil)
+			withMoves(t, func(a, b string) error {
+				if a == out {
+					cancel(why)
+				}
+				return files.Place(a, b)
+			}, unsupported)
+			if err := install(ctx, built, output{out, out}); (err != nil) != c.theirs || errors.Is(err, why) {
+				t.Errorf("install = %v", err)
+			}
+			wantFile(t, filepath.Join(out, "index.html"), c.want)
+		})
+	}
+
+	parent := t.TempDir()
+	built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+	putSite(t, built, "new")
+	putSite(t, out, "old")
+	unlock, err := files.LockDir(t.Context(), parent, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	ctx, cancel := context.WithCancelCause(t.Context())
+	time.AfterFunc(100*time.Millisecond, func() { cancel(why) })
+	if err := install(ctx, built, output{out, out}); !errors.Is(err, why) {
+		t.Errorf("install waiting for another = %v, want the stop", err)
+	}
+	wantFile(t, filepath.Join(out, "index.html"), "old")
 }
