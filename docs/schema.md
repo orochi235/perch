@@ -195,8 +195,11 @@ empty duration rather than the default. Leave a key out to take its default.
 What each `launchagent` field means, and why there is no `.ok`, is in
 [LaunchAgents](#launchagents).
 
-A watch that fails sets `.ok` false and leaves `.data` null. It never takes the
-app down, and the menu still opens.
+A `run` or `http` watch that fails sets `.ok` false and leaves `.data` empty:
+null without a [shape](#shape), and with one the shape's zero values, which are
+`""`, `0`, `false`, empty lists, and null for `any`. Test `.ok` to tell a failure
+from an empty answer. A watch that fails never takes the app down, and the menu
+still opens.
 
 A `run` watch still going at its `timeout` is stopped, along with anything it
 started: `.ok` is false, `.code` is -1, and `.err` ends with a line saying so.
