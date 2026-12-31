@@ -2,8 +2,10 @@ package swiftappkit
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/render"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -50,11 +52,36 @@ func carbonModifiers(h spec.Hotkey) string {
 	return strings.Join(mods, " | ")
 }
 
-// hotkeyType is the runtime type that holds app.hotkey: with a window, one that
-// also keeps it off the main menu's shortcuts.
+// checksLayout reports whether app.hotkey has shortcuts of the app's own menus to
+// keep off. It is a key by its place and they go by the character typed, so the
+// build can tell only what it takes on a US keyboard.
+func checksLayout(s *spec.Spec) bool {
+	return s.App.Hotkey.IsSet() && (s.Window != nil || len(menuKeys(s.Menu)) > 0)
+}
+
+// menuKeys is each key: in the menu and its submenus once, whatever its item's
+// conditions.
+func menuKeys(items []spec.Item) []spec.Hotkey {
+	var keys []spec.Hotkey
+	for _, it := range items {
+		if it.Look.Key.IsSet() {
+			keys = append(keys, it.Look.Key)
+		}
+		keys = append(keys, menuKeys(it.Menu)...)
+	}
+	var once []spec.Hotkey
+	for _, k := range keys {
+		if !slices.Contains(once, k) {
+			once = append(once, k)
+		}
+	}
+	return once
+}
+
+// hotkeyType is the runtime type that holds app.hotkey.
 func hotkeyType(s *spec.Spec) string {
-	if s.Window != nil {
-		return "PerchWindowHotkey"
+	if checksLayout(s) {
+		return "PerchLayoutHotkey"
 	}
 	return "PerchHotkey"
 }
@@ -68,15 +95,25 @@ func emitHotkey(b *swift.Buf, s *spec.Spec) {
 	}
 	refused := celswift.SwiftString("perch: the system refused the hotkey " + h.String() + "; another app may hold it")
 	args := ""
-	if s.Window != nil {
-		args = fmt.Sprintf(", name: %s, refused: %s, menu: NSApp.mainMenu", celswift.SwiftString(h.String()), refused)
+	if checksLayout(s) {
+		args = fmt.Sprintf(", name: %s, refused: %s", celswift.SwiftString(h.String()), refused)
+		if s.Window != nil {
+			args += ", menu: NSApp.mainMenu"
+		}
+		var items []string
+		for _, k := range menuKeys(s.Menu) {
+			items = append(items, "("+celswift.SwiftString(k.String())+", "+render.KeyCombo(k)+")")
+		}
+		if len(items) > 0 {
+			args += ", items: [" + strings.Join(items, ", ") + "]"
+		}
 	}
 	b.Line("hotkey = %s(key: %s, modifiers: %s%s) { [weak self] in", hotkeyType(s), carbonKeys[h.Key], carbonModifiers(h), args)
 	b.In()
 	b.Line("self?.statusItem.button?.performClick(nil)")
 	b.Out()
 	b.Line("}")
-	if s.Window != nil {
+	if checksLayout(s) {
 		return // it logs a refusal itself, whenever it registers
 	}
 	b.Line("if hotkey == nil {")
