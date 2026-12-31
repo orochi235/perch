@@ -1,0 +1,85 @@
+{
+ "run": 103,
+ "areas": [
+  {
+   "area": "shape",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ef1fad18ce4692ec97a32baaab039166b9558b2f",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer.go"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "internal/shape/infer_test.go"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "internal/shape/block_test.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] exact ints written as decimals bypass the precision guard (scour): fixed a55b823. A Swift probe on macOS 27.2 showed the app's decoder reads `1760000000000000001.0` and its exponent forms as the exact Int. Where the nearest double is 2^63 or more, the app only has a double, so those stay `double`. So do `1.0` and `1e3`.",
+       "sha": "a55b823"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] deep samples produce YAML perch cannot read (scour): fixed 33ce4c5. The probe measured the JSONDecoder limit as 512 for lists, objects and a mix of both. Sample 513 deep is now refused, with an error that gives the limit.",
+       "sha": "33ce4c5"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] a malformed sample loses its number (scour): fixed df12c35. With several samples, every read error now names the sample. A truncated or empty sample gets a readable message.",
+       "sha": "df12c35"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] duplicate members infer fields the app never reads (scour): fixed fb39e87. The probe showed both a keyed struct and `[String: JSONValue]` keep the first occurrence, so inference does too. Later occurrences must still be valid JSON. This replaces the merging that commit 1ef41f1 chose, and the two tests that asserted it were changed.",
+       "sha": "fb39e87"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour103-shape-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8231399999999999,
+     "minutes": 5.32285
+    }
+   ]
+  }
+ ],
+ "commit": "ef1fad18ce4692ec97a32baaab039166b9558b2f",
+ "on": "main",
+ "started": "2026-12-31T00:54:35.274Z"
+}

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `shape` (1 file, 319 lines) at the frozen com
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
-Stopped: the next pass is expected to find fewer than 1 new defect (0.94). The next defect should cost about $0.19. `skulkr scour report shape` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
+Stopped: the next defect would cost about $0.28, over the limit of $0.25 (4× the $0.06 going rate). The next defect should cost about $0.28. `skulkr ledger report shape` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        2 |   2 |       10 |   6 |   0 |       23.1 |   13.1 |    29.9% | $0.18 |    $0.13 |     0.8 |
 |   9 | codex  |        1 |   0 |       10 |   5 |   1 |       14.4 |    4.4 |    23.8% | $0.17 |    $0.14 |     0.7 |
 |  10 | codex  |        2 |   0 |       10 |   4 |   1 |       12.7 |    2.7 |    17.2% | $0.18 |    $0.16 |     0.8 |
+|  11 | codex  |        2 |   2 |       12 |   6 |   1 |       18.8 |    6.8 |    24.2% | $0.20 |    $0.15 |     1.2 |
+|  12 | codex  |        2 |   1 |       13 |   6 |   2 |       21.3 |    8.3 |    21.8% | $0.24 |    $0.16 |     1.6 |
+|  13 | codex  |        2 |   2 |       15 |   8 |   2 |       29.8 |   14.8 |    27.4% | $0.20 |    $0.15 |     1.0 |
+|  14 | codex  |        2 |   0 |       15 |   7 |   2 |       26.4 |   11.4 |    22.4% | $0.20 |    $0.16 |     1.0 |
+|  15 | codex  |        3 |   1 |       16 |   7 |   3 |       23.6 |    7.6 |    20.0% | $0.19 |    $0.17 |     1.0 |
+|  16 | codex  |        2 |   0 |       16 |   7 |   2 |       27.5 |   11.5 |    19.3% | $0.18 |    $0.18 |     0.9 |
 
 ## Estimates
 
@@ -33,8 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |        8 |       10.6 |    2.6 |    23.1% |       – |
-| all sources | Chao2     |        10 |       10 |       10.0 |    2.7 |    17.2% |       – |
+| codex       | Chao2     |         6 |        6 |        7.3 |    1.3 |    20.4% |       – |
+| all sources | Chao2     |        16 |       16 |       16.0 |   11.5 |    19.3% |       – |
 
 ## Defects
 
@@ -53,3 +59,9 @@ Each source's column counts the occasions that found the defect.
 | D9  | An oversized key aborts inference even when the merged shape would omit it           | internal/shape/infer.go:192 (parseObject)   |     7 |     1 | low      |
 | D10 | Shape inference rejects top-level lists and scalars that declared shapes support     | internal/shape/infer.go:92 (inferType)      |     8 |     3 | medium   |
 | D11 | Shape inference accepts a lone surrogate that Swift cannot decode as a string        | internal/shape/infer.go:131 (parseDocument) |     8 |     1 | low      |
+| D12 | Inference silently rounds unsigned 64-bit IDs                                        | internal/shape/infer.go:287 (parse)         |    11 |     5 | medium   |
+| D13 | Deep array samples can produce YAML that perch cannot read                           | internal/shape/infer.go:338 (parseArray)    |    11 |     1 | low      |
+| D14 | Exact integer values written in decimal notation bypass the precision guard          | internal/shape/infer.go:289 (parse)         |    12 |     1 | medium   |
+| D15 | Duplicate JSON members infer fields the app can never read                           | internal/shape/infer.go:325 (parseObject)   |    13 |     2 | low      |
+| D16 | Malformed input in a multi-sample inference loses its sample number                  | internal/shape/infer.go:106 (inferType)     |    13 |     3 | low      |
+| D17 | Shape inference succeeds with declarations that perch build rejects                  | internal/shape/infer.go:160 (settle)        |    15 |     1 | medium   |
