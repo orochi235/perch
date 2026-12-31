@@ -91,7 +91,20 @@ enum Act {
     /// so its own status is the answer. A 303 says the post was taken and where
     /// to read about it, and a 307 or 308 is posted again as it was. Once a 303
     /// has made it a GET, no redirect has a post to drop.
-    private final class PostRedirects: NSObject, URLSessionTaskDelegate {
+    ///
+    /// The body of the answer is dropped as it arrives, since nothing reads it. A
+    /// completion handler would have the session hold all of it.
+    private final class Posting: NSObject, URLSessionDataDelegate {
+        private let finish: (HTTPURLResponse?, Error?) -> Void
+
+        init(_ finish: @escaping (HTTPURLResponse?, Error?) -> Void) { self.finish = finish }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {}
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            finish(task.response as? HTTPURLResponse, error)
+        }
+
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST"
@@ -99,7 +112,6 @@ enum Act {
         }
     }
 
-    private static let posts = URLSession(configuration: .default, delegate: PostRedirects(), delegateQueue: nil)
 
     /// The body is JSON, or empty for an item that has none: any JSON document
     /// has at least one character. A receiver keeps one of two equal keys, so a
@@ -123,9 +135,9 @@ enum Act {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body.data(using: .utf8)
         }
-        posts.dataTask(with: request) { _, response, error in
+        let task = URLSession.shared.dataTask(with: request)
+        task.delegate = Posting { http, error in
             onMain {
-                let http = response as? HTTPURLResponse
                 let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
                 if !ok {
@@ -135,7 +147,8 @@ enum Act {
                 }
                 done(ok)
             }
-        }.resume()
+        }
+        task.resume()
     }
 
     /// The first key that one of the objects has twice. By its bytes, since a
