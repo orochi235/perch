@@ -658,6 +658,14 @@ func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 	}
 }
 
+func TestRenderReportsAHelpFenceAtItsOwnLine(t *testing.T) {
+	s := pageOf("text\n\n```help buidl\n```\n")
+	s.perchBin = "/usr/bin/false" // as perch does for a command it lacks
+	if err := s.render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: ") {
+		t.Errorf("render = %v, want the fence's line", err)
+	}
+}
+
 func TestRenderFindsTheRepoTemplates(t *testing.T) {
 	checkout := t.TempDir()
 	dir := filepath.Join(checkout, "menubar", "templates")

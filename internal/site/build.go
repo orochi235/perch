@@ -165,7 +165,7 @@ func (s *Site) render(root string) error {
 			case helpBlock:
 				text, err := s.help(root, b.text)
 				if err != nil {
-					return fmt.Errorf("%s: %w", p.Source, err)
+					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			case codeBlock:
