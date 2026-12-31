@@ -1,0 +1,114 @@
+{
+ "run": 126,
+ "areas": [
+  {
+   "area": "celswift",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "internal/celswift/calls.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md",
+        "docs/superpowers/specs/2026-09-05-perch-design.md"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": true,
+       "files": [
+        "internal/celswift/template.go",
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Ordering comparisons treat untyped JSON booleans as numbers (scour): fixed 3955aec. An untyped bool has no order against a declared number or string, so `raw.data.ready > 0` is false. One commit covers D21, D23 and D18.",
+       "sha": "3955aec"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Mixed numeric thresholds change when the literal gains a decimal point (scour): fixed 3955aec. `2` and `2.0` now always answer alike, in both operand orders, and Int against Int stays exact. **The two rulings conflict here.** F21's says to keep reading numeric strings loosely (`\"2.6\" > 2` true), to read non-numeric values as zero, and to leave bool `==` alone. D18's, from Mike and dated 2026-12-30, says to compare by kind. I followed Mike's, so an untyped `\"2.6\"` is false against both `> 2` and `> 2.0`, where `> 2.0` used to be true. An untyped `true == 1` is now false too. An API that sends its numbers as strings can no longer be compared numerically without a declared shape or a change to its output.",
+       "sha": "3955aec"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Mixed equality can disagree with membership (scour): fixed 3955aec. `\"3\" == 3` is now false, as `3 in [\"3\"]` already was. `null` or a missing key still reads as the other side's zero value, as ruled, so it equals 0 but `0 in [null]` stays false. An untyped number no longer equals its text: `raw.data.n == \"3\"` is false when n is 3, and `string(raw.data.n) == \"3\"` is the way to write it. The rule is in the typing list in docs/schema.md.",
+       "sha": "3955aec"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Declaring a double shape changes its string conversion (scour): fixed 6497363. A declared double now goes through the runtime's own `JSONValue.asString`, so 2.0 reads as `2` either way.",
+       "sha": "6497363"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] The reference promises literals the lowerer rejects (scour): fixed 930f191. docs/schema.md and the design spec now name the supported literals; the lowerer is unchanged.",
+       "sha": "930f191"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Repeated query holes grow the generated Swift exponentially (scour): fixed b4fe85a. Each scheme test now holds only the text up to the first character that settles the scheme, with earlier queries unwrapped.",
+       "sha": "b4fe85a"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour126-celswift-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3561691999999996,
+     "minutes": 20.064
+    }
+   ]
+  }
+ ],
+ "commit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "on": "main",
+ "started": "2026-12-31T03:31:04.749Z"
+}

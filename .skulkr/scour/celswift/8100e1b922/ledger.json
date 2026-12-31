@@ -106,6 +106,66 @@
    "at": "2026-12-23T13:50:24.362Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.285277,
+   "minutes": 1.9618666666666666,
+   "at": "2026-12-31T00:05:39.427Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.30925899999999995,
+   "minutes": 1.8179833333333333,
+   "at": "2026-12-31T00:07:29.289Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.309346,
+   "minutes": 2.0172333333333334,
+   "at": "2026-12-31T00:09:32.136Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3106675,
+   "minutes": 1.9093666666666667,
+   "at": "2026-12-31T00:11:28.306Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.31851050000000003,
+   "minutes": 2.1236666666666664,
+   "at": "2026-12-31T01:06:55.197Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -550,17 +610,148 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    12,
+    14
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A field's repeated query holes can grow the generated Swift source exponentially",
+   "where": "internal/celswift/template.go:40 (LowerURL)",
+   "severity": "medium",
+   "scenario": "Use a field whose open target begins with a polled endpoint such as `{{w.data.base}}/search?a={{query}}&b={{query}}`, and extend it with additional parameters carrying the same query. Every query after the endpoint copies the whole previously emitted prefix into its runtime scheme test, including all the earlier copies. A target with twenty such parameters emits over a million copies of the endpoint expression, so a short valid target can stall the build. The runtime scheme check can reuse the accumulated prefix.",
+   "fix": [
+    "internal/celswift/template.go",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "function",
+   "cause": "recursive duplication of emitted prefix",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Declaring a double shape changes string conversion for the same JSON number",
+   "where": "internal/celswift/coerce.go:139 (asString)",
+   "severity": "medium",
+   "scenario": "A JSON watch reports `{\"version\":2.0}` and a menu item uses `when: 'string(w.data.version) == \"2\"'`. With no shape the item appears, since the runtime's dynamic conversion renders the number as `2`. Adding the accurate shape `{version: double}` makes the same item disappear, since the emitted Swift `String(Double)` renders it as `2.0`. The same value gets two spellings from `string()`, which also changes interpolated text and action arguments.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "separate formatting rules for declared and dynamic numbers",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Ordering comparisons treat untyped JSON booleans as numbers when the other operand is typed",
+   "where": "internal/celswift/coerce.go:20 (lowerComparison)",
+   "severity": "medium",
+   "scenario": "An unshaped JSON watch returns {\"ready\":true,\"zero\":0}. A menu row guarded by `raw.data.ready > 0` appears, while the same test against `raw.data.zero` hides it. The mixed int branch emits `JSONValue.order(Int)`, which converts true to 1 via asInt. A typed double threshold also converts true to 1 via asDouble, while the two-untyped branch has no order for a boolean. The schema says ordering never orders bools, so both mixed guards should fail to match.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "mixed ordering uses scalar coercions that erase the JSON kind",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The expression reference promises literals that the lowerer rejects",
+   "where": "internal/celswift/lower.go:138 (lower)",
+   "severity": "low",
+   "scenario": "A menu guard `worker.out in ['ready', 'running']` uses only membership and a CEL list literal. The schema's supported subset lists literals without excluding lists or maps, but the build errors before lowering membership because ListKind is always rejected. Map literals are rejected by the next branch. The reference should identify the supported literal kinds if these forms are intentionally excluded.",
+   "fix": [
+    "docs/schema.md",
+    "docs/superpowers/specs/2026-09-05-perch-design.md"
+   ],
+   "size": "line",
+   "cause": "the reference describes literal support more broadly than the lowerer",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Mixed numeric comparisons change thresholds when the literal gains a decimal point",
+   "where": "internal/celswift/coerce.go:21 (lowerComparison)",
+   "severity": "medium",
+   "scenario": "An unshaped watch reads a metric from a JSON API that serializes decimals as strings, such as `{\"load\":\"2.6\"}`. A condition `w.data.load > 2` is false because the emitted `JSONValue.order(Int)` parses the string with `Int(\"2.6\")` and substitutes zero. Changing the threshold to the same value written as `2.0` makes the condition true through `asDouble`. Equivalent numeric thresholds should test the same value.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "separate integer and double coercion paths for the same dynamic operand",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
     ]
    }
   }
  ],
  "lines": 985,
- "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+ "reviewAt": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
  "fixMoves": [
   {
    "run": 5,
@@ -575,6 +766,13 @@
    "from": "5186fe8d3eca68e33a86816b09e7887ef0d767b1",
    "to": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
    "changed": true
+  },
+  {
+   "run": 79,
+   "after": 9,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "38e043037f5cf26d30998d4bdcfff5a25baf3c12",
+   "changed": true
   }
  ],
  "drifts": [
@@ -583,6 +781,29 @@
    "from": "8a5299319ca6506bd741d4ac095e69bef45a9ccd",
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "kept": 1
+  },
+  {
+   "after": 9,
+   "from": "38e043037f5cf26d30998d4bdcfff5a25baf3c12",
+   "to": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "kept": 1
+  },
+  {
+   "after": 13,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "38e043037f5cf26d30998d4bdcfff5a25baf3c12",
+   "to": "38e043037f5cf26d30998d4bdcfff5a25baf3c12",
+   "changed": false
   }
  ]
 }
