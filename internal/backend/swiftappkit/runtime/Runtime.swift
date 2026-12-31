@@ -362,7 +362,7 @@ enum Launchd {
     }
 
     static func lookUp(_ label: String, timeout: TimeInterval) -> Lookup {
-        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout)
+        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout, endsWithApp: true)
         if printed.ok { return .loaded(printed.out) }
         return printed.code == noSuchService ? .notLoaded : .noAnswer(printed)
     }
@@ -425,7 +425,7 @@ enum Launchd {
     /// macOS writes `=> true` where 27 writes `=> disabled`.
     static func lookUpDisabled(_ label: String) -> Bool? {
         let before = loans.current[label]
-        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10)
+        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10, endsWithApp: true)
         guard printed.ok, !isLent(before), loans.current[label] == before else { return nil }
         var disabled = false
         let key = "\"" + label + "\" => "
@@ -458,8 +458,12 @@ enum Watcher {
     /// leaves its descendants a second to let go of its pipes, and then alone: a
     /// poll does not wait on a daemon.
     ///
-    /// endsWithApp is for a command nobody asked for by hand, a watch's: stopWithApp
-    /// stops it as the app quits, and one that would start after that does not.
+    /// endsWithApp is for what a watch runs: nobody is left to read it, or to hold
+    /// it to its timeout. stopWithApp stops it as the app ends, and one that would
+    /// start after that does not. An action's goes on without the app.
+    ///
+    /// perch shape runs a command the same way to sample it, in Go: a change here
+    /// goes in cmd/perch/sample.go too.
     static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
@@ -641,14 +645,14 @@ enum Watcher {
         )
     }
 
-    /// The running commands that end with the app, by pid. Nil once it is quitting.
+    /// The running commands that end with the app, by pid. Nil once it is ending.
     private static let ending = Box<[pid_t: Family]?>([:])
-
     private static var signals: [DispatchSourceSignal] = []
 
-    /// Has the watches' commands stopped when the app quits or is told to by a
-    /// signal, which it then ends by. They get the SIGTERM a timeout begins with, and
-    /// the app does not wait to see it heeded. An action's command is left to finish.
+    /// Has the app, however it is told to end, first stop the commands that end
+    /// with it. They get the SIGTERM a timeout begins with, and the app does not
+    /// wait to see it heeded. An action's command is left to finish. main.swift
+    /// calls this once, before the first poll.
     static func stopWithApp() {
         func stop() {
             ending.mutate { running in
@@ -656,20 +660,28 @@ enum Watcher {
                 running = nil
             }
         }
+        // Not applicationWillTerminate, which is left to menubar/Sources/.
         _ = Observer(NSApplication.willTerminateNotification) { _ in stop() }
+        // A queue of its own, so neither a modal nor a slow watch holds it up.
+        let queue = DispatchQueue(label: "perch.signals", qos: .userInitiated)
         for number in [SIGINT, SIGTERM, SIGHUP] {
-            // One that is ignored stays so, as nohup asks, and one handled is handled.
-            var held = sigaction()
-            guard sigaction(number, nil, &held) == 0, held.__sigaction_u.__sa_handler == nil else { continue }
-            // Something to call, since a child would inherit an ignored signal.
+            // One ignored from the start, as under nohup, stays ignored, and one
+            // handled is handled.
+            guard handler(of: number) == 0 else { continue }
+            // A handler that does nothing, and not SIG_IGN, which a program the
+            // app starts would inherit.
             signal(number) { _ in }
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .global(qos: .userInitiated))
+            let ours = handler(of: number)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: queue)
             source.setEventHandler {
+                // Code in menubar/Sources/ that handles it decides what it does.
+                guard handler(of: number) == ours else { return }
                 stop()
+                // Ends the app by the same signal, for whoever is waiting on it.
                 signal(number, SIG_DFL)
                 kill(getpid(), number)
             }
-            source.resume()
+            source.activate()
             signals.append(source)
         }
     }
@@ -686,6 +698,13 @@ enum Watcher {
         var tick = mach_timebase_info_data_t()
         guard answered == 0, usage.ri_proc_exit_abstime > 0, mach_timebase_info(&tick) == 0 else { return Elapsed.now }
         return Double(usage.ri_proc_exit_abstime) * Double(tick.numer) / Double(tick.denom) / 1e9
+    }
+
+    /// The address of what handles a signal; 0 is SIG_DFL.
+    private static func handler(of number: Int32) -> Int {
+        var action = sigaction()
+        sigaction(number, nil, &action)
+        return unsafeBitCast(action.__sigaction_u.__sa_handler, to: Int.self)
     }
 
     /// Whether a string ahead of the command sets a variable for it. One that

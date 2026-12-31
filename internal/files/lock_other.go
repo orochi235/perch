@@ -3,9 +3,10 @@
 package files
 
 import (
+	"context"
 	"errors"
 	"os"
 )
 
 // Lock is for macOS only.
-func Lock(*os.File, func()) error { return errors.ErrUnsupported }
+func Lock(context.Context, *os.File, func()) error { return errors.ErrUnsupported }

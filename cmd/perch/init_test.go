@@ -1,14 +1,20 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/project"
+	"github.com/orochi235/perch/v2/internal/spec"
 )
 
 func TestInitWritesASpecAndItsSchema(t *testing.T) {
@@ -198,14 +204,103 @@ func TestInitCanBeRetriedAfterTheSchemaFails(t *testing.T) {
 	}
 }
 
+// Another init, or a retry after Ctrl-C, takes what is at a file's own name for
+// the whole of it.
+func TestInitShowsEachFileOnlyOnceItIsWhole(t *testing.T) {
+	move := moveNew
+	t.Cleanup(func() { moveNew = move })
+	h := newHarness(t, "")
+	var moved []string
+	stop := true
+	moveNew = func(staged, path string) error {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was there before its text was: %v", path, err)
+		}
+		body, err := os.ReadFile(staged)
+		if err != nil || len(body) == 0 || body[len(body)-1] != '\n' {
+			t.Errorf("staged for %s: %d bytes, %v", path, len(body), err)
+		}
+		moved = append(moved, filepath.Base(path))
+		if stop {
+			interrupt(t)
+			time.Sleep(200 * time.Millisecond)
+		}
+		return move(staged, path)
+	}
+	if got := h.run("init"); got != 130 || h.stderr() != "" {
+		t.Errorf("status = %d, stderr = %q, want a quiet 130", got, h.stderr())
+	}
+	if left, err := os.ReadDir(h.dir); err != nil || len(left) != 1 || left[0].Name() != schemaFile {
+		t.Errorf("a stopped init left %v, %v; want only the schema", left, err)
+	}
+	stop = false
+	if got := h.run("init"); got != 0 {
+		t.Fatalf("retry: status = %d\n%s", got, h.stderr())
+	}
+	if want := []string{schemaFile, project.SpecFile}; !slices.Equal(moved, want) {
+		t.Errorf("wrote %v, want %v", moved, want)
+	}
+}
+
+// Both ways of writing a file, for a volume that can rename without replacing
+// and one that cannot.
+func TestWriteNewReplacesNothing(t *testing.T) {
+	move := moveNew
+	t.Cleanup(func() { moveNew = move })
+	for name, with := range map[string]func(string, string) error{
+		"renamed": move,
+		"filled":  func(string, string) error { return errors.ErrUnsupported },
+	} {
+		t.Run(name, func(t *testing.T) {
+			moveNew = with
+			dir := t.TempDir()
+			path, link := filepath.Join(dir, "new"), filepath.Join(dir, "link")
+			if err := errors.Join(writeNew(path, []byte("mine")), os.Symlink("nowhere", link)); err != nil {
+				t.Fatal(err)
+			}
+			for _, taken := range []string{path, link} {
+				if err := writeNew(taken, []byte("theirs")); !errors.Is(err, os.ErrExist) {
+					t.Errorf("over %s: %v, want os.ErrExist", taken, err)
+				}
+			}
+			if body, err := os.ReadFile(path); err != nil || string(body) != "mine" {
+				t.Errorf("the file holds %q, %v", body, err)
+			}
+			if info, err := os.Stat(path); err != nil || info.Mode() != 0o644 {
+				t.Errorf("the file is %v, %v; want mode 0644", info.Mode(), err)
+			}
+			if left, err := os.ReadDir(dir); err != nil || len(left) != 2 {
+				t.Errorf("the directory holds %v, %v; want the file and the link", left, err)
+			}
+		})
+	}
+}
+
 func TestDefaultIDIsABundleID(t *testing.T) {
+	seen := map[string]string{}
 	for name, want := range map[string]string{
 		"brick-icons": "dev.brick-icons.menubar",
 		"My Widget":   "dev.my-widget.menubar",
 		"__":          "dev.app.menubar",
+		"Bob’s":       "dev.bob-s.menubar",
+		// Letters an id cannot hold still tell two apps apart.
+		"天気":     "dev.app-H.menubar",
+		"時計":     "dev.app-H.menubar",
+		"天気-app": "dev.app-H.menubar",
+		"時計-app": "dev.app-H.menubar",
+		"Café":   "dev.caf-H.menubar",
+		"🚀":      "dev.app-H.menubar",
 	} {
-		if got := defaultID(name); got != want {
+		got := defaultID(name)
+		if regexp.MustCompile(`-[0-9a-f]{8}\.menubar$`).ReplaceAllString(got, "-H.menubar") != want {
 			t.Errorf("%q: got %q, want %q", name, got, want)
+		}
+		if seen[got] != "" {
+			t.Errorf("%q and %q are both %s", seen[got], name, got)
+		}
+		seen[got] = name
+		if _, err := spec.Parse([]byte(fmt.Sprintf("app: {name: x, id: %s, icon: circle, interval: 5s}\nmenu: [{text: x}]\n", got))); err != nil {
+			t.Errorf("%q: %v", name, err)
 		}
 	}
 }

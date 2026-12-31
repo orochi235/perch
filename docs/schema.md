@@ -211,9 +211,11 @@ timeout, since `brew upgrade` can rightly take ten minutes.
 An `http` watch whose body is over 4 MiB is ended there: `.ok` is false, `.out`
 is empty, and `.status` is still the one it answered with.
 
-When the app quits, or is ended by SIGINT, SIGTERM or SIGHUP, a `run` watch
-still going is sent SIGTERM along with anything it started, and the app does not
-wait for it. An action's command is left to finish.
+When the app ends, by quitting or by Ctrl-C, `SIGTERM` or `SIGHUP`, it sends
+`SIGTERM` to the commands its watches are still running and to what they
+started, and exits without waiting. One that ignores `SIGTERM` goes on, and so
+does a daemon as above. An `http` request ends with the app, and an `exists`
+watch has nothing to stop. An action's command is left to finish.
 
 ### `shape`
 

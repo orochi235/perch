@@ -84,7 +84,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Line("")
 	b.Line("let app = NSApplication.shared")
 	b.Line("app.setActivationPolicy(.accessory)")
-	if slices.ContainsFunc(s.AllWatches(), func(w spec.Watch) bool { return w.Kind == spec.WatchRun }) {
+	if slices.ContainsFunc(s.AllWatches(), runsCommand) {
 		b.Line("Watcher.stopWithApp()")
 	}
 	b.Line("let controller = Controller()")
@@ -159,6 +159,11 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.Out()
 	b.Line("}")
 	b.Line("")
+}
+
+// runsCommand is whether polling a watch starts a process.
+func runsCommand(w spec.Watch) bool {
+	return w.Kind == spec.WatchRun || w.Kind == spec.WatchLaunchAgent
 }
 
 // watchCall polls one watch and makes its result out of what came back.

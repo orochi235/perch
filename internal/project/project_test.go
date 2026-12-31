@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -192,7 +193,7 @@ func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
 	}
 	locked := func(t *testing.T, p *Project) {
 		t.Helper()
-		unlock, err := p.Lock(func() {}, func(l *Leftover) { t.Errorf("leftover: %v", l) })
+		unlock, err := p.Lock(t.Context(), func() {}, func(l *Leftover) { t.Errorf("leftover: %v", l) })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +230,7 @@ func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
 	})
 	// What is there may be a build under way, which nothing keeps out.
 	t.Run("no locks", func(t *testing.T) {
-		lock = func(*os.File, func()) error { return errors.ErrUnsupported }
+		lock = func(context.Context, *os.File, func()) error { return errors.ErrUnsupported }
 		t.Cleanup(func() { lock = files.Lock })
 		p := scratch(t)
 		put(t, p, ".perch-build-1/next.last", "theirs", 0)

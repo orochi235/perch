@@ -1,13 +1,16 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/schema"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -34,11 +37,19 @@ menu:
 
 var notInID = regexp.MustCompile(`[^a-z0-9.-]+`)
 
-// defaultID turns a directory name into a bundle id spec.Parse accepts.
+// defaultID turns a directory name into a bundle id spec.Parse accepts. A name
+// with characters outside ASCII that tell it from another, which an id cannot
+// hold, gets a hash of itself in their place: 天気 and 時計 are two apps, and one
+// id would have the second replace the first's LaunchAgent.
 func defaultID(name string) string {
 	part := strings.Trim(notInID.ReplaceAllString(strings.ToLower(name), "-"), "-.")
 	if part == "" {
 		part = "app"
+	}
+	if strings.ContainsFunc(name, func(r rune) bool {
+		return r > unicode.MaxASCII && unicode.In(r, unicode.L, unicode.N, unicode.M, unicode.S)
+	}) {
+		part += fmt.Sprintf("-%x", sha256.Sum256([]byte(name)))[:9]
 	}
 	return "dev." + part + ".menubar"
 }
@@ -81,6 +92,8 @@ func runInit(args []string, e *env) error {
 	if _, err := spec.Parse([]byte(body)); err != nil {
 		return fmt.Errorf("%w; pick another with -name or -id", err)
 	}
+	s := catchStops() // so that Ctrl-C leaves no staged file behind
+	defer s.release()
 	// The spec goes last: init refuses a directory that has one, so a failure
 	// after it was written could not be retried.
 	if !kept {
@@ -89,6 +102,9 @@ func runInit(args []string, e *env) error {
 		if err != nil && !kept {
 			return err
 		}
+	}
+	if stop := s.caught(); stop != nil {
+		return stop
 	}
 	if err := writeNew(specPath, []byte(body)); errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("%s already exists", specPath)
@@ -102,7 +118,7 @@ func runInit(args []string, e *env) error {
 		fmt.Fprintf(e.out, "  %s\n", schemaFile)
 	}
 	fmt.Fprint(e.out, "perch run to see it\n")
-	return nil
+	return s.caught()
 }
 
 // hasSchema reports whether a schema is already at path, directly or through a
@@ -127,9 +143,23 @@ func hasSchema(path string) (bool, error) {
 	return true, nil
 }
 
-// writeNew writes a file that must not be there yet, and leaves none behind when
-// it fails.
+// writeNew writes a file that must not be there yet. It appears at path only
+// once it is whole, so that neither another init nor a retry after this one is
+// cut short finds part of it, and a failure leaves none behind. A volume that
+// cannot rename that way gets the file made at path and then filled.
 func writeNew(path string, body []byte) error {
+	staged, err := files.Stage(filepath.Dir(path), ".perch-init-", body)
+	if err != nil {
+		return err
+	}
+	err = moveNew(staged, path)
+	if err == nil {
+		return nil
+	}
+	gone := os.Remove(staged)
+	if !errors.Is(err, errors.ErrUnsupported) {
+		return errors.Join(err, gone)
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
@@ -140,6 +170,9 @@ func writeNew(path string, body []byte) error {
 	}
 	return nil
 }
+
+// moveNew is files.MoveNew, for a test to look on or take away.
+var moveNew = files.MoveNew
 
 // literalText writes s as a text: template that renders it unchanged: a {{ in it
 // would otherwise open an expression.

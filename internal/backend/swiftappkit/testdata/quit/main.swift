@@ -85,6 +85,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+Watcher.stopWithApp()
 let controller = Controller()
 app.delegate = controller
 app.run()

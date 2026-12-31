@@ -5,6 +5,7 @@ package project
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image/png"
@@ -191,15 +192,13 @@ func readPNG(file string) ([]byte, error) {
 }
 
 // Lock keeps other builds of this project out until unlock is called, so that
-// what this one generates is what it compiles. It calls waiting first if one is
-// under way. It locks menubar/ itself, which leaves no lock file to be
-// committed, and goes without on a volume that has no locks. unlock may be
-// called twice.
+// what this one generates is what it compiles. It locks menubar/, as
+// files.LockDir does.
 //
 // With the lock, it also puts right what a killed build left, and calls leftover
 // with whatever of that could not be deleted. Without one, what it finds may be
 // another build's, still under way, so what a kill leaves there stays.
-func (p *Project) Lock(waiting func(), leftover func(*Leftover)) (unlock func(), err error) {
+func (p *Project) Lock(ctx context.Context, waiting func(), leftover func(*Leftover)) (unlock func(), err error) {
 	menubar, err := p.makeMenubar()
 	if err != nil {
 		return nil, err
@@ -209,7 +208,7 @@ func (p *Project) Lock(waiting func(), leftover func(*Leftover)) (unlock func(),
 		return nil, err
 	}
 	unlock = func() { _ = f.Close() }
-	err = lock(f, waiting)
+	err = lock(ctx, f, waiting)
 	if errors.Is(err, errors.ErrUnsupported) {
 		return unlock, nil
 	}

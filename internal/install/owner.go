@@ -7,56 +7,58 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+
+	"github.com/orochi235/perch/v2/internal/proc"
 )
 
-// owner is the CFBundleIdentifier of the app at at, which an error calls bundle.
-// It is not found where no Info.plist is under at.
-func owner(at, bundle string) (id string, found bool, err error) {
-	info := filepath.Join(at, "Contents", "Info.plist")
-	if _, err := os.Stat(info); errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+// Claim is what an app has to a path in ~/Applications.
+type Claim int
+
+const (
+	Unknown Claim = iota // something is there, and what could not be read
+	Absent               // nothing is there
+	Ours                 // the app itself
+	Foreign              // another app, or something that is no app
+)
+
+// CheckOwner is the claim the app id has to bundle. A bundle is named by
+// app.name, which two apps can share and anything else can have, so install
+// replaces one and uninstall removes one only when it is Ours. The error says
+// why it is Foreign or Unknown, and is nil for the others.
+func CheckOwner(bundle, id string) (Claim, error) { return checkOwnerAt(bundle, bundle, id) }
+
+// checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
+// still called bundle in what it reports.
+func checkOwnerAt(at, bundle, id string) (Claim, error) {
+	if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+		return Absent, nil
 	} else if err != nil {
-		return "", false, err
+		return Unknown, err
 	}
-	id, err = plistValue(info, "CFBundleIdentifier")
+	info := filepath.Join(at, "Contents", "Info.plist")
+	if _, err := os.Stat(info); errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return Foreign, fmt.Errorf("%s is not an app perch installed: it has no Contents/Info.plist", bundle)
+	} else if err != nil {
+		return Unknown, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
+	}
+	is, err := plistValue(info, "CFBundleIdentifier")
 	if err != nil {
-		return "", false, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
+		return Unknown, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
 	}
-	return id, true, nil
+	if is != id {
+		return Foreign, fmt.Errorf("%s belongs to %s, not %s", bundle, is, id)
+	}
+	return Ours, nil
 }
 
 // plistValue reads a string out of a plist. It asks plutil rather than an XML
 // parser: another app's plist may be binary.
 func plistValue(path, key string) (string, error) {
-	out, err := grouped("plutil", "-extract", key, "raw", path).CombinedOutput()
+	out, err := proc.Grouped("plutil", "-extract", key, "raw", path).CombinedOutput()
 	value := strings.TrimSuffix(string(out), "\n")
 	if err != nil {
 		return "", fmt.Errorf("%w: %s", err, value)
 	}
 	return value, nil
-}
-
-// Owns reports whether the app at bundle says it is id's.
-func Owns(bundle, id string) bool {
-	is, found, err := owner(bundle, bundle)
-	return err == nil && found && is == id
-}
-
-// CheckOwner refuses a bundle that is some app other than id. A bundle is named
-// by app.name, which two apps can share, so before install replaces one or
-// uninstall removes one it has to be known for this app's. A path with no
-// Info.plist under it is nobody's.
-func CheckOwner(bundle, id string) error { return checkOwnerAt(bundle, bundle, id) }
-
-// checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
-// still called bundle in what it reports.
-func checkOwnerAt(at, bundle, id string) error {
-	is, found, err := owner(at, bundle)
-	if err != nil {
-		return err
-	}
-	if found && is != id {
-		return fmt.Errorf("%s belongs to %s, not %s", bundle, is, id)
-	}
-	return nil
 }
