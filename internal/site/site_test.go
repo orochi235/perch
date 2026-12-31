@@ -775,6 +775,21 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	}
 }
 
+func TestAPagesImageAndArtworkOfOneNameAreBothPublished(t *testing.T) {
+	checkout, out := t.TempDir(), t.TempDir()
+	putFile(t, filepath.Join(checkout, "icons", "x.png"), "the page's")
+	putFile(t, filepath.Join(iconsDir(checkout), "x.png"), "the artwork")
+	s := pageOf("![x](../../icons/x.png)\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, filepath.Join(out, "icons", "x.png"), "the page's")
+	wantFile(t, filepath.Join(iconsDir(out), "x.png"), "the artwork")
+}
+
 // The brackets are a pattern to filepath.Glob, and the checkout's path is not.
 func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
@@ -789,7 +804,7 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		wantFile(t, filepath.Join(out, "icons", name), name)
+		wantFile(t, filepath.Join(iconsDir(out), name), name)
 	}
 	art := artOf(s.icons)
 	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {

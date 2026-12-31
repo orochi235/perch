@@ -13,7 +13,7 @@ import (
 
 // Art is the artwork a page's previews draw from.
 type Art struct {
-	Root  string          // the page's way back to the site's root, which holds icons/
+	Base  string          // the page's link to the directory holding the artwork, up to the name
 	Files map[string]bool // the assets that ship a <name>.png
 	Dark  map[string]bool // and those that ship a <name>~dark.png
 
@@ -112,7 +112,7 @@ func dimmed(dim bool) string {
 // it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
-		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
+		src := art.Base + html.EscapeString(icon.Asset)
 		switch {
 		case !art.Dark[icon.Asset] || art.ink == blackInk:
 		case art.ink == whiteInk:

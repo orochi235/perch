@@ -134,7 +134,7 @@ type previewJob struct {
 	page  *Page
 	block *block
 	spec  *spec.Spec
-	art   figure.Art // less its Root, which is the page's
+	art   figure.Art // less its Base, which is the page's
 }
 
 func (s *Site) render(root string) error {
@@ -258,7 +258,7 @@ func (j previewJob) run(r preview.Renderer) error {
 			where, strings.Join(missing, ", "))
 	}
 	art := j.art
-	art.Root = j.page.root()
+	art.Base = j.page.root() + iconsPath
 	j.block.html = figure.HTML(art, j.block.shown(), frames)
 	return nil
 }
@@ -421,8 +421,11 @@ func (s *Site) navFor(current *Page) []navSection {
 	return out
 }
 
-// iconsDir holds the artwork previews draw.
-func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
+// iconsPath is where the artwork previews draw is, in the repo and on the site.
+// Everything the site takes from the repo keeps its path, so no two files meet.
+const iconsPath = "docs/recipes/icons/"
+
+func iconsDir(root string) string { return filepath.Join(root, filepath.FromSlash(iconsPath)) }
 
 // artOf is what previews can draw from icons. The <name>~dark.png beside an
 // asset is what the app draws in dark mode, and no asset of its own.
@@ -465,7 +468,8 @@ func (s *Site) writeAssets(root, out string) error {
 	if len(s.icons) == 0 {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Join(out, "icons"), 0o755); err != nil {
+	icons := iconsDir(out)
+	if err := os.MkdirAll(icons, 0o755); err != nil {
 		return err
 	}
 	for _, src := range s.icons {
@@ -473,7 +477,7 @@ func (s *Site) writeAssets(root, out string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(out, "icons", filepath.Base(src)), body, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(icons, filepath.Base(src)), body, 0o644); err != nil {
 			return err
 		}
 	}
