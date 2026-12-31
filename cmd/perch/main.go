@@ -218,7 +218,11 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := p.WriteGenerated(files); err != nil {
+	err = p.WriteGenerated(files)
+	var left *project.Leftover
+	if errors.As(err, &left) {
+		fmt.Fprintf(e.out, "  %v\n", left)
+	} else if err != nil {
 		unlock()
 		return nil, nil, err
 	}

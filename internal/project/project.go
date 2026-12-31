@@ -219,10 +219,25 @@ func (p *Project) makeMenubar() (string, error) {
 	return menubar, os.MkdirAll(menubar, 0o755)
 }
 
+// Leftover is an earlier build's files that could not be deleted. The build that
+// says so is not failed by it: from WriteGenerated, it means that Generated is
+// the new one.
+type Leftover struct {
+	Path string // the directory holding what is left
+	Err  error
+}
+
+func (l *Leftover) Error() string {
+	return fmt.Sprintf("the replaced files are still at %s: %v", l.Path, l.Err)
+}
+
+func (l *Leftover) Unwrap() error { return l.Err }
+
 // WriteGenerated replaces the generated directory outright, so a file the spec
 // no longer produces cannot linger. The new files are all written before they
-// take the old ones' place, so a write that fails leaves the last build's there. It touches
-// nothing else, and refuses a menubar/ that is a link.
+// take the old ones' place, so a write that fails leaves the last build's there. When
+// only deleting the old files fails, the error is a *Leftover. It touches nothing
+// else, and refuses a menubar/ that is a link.
 func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	dir := p.GeneratedDir()
 	menubar, err := p.makeMenubar()
@@ -235,9 +250,15 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 		return err
 	}
 	defer func() {
-		if stranded := (*strandedError)(nil); !errors.As(err, &stranded) {
-			err = errors.Join(err, os.RemoveAll(tmp))
+		if stranded := (*strandedError)(nil); errors.As(err, &stranded) {
+			return
 		}
+		left := os.RemoveAll(tmp)
+		if err == nil && left != nil {
+			err = &Leftover{Path: tmp, Err: left}
+			return
+		}
+		err = errors.Join(err, left)
 	}()
 
 	// MkdirTemp's own directory is private to this user; the one kept is not.
