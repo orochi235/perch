@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/orochi235/perch/v2/internal/files"
 )
@@ -31,8 +30,10 @@ func LockAgents(ctx context.Context, dir string, waiting func()) (unlock func(),
 //
 // It refuses another agent's plist too. The path is named by the label, and a
 // volume that ignores case has one file for two labels that launchd tells apart.
-// A plist whose label cannot be read is taken for a damaged one of label's own,
-// which installing again repairs.
+// A damaged plist, which has no label to read, is taken for label's own, which
+// installing again repairs, and so is a link to nothing. One that may not be
+// opened, or leads to something other than a file, could be anyone's, so it is
+// refused.
 func CheckAgent(path, label string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -48,7 +49,14 @@ func CheckAgent(path, label string) error {
 		}
 		return fmt.Errorf("%s is %s, not a LaunchAgent plist; move it out of the way first", path, kind)
 	}
-	if is, err := plistValue(path, "Label"); err == nil && is != label {
+	p, err := readPlist(path)
+	if isAbsent(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("cannot tell whose LaunchAgent this is: %w", err)
+	}
+	if is, err := p.value("Label"); err == nil && is != label {
 		return fmt.Errorf("%s is the LaunchAgent of %s, not %s; give this app an app.id that differs in more than case, or uninstall that one first", path, is, label)
 	}
 	return nil
@@ -116,20 +124,19 @@ func (a *StagedAgent) Discard() {
 // puts it, is an error. One that may pass, a file that cannot be opened or
 // looked at, is an *fs.PathError. The answer is spelled as apps is.
 func AgentBundle(path, apps string) (string, error) {
-	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
+	p, err := readPlist(path)
+	if isAbsent(err) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	_ = f.Close()
 	// launchd runs Program where there is one, whatever the arguments call it.
 	// plutil prints a value of any type, so failing here is there being none, or
-	// a file it cannot read, which the arguments then fail on too.
-	program, err := plistValue(path, "Program")
+	// a damaged file, which the arguments then fail on too.
+	program, err := p.value("Program")
 	if err != nil {
-		program, err = plistValue(path, "ProgramArguments.0")
+		program, err = p.value("ProgramArguments.0")
 	}
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", path, err)
@@ -164,7 +171,7 @@ func sameDir(a, b string) (bool, error) {
 			return os.SameFile(first, second), nil
 		}
 	}
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+	if isAbsent(err) {
 		return false, nil
 	}
 	return false, err

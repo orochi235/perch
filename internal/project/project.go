@@ -165,17 +165,13 @@ func checkDistinct(paths []string) error {
 	return nil
 }
 
-// readRegular is os.ReadFile for a regular file, or a link to one. Anything else
-// is refused before it is opened: a pipe would block until something wrote to it.
+// readRegular is files.ReadRegular for artwork.
 func readRegular(file string) ([]byte, error) {
-	info, err := os.Stat(file)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
+	body, err := files.ReadRegular(file)
+	if errors.Is(err, files.ErrNotRegular) {
 		return nil, fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
 	}
-	return os.ReadFile(file)
+	return body, err
 }
 
 // readPNG decodes the whole file, so an export cut short is refused too.
