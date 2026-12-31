@@ -269,8 +269,8 @@ enum Act {
     }
 
     /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
-    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
-    /// its output would then raise. It disables even when enabling failed, since that
+    /// three, since the app can quit before the last, and it ignores SIGPIPE, so
+    /// no reader that goes away stops it part way. It disables even when enabling failed, since that
     /// may have landed, and exits as the start did.
     private static let startDisabled = """
         trap '' PIPE

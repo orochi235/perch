@@ -26,8 +26,12 @@ DispatchQueue.global().async {
 DispatchQueue.global().async {
     _ = Watcher.run(["sh", "-c", "echo $$ > \(dir)/action; exec sleep 41"])
 }
+// This one still has something to print once the app has gone.
+DispatchQueue.global().async {
+    _ = Watcher.run(["sh", "-c", "echo $$ > \(dir)/writer; while kill -0 $PPID; do sleep 0.05; done; echo out; echo err >&2; touch \(dir)/wrote"])
+}
 let deadline = Date().addingTimeInterval(20)
-while ["watch", "action"].contains(where: { ((try? String(contentsOfFile: dir + "/" + $0, encoding: .utf8)) ?? "").isEmpty }) {
+while ["watch", "action", "writer"].contains(where: { ((try? String(contentsOfFile: dir + "/" + $0, encoding: .utf8)) ?? "").isEmpty }) {
     guard Date() < deadline else { fatalError("the commands did not start") }
     usleep(20_000)
 }
@@ -68,6 +72,7 @@ func TestTheAppsEndStopsItsWatchesAndNotItsActions(t *testing.T) {
 				return -pid
 			}
 			watch, action := group("watch"), group("action")
+			group("writer")
 
 			var died syscall.Signal
 			if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
@@ -85,6 +90,14 @@ func TestTheAppsEndStopsItsWatchesAndNotItsActions(t *testing.T) {
 			}
 			if err := syscall.Kill(action, 0); err != nil {
 				t.Errorf("the action's command was stopped: %v", err)
+			}
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(dir, "wrote")); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("an action did not outlive printing with the app gone")
+				}
 			}
 		})
 	}

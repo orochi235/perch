@@ -463,7 +463,7 @@ enum Launchd {
 }
 
 enum Watcher {
-    /// Output past this is read and dropped, so a child that never stops
+    /// Output past this is dropped, so a child that never stops
     /// printing neither stalls on a full pipe nor grows the app without bound.
     static let outputCap = 4 << 20
 
@@ -481,7 +481,8 @@ enum Watcher {
     ///
     /// endsWithApp is for what a watch runs: nobody is left to read it, or to hold
     /// it to its timeout. stopWithApp stops it as the app ends, and one that would
-    /// start after that does not. An action's goes on without the app.
+    /// start after that does not. An action's goes on without the app, so its output
+    /// goes to files: a pipe the app left would end it at the next thing it printed.
     ///
     /// perch shape runs a command the same way to sample it, in Go: a change here
     /// goes in cmd/perch/sample.go too.
@@ -495,20 +496,22 @@ enum Watcher {
         let settings = argv.prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
         guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
-        var outFDs: [Int32] = [-1, -1]
-        var errFDs: [Int32] = [-1, -1]
-        guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
-        guard pipe(&errFDs) == 0 else {
-            outFDs.forEach { close($0) }
-            return failed("pipe: " + String(cString: strerror(errno)))
+        var streams: [Stream] = []
+        for _ in ["stdout", "stderr"] {
+            guard let stream = endsWithApp ? Stream.pipe() : Stream.file() else {
+                let why = String(cString: strerror(errno))
+                streams.forEach { $0.close() }
+                return failed("perch: no \(endsWithApp ? "pipe" : "temporary file") for the command's output: \(why)")
+            }
+            streams.append(stream)
         }
 
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
-        posix_spawn_file_actions_adddup2(&actions, outFDs[1], 1)
-        posix_spawn_file_actions_adddup2(&actions, errFDs[1], 2)
+        posix_spawn_file_actions_adddup2(&actions, streams[0].write, 1)
+        posix_spawn_file_actions_adddup2(&actions, streams[1].write, 2)
 
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
@@ -580,11 +583,8 @@ enum Watcher {
             launch()
             if spawned == 0 { family = Family(of: pid) }
         }
-        close(outFDs[1])
-        close(errFDs[1])
         guard spawned == 0, let family else {
-            close(outFDs[0])
-            close(errFDs[0])
+            streams.forEach { $0.close() }
             var why = failed("perch: \(command[0]): \(String(cString: strerror(spawned)))\n")
             // Too few processes or too little memory says nothing of the command.
             if spawned != EAGAIN, spawned != ENOMEM { why.code = spawned == ENOENT ? 127 : 126 }
@@ -593,9 +593,10 @@ enum Watcher {
 
         // Both pipes drain at once. Reading one to EOF and then the other
         // deadlocks a child that fills the second pipe's buffer meanwhile.
-        var fds = [outFDs[0], errFDs[0]].map { fd -> pollfd in
-            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-            return pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        var fds = !endsWithApp ? [] : streams.map { stream -> pollfd in
+            close(stream.write)
+            _ = fcntl(stream.read, F_SETFL, fcntl(stream.read, F_GETFL) | O_NONBLOCK)
+            return pollfd(fd: stream.read, events: Int16(POLLIN), revents: 0)
         }
         var captured = [Capture(), Capture()]
         var status: Int32 = 0
@@ -621,7 +622,7 @@ enum Watcher {
                 if !open || Elapsed.now - exitedAt > 1 { break }
             }
             // No wait runs past the timeout, so that a hung command is stopped at it.
-            var wait = open ? 0.05 : 0.02
+            var wait = open || !endsWithApp && exitedAt == nil ? 0.05 : 0.02
             if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
                 _ = poll(&fds, nfds_t(fds.count), Int32((wait * 1000).rounded(.up)))
@@ -634,6 +635,7 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
+            if !endsWithApp { for i in streams.indices { captured[i].trim(streams[i].read) } }
             // Read before looking, so one not found finished ran at least this long.
             let now = Elapsed.now
             let ended = exitedAt == nil ? endTime(of: pid) : nil
@@ -660,6 +662,10 @@ enum Watcher {
             }
         }
         fds.filter { $0.fd >= 0 }.forEach { close($0.fd) }
+        if !endsWithApp {
+            for i in streams.indices { captured[i].read(streams[i].read) }
+            streams.forEach { $0.close() }
+        }
 
         var notes: [String] = []
         for (i, name) in ["stdout", "stderr"].enumerated() where captured[i].dropped > 0 {
@@ -866,9 +872,57 @@ enum Watcher {
         }
     }
 
+    /// Where a command writes one of its outputs, and where the app reads it.
+    private struct Stream {
+        let read, write: Int32
+
+        static func pipe() -> Stream? {
+            var ends: [Int32] = [-1, -1]
+            return Darwin.pipe(&ends) == 0 ? Stream(read: ends[0], write: ends[1]) : nil
+        }
+
+        /// A file with no name, which takes output whether or not the app is there.
+        /// The app trims it as it runs the command. Once the app or the command is
+        /// gone nothing does, and it is freed when the last process to hold it exits.
+        static func file() -> Stream? {
+            var path = Array((NSTemporaryDirectory() + "perch-output.XXXXXX").utf8CString)
+            // Appending, so that output goes on from the end of a trimmed file.
+            let fd = mkostemp(&path, O_APPEND | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            unlink(path)
+            return Stream(read: fd, write: fd)
+        }
+
+        func close() {
+            Darwin.close(read)
+            if write != read { Darwin.close(write) }
+        }
+    }
+
     private struct Capture {
         var data = Data()
         var dropped = 0
+
+        /// Cuts a file back to outputCap, so a command that never stops printing
+        /// does not fill the disk.
+        mutating func trim(_ fd: Int32) {
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_size > Watcher.outputCap else { return }
+            dropped += Int(info.st_size) - Watcher.outputCap
+            ftruncate(fd, off_t(Watcher.outputCap))
+        }
+
+        /// Reads the whole of a file, up to outputCap.
+        mutating func read(_ fd: Int32) {
+            trim(fd)
+            var chunk = [UInt8](repeating: 0, count: 1 << 16)
+            while data.count < Watcher.outputCap {
+                let n = pread(fd, &chunk, min(chunk.count, Watcher.outputCap - data.count), off_t(data.count))
+                if n < 0, errno == EINTR { continue }
+                guard n > 0 else { return }
+                data.append(contentsOf: chunk[0..<n])
+            }
+        }
 
         /// Reads what the pipe holds now, up to a bound: a child can refill it as
         /// fast as it empties, and the other pipe and the timeout wait on this.
@@ -876,7 +930,7 @@ enum Watcher {
         mutating func drain(_ fd: Int32) -> Bool {
             var chunk = [UInt8](repeating: 0, count: 1 << 16)
             for _ in 0..<64 {
-                let n = read(fd, &chunk, chunk.count)
+                let n = Darwin.read(fd, &chunk, chunk.count)
                 if n > 0 {
                     let room = max(0, Watcher.outputCap - data.count)
                     data.append(contentsOf: chunk[0..<min(n, room)])

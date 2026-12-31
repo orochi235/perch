@@ -23,6 +23,13 @@ import Foundation
 let noisy = Watcher.run(["sh", "-c", "head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo done"])
 print("noisy ok=\(noisy.ok) out=\(noisy.out.trimmingCharacters(in: .whitespacesAndNewlines)) err=\(noisy.err.count)")
 
+// A watch's output comes through pipes and an action's through files, and both have
+// to take one stream filling before the other, and stop at the cap.
+let noisyWatch = Watcher.run(["sh", "-c", "head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo done"], endsWithApp: true)
+print("noisy watch ok=\(noisyWatch.ok) out=\(noisyWatch.out.trimmingCharacters(in: .whitespacesAndNewlines)) err=\(noisyWatch.err.count)")
+let floodWatch = Watcher.run(["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' 'x'"], endsWithApp: true)
+print("flood watch ok=\(floodWatch.ok) out=\(floodWatch.out.count) said=\(floodWatch.err.contains("stdout cut at"))")
+
 let failed = Watcher.run(["sh", "-c", "echo oops >&2; exit 3"])
 print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 
@@ -100,7 +107,7 @@ let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sl
 print("stubborn code=\(stubborn.code) prompt=\(stubbornFor < 8)")
 
 // The sleep outlives sh and holds both pipes; the watch must not wait for it.
-let (orphan, orphanFor) = timed { Watcher.run(["sh", "-c", "sleep 30 & echo $!"]) }
+let (orphan, orphanFor) = timed { Watcher.run(["sh", "-c", "sleep 30 & echo $!"], endsWithApp: true) }
 let stray = pid_t(orphan.out.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
 print("orphan ok=\(orphan.ok) left=\(stray > 0 && kill(stray, 0) == 0) prompt=\(orphanFor < 5)")
 if stray > 0 { kill(stray, SIGKILL) }
@@ -246,6 +253,8 @@ func outcome(_ action: MenuAction) -> String {
     return results.map(String.init).joined(separator: ",")
 }
 print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) nowhere=\(outcome(.open(""))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
+Act.alert = { _, detail in print("alert \(detail.trimmingCharacters(in: .whitespacesAndNewlines))") }
+_ = outcome(.run(["sh", "-c", "echo out; echo why >&2; exit 4"]))
 `
 
 func TestRuntimeBehavior(t *testing.T) {
@@ -264,6 +273,8 @@ func TestRuntimeBehavior(t *testing.T) {
 
 	want := []string{
 		"noisy ok=true out=done err=300000",
+		"noisy watch ok=true out=done err=300000",
+		"flood watch ok=true out=4194304 said=true",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
 		"dashed code=127 err=perch: -i: No such file or directory",
@@ -343,6 +354,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"item title=Go fired=1",
 		"run repolled=true",
 		"done run=true fail=false open=false nowhere=false badurl=false alerts=4",
+		"alert why",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {
