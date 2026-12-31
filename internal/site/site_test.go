@@ -170,6 +170,12 @@ func TestCheckReplaceableRefusesAHandWrittenSite(t *testing.T) {
 	if err := checkReplaceable(output{out, out}); err == nil || !strings.Contains(err.Error(), "not a built site") {
 		t.Errorf("checkReplaceable = %v, want it refused", err)
 	}
+
+	// A build restored into a folder named for its marker marks that folder alone.
+	putSite(t, filepath.Join(out, marker), "restored")
+	if err := checkReplaceable(output{out, out}); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		t.Errorf("with a directory named %s, checkReplaceable = %v, want it refused", marker, err)
+	}
 }
 
 func TestAFileIsOneBlockWithTheStatesBelowIt(t *testing.T) {

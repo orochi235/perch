@@ -124,8 +124,8 @@ func checkHolds(dir, said string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Lstat(filepath.Join(dir, marker)); err != nil {
-		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", said, marker)
+	if info, err := os.Lstat(filepath.Join(dir, marker)); err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not empty and not a built site (no %s file); building would delete what it holds, so name another directory or remove it first", said, marker)
 	}
 	return nil
 }
