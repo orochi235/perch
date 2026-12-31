@@ -66,6 +66,10 @@ code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monosp
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
+/* A link in running text needs more than its color to be found. */
+main :is(p, li, td, blockquote) a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+main :is(p, li, td, blockquote) a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
+
 /* Header */
 
 .top {
