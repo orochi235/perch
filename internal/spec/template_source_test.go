@@ -1,6 +1,8 @@
 package spec
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -169,8 +171,13 @@ func TestATemplateLinkedFromOutsideTheRepoIsRefused(t *testing.T) {
 		if ok || err == nil || !strings.Contains(err.Error(), "outside the project") || !strings.Contains(err.Error(), "copy") {
 			t.Errorf("%s linked: ok = %v, err = %v, want the link refused", name, ok, err)
 		}
-		if names := src.Names(); slices.Contains(names, "health") {
-			t.Errorf("%s linked: Names() = %v, want no health", name, names)
+		// With the directory itself refused, so is every shipped name.
+		want := []string{"service"}
+		if name != "the file" {
+			want = nil
+		}
+		if names := src.Names(); !slices.Equal(names, want) {
+			t.Errorf("%s linked: Names() = %v, want %v", name, names, want)
 		}
 	}
 }
@@ -218,6 +225,9 @@ func TestTemplatesBehindABrokenMenubarLinkAreReported(t *testing.T) {
 	if _, _, ok, err := src.Template("service"); ok || err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
 		t.Errorf("broken menubar link: ok = %v, err = %v, want the link named", ok, err)
 	}
+	if names := src.Names(); len(names) != 0 {
+		t.Errorf("broken menubar link: Names() = %v, want none", names)
+	}
 	if err := os.Mkdir(filepath.Join(root, "moved"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +251,25 @@ func TestATemplateThatIsAPipeIsRefused(t *testing.T) {
 	}
 	if names := src.Names(); !slices.Equal(names, []string{"service"}) {
 		t.Errorf("Names() = %v, want only service", names)
+	}
+}
+
+func TestATemplateThatCannotBeReadIsNotListed(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	dir := t.TempDir()
+	for name, mode := range map[string]os.FileMode{"health.yaml": 0, "other.yaml": 0o644} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("watch: {}\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := TemplatesIn(dir, dir)
+	if names := src.Names(); !slices.Equal(names, []string{"other", "service"}) {
+		t.Errorf("Names() = %v, want other and service", names)
+	}
+	if _, _, ok, err := src.Template("health"); ok || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("ok = %v, err = %v, want permission denied", ok, err)
 	}
 }
 
