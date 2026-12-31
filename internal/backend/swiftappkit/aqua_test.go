@@ -426,9 +426,13 @@ func settle(_ seconds: TimeInterval) {
     while Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
 }
 window.show()
+let page = NSApp.windows.first { $0.title == "probe" }!.contentView as! WKWebView
+// A click made while the page is still arriving is lost with the document it was in.
+let deadline = Date().addingTimeInterval(30)
+while page.isLoading, Date() < deadline { settle(0.05) }
+precondition(!page.isLoading, "the page never finished loading")
 settle(3)
 print("unasked=\(opened)")
-let page = NSApp.windows.first { $0.title == "probe" }!.contentView as! WKWebView
 for link in ["https://example.com/docs", "mailto:a@example.com", "file:///etc/hosts", "about:blank"] {
     page.evaluateJavaScript("var a = document.createElement('a'); a.target = '_blank'; a.href = '\(link)'; document.body.append(a); a.click()")
     settle(0.5)
