@@ -1,0 +1,333 @@
+{
+ "run": 104,
+ "areas": [
+  {
+   "area": "cmd",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ef1fad18ce4692ec97a32baaab039166b9558b2f",
+     "defects": [
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": true,
+       "files": [
+        "internal/project/project.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "internal/install/owner.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go",
+        "internal/spec/node/argv.go"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/init.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Interrupt during emission strands a staged tree (scour): fixed b8f7fbb. Stops are now caught from just before the project lock, for `build`, `run` and `install`. Resource-cost flagged: a build waiting for another asks for the lock 10 times a second until it gets it. The new test interrupts the lock wait and the file listing, not the moment inside `WriteGenerated`.",
+       "sha": "b8f7fbb"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Concurrent installs publish a plist that disagrees with the app (scour): fixed 6234b77",
+       "sha": "6234b77"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Uninstall removes what a concurrent install just published (scour): fixed 6234b77",
+       "sha": "6234b77"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Reinstalling a renamed widget leaves the old app (scour): fixed ccb9d58",
+       "sha": "ccb9d58"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Install replaces the app though its plist rename fails (scour): fixed 43cd711",
+       "sha": "43cd711"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Uninstall deletes an unrelated directory at the bundle path (scour): fixed 8efadbe. Install now refuses such a directory too.",
+       "sha": "8efadbe"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Uninstall discards the recorded path when ownership cannot be read (scour): fixed 8efadbe. It also stops when the LaunchAgent plist itself cannot be opened. An app it can only partly delete is reported with its new location, and the command exits 1.",
+       "sha": "8efadbe"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Shape and schema succeed when stdout cannot take their output (scour): fixed 1d6d96a",
+       "sha": "1d6d96a"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] Shape runs an environment assignment as the command (scour): fixed 804b1bf",
+       "sha": "804b1bf"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Shape keeps unlimited output in memory (scour): fixed 804b1bf",
+       "sha": "804b1bf"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Shape hangs on a command that never ends (scour): fixed 804b1bf. A timeout stops the command's process group. Unlike `Watcher.run`, it does not chase descendants that moved to a group of their own.",
+       "sha": "804b1bf"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Shape cannot run a script without a shebang (scour): fixed 804b1bf",
+       "sha": "804b1bf"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Shape accepts JSON the watch would truncate (scour): fixed 804b1bf",
+       "sha": "804b1bf"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Default ids collide for non-Latin names (scour): fixed f114e8b. This goes past the ruling's \"letter or digit\": non-ASCII marks and symbols also get the hash, so 🚀 and 🔥 differ. Non-ASCII punctuation does not.",
+       "sha": "f114e8b"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] A concurrent init succeeds with a missing schema (scour): fixed bf73cab. A volume that cannot rename without replacing still gets the old create-then-fill, as ruled.",
+       "sha": "bf73cab"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Interrupted init leaves a starter that blocks retry (scour): fixed bf73cab, with the same fallback.",
+       "sha": "bf73cab"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour104-cmd-b1",
+     "verify": {
+      "ok": true,
+      "files": 42,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.5065884,
+     "minutes": 19.997683333333335
+    },
+    {
+     "n": 2,
+     "on": "c16a192c1d68406c9ae4ca1467bf5a84a97cfcf4",
+     "defects": [
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main.go",
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/note.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift",
+        "cmd/perch/stop.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "- [D53] site command builds into a different directory than `-o` names (scour): fixed 8bbde01. `run` resolves the path once, as the system does. The check, the build and the server all use that directory. The \"built\" and \"serving\" lines print the path as you gave it, but refusal errors now name the resolved absolute path.",
+       "sha": "8bbde01"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "- [D52] invalid URL for a scoped IPv6 listener (scour): fixed 9c71a65. The test serves and fetches over `[fe80::1%lo0]`.",
+       "sha": "9c71a65"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "- [D49] install note wrong about public and loopback HTTP watches (scour): fixed 3be7cd6. It is not the same rule as D11: that fix split the note by watch kind, this one corrects which connections it covers. The whole note now speaks only of another device on the local network, and a literal loopback `http:` host no longer triggers it.",
+       "sha": "3be7cd6"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "- [D35] Ctrl-C leaves watch subprocesses behind (scour): fixed 4f5240c.",
+       "sha": "4f5240c"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour104-cmd-b2",
+     "verify": {
+      "ok": true,
+      "files": 42,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.6473378000000003,
+     "minutes": 17.84723333333333
+    }
+   ]
+  }
+ ],
+ "commit": "ef1fad18ce4692ec97a32baaab039166b9558b2f",
+ "on": "main",
+ "started": "2026-12-31T00:54:45.436Z",
+ "landing": "left out: scour104-cmd-b2 is not in main; red: batch/2026-12-31-scour104 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-31-scour104; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-104",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 43
+   },
+   "costUsd": 0.5204017999999999,
+   "at": "2026-12-31T01:59:25.786Z"
+  }
+ ]
+}

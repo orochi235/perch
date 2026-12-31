@@ -4,8 +4,8 @@ Repeated blind reviews of the area `cmd` (7 files, 511 lines) at the frozen comm
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
-Stopped: D17 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report cmd` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
+Stopped: D37 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.12. `skulkr ledger report cmd` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |       10 |   2 |       33 |  10 |   7 |       39.0 |    6.0 |    10.9% | $0.24 |    $0.04 |     1.4 |
 |   7 | codex  |       10 |   1 |       34 |   7 |  10 |       36.1 |    2.1 |     5.8% | $0.24 |    $0.05 |     1.4 |
 |   8 | codex  |       11 |   1 |       35 |   7 |   7 |       38.1 |    3.1 |     5.9% | $0.23 |    $0.05 |     1.3 |
+|   9 | codex  |        8 |   8 |       43 |  15 |   7 |       57.3 |   14.3 |    13.3% | $0.31 |    $0.05 |     2.2 |
+|  10 | codex  |        6 |   2 |       45 |  13 |  11 |       51.9 |    6.9 |    10.2% | $0.29 |    $0.05 |     1.7 |
+|  11 | codex  |       12 |   7 |       52 |  18 |  10 |       66.7 |   14.7 |    13.6% | $0.38 |    $0.05 |     2.9 |
+|  12 | codex  |        6 |   2 |       54 |  19 |  10 |       70.5 |   16.5 |    13.9% | $0.28 |    $0.06 |     1.7 |
+|  13 | codex  |       11 |   0 |       54 |  14 |  12 |       61.5 |    7.5 |     8.9% | $0.33 |    $0.06 |     2.1 |
 
 ## Estimates
 
@@ -31,8 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       19 |       20.3 |    1.3 |     4.6% |       – |
-| all sources | Chao2     |         8 |       35 |        8.0 |    3.1 |     5.9% |       – |
+| codex       | Chao2     |         5 |       20 |       24.3 |    4.3 |    13.2% |       – |
+| all sources | Chao2     |        13 |       54 |       13.0 |    7.5 |     8.9% |       – |
 
 ## Defects
 
@@ -74,4 +79,23 @@ Each source's column counts the occasions that found the defect.
 | D32 | A stop during Dock icon generation or signing can still publish the new installed app    | cmd/perch/bundle.go:48 (bundleApp)                                  |     6 |     2 | medium   |
 | D33 | Init follows an editor-schema symlink and overwrites its target                          | cmd/perch/init.go:77 (runInit)                                      |     6 |     1 | medium   |
 | D34 | Init overwrites an existing editor schema file                                           | cmd/perch/init.go:77 (runInit)                                      |     7 |     2 | medium   |
-| D35 | Foreground run leaves watch subprocesses behind on Ctrl-C                                | cmd/perch/stop.go:61 (runChild)                                     |     8 |     1 | medium   |
+| D35 | Foreground run leaves watch subprocesses behind on Ctrl-C                                | cmd/perch/stop.go:61 (runChild)                                     |     8 |     3 | medium   |
+| D36 | Concurrent installs can publish a plist that disagrees with the installed app            | cmd/perch/main.go:322 (runInstall)                                  |     9 |     4 | medium   |
+| D37 | Uninstall can remove the files a concurrent install just published                       | cmd/perch/main.go:377 (runUninstall)                                |     9 |     5 | medium   |
+| D38 | Reinstalling a renamed widget leaves its previous app behind permanently                 | cmd/perch/main.go:329 (runInstall)                                  |     9 |     5 | medium   |
+| D39 | Shape sampling treats a watch's environment assignment as the executable                 | cmd/perch/main.go:481 (runOnce)                                     |     9 |     4 | medium   |
+| D40 | Shape sampling cannot run executable scripts without a shebang                           | cmd/perch/main.go:492 (runOnce)                                     |     9 |     3 | low      |
+| D41 | An install can replace the app even when publishing its plist fails                      | cmd/perch/main.go:329 (runInstall)                                  |     9 |     2 | medium   |
+| D42 | Shape sampling accepts JSON that the same run watch will truncate                        | cmd/perch/main.go:492 (runOnce)                                     |     9 |     2 | medium   |
+| D43 | A concurrent init can succeed with a missing editor schema                               | cmd/perch/init.go:88 (runInit)                                      |     9 |     1 | low      |
+| D44 | An interrupt during Swift emission can leave a staged generated tree behind              | cmd/perch/main.go:221 (emit)                                        |    10 |     3 | low      |
+| D45 | Shape and schema report success when stdout cannot accept their output                   | cmd/perch/main.go:469 (runShape), cmd/perch/main.go:517 (runSchema) |    10 |     1 | low      |
+| D46 | Uninstall can delete an unrelated directory at the expected bundle path                  | cmd/perch/main.go:391 (runUninstall)                                |    11 |     1 | high     |
+| D47 | Uninstall discards the recorded bundle path when ownership cannot be read                | cmd/perch/main.go:402 (runUninstall)                                |    11 |     2 | medium   |
+| D48 | Default bundle IDs collide for unrelated non-Latin project names                         | cmd/perch/init.go:38 (defaultID)                                    |    11 |     1 | medium   |
+| D49 | The install note incorrectly predicts failures for public and loopback HTTP watches      | cmd/perch/note.go:21 (networkNote)                                  |    11 |     1 | low      |
+| D50 | Interrupting init can leave a starter file that prevents retry                           | cmd/perch/init.go:133 (writeNew)                                    |    11 |     2 | low      |
+| D51 | Shape commands can hang indefinitely while the sampled process is still running          | cmd/perch/main.go:490 (runOnce)                                     |    11 |     1 | medium   |
+| D52 | The site server prints an invalid URL for a scoped IPv6 listener                         | cmd/site/main.go:66 (serveDir)                                      |    11 |     1 | low      |
+| D53 | The site command can build into a different directory than its output path names         | cmd/site/main.go:41 (run)                                           |    12 |     1 | low      |
+| D54 | Shape sampling keeps unlimited command output in memory                                  | cmd/perch/main.go:487 (runOnce)                                     |    12 |     2 | medium   |

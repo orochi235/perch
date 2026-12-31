@@ -97,6 +97,66 @@
    "at": "2026-12-23T14:04:52.007Z",
    "matcher": "claude-opus-5-6",
    "findings": 11
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3116457,
+   "minutes": 2.1719999999999997,
+   "at": "2026-12-31T00:28:43.385Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.2872147,
+   "minutes": 1.7194333333333334,
+   "at": "2026-12-31T00:30:30.212Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3779556,
+   "minutes": 2.893466666666667,
+   "at": "2026-12-31T00:33:25.656Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.28181490000000003,
+   "minutes": 1.7255666666666665,
+   "at": "2026-12-31T00:35:10.661Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3308759,
+   "minutes": 2.0707,
+   "at": "2026-12-31T00:37:15.809Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
   }
  ],
  "defects": [
@@ -980,17 +1040,476 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    11,
+    13
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Concurrent installs can publish a plist that disagrees with the installed app",
+   "where": "cmd/perch/main.go:322 (runInstall)",
+   "severity": "medium",
+   "scenario": "Start an install, then start another from the same project using a different PATH or working-directory spelling. If the first process is descheduled after releasing the project lock, the second can replace the app, publish its plist and reload it before the first resumes and overwrites that plist with its older settings. The last published plist should correspond to the build that is in place.",
+   "size": "function",
+   "cause": "project lock released before plist publication and reload",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D37",
+   "claim": "Uninstall can remove the files a concurrent install just published",
+   "where": "cmd/perch/main.go:377 (runUninstall)",
+   "severity": "medium",
+   "scenario": "While reinstalling a running widget from the same project, start uninstall. If uninstall boots out the old agent and pauses before removal, install can publish and bootstrap the replacement. Uninstall then removes the new app and plist while leaving the new agent loaded. The two operations should leave the state of one complete operation followed by the other.",
+   "fix": [
+    "internal/project/project.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "uninstall does not participate in project locking",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Reinstalling a renamed widget leaves its previous app behind permanently",
+   "where": "cmd/perch/main.go:329 (runInstall)",
+   "severity": "medium",
+   "scenario": "Install `OldName`, change only `app.name` to `NewName`, then install again and uninstall. The second install overwrites the plist that recorded `OldName.app`; uninstall finds and removes only `NewName.app`. Replacing the installed widget should also remove the previous bundle that belongs to the same app ID.",
+   "size": "function",
+   "cause": "plist replacement discards the previous bundle location",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "Shape sampling treats a watch's environment assignment as the executable",
+   "where": "cmd/perch/main.go:481 (runOnce)",
+   "severity": "medium",
+   "scenario": "A project uses `run: [LANG=C, ./bin/status, --json]`. Sampling the command with `perch shape --from 'LANG=C ./bin/status --json'` tries to execute a program called `LANG=C`, although the emitted watch sets LANG and executes the script. The shape helper should sample the same argv semantics as the documented watch.",
+   "size": "function",
+   "cause": "passes the first argv element directly to exec.Command",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/spec/node/argv.go"
+   ]
+  },
+  {
+   "id": "D40",
+   "claim": "Shape sampling cannot run executable scripts without a shebang",
+   "where": "cmd/perch/main.go:492 (runOnce)",
+   "severity": "low",
+   "scenario": "A project has an executable `./bin/status` containing shell commands that print JSON but no shebang. The emitted watch runs it through /bin/sh on ENOEXEC. `perch shape --from './bin/status'` reports an exec format error for that same command instead of producing its shape.",
+   "size": "function",
+   "cause": "shape runner omits the watch's ENOEXEC fallback",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D41",
+   "claim": "An install can replace the app even when publishing its plist fails",
+   "where": "cmd/perch/main.go:329 (runInstall)",
+   "severity": "medium",
+   "scenario": "Reinstall with a changed app name and have a sync or restore operation put a directory at the plist path while Swift compiles. Staging already passed its destination check, so bundling publishes the renamed app, then the plist rename fails. The command reports failure with the new bundle already published and no plist recording it. The install should retain a consistent, recoverable state when plist publication fails.",
+   "fix": [
+    "internal/install/bundle.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "bundle replacement commits before the plist rename can succeed",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Shape sampling accepts JSON that the same run watch will truncate",
+   "where": "cmd/perch/main.go:492 (runOnce)",
+   "severity": "medium",
+   "scenario": "Sample a command that returns a JSON array over 4 MiB, such as a cluster-wide resource listing. Shape inference reads the complete array and returns a declaration. The same command in a run watch loses the array's closing bracket at the 4 MiB cap, so the installed widget cannot decode it. Sampling a command should report that the output exceeds the watch's limit.",
+   "size": "function",
+   "cause": "unbounded sample capture bypasses the runtime output cap",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D43",
+   "claim": "A concurrent init can succeed with a missing editor schema",
+   "where": "cmd/perch/init.go:88 (runInit)",
+   "severity": "low",
+   "scenario": "Two init commands start in a directory with no schema. The first exclusively creates the schema and its write fails partway on a nearly full volume. The second sees the file during that write, assumes it is complete, and can write the much smaller menubar.yaml after the first removes the partial schema. The successful init leaves a schema header pointing to a missing file. A successful init should only reuse a schema that is already available.",
+   "size": "function",
+   "cause": "schema creation exposes the destination before the write succeeds",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "An interrupt during Swift emission can leave a staged generated tree behind",
+   "where": "cmd/perch/main.go:221 (emit)",
+   "severity": "low",
+   "scenario": "Press Ctrl-C after a build has created menubar/.perch-build-* while it is replacing Generated. The default signal handling exits without running WriteGenerated's deferred cleanup. This also affects run and install, which start catching signals only after emit returns. On a volume that requires the two-rename fallback, interruption between the renames also leaves Generated missing and the previous output in the staging tree.",
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/project/project.go"
+   ],
+   "size": "design",
+   "cause": "signal handling starts after generated-file publication",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Shape and schema report success when stdout cannot accept their output",
+   "where": "cmd/perch/main.go:469 (runShape), cmd/perch/main.go:517 (runSchema)",
+   "severity": "low",
+   "scenario": "Redirect perch schema or perch shape --sample sample.json to a file on a volume that fills during the write. The output file can be empty or truncated and the command still exits zero. A script using the exit status then treats the incomplete result as valid.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "artifact writes discard writer errors",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Uninstall can delete an unrelated directory at the expected bundle path",
+   "where": "cmd/perch/main.go:391 (runUninstall)",
+   "severity": "high",
+   "scenario": "With no installed agent, set app.name to Dashboard and run uninstall while ~/Applications/Dashboard.app is an ordinary directory containing files and no Contents/Info.plist. CheckOwner accepts the missing plist and RemoveAll deletes the directory. Uninstall should require positive ownership before recursively deleting an existing path.",
+   "size": "function",
+   "cause": "absence of an ownership record treated as permission to remove",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Uninstall discards the recorded bundle path when ownership cannot be read",
+   "where": "cmd/perch/main.go:402 (runUninstall)",
+   "severity": "medium",
+   "scenario": "Install Old.app, change app.name to New, and run uninstall while Old.app's Info.plist is temporarily unreadable. CheckOwner returns an error, but uninstall removes the LaunchAgent plist and reports success. After restoring access, a retry uses New.app and can no longer find Old.app. A retryable failure to inspect the recorded bundle should preserve the plist and fail the command.",
+   "fix": [
+    "internal/install/owner.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "owner mismatch and ownership read failure share the same success path",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Default bundle IDs collide for unrelated non-Latin project names",
+   "where": "cmd/perch/init.go:38 (defaultID)",
+   "severity": "medium",
+   "scenario": "Run init in directories named 天気 and 時計 and install each starter. Both receive dev.app.menubar, so the second install overwrites the first project's LaunchAgent and takes over the label. Defaults should distinguish these names so each widget can run and start at login.",
+   "size": "function",
+   "cause": "names with no ASCII identifier characters share a constant fallback",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The install note incorrectly predicts failures for public and loopback HTTP watches",
+   "where": "cmd/perch/note.go:21 (networkNote)",
+   "severity": "low",
+   "scenario": "Install the first-app guide's GitHub Status widget or the server recipe's 127.0.0.1 widget. The note says those connections fail and the HTTP watch has .ok false until Local Network access is granted. Public internet and loopback requests do not require that grant, so the note sends users to the wrong setting.",
+   "size": "function",
+   "cause": "permission warning scopes local-network behavior to network requests generally",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Interrupting init can leave a starter file that prevents retry",
+   "where": "cmd/perch/init.go:133 (writeNew)",
+   "severity": "low",
+   "scenario": "Interrupt init after it creates menubar.yaml but before its contents are written. The empty or incomplete file is already at the final path. Build rejects it and a second init refuses to overwrite it. A completed file should become visible only once it is ready.",
+   "size": "function",
+   "cause": "exclusive creation publishes the destination before the write finishes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   },
+   "fix": [
+    "cmd/perch/init.go"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "Shape commands can hang indefinitely while the sampled process is still running",
+   "where": "cmd/perch/main.go:490 (runOnce)",
+   "severity": "medium",
+   "scenario": "Run shape with a JSON-producing CLI that gets stuck waiting for its daemon, such as the documented onto top --once --json when its dependency stops responding. WaitDelay only starts on process exit or context cancellation, and the process is launched without a cancelable context. Shape keeps waiting indefinitely, even though the equivalent watch defaults to a one-minute timeout.",
+   "size": "function",
+   "cause": "only pipe draining has a deadline",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The site server prints an invalid URL for a scoped IPv6 listener",
+   "where": "cmd/site/main.go:66 (serveDir)",
+   "severity": "low",
+   "scenario": "Serve the site on the Mac's link-local address with an interface scope, for example -serve '[fe80::1234%en0]:8080' when that address is assigned to en0. The listener opens, but the printed URL contains a raw %en0. A URL parser expects the percent introducing the zone to be encoded as %25, so the announced address cannot be used directly.",
+   "size": "line",
+   "cause": "socket address interpolated directly into URL syntax",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The site command can build into a different directory than its output path names",
+   "where": "cmd/site/main.go:41 (run)",
+   "severity": "low",
+   "scenario": "Use -o link/../preview with link pointing to a child of another directory. Preflight checks the path the OS resolves through the link, but publication cleans the same path lexically to preview in the current directory. When both destinations are absent, the build succeeds and prints the requested path, but opening that path finds no site.",
+   "fix": [
+    "cmd/site/main.go",
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "inconsistent resolution of the output path",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Shape sampling keeps unlimited command output in memory",
+   "where": "cmd/perch/main.go:487 (runOnce)",
+   "severity": "medium",
+   "scenario": "Sample a verbose status command that writes JSON to stdout and continuously reports progress or retry failures to stderr, such as a status wrapper stuck retrying a disconnected device. The Swift runner drains and drops bytes past 4 MiB per stream. Shape buffers all stderr and stdout, so the command can exhaust the sampler's memory, including when its JSON output is small.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "unbounded subprocess capture buffers",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
     ]
    }
   }
  ],
  "lines": 511,
- "reviewAt": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+ "reviewAt": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
  "fixMoves": [
   {
    "run": 3,
@@ -1005,6 +1524,13 @@
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "changed": true
+  },
+  {
+   "run": 75,
+   "after": 8,
+   "from": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+   "to": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1013,6 +1539,50 @@
    "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "to": "255509c7092f0d7926148f3f936b96dd0ee3999f",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "to": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
+   "kept": 0.985
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "to": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "changed": false
+  },
+  {
+   "id": "D19",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "to": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "to": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "changed": false
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "to": "66d64eaf10605b3d78aa030e47b1bf76961887cf",
+   "changed": false
   }
  ]
 }
