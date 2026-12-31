@@ -1185,7 +1185,7 @@ func TestUninstallFindsTheAppThroughAnotherPathToTheHome(t *testing.T) {
 
 // What the plist names goes to RemoveAll, and anyone can edit a plist.
 func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
-	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {
+	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto", "Applications/Archive.app"} {
 		h := newHarness(t, exampleSpec)
 		if got := h.run("install"); got != 0 {
 			t.Fatalf("install: %d\n%s", got, h.stderr())
@@ -1210,6 +1210,34 @@ func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); err == nil {
 			t.Errorf("%s: the app the spec names was left", bundle)
 		}
+	}
+}
+
+// The path in a plist can be spelled in another case and still start the app,
+// where the volume ignores case, so it records the app all the same.
+func TestAnAppSpelledInAnotherCaseInThePlistIsFound(t *testing.T) {
+	for _, cmd := range []string{"install", "uninstall"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			apps := filepath.Join(h.home, "Applications")
+			if _, err := os.Stat(filepath.Join(apps, "onto.APP")); err != nil {
+				t.Skip("this volume tells cases apart")
+			}
+			h.replace("Library/LaunchAgents/dev.onto.menubar.plist", "onto.app/", "onto.APP/")
+			h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+			if got := h.run(cmd); got != 0 {
+				t.Fatalf("%s: %d\n%s", cmd, got, h.stderr())
+			}
+			if want := "removed " + filepath.Join(apps, "onto.app"); !strings.Contains(h.stdout(), want) {
+				t.Errorf("stdout = %q, want %q", h.stdout(), want)
+			}
+			if _, err := os.Stat(filepath.Join(apps, "onto.app")); err == nil {
+				t.Error("the app under its earlier name was left")
+			}
+		})
 	}
 }
 

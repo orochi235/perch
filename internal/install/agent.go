@@ -120,9 +120,10 @@ func (a *StagedAgent) Discard() {
 
 // AgentBundle is the app the plist at path starts, or "" when there is no
 // plist. The path is the user's to edit and the app is about to be removed, so
-// anything but an .app directly inside apps, holding the program where perch
-// puts it, is an error. One that may pass, a file that cannot be opened or
-// looked at, is an *fs.PathError. The answer is spelled as apps is.
+// anything but the program perch puts in an .app directly inside apps, which has
+// the app's own name, is an error. One that may pass, a file that cannot be
+// opened or looked at, is an *fs.PathError. The answer is spelled as perch
+// spells it, in apps.
 func AgentBundle(path, apps string) (string, error) {
 	p, err := readPlist(path)
 	if isAbsent(err) {
@@ -141,20 +142,25 @@ func AgentBundle(path, apps string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", path, err)
 	}
-	macos := filepath.Dir(program)
-	bundle := filepath.Dir(filepath.Dir(macos))
-	name, isApp := strings.CutSuffix(filepath.Base(bundle), ".app")
-	inApps := isApp && name != "" && filepath.IsAbs(program) &&
-		program == filepath.Join(bundle, "Contents", "MacOS", filepath.Base(program))
+	bundle := filepath.Dir(filepath.Dir(filepath.Dir(program)))
+	base := filepath.Base(bundle)
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	ours := filepath.Join(filepath.Dir(bundle), name+".app", "Contents", "MacOS", name)
+	inApps := name != "" && filepath.IsAbs(program) && strings.EqualFold(program, ours)
 	if inApps {
-		if inApps, err = sameDir(filepath.Dir(bundle), apps); err != nil {
-			return "", fmt.Errorf("%s starts %s: %w", path, program, err)
-		}
+		inApps, err = sameDir(filepath.Dir(bundle), apps)
+	}
+	if inApps && program != ours {
+		// Another spelling is the same program only where the volume ignores case.
+		inApps, err = sameDir(filepath.Join(apps, name+".app"), filepath.Join(apps, name+".APP"))
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s starts %s: %w", path, program, err)
 	}
 	if !inApps {
 		return "", fmt.Errorf("%s starts %s, which is not in an app in %s", path, program, apps)
 	}
-	return filepath.Join(apps, filepath.Base(bundle)), nil
+	return filepath.Join(apps, name+".app"), nil
 }
 
 // sameDir reports whether two paths lead to one directory, which a home reached
