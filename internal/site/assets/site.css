@@ -439,6 +439,10 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
   .built { position: static; }
   .top { gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
   .top-meta { display: none; }
+}
+
+/* A submenu is drawn in line where it has no room, or nothing can hover to open it. */
+@media (max-width: 940px), (hover: none) {
   .submenu { position: static; display: block; margin: 4px 0 0 14px; }
 }
 

@@ -112,8 +112,9 @@ for (const row of subs) {
   row.addEventListener("mouseenter", reopen);
   row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
 }
+const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || narrow.matches) return; // narrow shows submenus in line
+  if (event.key !== "Escape" || inline.matches) return;
   const open = subs.filter((el) => !el.closest(".is-closed"));
   const innermost = (state) => open.filter((el) => el.matches(state)).pop();
   const row = innermost(":focus-within") || innermost(":hover");
