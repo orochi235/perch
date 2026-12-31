@@ -89,3 +89,46 @@ func TestTheAppsEndStopsItsWatchesAndNotItsActions(t *testing.T) {
 		})
 	}
 }
+
+// stoppingProbe ends itself while a timeout is stopping a watch whose shell went
+// at once, and started a worker as it did.
+const stoppingProbe = `
+import AppKit
+
+Watcher.stopWithApp()
+let dir = CommandLine.arguments[1]
+let worker = "trap 'echo > \(dir)/told; exit' TERM; echo $$ > \(dir)/worker; while :; do sleep 0.05; done"
+DispatchQueue.global().async {
+    _ = Watcher.run(["sh", "-c", "trap 'sh -c \"$0\" & exit' TERM; while :; do sleep 0.05; done", worker], timeout: 0.5, endsWithApp: true)
+}
+let deadline = Date().addingTimeInterval(20)
+while ((try? String(contentsOfFile: dir + "/worker", encoding: .utf8)) ?? "").isEmpty {
+    guard Date() < deadline else { fatalError("the worker did not start") }
+    usleep(5_000)
+}
+usleep(100_000)
+kill(getpid(), SIGTERM)
+sleep(10)
+fatalError("still running")
+`
+
+// What a timeout began to stop is still the watch's while any of it runs, so the
+// app's end reaches it, whether or not the command itself has gone.
+func TestTheAppsEndReachesWhatATimeoutIsStopping(t *testing.T) {
+	bin := buildProbe(t, stoppingProbe)
+	dir := t.TempDir()
+	out, _ := exec.Command(bin, dir).CombinedOutput()
+	if body, err := os.ReadFile(filepath.Join(dir, "worker")); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	} else if pid, err := strconv.Atoi(strings.TrimSpace(string(body))); err == nil {
+		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "told")); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the worker was not told to stop\n%s", out)
+		}
+	}
+}

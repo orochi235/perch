@@ -296,10 +296,11 @@ private final class Box<T> {
 
     init(_ initial: T) { value = initial }
 
-    func mutate(_ body: (inout T) -> Void) {
+    @discardableResult
+    func mutate<Result>(_ body: (inout T) -> Result) -> Result {
         lock.lock()
         defer { lock.unlock() }
-        body(&value)
+        return body(&value)
     }
 
     var current: T {
@@ -544,19 +545,23 @@ enum Watcher {
                 if error != EACCES { break }
             }
         }
+        var family: Family?
         if endsWithApp {
             // Under the lock, so a quit finds each one listed or keeps it from starting.
             ending.mutate { running in
                 guard running != nil else { return spawned = ECANCELED }
                 launch()
-                if spawned == 0 { running?[pid] = Family(of: pid) }
+                if spawned != 0 { return }
+                family = Family(of: pid)
+                running?[ObjectIdentifier(family!)] = family
             }
         } else {
             launch()
+            if spawned == 0 { family = Family(of: pid) }
         }
         close(outFDs[1])
         close(errFDs[1])
-        guard spawned == 0 else {
+        guard spawned == 0, let family else {
             close(outFDs[0])
             close(errFDs[0])
             var why = failed("perch: \(command[0]): \(String(cString: strerror(spawned)))\n")
@@ -576,13 +581,24 @@ enum Watcher {
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
         var killed = false
-        var family = Family(of: pid)
+        var isListed = endsWithApp
+        /// Quitting signals the family from another thread, so it changes under the lock.
+        func tracked<T>(_ body: (Family) -> T) -> T { ending.mutate { _ in body(family) } }
+        func unlist() {
+            guard isListed else { return }
+            ending.mutate { $0?[ObjectIdentifier(family)] = nil }
+            isListed = false
+        }
         while true {
             let open = fds.contains { $0.fd >= 0 }
             // Once a timeout has begun, everything the child started is stopped
             // whether or not the child itself is still there to reap.
-            let stopping = termAt != nil && !killed && family.isRunning()
-            if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
+            let stopping = termAt != nil && !killed && tracked { $0.isRunning() }
+            if let exitedAt, !stopping {
+                // Until now a quit had what the timeout is still stopping to signal too.
+                unlist()
+                if !open || Elapsed.now - exitedAt > 1 { break }
+            }
             // No wait runs past the timeout, so that a hung command is stopped at it.
             var wait = open ? 0.05 : 0.02
             if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
@@ -602,23 +618,23 @@ enum Watcher {
             let ended = exitedAt == nil ? endTime(of: pid) : nil
             defer {
                 if ended != nil {
-                    // Unlisted while the pid is still this command's.
-                    if endsWithApp { ending.mutate { $0?[pid] = nil } }
-                    family.reap(&status)
+                    // What a command that ended by itself leaves is left alone, by a quit too.
+                    if termAt == nil { unlist() }
+                    status = tracked { $0.reap() }
                     exitedAt = Elapsed.now
                 }
             }
             guard let timeout else { continue }
             // Late by when it ended, however long after that this looks.
             if termAt == nil, exitedAt == nil, (ended ?? now) - started >= timeout {
-                family.signal(SIGTERM)
+                tracked { $0.signal(SIGTERM) }
                 termAt = Elapsed.now
             } else if let termAt, !killed {
                 if Elapsed.now - termAt >= 2 {
-                    family.signal(SIGKILL)
+                    tracked { $0.signal(SIGKILL) }
                     killed = true
                 } else {
-                    family.look()
+                    tracked { $0.look() }
                 }
             }
         }
@@ -646,8 +662,9 @@ enum Watcher {
         )
     }
 
-    /// The running commands that end with the app, by pid. Nil once it is ending.
-    private static let ending = Box<[pid_t: Family]?>([:])
+    /// What ends with the app: the running commands that do, and those a timeout is
+    /// still stopping. Nil once it is ending. Its lock is also every Family's.
+    private static let ending = Box<[ObjectIdentifier: Family]?>([:])
     private static var signals: [DispatchSourceSignal] = []
 
     /// Has the app, however it is told to end, first stop the commands that end
@@ -657,7 +674,7 @@ enum Watcher {
     static func stopWithApp() {
         func stop() {
             ending.mutate { running in
-                for var family in (running ?? [:]).values { family.signal(SIGTERM) }
+                for family in (running ?? [:]).values { family.signal(SIGTERM) }
                 running = nil
             }
         }
@@ -774,8 +791,9 @@ enum Watcher {
     /// its group, and every descendant of one, seen since the stop began, whichever
     /// group each is in now. The group and the parents are what lead to them, so one
     /// is looked for while it is in the group or its parent lives, and remembered
-    /// after.
-    private struct Family {
+    /// after. One is shared by the thread that waits on the command and the one that
+    /// ends the app.
+    private final class Family {
         private let group: pid_t
         private var members: Set<Started>
         private var isReaped = false
@@ -790,19 +808,21 @@ enum Watcher {
         }
 
         /// Reaps the leader, whose pid is the group's id for as long as either is there.
-        mutating func reap(_ status: inout Int32) {
+        func reap() -> Int32 {
+            var status: Int32 = 0
             waitpid(group, &status, 0)
             isReaped = true
+            return status
         }
 
-        private mutating func groupIsRunning() -> Bool {
+        private func groupIsRunning() -> Bool {
             if isGone { return false }
             if killpg(group, 0) == 0 { return true }
             isGone = isReaped
             return false
         }
 
-        mutating func look() {
+        func look() {
             var parents = members.filter(\.isRunning)
             if groupIsRunning() {
                 for member in Started.inGroup(group) where members.insert(member).inserted { parents.insert(member) }
@@ -812,9 +832,9 @@ enum Watcher {
             }
         }
 
-        mutating func isRunning() -> Bool { groupIsRunning() || members.contains(where: \.isRunning) }
+        func isRunning() -> Bool { groupIsRunning() || members.contains(where: \.isRunning) }
 
-        mutating func signal(_ number: Int32) {
+        func signal(_ number: Int32) {
             look()
             // One that left the group is out of its reach. SIGKILL goes to each as
             // well, since one can leave between the two, and a second does no harm.
