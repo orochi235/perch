@@ -307,7 +307,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .run .glyph { display: inline-block; width: 0.8em; height: 0.8em; }
 .run .glyph.spaced { margin-right: .15em; }
 .run .glyph > svg { display: block; width: 100%; height: 100%; }
-.pill.outline { box-shadow: inset 0 0 0 1px currentColor; opacity: 0.7; }
+.pill.outline { color: var(--ink-faint); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent); }
 .dotted { display: inline-flex; flex: none; position: relative; }
 /* A tint on the accent pill fights it, so a tinted item sits on gray. */
 .statusitem.is-tinted {
@@ -383,8 +383,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .row.field .glass > svg { display: block; width: 100%; height: 100%; }
 .row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); outline: none; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle, .run) { color: inherit; }
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .pill.outline { opacity: 1; }
+:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle, .run, .pill.outline) { color: inherit; }
 .sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
 /* Out of the flow, so the row keeps its strip clear and it sits on the first line. */
 .chev { position: absolute; right: 10px; top: 4px; }
