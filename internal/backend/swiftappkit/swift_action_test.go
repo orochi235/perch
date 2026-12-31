@@ -135,6 +135,18 @@ enum query2 { static func find(_ text: String) {} }
 `)
 }
 
+// Decoder is no name of perch's, so an author may take it: what perch means by it
+// is Swift's own, in the runtime every app has and in both kinds of shape.
+func TestAnActionsTypeMayBeNamedDecoder(t *testing.T) {
+	hand := "enum Decoder { static func show() {} }\n"
+	doc := `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+menu: [{text: Show, swift: Decoder.show}]
+`
+	compileWithHand(t, doc, hand)
+	compileWithHand(t, doc+"watch: {w: {run: [x], json: true, shape: {n: int, empty: {}}}}\n", hand)
+}
+
 // Any static method that Type.method() calls will do: one with more parameters,
 // each with a default, one on the main actor, one that returns a value nobody
 // has to use, and one whose names Swift takes only in backticks.

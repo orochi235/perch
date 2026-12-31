@@ -16,7 +16,7 @@ struct PerchMData: Decodable, Equatable, Blank {
         case key0 = "rows"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.rows = (try? c.decode([PerchMDataRows].self, forKey: .key0)) ?? []
     }
@@ -48,7 +48,7 @@ struct PerchMDataRows: Decodable, Equatable, Blank {
         case key4 = "badges"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.state = (try? c.decode(String.self, forKey: .key1)) ?? ""
@@ -81,7 +81,7 @@ struct PerchMDataRowsBadges: Decodable, Equatable, Blank {
         case key3 = "plain"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.symbol = (try? c.decode(String.self, forKey: .key1)) ?? ""

@@ -266,7 +266,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	if len(t.Fields) == 0 {
 		b.Line("private enum CodingKeys: CodingKey {}")
 		b.Line("")
-		b.Line("init(from decoder: Decoder) throws {")
+		b.Line("init(from decoder: Swift.Decoder) throws {")
 		b.In()
 		b.Line("_ = try decoder.container(keyedBy: CodingKeys.self)")
 		b.Out()
@@ -287,7 +287,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	b.Out()
 	b.Line("}")
 	b.Line("")
-	b.Line("init(from decoder: Decoder) throws {")
+	b.Line("init(from decoder: Swift.Decoder) throws {")
 	b.In()
 	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
 	for i, f := range t.Fields {

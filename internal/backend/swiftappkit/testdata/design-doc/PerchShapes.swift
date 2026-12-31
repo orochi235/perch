@@ -19,7 +19,7 @@ struct PerchFleetData: Decodable, Equatable, Blank {
         case key1 = "jobs"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.nodes = (try? c.decode([PerchFleetDataNodes].self, forKey: .key0)) ?? []
         self.jobs = (try? c.decode([PerchFleetDataJobs].self, forKey: .key1)) ?? []
@@ -43,7 +43,7 @@ struct PerchFleetDataNodes: Decodable, Equatable, Blank {
         case key1 = "up"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.name = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.up = (try? c.decode(Bool.self, forKey: .key1)) ?? false
@@ -70,7 +70,7 @@ struct PerchFleetDataJobs: Decodable, Equatable, Blank {
         case key2 = "cmd"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.node = (try? c.decode(String.self, forKey: .key1)) ?? ""
