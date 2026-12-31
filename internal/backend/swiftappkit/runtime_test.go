@@ -37,6 +37,8 @@ print("dashed code=\(dashed.code) err=\(dashed.err.trimmingCharacters(in: .white
 let missing = Watcher.run(["no-such-command"])
 print("missing command code=\(missing.code) err=\(missing.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 let assigned = Watcher.run(["PERCH_PROBE=set", "sh", "-c", "echo $PERCH_PROBE"])
+let within = Watcher.run(["/usr/bin/true/status"])
+print("inside a file code=\(within.code) err=\(within.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
 
 let bin = NSTemporaryDirectory() + "perch-\(getpid())"
@@ -252,6 +254,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"nul ok=false out= said=true",
 		"dashed code=127 err=perch: -i: No such file or directory",
 		"missing command code=127 err=perch: no-such-command: No such file or directory",
+		"inside a file code=126 err=perch: /usr/bin/true/status: Not a directory",
 		"assigned ok=true out=set",
 		"path with = 0 built a=b",
 		"after a variable 0 built z x=y",

@@ -535,8 +535,8 @@ enum Watcher {
                 // A script with no #! line is the shell's to run. Behind --, since its
                 // path can start with a dash.
                 if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
-                // A later directory may hold one that runs.
-                if error == ENOENT || error == ENOTDIR { continue }
+                // A later directory may hold one that runs. A path was the only place.
+                if error == ENOENT || error == ENOTDIR, file != command[0] { continue }
                 spawned = error
                 if error != EACCES { break }
             }
