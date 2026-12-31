@@ -541,6 +541,9 @@ enum Watcher {
         let settings = argv.prefix(count ?? argv.count).prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
         guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
+        if let nameless = settings.first(where: { $0.utf8.first == UInt8(ascii: "=") }) {
+            return failed("perch: \(nameless) names no variable ahead of its =")
+        }
         var streams: [Stream] = []
         for _ in ["stdout", "stderr"] {
             guard let stream = endsWithApp ? Stream.pipe() : Stream.file() else {

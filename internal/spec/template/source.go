@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/files"
@@ -40,6 +39,12 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 	if err != nil {
 		return nil, r.dir, false, err
 	}
+	return lookup(found, name)
+}
+
+// lookup is Template among the repo files found. It reads no file but the one
+// it returns, and that only once nothing refuses it.
+func lookup(found []repoFile, name string) (src []byte, file string, ok bool, err error) {
 	body, isShipped := shipped.Source(name)
 	for _, f := range found {
 		// Compared ignoring case: on macOS use: service would read Service.yaml.
@@ -68,23 +73,25 @@ func (r repoTemplates) Template(name string) ([]byte, string, bool, error) {
 }
 
 // Names lists every usable template, sorted: perch's shipped ones and the
-// repo's own, less any that Template would refuse.
+// repo's own, less any that Template would refuse. It reads them all to know, so
+// it is for wording an error.
 func (r repoTemplates) Names() []string {
-	names := shipped.Names()
 	found, err := r.files()
 	if err != nil {
-		return names
+		return nil
 	}
+	names := shipped.Names()
 	for _, f := range found {
-		switch {
-		case f.shadows != "":
-			names = slices.DeleteFunc(names, func(n string) bool { return n == f.shadows })
-		case !f.isDir && f.refused == nil && node.CheckTemplateName("", f.name) == nil:
-			names = append(names, f.name)
-		}
+		names = append(names, f.name)
 	}
-	sort.Strings(names)
-	return names
+	slices.Sort(names)
+	return slices.DeleteFunc(slices.Compact(names), func(name string) bool {
+		if node.CheckTemplateName("", name) != nil {
+			return true
+		}
+		_, _, ok, err := lookup(found, name)
+		return !ok || err != nil
+	})
 }
 
 // checkInside refuses a path that links lead out of the repo; what says what to
@@ -103,7 +110,6 @@ func (r repoTemplates) checkInside(path, what string) error {
 // repoFile is an entry of the templates directory named like a template.
 type repoFile struct {
 	name, path string
-	isDir      bool
 	// refused is why the entry cannot be read as a template, or nil. Only a use:
 	// that names it reports it.
 	refused error
@@ -134,8 +140,8 @@ func (r repoTemplates) files() ([]repoFile, error) {
 			continue
 		}
 		f := repoFile{name: name, path: filepath.Join(r.dir, e.Name())}
-		f.isDir, f.refused = r.classify(f.path)
-		if !f.isDir {
+		var isDir bool
+		if isDir, f.refused = r.classify(f.path); !isDir {
 			f.shadows = shippedName(name)
 		}
 		out = append(out, f)

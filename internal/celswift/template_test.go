@@ -48,6 +48,22 @@ func TestLowerTemplateEscapesLiteralText(t *testing.T) {
 	}
 }
 
+// A field name between backticks may hold a //, which opens no comment there.
+func TestLowerTemplateReadsAnEscapedFieldName(t *testing.T) {
+	for src, want := range map[string]string{
+		"{{fleet.data.`api//v1`.contains('}}')}}!": `"\(String(fleet.data["api//v1"].includes(JSONValue("}}"))))!"`,
+		"{{fleet.data.`api/v1`}}!":                 `"\(fleet.data["api/v1"].asString)!"`,
+	} {
+		if got, err := runWatch(t).LowerTemplate(src); err != nil || got != want {
+			t.Errorf("%s: got %s, %v, want %s", src, got, err, want)
+		}
+	}
+	// A backtick that opens no name hides nothing behind it.
+	if _, err := runWatch(t).LowerTemplate("{{fleet.` }} {{fleet.ok}}"); err == nil || strings.Contains(err.Error(), "unclosed") {
+		t.Errorf("a stray backtick: err = %v, want CEL's own", err)
+	}
+}
+
 func TestLowerTemplateRejectsUnclosedHole(t *testing.T) {
 	_, err := runWatch(t).LowerTemplate("{{fleet.ok")
 	if err == nil {

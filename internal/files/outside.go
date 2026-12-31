@@ -10,20 +10,24 @@ import (
 )
 
 // Outside reports whether links lead path out of root, and to where. A path that
-// is not there yet is inside: it will be made where it says. A link to nothing
-// is an error, on the way to path or at it.
+// is not there yet is where the closest directory above it is, since it will be
+// made there. A link to nothing is an error, on the way to path or at it.
 func Outside(root, path string) (target string, outside bool, err error) {
-	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-		return "", false, checkAbsent(path)
+	at, rest, err := nearest(path)
+	if err != nil {
+		return "", false, err
 	}
 	if root, err = realPath(root); err != nil {
+		if rest != "" && errors.Is(err, fs.ErrNotExist) {
+			return "", false, nil // at is above a root yet to be made
+		}
 		return "", false, err
 	}
-	if target, err = realPath(path); err != nil {
+	if at, err = realPath(at); err != nil {
 		return "", false, err
 	}
-	in, err := within(root, target)
-	return target, err == nil && !in, err
+	in, err := within(root, at)
+	return filepath.Join(at, rest), err == nil && !in, err
 }
 
 // within reports whether path is root or below it. It asks the volume which

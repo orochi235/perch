@@ -259,6 +259,30 @@ func TestAnItemStringHasToBeWrittenAsOne(t *testing.T) {
 	}
 }
 
+// A !!binary decodes to bytes that may be no text, or to a blank where what is
+// written is not one. A date is the text it is written as.
+func TestBinaryIsNotAString(t *testing.T) {
+	const app = "app: {name: a, id: b, icon: circle, interval: 1s}\n"
+	for doc, at := range map[string]string{
+		"app: {name: a, id: b, icon: !!binary IA==, interval: 1s}": "app.icon",
+		app + "menu: [{text: !!binary /w==}]":                      "menu[0].text",
+		app + "menu: [{text: !!binary aGk=}]":                      "menu[0].text",
+		app + "menu: [{text: a, icon: !!binary IA==}]":             "menu[0].icon",
+		app + "menu: [{text: a, icon: {symbol: !!binary IA==}}]":   "menu[0].icon.symbol",
+		app + "menu: [{text: a, when: !!binary IA==}]":             "menu[0].when",
+		app + "menu: [{text: a, run: [echo, !!binary /w==]}]":      "menu[0].run[1]",
+		app + "watch: {w: {exists: !!binary IA==}}":                "watch.w.exists",
+		app + "watch: {w: {launchagent: a, plist: !!binary IA==}}": "watch.w.plist",
+	} {
+		if got, want := parseErr(t, doc+"\n"), at+": want a string, got !!binary; write the text itself"; got != want {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
+		}
+	}
+	if got := parse(t, app+"menu: [{text: a, badges: [{text: 2026-12-18}]}]\n").Menu[0].Badges.List[0].Text; got != "2026-12-18" {
+		t.Errorf("a date as badge text = %q", got)
+	}
+}
+
 // YAML spells a boolean three ways and CEL one, so TRUE left as written would
 // be a name no expression binds.
 func TestAConditionTakesAnyYAMLBoolean(t *testing.T) {

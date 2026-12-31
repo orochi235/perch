@@ -49,6 +49,9 @@ func ParseUses(n *yaml.Node, src Source) ([]Use, error) {
 	if n.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("use: want a mapping of names to templates, e.g. daemon: {service: {label: dev.example.daemon}}")
 	}
+	// Read once each, so that uses of one template cannot get two revisions of a
+	// file saved in between.
+	src = &readOnce{Source: src, read: map[string]templateFile{}}
 	var out []Use
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		name, body := n.Content[i].Value, n.Content[i+1]
@@ -71,6 +74,29 @@ func ParseUses(n *yaml.Node, src Source) ([]Use, error) {
 	return out, nil
 }
 
+type templateFile struct {
+	body []byte
+	file string
+}
+
+// readOnce is a Source that keeps the templates it finds, for one ParseUses. It
+// keeps their text: filling in a use's arguments changes the parsed nodes.
+type readOnce struct {
+	Source
+	read map[string]templateFile
+}
+
+func (r *readOnce) Template(name string) ([]byte, string, bool, error) {
+	if t, ok := r.read[name]; ok {
+		return t.body, t.file, true, nil
+	}
+	body, file, ok, err := r.Source.Template(name)
+	if ok && err == nil {
+		r.read[name] = templateFile{body, file}
+	}
+	return body, file, ok, err
+}
+
 func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 	path := "use." + name
 	if err := node.CheckTemplateName(path, tmpl); err != nil {
@@ -81,7 +107,11 @@ func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 		return Use{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if !ok {
-		return Use{}, fmt.Errorf("%s: no template named %q; the templates are %s", path, tmpl, strings.Join(src.Names(), ", "))
+		names := src.Names()
+		if len(names) == 0 {
+			return Use{}, fmt.Errorf("%s: no template named %q, and no other that can be used", path, tmpl)
+		}
+		return Use{}, fmt.Errorf("%s: no template named %q; the templates are %s", path, tmpl, strings.Join(names, ", "))
 	}
 	u := Use{Name: name, Template: tmpl, File: file}
 	where := u.Where()
@@ -108,6 +138,9 @@ func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 		if err := substitute(n, values, where); err != nil {
 			return Use{}, err
 		}
+	}
+	if err := fillBodyKeys(&raw.Menu, values, where); err != nil {
+		return Use{}, err
 	}
 
 	if u.Watches, err = watch.Parse(&raw.Watch); err != nil {

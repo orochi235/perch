@@ -214,6 +214,7 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: [{text: b, plain: yes please}]}`,
 		`{text: a, badges: [{text: b, plain: "is {{worker.ok}}"}]}`,
 		`{text: a, badges: [{text: ""}]}`,
+		`{text: a, badges: [{text: "\v\f\N\L\P"}]}`,
 		`{text: a, badges: [{text: "", symbol: bolt}]}`,
 		`{text: a, badges: [{symbol: ""}]}`,
 		`{text: a, badges: [{text: b, at: ""}]}`,
@@ -302,6 +303,8 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, run: ["{=/tmp"]}`,
 		`{text: a, run: [LANG=C, ""]}`,
 		`{text: a, run: [LANG=C, x]}`,
+		`{text: a, run: ["=C", x]}`,
+		`{text: a, run: [x, "=C"]}`,
 		`{text: a, run: ["LANG={{worker.label}}"]}`,
 		`{text: a, run: ["{{worker.ok == true ? 'x' : 'y'}}"]}`,
 		`{text: a, run: ["{{worker.ok == true ? 'x' : 'y'}}", a=b]}`,
@@ -342,8 +345,8 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "{{'https'}}://localhost:65536/"}}`,
 		`{text: a, post: {url: "{{'https'}}://localhost:65535/"}}`,
 		`{text: a, post: {url: "{{'https'}}://[::1]:{{worker.pid}}"}}`,
-		`{text: a, post: {url: "{{'https'}}:/"}}`,
-		`{text: a, post: {url: "{{'https'}}{{worker.label}}://"}}`,
+		`{text: a, post: {url: "{{worker.label}}:/"}}`,
+		`{text: a, post: {url: "{{worker.label}}{{worker.label}}://"}}`,
 		`{text: a, post: {url: "http://:{{worker.pid}}/"}}`,
 		`{text: a, post: {url: "https://example.com/items/%{{worker.label}}"}}`,
 		`{text: a, post: {url: "https://example.com/items/%4{{worker.label}}?a=%{{worker.label}}"}}`,
@@ -450,6 +453,18 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://a]b{{worker.label}}/"}}`,
 		`{text: a, post: {url: "http://{{worker.label}}a<b:70000/"}}`,
 		`{text: a, post: {url: "http://<{{worker.label}}>:80/"}}`,
+		`{text: a, post: {url: "http://h:65536{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http://h:655{{worker.pid}}36/"}}`,
+		`{text: a, post: {url: "http://h:0{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http://h:8080{{worker.path}}items"}}`,
+		`{text: a, post: {url: "http://h:{{worker.path}}a%20b%{{worker.pid}}?q"}}`,
+		`{text: a, post: {url: "http://h:{{worker.path}}a%zz"}}`,
+		`{text: a, post: {url: "http://h:80{{worker.path}}a\x01"}}`,
+		`{text: a, post: {url: "http://h:8x{{worker.path}}"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.path}}a%zz"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.path}}:65536"}}`,
+		`{text: a, post: {url: "http://[::1]:65536{{worker.path}}"}}`,
+		`{text: a, post: {url: "http://h:65536{{'/items'}}"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
@@ -519,21 +534,25 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 }
 
 // Every field that takes a {{ }} hole takes the ones node.HoleEnd closes, however
-// the CEL in them is written.
+// the CEL in them is written. None is a literal alone: perch reads one of those,
+// and may refuse what it says, where a pattern cannot.
 func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
 	for _, hole := range []string{
 		`{{ it.name == 'O\'Reilly' ? 'a' : 'b' }}`,
 		`{{ it.name == "say \"}}\"" ? 'a' : 'b' }}`,
-		"{{\n  'http://localhost:4747/reload'\n}}",
+		"{{\n  'http://localhost:4747/reload' + it.name\n}}",
 		`{{ {'a': 'b'}['a'] }}`,
 		`{{ {'a': {'b': 'c'} }['a']['b'] }}`,
 		"{{ it.name // the author's\n }}",
 		"{{ it.name // the author's }}",
 		"{{ it.a / it.b }}",
-		`{{ '''it's }} here''' }}`,
-		`{{ """a "quoted" }}""" }}`,
-		`{{ r'C:\' }}`,
-		`{{ r"""\d\""" }}`,
+		`{{ '''it's }} here''' + it.name }}`,
+		`{{ """a "quoted" }}""" + it.name }}`,
+		`{{ r'C:\' + it.name }}`,
+		`{{ r"""\d\""" + it.name }}`,
+		"{{ it.`api//v1`.contains('}}') }}",
+		"{{ it.`api/v1` }}",
+		"{{ it.` // the author's }}",
 		`{{ 'left open }}`,
 		`{{ it.name }`,
 		`{{ it.name }}}`,
@@ -553,7 +572,7 @@ func TestSchemaAgreesWithTheParserOnHoles(t *testing.T) {
 			agreeOnItem(t, item)
 		}
 	}
-	for _, run := range []string{`{{ 'O\'Reilly' }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
+	for _, run := range []string{`{{ 'O\'Reilly' + it.name }}A=b`, `{{ 'O\'Reilly' == it.name }}`} {
 		agreeOnItem(t, `{text: a, run: [`+strconv.Quote(run)+`]}`)
 	}
 }
@@ -886,6 +905,12 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{run: [x, null, y]}`,
 		`{run: [LANG=C]}`,
 		`{run: [LANG=C, x]}`,
+		`{run: ["=C", x]}`,
+		`{run: [x, "=C"]}`,
+		`{run: [/opt/build=local]}`,
+		`{run: [""]}`,
+		`{run: ["{{MODE=prod}}"]}`,
+		`{run: ["FILTER={{name=value}}", tool]}`,
 		`{http: ""}`,
 		`{run: [x], shape: {n: int}}`,
 		`{run: [x], json: false, shape: {n: int}}`,
@@ -1033,6 +1058,11 @@ func TestTemplateArgvAllowsAParam(t *testing.T) {
 		`["x${bin}=debug"]`:              false,
 	})
 	templateTakes(t, "definitions.watchArgv", map[string]bool{
+		`["${tool}"]`:                  true,
+		`[sleep, "${seconds}"]`:        true,
+		`["${tool}", ~]`:               false,
+		`["${tool}", "a\0b"]`:          false,
+		`[LANG=C, "${tool}", 5]`:       true,
 		`["${bin}=debug"]`:             true,
 		`["{{name=value}}"]`:           false,
 		`["{{name}}${bin}=debug"]`:     false,

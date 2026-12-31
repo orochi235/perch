@@ -1,10 +1,13 @@
 package node
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // HasHole reports whether s holds a whole {{ }} hole.
 func HasHole(s string) bool {
-	_, _, found := cutHole(s)
+	_, _, _, found := cutHole(s)
 	return found
 }
 
@@ -26,7 +29,7 @@ func SoleHole(s string) (expr string, ok bool) {
 func FillHoles(s, with string) string {
 	var b strings.Builder
 	for {
-		before, after, found := cutHole(s)
+		before, _, after, found := cutHole(s)
 		b.WriteString(before)
 		if !found {
 			return b.String()
@@ -36,24 +39,25 @@ func FillHoles(s, with string) string {
 	}
 }
 
-// cutHole is what stands either side of the first whole {{ }} hole in s, or s
-// and "" when it holds none.
-func cutHole(s string) (before, after string, found bool) {
+// cutHole is the expression in the first whole {{ }} hole in s and what stands
+// either side of it, or s alone when it holds none.
+func cutHole(s string) (before, expr, after string, found bool) {
 	before, rest, found := strings.Cut(s, "{{")
 	if !found {
-		return s, "", false
+		return s, "", "", false
 	}
 	end := HoleEnd(rest)
 	if end < 0 {
-		return s, "", false
+		return s, "", "", false
 	}
-	return before, rest[end+2:], true
+	return before, rest[:end], rest[end+2:], true
 }
 
 // HoleEnd is the offset of the }} that closes a hole, skipping any inside a CEL
 // string literal: "a}}b" is one string, not the end of the hole. A quote in a
 // // comment opens no string, but a }} there still closes, so that
-// {{w.ok // note}} is a whole hole. -1 if none.
+// {{w.ok // note}} is a whole hole. A // in an escaped field name, `api//v1`,
+// opens no comment. -1 if none.
 func HoleEnd(s string) int {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
@@ -64,6 +68,10 @@ func HoleEnd(s string) int {
 				return -1
 			}
 			i = end - 1
+		case c == '`':
+			if name := escapedName.FindString(s[i:]); name != "" {
+				i += len(name) - 1
+			}
 		case c == '/' && i+1 < len(s) && s[i+1] == '/':
 			for i+1 < len(s) && s[i+1] != '\n' && !strings.HasPrefix(s[i+1:], "}}") {
 				i++
@@ -74,6 +82,9 @@ func HoleEnd(s string) int {
 	}
 	return -1
 }
+
+// escapedName is CEL's ESC_IDENTIFIER, a field name between backticks.
+var escapedName = regexp.MustCompile("^`[A-Za-z0-9_./ -]+`")
 
 // stringEnd is the offset just past the CEL string literal opening at s[i],
 // single or triple quoted, or -1 if it never closes. A raw string has no escapes.

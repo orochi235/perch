@@ -146,6 +146,9 @@ hotkey takes it even while the menu is open, so the item would never run. It goe
 by the character typed too, so the app also checks each `key:` on the layout in
 use, and runs without the hotkey while that would take one.
 
+A menu item's [`key:`](#indent-subtitle-and-key) cannot be the hotkey either: the
+hotkey takes it even while the menu is open, so the item would never run.
+
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
 holds the shortcut, the system refuses it: the app runs without one and writes
@@ -168,7 +171,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it. A string that starts with `/` is the command, even with a `=` in it. Never a shell, so no pipes, no globbing, no `~`. |
+| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it; one with nothing ahead of its `=` names no variable, and is refused. A string that starts with `/` is the command, even with a `=` in it. Never a shell, so no pipes, no globbing, no `~`. An unquoted number or boolean is passed as written, `""` is an empty argument, and a null is refused. |
 | `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
@@ -370,7 +373,9 @@ Each use's status rules and menu items land at the outlet the template names
 them under, in `use:` order. Those under an outlet the file does not declare go
 to the default outlet, and with no default declared, that is the end of `menu:`
 and the start of `status:`. A named outlet no use fills is refused, which is
-what catches `control` written for `controls`.
+what catches `control` written for `controls`. A submenu whose outlets nothing
+fills, with at most separators beside them, is left out, except that where its
+[`header:`](#headers-separators-and-enabled) holds it is still that header.
 
 ### `service`
 
@@ -423,8 +428,10 @@ the value stays one string even if it holds `: `. `$${` writes a literal `${`,
 and any other `$` is left alone, so shell text like `$HOME` passes through; a
 `${` that is not closed or does not name a parameter is a build error. Inside
 `[ ]` or `{ }`, quote it: `{http: "${url}"}`. A quoted value stays a string, so
-write a number or boolean parameter in block style. `{{ }}` holes are left for the app
-to fill.
+write a number or boolean parameter in block style. It is replaced in values, and
+in the keys of a `post:` action's `body`, where it always gives a string; every
+other key is a name the file is read by, and is left as written. `{{ }}` holes are
+left for the app to fill.
 
 Inside a template, expressions name only `self`, the use itself —
 `self.health.ok`, `self.down` — never the file's own watches or states.
@@ -646,7 +653,7 @@ Everything else is a mapping:
 | `menu` | A list of items, written the same way. A submenu whose items are all guarded away is drawn as a plain label, so one `each:` can mix rows that open a submenu with rows that don't. |
 
 A key that takes a string takes only a string, so quote a number or a boolean:
-`text: "2026"`. `when`, `each`, `header`, `separator` and `enabled` written with
+`text: "2026"`. The strings of a `run` are the exception. `when`, `each`, `header`, `separator` and `enabled` written with
 no value are refused; leave the key out instead.
 
 Then at most one action, which is what activating the item does. An action key
@@ -654,7 +661,7 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. What a hole gives is one string whatever it holds: `["{{query}}", date]` runs what was typed, even `TZ=UTC`, and never sets a variable by it. In `["TZ={{query}}", date]` the `TZ=` is written, so it sets one. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, each with a name ahead of its `=`, and one that starts with `/` is the command. An unquoted number or boolean is passed as written, `""` is an empty argument, and a null is refused. What a hole gives is one string whatever it holds: `["{{query}}", date]` runs what was typed, even `TZ=UTC`, and never sets a variable by it. In `["TZ={{query}}", date]` the `TZ=` is written, so it sets one. |
 | `open` | A string: a URL, or a path with `~` expanded. One whose holes leave it empty opens nothing, and an alert says so. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. A 301 or 302 answer is a failure, since following one would drop the POST; 303, 307 and 308 are followed. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |
@@ -1017,8 +1024,9 @@ pill: at the label's size and on its baseline, in `fg` or, without one, the
 gray macOS gives secondary text, with digits of one width so a changing number
 does not shift its row. A plain badge has no pill, so it takes no `bg`.
 
-Written as a list, each field takes `{{ }}` holes. An `at` that gives neither
-`start` nor `end` is `end`. `plain` is `true`, `false`, or one hole holding a
+Written as a list, each field takes `{{ }}` holes. An `at` without one has to be
+`start` or `end`, or the build fails; one that a hole or an expression fills in is
+`end` when it gives neither. `plain` is `true`, `false`, or one hole holding a
 condition, `plain: "{{it.compact}}"`, and may then sit beside a `bg`, which is
 not drawn while the condition holds:
 

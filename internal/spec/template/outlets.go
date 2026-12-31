@@ -140,9 +140,11 @@ func group[T any](marks []mark, uses []Use, fragments func(Use) []fragment[T], s
 }
 
 // PlaceMenu puts every use's menu fragments at the outlets the file declares.
-// With no default declared, the default is the end of the menu. A submenu of
-// outlets nothing filled would open onto nothing, so it is left out of placed
-// and returned, emptied, in unfilled: what it says still has to be checked.
+// With no default declared, the default is the end of the menu. A submenu whose
+// outlets nothing filled, with no more than separators beside them, would open
+// onto nothing, so it is left out of placed and returned, without its outlets, in
+// unfilled: what it says still has to be checked. Where its header: holds it is a
+// label that opens nothing anyway, so placed keeps it for just then.
 func PlaceMenu(items []menu.Item, uses []Use) (placed, unfilled []menu.Item, err error) {
 	marks, err := menuMarks(items, nil, false)
 	if err != nil {
@@ -152,7 +154,7 @@ func PlaceMenu(items []menu.Item, uses []Use) (placed, unfilled []menu.Item, err
 	if err != nil {
 		return nil, nil, err
 	}
-	placed = expandMenuOutlets(items, groups, &unfilled)
+	placed, _ = expandMenuOutlets(items, groups, &unfilled)
 	if !declaresDefault(marks) {
 		placed = append(placed, groups[""]...)
 	}
@@ -178,26 +180,38 @@ func menuMarks(items []menu.Item, marks []mark, underEach bool) ([]mark, error) 
 	return marks, nil
 }
 
-func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item, unfilled *[]menu.Item) []menu.Item {
+// expandMenuOutlets is items with each outlet replaced by its group. emptied
+// reports an outlet with no group, or a submenu left out for want of one.
+func expandMenuOutlets(items []menu.Item, groups map[string][]menu.Item, unfilled *[]menu.Item) (out []menu.Item, emptied bool) {
 	if items == nil {
-		return nil
+		return nil, false
 	}
-	out := make([]menu.Item, 0, len(items))
+	out = make([]menu.Item, 0, len(items))
 	for _, it := range items {
 		if outlet, ok := it.Outlet(); ok {
 			out = append(out, groups[outlet]...)
+			emptied = emptied || onlySeparators(groups[outlet])
 			continue
 		}
-		if len(it.Menu) > 0 {
-			it.Menu = expandMenuOutlets(it.Menu, groups, unfilled)
-			if len(it.Menu) == 0 {
-				*unfilled = append(*unfilled, it)
-				continue
-			}
+		sub, subEmptied := expandMenuOutlets(it.Menu, groups, unfilled)
+		it.Menu = sub
+		if !subEmptied || !onlySeparators(sub) {
+			out = append(out, it)
+			continue
 		}
-		out = append(out, it)
+		emptied = true
+		*unfilled = append(*unfilled, it)
+		if _, literal := node.LiteralBool(it.Look.Header); it.Look.Header != "" && !literal {
+			it.Menu, it.Guard = nil, it.Look.Header
+			out = append(out, it)
+		}
 	}
-	return out
+	return out, emptied
+}
+
+// onlySeparators reports items the running app would drop every one of.
+func onlySeparators(items []menu.Item) bool {
+	return !slices.ContainsFunc(items, func(it menu.Item) bool { return !it.Separator })
 }
 
 func scopeItems(items []menu.Item, scope string) []menu.Item {

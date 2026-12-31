@@ -1,6 +1,9 @@
 package spec
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func parseOne(t *testing.T, watchBody string) Watch {
 	t.Helper()
@@ -68,6 +71,22 @@ menu: [{text: Quit, quit: true}]
 	if err == nil {
 		t.Fatal("want error for unknown scalar type 'float', got nil")
 	}
+}
+
+// yaml.v3 keeps an explicit tag beside the text, so !!null int still reads "int".
+func TestParseShapeReadsATypesTag(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: circle, interval: 1s}\nwatch: {w: {run: [x], json: true, shape: "
+	for shape, want := range map[string]string{
+		"{count: !!null int}": "watch.w.shape.count: want a string, got nothing",
+		"{count: }":           "watch.w.shape.count: want a string, got nothing",
+		"[!!null int]":        "watch.w.shape[]: want a string, got nothing",
+		"!!null int":          "watch.w.shape: want a string, got nothing",
+	} {
+		if got := parseErr(t, head+shape+"}}\n"); !strings.HasPrefix(got, want) {
+			t.Errorf("%s: error = %q, want %q", shape, got, want)
+		}
+	}
+	parse(t, head+`{a: "int", b: !!str int}}}`+"\n")
 }
 
 func TestParseShapeRejectsMultiElementList(t *testing.T) {

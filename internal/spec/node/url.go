@@ -14,7 +14,12 @@ import (
 // localhost:4747 reads as the scheme "localhost", so having one is not enough, and
 // url.Parse takes any digits for a port.
 func CheckHTTPURL(path, raw string) error {
-	u, err := httpURL(path, raw)
+	return checkHTTPURL(path, raw, raw)
+}
+
+// checkHTTPURL is CheckHTTPURL for the URL that raw, as the author wrote it, is.
+func checkHTTPURL(path, raw, full string) error {
+	u, err := httpURL(path, raw, full)
 	if err != nil {
 		return err
 	}
@@ -22,17 +27,29 @@ func CheckHTTPURL(path, raw string) error {
 }
 
 // CheckHTTPURLHoles is CheckHTTPURL for a URL that may have {{ }} holes. What a
-// hole gives is known only once the app polls, so it refuses only what the text
-// around the holes already rules out: a start no http:// or https:// has, no
-// host, text no host can hold, or a port already too large. A hole in the authority may give the / that
-// ends it, so text behind one is refused only when it is no path either, or when
-// it reads as a port no server can have.
+// hole gives is known only once the app polls, unless it writes out a literal, so
+// it refuses only what the text around the holes already rules out: a start no
+// http:// or https:// has, no host, text no host can hold, or a port already too
+// large. A hole in the authority may give the / that ends it, so text behind one
+// is refused only when it is no path either, or when it reads as a port no server
+// can have.
 func CheckHTTPURLHoles(path, raw string) error {
-	before, after, found := cutHole(raw)
-	if !found {
-		return CheckHTTPURL(path, raw)
+	var b strings.Builder
+	for _, p := range templateParts(raw) {
+		if strings.ContainsFunc(p.text, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+			return notHTTPURL(path, raw)
+		}
+		if p.hole {
+			b.WriteString(holeMark)
+		} else {
+			b.WriteString(p.text)
+		}
 	}
-	target := raw
+	target := b.String()
+	before, after, found := strings.Cut(target, holeMark)
+	if !found {
+		return checkHTTPURL(path, raw, target)
+	}
 	if start := strings.ToLower(before); !strings.HasPrefix(start, "http://") && !strings.HasPrefix(start, "https://") {
 		if !strings.HasPrefix("http://", start) && !strings.HasPrefix("https://", start) {
 			return notHTTPURL(path, raw)
@@ -63,12 +80,16 @@ func CheckHTTPURLHoles(path, raw string) error {
 	return refusal
 }
 
+// holeMark stands for a hole in a URL checked for control characters, which can
+// hold no other.
+const holeMark = "\x00"
+
 // endedAuthorities is target once for each hole in its authority, with what ends
 // an authority written behind that hole.
 func endedAuthorities(target string) []string {
 	var out []string
 	for rest := target; ; {
-		_, after, found := cutHole(rest)
+		_, after, found := strings.Cut(rest, holeMark)
 		if !found {
 			return out
 		}
@@ -93,11 +114,11 @@ func filledPort(target string) (port string, lo int, ok bool) {
 	// The rest of an IPv6 address depends on what is written of it: its last
 	// digits, all of it, or the end behind a colon. A zone takes any text after.
 	for _, address := range []string{"", "::1%25z", ":1%25z"} {
-		ones, err := httpURL("", fillURLHoles(target, "1", address))
+		ones, err := httpURL("", "", fillURLHoles(target, "1", address))
 		if err != nil {
 			continue
 		}
-		twos, err := httpURL("", fillURLHoles(target, "2", address))
+		twos, err := httpURL("", "", fillURLHoles(target, "2", address))
 		if err != nil {
 			continue
 		}
@@ -117,7 +138,7 @@ func filledPort(target string) (port string, lo int, ok bool) {
 	return "", 0, false
 }
 
-// fillURLHoles is s with digit for each {{ }} hole, which fits a host, a port or
+// fillURLHoles is s with digit for each holeMark, which fits a host, a port or
 // a path. A hole right after a % gives an escape's two hex digits first, and 25
 // is the one escape a host, a zone and a path all take. One right after a
 // bracketed host gives nothing, since only a port or a path may follow. The first
@@ -125,7 +146,7 @@ func filledPort(target string) (port string, lo int, ok bool) {
 func fillURLHoles(s, digit, address string) string {
 	var b strings.Builder
 	for {
-		before, after, found := cutHole(s)
+		before, after, found := strings.Cut(s, holeMark)
 		b.WriteString(before)
 		if !found {
 			return b.String()
@@ -154,12 +175,13 @@ func notHTTPURL(path, raw string) error {
 	return fmt.Errorf("%s: %q is not an http:// or https:// URL with a host", path, raw)
 }
 
-func httpURL(path, raw string) (*url.URL, error) {
-	u, err := url.Parse(raw)
+// httpURL is full parsed, or the error for what raw, as the author wrote it, is.
+func httpURL(path, raw, full string) (*url.URL, error) {
+	u, err := url.Parse(full)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return nil, notHTTPURL(path, raw)
 	}
-	if _, ok := strictHost(rawHost(raw), u); !ok {
+	if _, ok := strictHost(rawHost(full), u); !ok {
 		return nil, fmt.Errorf("%s: %q names the host %q, which no URL can", path, raw, u.Hostname())
 	}
 	return u, nil

@@ -23,12 +23,14 @@ const (
 	holeOpen = `\\{\\{` + holeText + holeLone + `(//` + holeNote + `\\}?|/?('([^'\\\\]|\\\\[\\s\\S])*|\"([^\"\\\\]|\\\\[\\s\\S])*)?\\\\?)$`
 
 	// holeText is all of a hole but an ending / or comment.
-	holeText = `(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*`
+	holeText = `(` + holeLone + `(/?([^}/'\"]|` + holeName + `|` + holeString + `)|//` + holeNote + `\\}?\\n))*`
 
 	// holeLone is any run of } and / with neither doubled, up to a last }.
 	holeLone = `\\}?(/\\})*`
 	// holeNote is what follows the // of a comment.
 	holeNote = `([^\\n}]|\\}[^\\n}])*`
+	// holeName is an escaped field name, whose // opens no comment.
+	holeName = `\\x60[A-Za-z0-9_./ -]+\\x60`
 	// holeString is a CEL string, single or triple quoted. One marked raw needs a
 	// form of its own only when it ends in a backslash.
 	holeString = `'([^'\\\\]|\\\\[\\s\\S])*'|'''('{0,2}([^'\\\\]|\\\\[\\s\\S]))*'''|[rR]'[^']*\\\\'|[rR]'''('{0,2}[^'])*\\\\'''|` +
@@ -210,7 +212,7 @@ const body = `{
           {"required": ["shape", "json"], "properties": {"json": {"enum": [false]}}}
         ]},
         "properties": {
-          "run": {"$ref": "#/definitions/watchArgv", "description": "argv, never a shell."},
+          "run": {"$ref": "#/definitions/watchArgv", "description": "argv, never a shell. It takes no holes: {{ }} is passed as written."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
           "exists": {"$ref": "#/definitions/path", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
@@ -294,8 +296,8 @@ const body = `{
   },
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
-    "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(` + hole + `)*(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
-    "watchArgv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^=|^[^/][\\s\\S]*="}}, "description": "argv, never a shell, passed as written: {{ }} is no hole here. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as its text."},
+    "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00|^="}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
+    "watchArgv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00|^="}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^=|^[^/][\\s\\S]*="}}, "description": "argv, never a shell, passed as written: {{ }} is no hole here. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as its text."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
     "httpURL": {"type": "string", "pattern": "^` + urlScheme + `://((` + urlUser + `)*@)?` + urlServer + urlTail + `$", "description": "An http or https URL with a host. A port is 1 to 65535."},
     "postURL": {"type": "string", "description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "not": {"pattern": "^` + holeBadPort + `"}, "anyOf": [{"pattern": "^` + holeStart + `(` + holeEnds + holePath + `|` + urlServer + `(/` + holePath + `)?)(\\?` + holeQuery + `)?(#` + holeFragment + `)?$"}, {"pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"pattern": "^` + urlScheme + `:/?` + hole + `"}]},

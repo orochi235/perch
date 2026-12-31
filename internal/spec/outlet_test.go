@@ -130,6 +130,28 @@ func TestASubmenuOfOnlyEmptyOutletsIsDropped(t *testing.T) {
 	}
 }
 
+// The running app drops a separator with nothing beside it, so one leaves an
+// unfilled submenu as empty as before. A submenu that held no outlet is kept.
+func TestSeparatorsDoNotFillASubmenu(t *testing.T) {
+	for item, want := range map[string]struct{ menu, unfilled []string }{
+		"{text: More, menu: [outlet, separator]}":                                 {[]string{"Quit"}, []string{"More"}},
+		"{text: More, menu: [separator, outlet, separator]}":                      {[]string{"Quit"}, []string{"More"}},
+		"{text: Top, menu: [separator, {text: More, menu: [outlet, separator]}]}": {[]string{"Quit"}, []string{"More", "Top"}},
+		"{text: More, menu: [separator]}":                                         {[]string{"More", "Quit"}, nil},
+		"{text: More, menu: []}":                                                  {[]string{"More", "Quit"}, nil},
+		"{text: More, menu: [outlet, separator, {text: a}]}":                      {[]string{"More", "Quit"}, nil},
+		"{text: More, header: 'false', menu: [outlet]}":                           {[]string{"Quit"}, []string{"More"}},
+	} {
+		s := parseWith(t, useHead+"menu:\n  - "+item+"\n  - {text: Quit, quit: true}\n", frags)
+		if got := titles(s.Menu); !slices.Equal(got, want.menu) {
+			t.Errorf("%s: menu = %q, want %q", item, got, want.menu)
+		}
+		if got := titles(s.Unfilled); !slices.Equal(got, want.unfilled) {
+			t.Errorf("%s: unfilled = %q, want %q", item, got, want.unfilled)
+		}
+	}
+}
+
 func TestStatusOutletsOrderUsesWithinEachOutlet(t *testing.T) {
 	s := parseWith(t, useHead+`
 use:

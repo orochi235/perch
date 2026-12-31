@@ -300,13 +300,13 @@ func TestANullKeyIsAnUnknownKey(t *testing.T) {
 	}
 }
 
-// A hole can add digits to a port but take none away.
+// A hole can add digits to a port or end it, but take none away.
 func TestAPortNothingListensOnIsRefused(t *testing.T) {
 	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
 	for port, refused := range map[string]bool{
 		"65535": false, "65536": true, "0": true,
 		"{{w.ok}}": false, "65535{{w.ok}}": false, "{{w.ok}}65535": false, "0{{w.ok}}": false,
-		"65536{{w.ok}}": true, "655{{w.ok}}36": true,
+		"65536{{w.ok}}": true, "655{{w.ok}}36": true, "8080{{w.ok}}items": false,
 	} {
 		docs := []string{"menu: [{text: a, post: {url: 'http://{{w.ok}}h:" + port + "/{{w.ok}}'}}]\n"}
 		if !strings.Contains(port, "{") {
@@ -350,6 +350,65 @@ func TestAHoleMayEndAPostURLsHost(t *testing.T) {
 		_, err := Parse([]byte(head + "menu: [{text: a, post: {url: " + strconv.Quote(url) + "}}]\n"))
 		if (err != nil) != refused {
 			t.Errorf("%s: err = %v, want refused = %v", url, err, refused)
+		}
+	}
+}
+
+// A hole that writes out a literal is known at build, so an action it breaks is
+// refused, as one written without the hole is. One that has to be evaluated may
+// give anything.
+func TestAnActionIsReadThroughItsLiteralHoles(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for action, want := range map[string]string{
+		`run: ['{{"/opt/tools/"}}report=prod']`:               "",
+		`run: ['{{w.dir}}report=prod']`:                       "",
+		`run: ['{{"A"}}=prod']`:                               "run: sets variables but names no command",
+		`run: ['{{""}}=prod', tool]`:                          `run[0]: "{{\"\"}}=prod" names no variable`,
+		`run: ['{{""}}']`:                                     "run[0]: empty",
+		`run: ['{{" "}} {{""}}']`:                             "run[0]: empty",
+		`run: ['{{w.dir}}']`:                                  "",
+		`run: ['{{""}}{{w.dir}}']`:                            "",
+		`run: ['{{0}}', '{{true}}']`:                          "",
+		`run: [/bin/echo, '{{"a\u0000b"}}']`:                  "run[1]: holds a NUL",
+		`run: [/bin/echo, '{{"a\u0000b" + w.dir}}']`:          "",
+		`run: ['{{"{{"}}=x']`:                                 "run: sets variables but names no command",
+		`run: ['{{"{{\"\"}}"}}']`:                             "",
+		`open: '{{"/tmp/a\u0000b"}}'`:                         "open: ",
+		`open: '{{""}}'`:                                      "open: ",
+		`open: '{{w.dir}}'`:                                   "",
+		`post: {url: 'http:{{"//"}}localhost:65536/reload'}`:  "a port is 1 to 65535",
+		`post: {url: 'http:{{"//"}}localhost:65535/reload'}`:  "",
+		`post: {url: 'http:{{w.dir}}localhost:65536/reload'}`: "",
+		`post: {url: 'http://localhost:{{"70000"}}/api'}`:     "a port is 1 to 65535",
+		`post: {url: 'http://localhost:{{70000}}/api'}`:       "a port is 1 to 65535",
+		`post: {url: 'http://localhost:{{w.port}}/api'}`:      "",
+		`post: {url: 'http://localhost/{{"{{"}}'}`:            "",
+		`post: {url: 'http://localhost/{{"\u0000"}}'}`:        "is not an http:// or https:// URL",
+		`post: {url: 'http://localhost{{"/items"}}:65536'}`:   "",
+	} {
+		_, err := Parse([]byte(head + "menu: [{text: a, " + action + "}]\n"))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: err = %v, want %q", action, err, want)
+		}
+	}
+}
+
+// The empty name would go into the command's environment, and set nothing.
+func TestASettingAheadOfACommandNamesAVariable(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for run, at := range map[string]string{
+		`["=C", locale]`:         "[0]: \"=C\" names no variable",
+		`[LANG=C, "=C", locale]`: "[1]: \"=C\" names no variable",
+		`[echo, "=C"]`:           "",
+	} {
+		for doc, path := range map[string]string{
+			"watch: {w: {run: " + run + "}}":      "watch.w.run",
+			"menu: [{text: a, run: " + run + "}]": "menu[0].run",
+		} {
+			_, err := Parse([]byte(head + doc + "\n"))
+			if at == "" && err != nil || at != "" && (err == nil || !strings.Contains(err.Error(), path+at)) {
+				t.Errorf("%s: err = %v, want %q", doc, err, path+at)
+			}
 		}
 	}
 }

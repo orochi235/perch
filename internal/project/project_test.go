@@ -494,7 +494,7 @@ func TestLoadRefusesArtworkThatCannotBeBundled(t *testing.T) {
 	}{
 		"dangling link":    {symbol, func(path string) error { return os.Symlink("moved.png", path) }, "logo.png"},
 		"pipe":             {symbol, pipe, "logo.png is not a regular file"},
-		"pipe in the spec": {asset, pipe, "app.icon: "},
+		"pipe in the spec": {asset, pipe, "logo.png is not a regular file"},
 		"link to a pipe": {symbol, func(path string) error {
 			return errors.Join(pipe(path+".pipe"), os.Symlink("logo.png.pipe", path))
 		}, "logo.png is not a regular file"},

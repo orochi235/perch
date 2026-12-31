@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -198,6 +199,85 @@ func TestAQuotedOrTaggedParameterStaysAString(t *testing.T) {
 				t.Errorf("error = %v, want json: to refuse a string", err)
 			}
 		})
+	}
+}
+
+// savedTemplates is a source whose every template changes each time it is read.
+type savedTemplates struct{ reads map[string]int }
+
+func (s savedTemplates) Template(name string) ([]byte, string, bool, error) {
+	s.reads[name]++
+	return []byte(fmt.Sprintf("menu: {default: [{text: %s %d}]}\n", name, s.reads[name])), name, true, nil
+}
+
+func (s savedTemplates) Names() []string { return nil }
+
+func TestUsesOfOneTemplateShareOneReading(t *testing.T) {
+	src := savedTemplates{map[string]int{}}
+	s, err := ParseWith([]byte(useHead+"use: {a: {x: {}}, b: {y: {}}, c: {x: {}}}\nmenu: [outlet]\n"), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := titles(s.Menu)[:3], []string{"x 1", "y 1", "x 1"}; !slices.Equal(got, want) {
+		t.Errorf("menu = %q, want %q", got, want)
+	}
+}
+
+// A post: body's keys are data, where every other key names a part of the file.
+func TestAParameterFillsAPostBodysKeys(t *testing.T) {
+	parsed := func(key, item string) (*Spec, error) {
+		doc := useHead + "use: {d: {post: {key: " + key + "}}}\nmenu: [outlet]\n"
+		tmpl := "params: {key: project, other: x}\nmenu:\n  default:\n    - " + item + "\n"
+		return ParseWith([]byte(doc), fakeTemplates{"post": tmpl})
+	}
+	for _, tc := range []struct{ key, body, want string }{
+		{"project", `{"${key}": perch}`, `{"project":"perch"}`},
+		{"b", `{a: [{"${key}": {"${other}y": 1}}]}`, `{"a":[{"b":{"xy":1}}]}`},
+		{"b", `{"$${key}": 1}`, `{"${key}":1}`},
+		{"b", `{"${key} {{self.w.ok}}": 1}`, `{"b {{self.w.ok}}":1}`},
+	} {
+		for _, item := range []string{
+			`{text: a, menu: [{text: b, post: {url: "http://x", body: ` + tc.body + `}}]}`,
+			`{text: a, post: {url: "http://x", body: ` + tc.body + `}}`,
+		} {
+			s, err := parsed(tc.key, item)
+			if err != nil {
+				t.Errorf("%s with key %s: %v", item, tc.key, err)
+				continue
+			}
+			it := s.Menu[0]
+			if len(it.Menu) > 0 {
+				it = it.Menu[0]
+			}
+			if got := it.Action.PostBody; got != tc.want {
+				t.Errorf("%s with key %s: body = %s, want %s", item, tc.key, got, tc.want)
+			}
+		}
+	}
+	// Unquoted, a key stays a string where a value would be read again.
+	for _, key := range []string{"true", "null", "<<", "", "5"} {
+		s, err := parsed(`"`+key+`"`, "text: a\n      post:\n        url: http://x\n        body:\n          ${key}: 1")
+		if err != nil {
+			t.Errorf("key %q: %v", key, err)
+		} else if got, want := s.Menu[0].Action.PostBody, `{"`+key+`":1}`; got != want {
+			t.Errorf("key %q: body = %s, want %s", key, got, want)
+		}
+	}
+	for item, want := range map[string]string{
+		`{text: a, post: {url: "http://x", body: {"${nope}": 1}}}`:      "use.d (templates/post.yaml): ${nope} is not a parameter of this template",
+		`{text: a, post: {url: "http://x", body: {"${key}": 1, x: 2}}}`: `are both "x" once their parameters are filled`,
+		`{"${key}": a}`: `unknown key "${key}"`,
+	} {
+		if _, err := parsed("x", item); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", item, err, want)
+		}
+	}
+}
+
+func TestAnUnknownTemplateWithNoneToSuggest(t *testing.T) {
+	_, err := ParseWith([]byte(useHead+"use: {d: {servcie: {}}}\n"), fakeTemplates{})
+	if want := `use.d: no template named "servcie", and no other that can be used`; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
 	}
 }
 

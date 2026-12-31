@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // TypeKind is one of the seven things a shape declaration can say.
@@ -64,9 +66,14 @@ var scalars = map[string]TypeKind{
 func parseType(n *yaml.Node, path string) (*Type, error) {
 	switch n.Kind {
 	case yaml.ScalarNode:
-		k, ok := scalars[n.Value]
+		// Not n.Value, which for a !!null int is "int".
+		name, err := node.String(n, path)
+		if err != nil {
+			return nil, fmt.Errorf("%w; a shape names a type: string, int, double, bool, any, objects and [T]", err)
+		}
+		k, ok := scalars[name]
 		if !ok {
-			return nil, fmt.Errorf("%s: unknown type %q; shapes use string, int, double, bool, any, objects and [T]", path, n.Value)
+			return nil, fmt.Errorf("%s: unknown type %q; shapes use string, int, double, bool, any, objects and [T]", path, name)
 		}
 		return &Type{Kind: k}, nil
 
