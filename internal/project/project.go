@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend"
@@ -272,24 +273,42 @@ func publish(next, dir string) error {
 var exchange = files.Exchange
 
 // publishInTwo is publish for a volume that cannot exchange two directories:
-// dir is missing for the moment between two renames.
+// dir is missing for the moment between two renames. Another build may publish
+// in that moment where the volume has no locks either, and then what was set
+// aside is spent and this goes round again. Each round is another build done, so
+// they end.
 func publishInTwo(next, dir string) error {
-	last := next + ".last"
-	moved := os.Rename(dir, last)
-	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
-		return moved
-	}
-	if err := os.Rename(next, dir); err != nil {
+	for round := 1; ; round++ {
+		last := next + lastSuffix
+		if round > 1 {
+			last += strconv.Itoa(round)
+		}
+		moved := os.Rename(dir, last)
+		if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
+			return moved
+		}
+		err := os.Rename(next, dir)
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
 		if moved != nil {
 			return err
 		}
 		if back := os.Rename(last, dir); back != nil {
-			return &strandedError{fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)}
+			// With something at dir, another build got there first.
+			if _, gone := os.Lstat(dir); gone != nil {
+				return &strandedError{fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)}
+			}
 		}
 		return err
 	}
-	return nil
 }
+
+// lastSuffix is added to a new build's directory to name what it replaces.
+const lastSuffix = ".last"
 
 // strandedError is a publish that left the last build's files where they are
 // the only copy.

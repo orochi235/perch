@@ -92,39 +92,49 @@ func TestWriteGeneratedKeepsTheLastBuildWhenAWriteFails(t *testing.T) {
 }
 
 // An editor's build and a terminal's can overlap. Each has to succeed, and leave
-// one build's files, whole, with nothing beside them.
+// one build's files, whole, with nothing beside them, even on a volume that
+// cannot exchange two directories.
 func TestWriteGeneratedAlongsideOtherBuilds(t *testing.T) {
-	p := scratch(t)
-	const builds, each = 16, 8
-	errs := make([]error, builds)
-	var wg sync.WaitGroup
-	for i := range builds {
-		wg.Go(func() {
-			var out []backend.File
-			for f := range each {
-				out = append(out, backend.File{Name: fmt.Sprintf("F%d.swift", f), Body: []byte(strconv.Itoa(i))})
+	for name, swap := range map[string]func(a, b string) error{
+		"in one step":  files.Exchange,
+		"in two steps": func(a, b string) error { return errors.ErrUnsupported },
+	} {
+		t.Run(name, func(t *testing.T) {
+			exchange = swap
+			t.Cleanup(func() { exchange = files.Exchange })
+			p := scratch(t)
+			const builds, each = 16, 8
+			errs := make([]error, builds)
+			var wg sync.WaitGroup
+			for i := range builds {
+				wg.Go(func() {
+					var out []backend.File
+					for f := range each {
+						out = append(out, backend.File{Name: fmt.Sprintf("F%d.swift", f), Body: []byte(strconv.Itoa(i))})
+					}
+					// Named for its build, so that a mix of two shows.
+					out = append(out, backend.File{Name: fmt.Sprintf("Only%d.swift", i)})
+					errs[i] = p.WriteGenerated(out)
+				})
 			}
-			// Named for its build, so that a mix of two shows.
-			out = append(out, backend.File{Name: fmt.Sprintf("Only%d.swift", i)})
-			errs[i] = p.WriteGenerated(out)
+			wg.Wait()
+			if err := errors.Join(errs...); err != nil {
+				t.Errorf("WriteGenerated: %v", err)
+			}
+			entries, err := os.ReadDir(p.GeneratedDir())
+			if err != nil || len(entries) != each+1 {
+				t.Fatalf("Generated/ holds %v, %v, want one build's %d files", entries, err, each+1)
+			}
+			for _, e := range entries[:each] {
+				b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), e.Name()))
+				if want := entries[each].Name(); err != nil || "Only"+string(b)+".swift" != want {
+					t.Errorf("%s is build %q's, %v, beside %s", e.Name(), b, err, want)
+				}
+			}
+			if beside, err := os.ReadDir(filepath.Dir(p.GeneratedDir())); err != nil || len(beside) != 1 {
+				t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
+			}
 		})
-	}
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		t.Errorf("WriteGenerated: %v", err)
-	}
-	entries, err := os.ReadDir(p.GeneratedDir())
-	if err != nil || len(entries) != each+1 {
-		t.Fatalf("Generated/ holds %v, %v, want one build's %d files", entries, err, each+1)
-	}
-	for _, e := range entries[:each] {
-		b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), e.Name()))
-		if want := entries[each].Name(); err != nil || "Only"+string(b)+".swift" != want {
-			t.Errorf("%s is build %q's, %v, beside %s", e.Name(), b, err, want)
-		}
-	}
-	if beside, err := os.ReadDir(filepath.Dir(p.GeneratedDir())); err != nil || len(beside) != 1 {
-		t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
 	}
 }
 
