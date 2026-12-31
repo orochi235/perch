@@ -142,7 +142,7 @@ func readIcons(s *spec.Spec, dir string) ([]files.File, error) {
 	for _, file := range listed {
 		body, ok := bodies[file]
 		if !ok {
-			if body, err = readRegular(file); err != nil {
+			if body, err = os.ReadFile(file); err != nil {
 				return nil, err
 			}
 		}
@@ -165,22 +165,9 @@ func checkDistinct(paths []string) error {
 	return nil
 }
 
-// readRegular is os.ReadFile for a regular file, or a link to one. Anything else
-// is refused before it is opened: a pipe would block until something wrote to it.
-func readRegular(file string) ([]byte, error) {
-	info, err := os.Stat(file)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
-	}
-	return os.ReadFile(file)
-}
-
 // readPNG decodes the whole file, so an export cut short is refused too.
 func readPNG(file string) ([]byte, error) {
-	body, err := readRegular(file)
+	body, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}

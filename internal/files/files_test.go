@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -28,5 +30,27 @@ func TestWithExtListsFilesAndNotDirectories(t *testing.T) {
 	want := []string{at("Broken.swift"), at("File.swift"), at("LinkedFile.swift")}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("WithExt = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestWithExtRefusesWhatReadingCouldWaitOn(t *testing.T) {
+	for _, ext := range []string{".png", ".swift"} {
+		for _, linked := range []bool{false, true} {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "a"+ext)
+			pipe := path
+			if linked {
+				pipe = filepath.Join(dir, "pipe")
+				if err := os.Symlink("pipe", path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := syscall.Mkfifo(pipe, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := WithExt(dir, ext); err == nil || !strings.Contains(err.Error(), path+" is not a regular file") {
+				t.Errorf("%s, linked = %v: WithExt = %v, %v, want the pipe refused", ext, linked, got, err)
+			}
+		}
 	}
 }
