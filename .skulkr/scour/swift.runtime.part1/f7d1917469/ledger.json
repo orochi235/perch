@@ -1,0 +1,800 @@
+{
+ "area": "swift.runtime.part1",
+ "commit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+ "files": [
+  "internal/backend/swiftappkit/runtime/Actions.swift",
+  "internal/backend/swiftappkit/runtime/Preview.swift"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2521862,
+   "minutes": 1.2119499999999999,
+   "at": "2026-12-30T23:56:29.295Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2853542,
+   "minutes": 1.4905666666666668,
+   "at": "2026-12-30T23:57:59.082Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.27072840000000004,
+   "minutes": 1.4802166666666667,
+   "at": "2026-12-30T23:59:28.863Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.274136,
+   "minutes": 1.5196833333333333,
+   "at": "2026-12-31T00:01:01.325Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2620428,
+   "minutes": 1.4233500000000001,
+   "at": "2026-12-31T00:02:28.638Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Synchronous quit choices reply before AppKit has received terminateLater",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:237 (Quit.should)",
+   "severity": "medium",
+   "scenario": "A quit confirmation offers a button with a swift: hook or an open: action. Both call their completion inline, so the emitted delegate calls reply(toApplicationShouldTerminate:) while applicationShouldTerminate is still deciding what to return. AppKit should receive the reply after the delegate has returned terminateLater.",
+   "size": "function",
+   "cause": "inline completion during termination negotiation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Starting a disabled agent can silently leave it enabled at login",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:144 (Act.bootstrap)",
+   "severity": "medium",
+   "scenario": "Start or Restart enables a disabled service and bootstraps it. If the final launchctl disable fails or times out, the action reports success from bootstrap and the service remains enabled at login, despite the documented preservation of that setting.",
+   "size": "function",
+   "cause": "discarded restore outcome",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Restart can wait far longer than its two-second release deadline",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:123 (Act.restart)",
+   "severity": "medium",
+   "scenario": "A service takes time to stop and launchctl print itself takes time to answer. Restart runs up to 40 probes with independent ten-second timeouts plus sleeps, so two seconds of probe time do not end the release wait and the final error can claim two seconds after a much longer wait.",
+   "size": "function",
+   "cause": "iteration count instead of elapsed deadline",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Overlapping agent actions can overwrite a newer login preference",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:97 (Act.agent)",
+   "severity": "medium",
+   "scenario": "Start a disabled installed agent and, while bootstrap is running, reopen the menu and turn on Start at Login. Actions run on a concurrent queue, so the toggle can enable the label before Start restores the old disabled state. The user's later choice is lost when the two actions finish.",
+   "size": "design",
+   "cause": "concurrent changes during temporary enable",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D4",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Preview shortcuts replace arrow and function keys with the same bullet",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:152 (shortcut)",
+   "severity": "low",
+   "scenario": "A docs menu uses the supported cmd+left and f1 shortcuts. The emitter encodes both as AppKit function-key scalars, and the preview prints them as ⌘• and •. The figure displays those strings verbatim, so readers cannot recover the configured keys.",
+   "size": "function",
+   "cause": "generic placeholder for recognized function-key scalars",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A search field with an empty placeholder becomes an ordinary row in previews",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:123 (encoded)",
+   "severity": "low",
+   "scenario": "A docs recipe previews a field whose placeholder template renders an empty string when the watch leaves out the label. The Swift menu still draws a search field, but the frame carries only an empty field string as the node's kind indicator. The Go renderer checks for a nonempty string and draws an ordinary blank action row.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "field kind inferred from presence of placeholder text",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D11",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Preview frames drop the submenu gutter setting",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:118 (encoded MenuNode)",
+   "severity": "low",
+   "scenario": "Preview a submenu with gutter: false, as in the backend look test. The emitter puts gutter: false into Look and the live menu uses it, but the encoded submenu frame is identical to one with the default gutter, leaving the preview consumer unable to reproduce the checkmark-column layout.",
+   "size": "line",
+   "cause": "gutter omitted during serialization",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D14",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A failed bootout is misreported as a two-second release delay",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:122 (Act.restart)",
+   "severity": "medium",
+   "scenario": "Restart an installed, loaded agent whose bootout command fails while launchctl print still succeeds. The action discards the actual launchctl error, polls the unchanged agent, then says launchd still holds the label after two seconds. It should surface the stop failure while preserving the supported case where an already-stopped agent can be started by Restart.",
+   "size": "function",
+   "cause": "discarded bootout result",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D15",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A timed-out launchd state change can be followed by a conflicting change",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:157 (Act.bootstrap)",
+   "severity": "low",
+   "scenario": "Start a disabled agent while launchd is slow to answer. If enable or bootstrap reaches its client timeout, the code immediately sends disable. Killing the launchctl client does not cancel work already submitted to launchd, so the earlier request can still land after the attempted restoration or the app can report failure even though the agent starts.",
+   "size": "design",
+   "cause": "client timeout treated as completion of the server operation",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D16",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Restart treats a failed lookup as proof the job is gone",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:140 (Act.restart)",
+   "severity": "medium",
+   "scenario": "Restart an installed job while bootout is still releasing the label and the subsequent launchctl print exits nonzero for a diagnostic failure. Every nonzero exit except -1 causes an immediate bootstrap. The original job can still hold the label, so Restart hits the same bootstrap race its retry loop is meant to avoid.",
+   "size": "function",
+   "cause": "absence conflated with command failure",
+   "confidence": "sure",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D17",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Action failure dialogs can open behind the frontmost app",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:185 (Act.modal)",
+   "severity": "medium",
+   "scenario": "Click a command that fails from the status item while another app is active. The runtime enters runModal without activating the accessory app, so the alert can sit behind the active app and the action completion and repoll wait for it. Quit.ask explicitly activates for the same situation.",
+   "size": "line",
+   "cause": "missing activation before modal",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D18",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "An HTTP preview cannot show a failed response with a 2xx status",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:54 (HTTPOutcome.init(sample:))",
+   "severity": "low",
+   "scenario": "A health endpoint sends HTTP 200 headers and disconnects before finishing its body. Watcher.http can publish status 200 with ok false because URLSession delivered an error. A docs state meant to illustrate that failure can set the status to 200, but the preview always marks it healthy. Omitting the watch changes the status to zero, so it also cannot reproduce a menu that branches on both fields.",
+   "fix": [
+    "internal/preview/preview.go"
+   ],
+   "size": "design",
+   "cause": "preview derives transport success solely from status",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D19",
+    "sightings": [
+     4
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D13",
+   "claim": "An asynchronous quit action can leave termination waiting on the main queue",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:257 (Quit.should)",
+   "severity": "medium",
+   "scenario": "A documented Swift menu action calls DispatchQueue.main.async to schedule NSApp.terminate, and the user selects a quit-confirmation button that runs a command or stops a LaunchAgent. AppKit waits in its termination run loop while the original main-queue block is still on the stack. Act.run and Act.agent deliver completion on that same queue, so the completion never reaches the run-loop handoff that replies to AppKit. The app should receive the result and finish or cancel termination.",
+   "size": "function",
+   "cause": "only the final reply bypasses the blocked main queue",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D23",
+    "sightings": [
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A poll can publish a LaunchAgent's temporary login setting during Start",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:155 (bootstrap)",
+   "severity": "medium",
+   "scenario": "With a one-second interval, Start on a disabled job temporarily enables it while launchctl bootstraps it. A scheduled poll can read enabled during that window and publish a checked Start at Login item although the operation is preserving the off setting. If the user clicks the apparently checked item before the follow-up refresh, the queued action disables the job again instead of turning login on. The watcher should expose the preserved setting throughout the operation.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "polling observes the intermediate state of a multi-command operation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D24",
+    "sightings": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "POST can report success after a redirect turns it into a GET",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:73 (post)",
+   "severity": "medium",
+   "scenario": "A post action points to an endpoint that redirects to its canonical URL with 301 or 302, and the destination returns a normal 200 page to GET. URLSession follows the redirect with GET and drops the JSON body, then perch treats the final 200 as success. The action should deliver the JSON by POST or report that it could not.",
+   "size": "function",
+   "cause": "automatic redirect method rewriting",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D25",
+    "sightings": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A PID-only preview depicts a stopped job with a live PID",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:38 (LaunchAgentOutcome.init)",
+   "severity": "low",
+   "scenario": "A docs state supplies worker: {pid: 4821}, a sample accepted by the Go preview parser. The initializer retains the positive PID but defaults running and loaded to false. The schema defines PID as zero while a job is stopped, so a preview can show 4821 beside a stopped status or offer Start for that same process. A positive PID should infer the missing flags, or the state should be rejected.",
+   "fix": [
+    "internal/preview/preview.go"
+   ],
+   "size": "function",
+   "cause": "derived flags default independently of supplied pid",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D29",
+    "sightings": [
+     5,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A relative file path with a colon is opened as a URL scheme",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:28 (Act.open)",
+   "severity": "low",
+   "scenario": "An item uses `open: \"notes:2026.txt\"` for a local file with that name. The string has a syntactically valid URL scheme, so the runtime asks Launch Services for a handler for `notes:` instead of opening the file.",
+   "fix": [
+    "internal/spec/validate.go",
+    "docs/schema.md"
+   ],
+   "size": "design",
+   "cause": "ambiguous path and URL representation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D30",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "An untyped infinity string makes a tint preview fail to emit any frames",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:84 (encoded(_: Face))",
+   "severity": "low",
+   "scenario": "A JSON watch returns a string `\"inf\"` for a field used directly as a tint opacity. Number lowering reads it through `JSONValue.asDouble`, and Swift parses the string as infinity. The live tint's color accessor clamps positive infinity to full opacity, while the preview puts the raw value in its frame. JSONSerialization rejects it and the preview exits.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ],
+   "size": "function",
+   "cause": "preview serializes opacity before normalization",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D31",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "POST validates the template but accepts a resolved URL outside HTTP and HTTPS",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:74 (Act.post)",
+   "severity": "low",
+   "scenario": "A list of services supplies the full URL through post: {url: \"{{it.endpoint}}\", body: {action: restart}}. The parser explicitly defers validation for this template. If a service supplies a relative URL or a file URL, URL(string:) can accept it, and Act.post starts a task that fails later instead of reporting that the resolved target violates the required HTTP(S) URL format.",
+   "size": "line",
+   "cause": "URL construction is used as the scheme and host check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "swift.runtime",
+    "commit": "130c31de8590e030bdcb060701ca555df657e319",
+    "id": "D33",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "An empty interpolated open target opens a directory",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:37 (Act.open)",
+   "severity": "medium",
+   "scenario": "A menu item uses `open: \"{{config.data.path}}\"` with a declared string path. A failed watch or a response that omits the path supplies the empty string. The action passes it to the filesystem URL initializer and asks Workspace to open the resulting directory instead of reporting that there is no target. On a quit button, success also lets the app quit.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "line",
+   "cause": "empty target falls through to file URL construction",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "POST actions buffer response bodies they never use",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:124 (Act.post)",
+   "severity": "medium",
+   "scenario": "A POST action calls an endpoint that generates a large report or streams its output. The completion-handler data task accumulates the response body in memory until the transfer ends. The action uses only the final status and transfer error, so a sufficiently large response can exhaust the menu bar app's memory before it can report completion.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "completion-handler data task accumulates unused response data",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Preview keeps a status badge the app removes",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:83 (encoded(_:), Face overload)",
+   "severity": "low",
+   "scenario": "A status badge reads a command's stdout and the command emits just a newline when there is nothing to report. The app normalizes it to an empty badge via StatusButton.oneLine. The preview frame retains the newline as a nonempty badge, so the site emits a badge span and includes it in the status item's layout.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "line",
+   "cause": "face serialization skips status badge normalization",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A POST action stops following ordinary redirects after a 303",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:96 (PostRedirects.urlSession)",
+   "severity": "medium",
+   "scenario": "An accepted POST returns 303 to a receipt URL. The receipt URL redirects the resulting GET with a 302 to its canonical location, where it would return 200. The delegate rejects that GET-to-GET redirect and raises a failure alert claiming the redirect would drop the POST. The 303 already authorized the switch to GET, so the receipt redirect drops nothing.",
+   "size": "function",
+   "cause": "Redirect policy checks the proposed method without checking the current method.",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Quitting during Start can leave a disabled LaunchAgent enabled at login",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:222 (Act.bootstrap)",
+   "severity": "medium",
+   "scenario": "Start a disabled agent and immediately choose the default Quit while bootstrap is still running. The enable command has already changed launchd's persistent setting, and the restoring disable runs on the app's dispatch queue only after bootstrap returns. Termination can kill that queue before the disable runs, leaving a job the user had turned off set to load at login.",
+   "fix": [
+    "internal/backend/swiftappkit/window.go"
+   ],
+   "size": "design",
+   "cause": "Termination does not coordinate with an in-flight temporary enable.",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Restart can report that launchd still holds a label after getting no answer",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:190 (Act.restart)",
+   "severity": "low",
+   "scenario": "Bootout succeeds and frees the label, but the first subsequent launchctl print stalls until the two-second lookup budget expires. The timeout is discarded, so the alert claims launchd still holds the label even though no successful lookup has said that. Giving up on the restart is appropriate, but the alert should report that release could not be confirmed.",
+   "size": "function",
+   "cause": "Timeout results are discarded and the fallback assumes the label was observed loaded.",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An interpolated Cancel button can terminate the app",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:318 (Quit.should)",
+   "severity": "medium",
+   "scenario": "A quit choice uses `text: \"{{label.out}}\"` to display a label from a watch. The watch returns `Cancel`, so the first and default button appears as Cancel alongside the implicit Cancel button. Choosing the first one, or pressing Return, quits and can run its configured action. The schema reserves Cancel for dismissing the prompt. A watch that returns an empty string similarly bypasses the prohibition on blank choices.",
+   "size": "function",
+   "cause": "quit prompt trusts interpolated button labels",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "internal/spec/validate.go",
+    "internal/backend/swiftappkit/render/quit.go"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Preview says a POST will send a body that the runtime refuses",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:95 (encoded(_:), MenuAction)",
+   "severity": "low",
+   "scenario": "A docs sample sets a watch value to name, and a POST body has both a literal name key and a key interpolated from the watch. The preview drops the key groups and the docs tooltip says the action posts the rendered body with both name keys. The app instead alerts about the duplicate and sends nothing. The preview should describe that same outcome.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "internal/preview/preview.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "preview discards key groups before describing POST behavior",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "carried": {
+  "area": "swift.runtime",
+  "commit": "130c31de8590e030bdcb060701ca555df657e319",
+  "reviewAt": "c2db2ddf5ceea753af164ede6cbe8d1524bc1138",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.1734741,
+    "minutes": 1.9391833333333333,
+    "at": "2026-12-18T21:36:44.333Z",
+    "findings": 11
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.2607097,
+    "minutes": 2.4093,
+    "at": "2026-12-18T21:39:09.152Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.2106887,
+    "minutes": 1.5446499999999999,
+    "at": "2026-12-18T21:40:45.409Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.299223,
+    "minutes": 1.5549,
+    "at": "2026-12-23T13:45:17.695Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.3322075,
+    "minutes": 2.0781,
+    "at": "2026-12-23T13:47:23.014Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.2617618,
+    "minutes": 1.4850833333333333,
+    "at": "2026-12-23T13:48:52.725Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.28737650000000003,
+    "minutes": 1.4883666666666666,
+    "at": "2026-12-23T13:50:22.298Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.3054846,
+    "minutes": 1.8574666666666666,
+    "at": "2026-12-23T13:52:14.891Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   }
+  ],
+  "after": 8,
+  "lines": 932
+ },
+ "lines": 522
+}

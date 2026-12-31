@@ -94,6 +94,66 @@
    "at": "2026-12-23T14:11:23.606Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.26312290000000005,
+   "minutes": 1.7360333333333333,
+   "at": "2026-12-31T00:21:24.085Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.23202040000000002,
+   "minutes": 1.2052166666666668,
+   "at": "2026-12-31T00:22:37.121Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2489728,
+   "minutes": 1.2821333333333333,
+   "at": "2026-12-31T00:23:54.296Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2025056,
+   "minutes": 0.9228999999999999,
+   "at": "2026-12-31T00:24:49.982Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.246576,
+   "minutes": 1.51865,
+   "at": "2026-12-31T00:26:21.852Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -296,14 +356,16 @@
     4,
     5,
     6,
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     8
+     8,
+     9
     ]
    }
   },
@@ -375,16 +437,18 @@
    "scenario": "Open a submenu containing a field, type a query without submitting, move to a sibling row to close the submenu, then reopen the submenu while the status dropdown is still tracking. The submenu has the same FieldItem and search control, so the query remains. The schema says the text is gone the next time that menu opens. Only the top-level controller has a menuNeedsUpdate rebuild hook.",
    "size": "design",
    "cause": "submenu instances have no open or close lifecycle for fields",
-   "confidence": "likely",
+   "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
     4,
-    7
+    7,
+    9
    ],
    "sources": {
     "codex": [
      4,
-     7
+     7,
+     9
     ]
    },
    "fix": [
@@ -526,23 +590,189 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Repeated fields can submit a draft for a different target after a poll",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:294 (Reuse.action)",
+   "severity": "medium",
+   "scenario": "A repeated search field runs `[search, \"{{query == 'query' ? 'all' : it.site}}\", \"{{query}}\"]`. The only row changes from site A to site B while someone has typed \"budget\". Both closures produce the same command for the probe string \"query\", so refresh keeps the draft and installs B's closure. Enter searches B with text typed for A. The draft should be cleared.",
+   "size": "design",
+   "cause": "action identity sampled with a fixed query",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Repeated fields treat canonically equivalent command arguments as the same target, so distinct targets can be paired",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:326 (Reuse.pairFields)",
+   "severity": "low",
+   "scenario": "A repeated field runs `[search, \"{{it.path}}\", \"{{query}}\"]`. A poll replaces its one row with a path spelled using decomposed accents instead of composed accents. On a case-sensitive Linux server with byte-distinct filenames reached through the command, this can be a different file. Swift's String equality groups the byte-distinct argument arrays together, so the draft is retained and Enter sends it for the other file.",
+   "size": "design",
+   "cause": "canonical string equality for action arguments",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Duplicate submenu titles can discard typed text during a refresh even when the field's action survives uniquely",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:343 (Reuse.pairSubmenus)",
+   "severity": "medium",
+   "scenario": "Two repeated submenus are both titled \"Logs\", with nested fields running `[grep-job, \"{{it.id}}\", \"{{query}}\"]`. While typing for job B, job A exits and its submenu disappears on the next poll. The count mismatch blocks title pairing, then the shared title excludes B from the field-action fallback. If the jobs instead switch positions, positional pairing assigns each parent to the other job and child refresh discards both drafts. B's unique action survives in both cases. The existing `alike` probe expects the draft loss on deletion, contrary to the schema's field refresh rule.",
+   "fix": [
+    "internal/backend/swiftappkit/field_test.go"
+   ],
+   "size": "function",
+   "cause": "title matching excludes same-title groups from nested action matching",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Reused submenus keep old ancestor labels, so later polls match against stale labels",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:183 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "A repeated project submenu titled `Web 1` has a project-ID search field and an actions-only nested submenu titled `Deploy (1)`. A poll changes the project title to `Web 2`, with the search action unchanged, so the project is reused and the nested submenu is reused by title. With the nested submenu open, the next poll changes only its title to `Deploy (2)`. Its saved origin still says `Web 1`, so the ancestor match fails and the submenu is replaced and closed. The ancestor label stayed `Web 2` across that poll, which should keep the nested submenu open.",
+   "size": "function",
+   "cause": "refresh discards the incoming origin",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A search action shared with another submenu vetoes an otherwise unique match for a renamed submenu",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:404 (Reuse.sole)",
+   "severity": "medium",
+   "scenario": "Each project submenu contains a global search field and a project search field whose command includes the project ID. The titles include changing counts, and a poll updates the counts for both Web and Docs while the user types into Web's project search. Each project search still identifies exactly one submenu before and after the poll. The global search is shared, so its owner is nil and sole returns nil even when the project search identifies Web unambiguously. The poll closes the submenu and discards the query for an unchanged project action.",
+   "size": "function",
+   "cause": "ambiguous evidence overrides a unique action match",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Plain badges ignore the label's configured font weight",
+   "where": "internal/backend/swiftappkit/runtime/menu/Badge.swift:53 (Badges.run)",
+   "severity": "low",
+   "scenario": "Set `weight: bold` on a row with a plain count badge. The title is bold but the inline count is always regular, even though the badge is part of the label's text and the row sets the label's weight.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Look.swift"
+   ],
+   "size": "function",
+   "cause": "hard-coded regular weight in the tabular-digit font",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
     ]
    }
   }
  ],
  "lines": 387,
- "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+ "reviewAt": "69134bf1330c7aa8e8a6111a3e4764f1adb09ce1",
  "fixMoves": [
   {
    "run": 31,
    "after": 3,
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
+   "changed": true
+  },
+  {
+   "run": 71,
+   "after": 8,
+   "from": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
    "changed": true
   }
  ],
@@ -552,6 +782,23 @@
    "from": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
    "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "to": "69134bf1330c7aa8e8a6111a3e4764f1adb09ce1",
+   "kept": 0.999
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D10",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "changed": false
   }
  ]
 }

@@ -92,6 +92,54 @@
    "at": "2026-12-23T14:05:39.878Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2375414,
+   "minutes": 1.1715333333333333,
+   "at": "2026-12-31T00:22:18.609Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.21518859999999998,
+   "minutes": 0.9827333333333332,
+   "at": "2026-12-31T00:23:18.307Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.25487190000000004,
+   "minutes": 1.4512333333333334,
+   "at": "2026-12-31T00:24:45.974Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.240307,
+   "minutes": 1.3028833333333334,
+   "at": "2026-12-31T00:26:05.363Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -662,10 +710,176 @@
      8
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "Clearing a PerchKit tint while its menu is open can leave that menu tinted",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:124 (TintPainter.paint)",
+   "severity": "medium",
+   "scenario": "A hand-written app opens a menu with a strong `menu: true` tint, then calls `perchTint(color: nil)` from a timer while the menu is still tracking. The button is restored immediately, but the glass and its forced appearance stay tinted until a popup window happens to post another update or another menu begins tracking. The clear call should also restore the open dropdown.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift",
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift",
+    "internal/backend/swiftappkit/main.go"
+   ],
+   "size": "design",
+   "cause": "clearing the button does not invalidate the glass painter",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Setting a new button title equal to the displayed badge is not recognized as the app's own title, so the new title is lost",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:53 (Covered.own), internal/backend/swiftappkit/runtime/icon/StatusItem.swift:67 (Covered.clear)",
+   "severity": "low",
+   "scenario": "An app starts with title `Idle`, calls `perchTint(color: \"teal\", badge: \"12\")`, then sets the button's title to ` 12` and calls `perchTint(color: nil)` as documented after changing the button. The title equals the painter's last attributed title, so clearing restores `Idle` over the app's new title. The button should keep the new title.",
+   "size": "design",
+   "cause": "property equality is used to identify who last wrote the title",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "An overlapping image position explicitly selected by the app is overwritten when the tint is cleared",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:90 (TintPainter.position)",
+   "severity": "low",
+   "scenario": "An app begins with an image and a title beside it, applies a chip with `wrap: .all`, then sets its button's image position to `.imageOverlaps` for its own layout and calls `perchTint(color: nil)`. The comparison treats every held `.imageOverlaps` as the tint's write, so clearing reverts to the old side-by-side layout even when the painter recorded `.imageOnly`.",
+   "size": "design",
+   "cause": "overlap is unconditionally treated as a painter-owned value",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/StatusItem.swift"
+   ]
+  },
+  {
+   "id": "D29",
+   "claim": "Other popup menus can inherit the status menu's tint",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:526 (MenuGlass.follow)",
+   "severity": "medium",
+   "scenario": "A PerchKit status menu has a custom item view with an editable text field. While that menu is still tracking, the user opens the field's own contextual menu. If AppKit draws it in an `NSPopupMenuWindow` with a glass view, the observer applies the status menu's tint and can force its text appearance too. The contextual menu is a separate menu tree. The handler never checks whether the popup belongs to the status menu or one of its submenus.",
+   "size": "design",
+   "cause": "popup ownership inferred from the tracking flag alone",
+   "confidence": "likely",
+   "recurs": "D11",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "A reused popup window can keep drawing the tint into its old glass view",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:530 (MenuGlass.follow)",
+   "severity": "low",
+   "scenario": "While a tinted menu is tracking, AppKit rebuilds a popup's content and swaps out its glass view while retaining the window. The update handler finds the replacement glass, then looks up the old record using only the window and draws through its weak reference to the previous glass. The visible patch stays untinted even though the window can still have the forced text appearance.",
+   "size": "function",
+   "cause": "cached glass identity is not checked on window update",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Status badges discard whitespace beyond the line break itself when a multiline badge is collapsed to one line",
+   "where": "internal/backend/swiftappkit/runtime/icon/Icon.swift:452 (StatusButton.oneLine)",
+   "severity": "low",
+   "scenario": "A generated rule uses `badge: message.out` and the watch prints `A\\n\\nB` with a blank line in the middle → the badge displays `A B`. The schema says each line break becomes a space, which gives `A  B`. Indentation and intentional spaces on either side of the breaks are also stripped.",
+   "size": "function",
+   "cause": "splitting and trimming instead of replacing line breaks",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Setting a new PerchKit tint while the menu is open does not tint that menu until another window update occurs",
+   "where": "internal/backend/swiftappkit/runtime/icon/StatusItem.swift:25 (NSStatusItem.perchTint)",
+   "severity": "medium",
+   "scenario": "A hand-written app has a menu open with red tinted glass and a timer calls `perchTint(color: nil)` or changes the color to blue while the menu sits idle. The call redraws the status button only. The glass and forced appearance remain red until a popup update happens or tracking closes and another menu begins. The open menu should reflect the new tint when the caller changes or clears it.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/icon/Icon.swift"
+   ],
+   "size": "function",
+   "cause": "explicit tint changes repaint only the button",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "lines": 451,
- "reviewAt": "f526c6a84f07172d6fe03097a7d78af79903bbe8",
+ "reviewAt": "f2f5e877e21a0eb32ec8238050b31ac8905bb105",
  "fixMoves": [
   {
    "run": 31,
@@ -681,6 +895,23 @@
    "from": "c7da472d0a3cc71fdc1072dfdc913f414b2bdc80",
    "to": "f526c6a84f07172d6fe03097a7d78af79903bbe8",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "f2f5e877e21a0eb32ec8238050b31ac8905bb105",
+   "kept": 0.988
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "f526c6a84f07172d6fe03097a7d78af79903bbe8",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": true
   }
  ]
 }
