@@ -3,6 +3,7 @@ package swiftappkit
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,14 +29,90 @@ func buildProbe(t *testing.T, source string) string {
 	if err != nil {
 		t.Skip("swiftc not on PATH")
 	}
-	return compileProbe(t, swiftc, append(runtimeFiles(), backend.File{Name: "main.swift", Body: []byte(source)}))
+	built, err := builtRuntime()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	bin, main, object := filepath.Join(dir, "probe"), filepath.Join(dir, "main.swift"), filepath.Join(dir, "main.o")
+	if err := os.WriteFile(main, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Only the frontend compiles one file of a module and reads the rest.
+	args := append([]string{"-frontend", "-c", "-primary-file", main}, built.sources...)
+	args = append(args, "-module-name", "probe", "-sdk", built.sdk, "-target", built.target, "-o", object)
+	if out, err := exec.Command(swiftc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("compiling the probe: %v\n%s", err, out)
+	}
+	if out, err := exec.Command(swiftc, append([]string{"-o", bin, object}, built.objects...)...).CombinedOutput(); err != nil {
+		t.Fatalf("linking the probe: %v\n%s", err, out)
+	}
+	return bin
 }
 
-// compileProbe writes files to a scratch directory and compiles them together.
+// probeRuntime is the runtime compiled as part of a module named probe, short of
+// the main.swift each probe adds.
+type probeRuntime struct {
+	sdk, target      string
+	sources, objects []string
+}
+
+// builtRuntime compiles the runtime once for every probe in the run. It is most of
+// what a probe compiles, and compiling it for each took the package minutes.
+var builtRuntime = sync.OnceValues(func() (*probeRuntime, error) {
+	sdk, err := exec.Command("xcrun", "--sdk", "macosx", "--show-sdk-path").Output()
+	if err != nil {
+		return nil, fmt.Errorf("finding the macOS SDK: %w", err)
+	}
+	info, err := exec.Command("swiftc", "-print-target-info").Output()
+	if err != nil {
+		return nil, fmt.Errorf("asking swiftc its target: %w", err)
+	}
+	var host struct{ Target struct{ Triple string } }
+	if err := json.Unmarshal(info, &host); err != nil {
+		return nil, fmt.Errorf("reading swiftc's target: %w", err)
+	}
+	dir, err := os.MkdirTemp("", "perch-probe-runtime")
+	if err != nil {
+		return nil, err
+	}
+	probeRuntimeDir = dir
+	r := &probeRuntime{sdk: strings.TrimSpace(string(sdk)), target: host.Target.Triple}
+	for _, f := range runtimeFiles() {
+		path := filepath.Join(dir, f.Name)
+		if err := os.WriteFile(path, f.Body, 0o644); err != nil {
+			return nil, err
+		}
+		r.sources = append(r.sources, path)
+		r.objects = append(r.objects, strings.TrimSuffix(path, ".swift")+".o")
+	}
+	cmd := exec.Command("swiftc", append([]string{"-c", "-parse-as-library", "-module-name", "probe",
+		"-sdk", r.sdk, "-target", r.target}, r.sources...)...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("compiling the runtime: %w\n%s", err, out)
+	}
+	return r, nil
+})
+
+// probeRuntimeDir is where builtRuntime put its files, empty until it has.
+var probeRuntimeDir string
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if probeRuntimeDir != "" {
+		_ = os.RemoveAll(probeRuntimeDir)
+	}
+	os.Exit(code)
+}
+
+// compileProbe writes files to a scratch directory and compiles them together, as
+// one job, since a job for each file reads all the others again.
 func compileProbe(t *testing.T, swiftc string, files []backend.File) string {
 	t.Helper()
 	dir := t.TempDir()
-	args := []string{"-o", filepath.Join(dir, "probe")}
+	bin := filepath.Join(dir, "probe")
+	args := []string{"-wmo", "-o", bin}
 	for _, f := range files {
 		path := filepath.Join(dir, f.Name)
 		if err := os.WriteFile(path, f.Body, 0o644); err != nil {
@@ -47,7 +124,7 @@ func compileProbe(t *testing.T, swiftc string, files []backend.File) string {
 	if err != nil {
 		t.Fatalf("compiling the probe: %v\n%s", err, out)
 	}
-	return args[1]
+	return bin
 }
 
 // httpProbe drives the http watch and the post action against a server the Go
