@@ -16,7 +16,7 @@ func CheckArgv(path string, argv []string) error {
 	}
 	command := 0
 	// A = inside a hole is the expression's, and says nothing of what it gives.
-	for command < len(argv) && setsVariable(FillHoles(argv[command], "")) {
+	for command < len(argv) && SetsVariable(FillHoles(argv[command], "")) {
 		command++
 	}
 	if command == len(argv) {
@@ -33,6 +33,7 @@ func CheckArgv(path string, argv []string) error {
 	return nil
 }
 
-func setsVariable(arg string) bool {
+// SetsVariable is whether a string ahead of the command sets a variable for it.
+func SetsVariable(arg string) bool {
 	return strings.Contains(arg, "=") && !strings.HasPrefix(arg, "/")
 }

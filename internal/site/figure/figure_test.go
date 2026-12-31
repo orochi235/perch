@@ -322,10 +322,13 @@ func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
 
 func TestARunItemSaysWhereEachArgumentEnds(t *testing.T) {
 	for want, argv := range map[string][]string{
-		"runs echo hello world":           {"echo", "hello", "world"},
-		"runs echo 'hello world' ''":      {"echo", "hello world", ""},
-		`runs echo 'it'\''s' '$HOME'`:     {"echo", "it's", "$HOME"},
-		"runs open --at=1.5 http://x:1/a": {"open", "--at=1.5", "http://x:1/a"},
+		"runs echo hello world":                     {"echo", "hello", "world"},
+		"runs echo 'hello world' ''":                {"echo", "hello world", ""},
+		`runs echo 'it'\''s' '$HOME'`:               {"echo", "it's", "$HOME"},
+		"runs MSG='hi there' E='' printenv 'A=b c'": {"MSG=hi there", "E=", "printenv", "A=b c"},
+		"runs env a.b=1 'MSG=hi there' printenv":    {"a.b=1", "MSG=hi there", "printenv"},
+		"runs '/a b=c/tool'":                        {"/a b=c/tool"},
+		"runs open --at=1.5 http://x:1/a":           {"open", "--at=1.5", "http://x:1/a"},
 	} {
 		if got := actionText(preview.Action{Run: argv}); got != want {
 			t.Errorf("%q: got %s, want %s", argv, got, want)

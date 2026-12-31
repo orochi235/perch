@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Art is the artwork a page's previews draw from.
@@ -331,15 +332,39 @@ func actionText(a preview.Action) string {
 // bareArg is an argument a shell would take as written.
 var bareArg = regexp.MustCompile(`^[\pL\pN_@%+=:,./-]+$`)
 
+// shellName is a variable a shell can set ahead of a command.
+var shellName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 // commandLine is argv as it would be typed in a shell, so each argument's ends
-// show: quoted wherever a shell would read it as anything else.
+// show: quoted wherever a shell would read it as anything else. A variable set
+// for the command keeps its name outside the quotes, or a shell would take it
+// for the command; env sets one a shell has no way to name.
 func commandLine(argv []string) string {
-	words := make([]string, len(argv))
+	command := 0
+	named := true
+	for command < len(argv) && node.SetsVariable(argv[command]) {
+		name, _, _ := strings.Cut(argv[command], "=")
+		named = named && shellName.MatchString(name)
+		command++
+	}
+	var words []string
+	if !named {
+		words = append(words, "env")
+	}
 	for i, arg := range argv {
-		if !bareArg.MatchString(arg) {
-			arg = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+		if name, value, ok := strings.Cut(arg, "="); ok && named && i < command {
+			words = append(words, name+"="+quoted(value))
+			continue
 		}
-		words[i] = arg
+		words = append(words, quoted(arg))
 	}
 	return strings.Join(words, " ")
+}
+
+// quoted is an argument as a shell needs it typed.
+func quoted(arg string) string {
+	if bareArg.MatchString(arg) {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
