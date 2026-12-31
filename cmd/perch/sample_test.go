@@ -105,6 +105,29 @@ func TestSampleRunsACommandAsARunWatchDoes(t *testing.T) {
 	}
 }
 
+// Swift's answers, which TestRuntimeBehavior in internal/backend/swiftappkit gets
+// from the same bytes, so that an inferred key is the one the watch's data has.
+func TestRepairUTF8AsTheWatchDoes(t *testing.T) {
+	for in, want := range map[string]string{
+		"\xe9\xe8":         "\ufffd\ufffd",
+		"\xe2\x82\x41":     "\ufffdA",
+		"\xf0\x9f\x98\x41": "\ufffdA",
+		"\xed\xa0\x80":     "\ufffd\ufffd\ufffd",
+		"\xc0\xaf":         "\ufffd\ufffd",
+		"\xf5":             "\ufffd",
+		"\x80":             "\ufffd",
+		"\x41\xe2\x82":     "A\ufffd",
+		"\xf0\x80\x80\x41": "\ufffd\ufffd\ufffdA",
+		"\xf4\x90\x80\x80": "\ufffd\ufffd\ufffd\ufffd",
+		"\xe0\x80\x41":     "\ufffd\ufffdA",
+		"\xe2\xe2\x82\xac": "\ufffd\u20ac",
+	} {
+		if got := string(repairUTF8([]byte(in))); got != want {
+			t.Errorf("repairUTF8(%x) = %+q, want %+q", in, got, want)
+		}
+	}
+}
+
 // The command is in a process group of its own, so perch passes Ctrl-C on.
 func TestStoppingShapeEndsTheCommand(t *testing.T) {
 	h := newHarness(t, "")

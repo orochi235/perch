@@ -30,6 +30,14 @@ print("failed ok=\(failed.ok) code=\(failed.code) err=\(failed.err.trimmingChara
 let cut = Watcher.run(["echo", "a\0b"])
 print("nul ok=\(cut.ok) out=\(cut.out) said=\(cut.err.contains("NUL"))")
 
+// cmd/perch's repairUTF8 has to give the same for each of these.
+for bytes in ["E9E8", "E28241", "F09F9841", "EDA080", "C0AF", "F5", "80", "41E282", "F0808041", "F4908080", "E08041", "E2E282AC"] {
+    let octal = stride(from: 0, to: bytes.count, by: 2).map { i in
+        "\\" + String(UInt8(bytes.dropFirst(i).prefix(2), radix: 16)!, radix: 8)
+    }.joined()
+    print("repaired \(bytes) \(Watcher.run(["printf", octal]).out.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: " "))")
+}
+
 // What the command is named says nothing of how it runs, only that a string
 // with a = ahead of it sets a variable, unless it is a path.
 let dashed = Watcher.run(["-i"])
@@ -239,6 +247,18 @@ func TestRuntimeBehavior(t *testing.T) {
 		"noisy ok=true out=done err=300000",
 		"failed ok=false code=3 err=oops",
 		"nul ok=false out= said=true",
+		"repaired E9E8 fffd fffd",
+		"repaired E28241 fffd 41",
+		"repaired F09F9841 fffd 41",
+		"repaired EDA080 fffd fffd fffd",
+		"repaired C0AF fffd fffd",
+		"repaired F5 fffd",
+		"repaired 80 fffd",
+		"repaired 41E282 41 fffd",
+		"repaired F0808041 fffd fffd fffd 41",
+		"repaired F4908080 fffd fffd fffd fffd",
+		"repaired E08041 fffd fffd 41",
+		"repaired E2E282AC fffd 20ac",
 		"dashed code=127 err=perch: -i: No such file or directory",
 		"missing command code=127 err=perch: no-such-command: No such file or directory",
 		"assigned ok=true out=set",
