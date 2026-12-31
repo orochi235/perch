@@ -62,6 +62,9 @@ print("accent first \(said(["LABEL=\u{301}a", "printenv", "LABEL"]).unicodeScala
 let home = FileManager.default.currentDirectoryPath
 FileManager.default.changeCurrentDirectoryPath(bin)
 print("accent in PATH \(said(["PATH=/nowhere:\u{301}dir", "accented"]))")
+try! FileManager.default.createDirectory(atPath: bin + "/-tools", withIntermediateDirectories: true)
+tool("-tools/status", "echo ran $1\n")
+print("dashed path \(said(["-tools/status", "now"]))")
 FileManager.default.changeCurrentDirectoryPath(home)
 print("two spellings \(said(["\u{e9}=1", "e\u{301}=2", "sh", "-c", "env | LC_ALL=C grep -c '^[^A-Z_a-df-z]*=[12]$'"]))")
 try! FileManager.default.removeItem(atPath: bin)
@@ -227,6 +230,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"only variables ok=false",
 		`accent first ["30", "20", "301", "61"]`,
 		"accent in PATH 0 found",
+		"dashed path 0 ran now",
 		"two spellings 0 2",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",

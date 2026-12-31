@@ -507,8 +507,9 @@ enum Watcher {
         var spawned = ENOENT
         for file in files(named: command[0], on: path) {
             var error = start(file, command)
-            // A script with no #! line is the shell's to run.
-            if error == ENOEXEC { error = start("/bin/sh", ["sh", file] + command.dropFirst()) }
+            // A script with no #! line is the shell's to run. Behind --, since its
+            // path can start with a dash.
+            if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
             // A later directory may hold one that runs.
             if error == ENOENT || error == ENOTDIR { continue }
             spawned = error
