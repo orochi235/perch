@@ -312,7 +312,7 @@ enum Quit {
         let alert = NSAlert()
         alert.messageText = prompt.message
         alert.informativeText = prompt.detail
-        let choices = prompt.buttons.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : prompt.buttons
+        let choices = offered(prompt.buttons)
         for choice in choices {
             alert.addButton(withTitle: choice.text)
         }
@@ -331,6 +331,18 @@ enum Quit {
             Act.onMain { finish(ok) }
         }
         return .terminateLater
+    }
+
+    /// The buttons that can be told from Cancel, or one named Quit when there are
+    /// none. The build refuses a label written blank or as Cancel, but one with a
+    /// hole is known only here. Left out rather than renamed, because a new name
+    /// would run an action nobody was told about.
+    private static func offered(_ buttons: [QuitChoice]) -> [QuitChoice] {
+        let named = buttons.filter { choice in
+            let label = choice.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !label.isEmpty && label.caseInsensitiveCompare("Cancel") != .orderedSame
+        }
+        return named.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : named
     }
 
     /// How the prompt is put up. A variable, like Act.alert, so a headless probe
