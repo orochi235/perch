@@ -84,6 +84,13 @@ print("hung ok=\(hung.ok) code=\(hung.code) prompt=\(hungFor < 5) said=\(hung.er
 // One that ends by itself just past its timeout was still too slow.
 print("late codes=\(Set((0..<5).map { _ in Watcher.run(["sleep", "0.03"], timeout: 0.005).code }))")
 
+// The app is held up past the timeout, by a helper that outlives the command. What
+// decides is when the command ended, not when the app got to look.
+for (name, ends) in [("in time", 0.2), ("too late", 1.2)] {
+    let seen = Watcher.run(["sh", "-c", "(kill -STOP $PPID; sleep 1.8; kill -CONT $PPID) >/dev/null 2>&1 & sleep $0", "\(ends)"], timeout: 0.8)
+    print("looked late, ended \(name): \(seen.code) \(seen.err.contains("its timeout"))")
+}
+
 // Ignoring SIGTERM, which the shell's sleep inherits, leaves SIGKILL to end it.
 let (stubborn, stubbornFor) = timed { Watcher.run(["sh", "-c", "trap '' TERM; sleep 30"], timeout: 0.5) }
 print("stubborn code=\(stubborn.code) prompt=\(stubbornFor < 8)")
@@ -235,6 +242,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"late codes=[-1]",
+		"looked late, ended in time: 0 false",
+		"looked late, ended too late: -1 true",
 		"stubborn code=-1 prompt=true",
 		"orphan ok=true left=true prompt=true",
 		"tree code=-1 child gone=true",

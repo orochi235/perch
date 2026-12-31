@@ -545,8 +545,7 @@ enum Watcher {
             // whether or not the child itself is still there to reap.
             let stopping = termAt != nil && !killed && (killpg(pid, 0) == 0 || strays.contains { $0.isRunning })
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
-            // No wait runs past the timeout, or a command that ended after it would
-            // be found finished instead of late.
+            // No wait runs past the timeout, so that a hung command is stopped at it.
             var wait = open ? 0.05 : 0.02
             if let timeout, termAt == nil, exitedAt == nil { wait = min(wait, max(0, started + timeout - Elapsed.now)) }
             if open {
@@ -560,9 +559,18 @@ enum Watcher {
                     fds[i].fd = -1
                 }
             }
-            if exitedAt == nil, waitpid(pid, &status, WNOHANG) == pid { exitedAt = Elapsed.now }
+            // Read before looking, so one not found finished ran at least this long.
+            let now = Elapsed.now
+            let ended = exitedAt == nil ? endTime(of: pid) : nil
+            defer {
+                if ended != nil {
+                    waitpid(pid, &status, 0)
+                    exitedAt = Elapsed.now
+                }
+            }
             guard let timeout else { continue }
-            if termAt == nil, exitedAt == nil, Elapsed.now - started >= timeout {
+            // Late by when it ended, however long after that this looks.
+            if termAt == nil, exitedAt == nil, (ended ?? now) - started >= timeout {
                 // Found before anything is signaled: the parents are what lead to them.
                 strays = Started.descendants(of: pid).filter { getpgid($0.pid) != pid }
                 killpg(pid, SIGTERM)
@@ -596,6 +604,20 @@ enum Watcher {
             out: String(decoding: captured[0].data, as: UTF8.self),
             err: err
         )
+    }
+
+    /// When a child ended, on the clock Elapsed reads, or nil while it runs. The
+    /// child stays to be reaped.
+    private static func endTime(of pid: pid_t) -> TimeInterval? {
+        var info = siginfo_t()
+        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0, info.si_pid == pid else { return nil }
+        var usage = rusage_info_v0()
+        let answered = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V0, $0) }
+        }
+        var tick = mach_timebase_info_data_t()
+        guard answered == 0, usage.ri_proc_exit_abstime > 0, mach_timebase_info(&tick) == 0 else { return Elapsed.now }
+        return Double(usage.ri_proc_exit_abstime) * Double(tick.numer) / Double(tick.denom) / 1e9
     }
 
     /// Whether a string ahead of the command sets a variable for it. One that
