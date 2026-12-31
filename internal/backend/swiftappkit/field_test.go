@@ -349,6 +349,9 @@ let docs = menu.items[1] as! FieldItem
 docs.field.stringValue = "typed"
 poll([find("All", .each(1, rows: ["All"]), "s")])
 print("merged:", texts(), menu.items[0] === docs)
+let cafes = [one, two].map { find("Caf" + $0, .each(1, rows: ["Row"]), "s") }
+draw([cafes[0]]); type(); poll([cafes[1]]); poll(cafes)
+print("respelled, then a twin:", fields(menu).map(\.field.stringValue))
 draw(sites([("Web", "a", "b")])); type()
 poll([.submenu("X", [find("Project", .each(2, rows: ["X"]), "a")], origin: .each(1, rows: ["X"])),
       .submenu("Y", [find("Site", .each(3, rows: ["Y"]), "b")], origin: .each(1, rows: ["Y"]))])
@@ -411,6 +414,7 @@ alike acts, one goes: false
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
 merged: All[typed] true
+respelled, then a twin: ["", "s"]
 split: X[a] Y[b]
 exchanged: Web 2[a,t] Docs 2[b,s]
 moved: A[A,41] B[B,42,43] true

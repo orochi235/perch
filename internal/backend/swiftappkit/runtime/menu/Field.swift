@@ -52,7 +52,8 @@ final class FieldItem: NSMenuItem {
         self.origin = origin
         self.make = make
         self.repoll = repoll
-        guard placeholder != title else { return }
+        // As Reuse compares it: the next poll goes by the spelling this one had.
+        guard Spelled([placeholder]) != Spelled([title]) else { return }
         title = placeholder
         field.placeholderString = placeholder
     }
