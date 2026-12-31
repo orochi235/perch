@@ -9,7 +9,8 @@ import (
 
 // String reads a string field, or "" for one left out. A null is refused, since
 // it would read as left out, and "" is a value like any other. Decoding into a
-// Go string would also take an unquoted 123 or true, which the schema refuses.
+// Go string would also take an unquoted 123 or true, which the schema refuses,
+// and a !!binary, whose bytes may be no text, or blank where n.Value is not.
 func String(n *yaml.Node, path string) (string, error) {
 	if n.Kind == yaml.AliasNode {
 		n = n.Alias
@@ -22,6 +23,8 @@ func String(n *yaml.Node, path string) (string, error) {
 		return "", fmt.Errorf("%s: want a string, got nothing", path)
 	case "!!int", "!!float", "!!bool":
 		return "", fmt.Errorf("%s: want a string, got %s; quote it: %q", path, yamlTags[tag[2:]], n.Value)
+	case "!!binary":
+		return "", notText(path)
 	case "!!seq", "!!map":
 		return "", fmt.Errorf("%s: want a string, got %s", path, yamlTags[tag[2:]])
 	}
@@ -30,6 +33,10 @@ func String(n *yaml.Node, path string) (string, error) {
 		return "", fmt.Errorf("%s: %s", path, readable(err))
 	}
 	return s, nil
+}
+
+func notText(path string) error {
+	return fmt.Errorf("%s: want a string, got !!binary; write the text itself", path)
 }
 
 // StringOr is String for a key whose default, when left out, is def.
@@ -85,6 +92,9 @@ func Strings(n *yaml.Node, path string) ([]string, error) {
 		at := fmt.Sprintf("%s[%d]", path, i)
 		if IsNull(c) {
 			return nil, fmt.Errorf("%s: want a string, got nothing; write \"\" for an empty one", at)
+		}
+		if c.ShortTag() == "!!binary" {
+			return nil, notText(at)
 		}
 		if err := c.Decode(&out[i]); err != nil {
 			return nil, fmt.Errorf("%s: %s", at, readable(err))
