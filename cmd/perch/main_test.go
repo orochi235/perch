@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -95,6 +96,19 @@ func (h *harness) write(name, body string) {
 		h.t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// replace edits a file under HOME.
+func (h *harness) replace(name, old, new string) {
+	h.t.Helper()
+	path := filepath.Join(h.home, name)
+	body, err := os.ReadFile(path)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(body), old, new)), 0o644); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -399,6 +413,82 @@ func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
 	}
 }
 
+// during is a launchd that calls then in the middle of the first reload.
+type during struct {
+	*harness
+	then func()
+}
+
+func (d *during) Bootout(label string) error {
+	then := d.then
+	d.then = func() {}
+	then()
+	return d.harness.Bootout(label)
+}
+
+// Two checkouts of a project have one app, plist and label between them, and
+// menubar/ directories of their own. One that comes while the other is
+// installing waits, so that the app and the plist are always the same install's.
+func TestInstallAndUninstallWaitForAnotherInstall(t *testing.T) {
+	for _, cmd := range []string{"install", "uninstall"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			t.Setenv("PATH", os.Getenv("PATH")+":/first")
+			other := t.TempDir()
+			if err := os.WriteFile(filepath.Join(other, project.SpecFile), []byte(exampleSpec), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")
+			plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+			agree := func(when, app, path string) {
+				t.Helper()
+				if body, err := os.ReadFile(bin); err != nil || string(body) != app {
+					t.Errorf("%s: installed binary = %q, %v; want %q", when, body, err, app)
+				}
+				if body, err := os.ReadFile(plist); err != nil || !strings.Contains(string(body), path+"</string>") {
+					t.Errorf("%s: the plist has no PATH ending in %s: %v\n%s", when, path, err, body)
+				}
+			}
+			said := &signals{want: "waiting for another perch install", seen: make(chan struct{})}
+			second := make(chan int, 1)
+			h.env.launchd = &during{harness: h, then: func() {
+				t.Setenv("PATH", os.Getenv("PATH")+":/second")
+				go func() {
+					second <- run([]string{cmd, "-C", other}, &env{
+						out: said, err: said, launchd: notLoaded{}, wait: h.env.wait,
+						compile: func(_ context.Context, _ []string, out string) error {
+							return os.WriteFile(out, []byte("SECOND"), 0o755)
+						},
+						sign: h.env.sign,
+					})
+				}()
+				select {
+				case <-said.seen:
+				case status := <-second:
+					t.Errorf("the second did not wait: status %d", status)
+					second <- status
+				}
+				agree("while the second waits", "BINARY", ":/first")
+			}}
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: status %d\n%s", got, h.stderr())
+			}
+			if status := <-second; status != 0 {
+				t.Fatalf("second: status %d\n%s", status, said.said.String())
+			}
+			if cmd == "install" {
+				agree("after both", "SECOND", ":/second")
+				return
+			}
+			for _, dir := range []string{"Applications", "Library/LaunchAgents"} {
+				if left, err := os.ReadDir(filepath.Join(h.home, dir)); err != nil || len(left) != 0 {
+					t.Errorf("~/%s holds %v, %v; want nothing", dir, left, err)
+				}
+			}
+		})
+	}
+}
+
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
 app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 5s}
@@ -429,8 +519,8 @@ func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
 	if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "belongs to dev.onto.menubar") {
 		t.Errorf("uninstall: status = %d, stdout = %q, want it to say why the app stays", got, h.stdout())
 	}
-	if err := install.CheckOwner(filepath.Join(h.home, "Applications", "onto.app"), "dev.onto.menubar"); err != nil {
-		t.Error(err)
+	if claim, err := install.CheckOwner(filepath.Join(h.home, "Applications", "onto.app"), "dev.onto.menubar"); claim != install.Ours {
+		t.Errorf("the first app is no longer its own: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")); err != nil {
 		t.Errorf("the first app is gone: %v", err)
@@ -502,6 +592,49 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 	}
 }
 
+// The plist can be blocked after it was staged, while Swift compiles. The app and
+// its plist agree then too: both the old ones, or neither.
+func TestInstallPutsTheOldAppBackWhenThePlistIsBlockedDuringTheCompile(t *testing.T) {
+	for _, before := range []string{"onto", "earlier", ""} {
+		t.Run("over "+before, func(t *testing.T) {
+			h := newHarness(t, strings.Replace(exampleSpec, "name: onto", "name: "+before, 1))
+			var want []string
+			if before != "" {
+				if got := h.run("install"); got != 0 {
+					t.Fatalf("install: %d\n%s", got, h.stderr())
+				}
+				want = []string{before + ".app"}
+			}
+			h.write(project.SpecFile, exampleSpec)
+			h.env.compile = func(_ context.Context, _ []string, out string) error {
+				backupAtPlist(t, h)
+				return os.WriteFile(out, []byte("NEWER"), 0o755)
+			}
+			if got := h.run("install"); got != 1 {
+				t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+			}
+			entries, err := os.ReadDir(filepath.Join(h.home, "Applications"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, entry := range entries {
+				got = append(got, entry.Name())
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("~/Applications holds %v, want %v", got, want)
+			}
+			if before == "" {
+				return
+			}
+			bin, err := os.ReadFile(filepath.Join(h.home, "Applications", before+".app", "Contents", "MacOS", before))
+			if err != nil || string(bin) != "BINARY" {
+				t.Errorf("installed binary = %q, %v; want the old one", bin, err)
+			}
+		})
+	}
+}
+
 // backupAtPlist puts a directory holding a file where the plist goes, and
 // returns the file.
 func backupAtPlist(t *testing.T, h *harness) string {
@@ -550,14 +683,7 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 		t.Fatalf("install: %d\n%s", got, h.stderr())
 	}
 	apps := filepath.Join(h.home, "Applications")
-	locked := filepath.Join(apps, "onto.app", "Contents", "locked")
-	if err := os.WriteFile(locked, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := exec.Command("chflags", "uchg", locked).CombinedOutput(); err != nil {
-		t.Skipf("chflags: %v: %s", err, out)
-	}
-	t.Cleanup(func() { _ = exec.Command("chflags", "-R", "nouchg", apps).Run() })
+	lockInside(t, apps, "onto.app")
 
 	t.Setenv("PATH", os.Getenv("PATH")+":/new/bin")
 	h.env.compile = func(_ context.Context, _ []string, out string) error {
@@ -642,8 +768,12 @@ func TestUninstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
 		t.Errorf("stdout = %q, want it to name what it removed", h.stdout())
 	}
 
-	// Installed under both names, both are this app's.
+	// Installed under both names, as when the first one's plist was deleted, both
+	// are this app's.
 	for _, name := range []string{"renamed", "onto"} {
+		if err := os.RemoveAll(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil {
+			t.Fatal(err)
+		}
 		h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: "+name, 1))
 		if got := h.run("install"); got != 0 {
 			t.Fatalf("install %s: %d\n%s", name, got, h.stderr())
@@ -655,6 +785,49 @@ func TestUninstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
 	}
 	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
 		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+}
+
+// The new plist takes the place of what recorded the app's earlier name, so the
+// install that renames it is the last that can remove it.
+func TestInstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
+	install := func(t *testing.T, h *harness, name string) {
+		t.Helper()
+		h.out.Reset()
+		h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: "+name, 1))
+		if got := h.run("install"); got != 0 {
+			t.Fatalf("install %s: %d\n%s", name, got, h.stderr())
+		}
+		if _, err := os.Stat(filepath.Join(h.home, "Applications", name+".app", "Contents", "MacOS", name)); err != nil {
+			t.Errorf("install %s: %v", name, err)
+		}
+	}
+	info := filepath.Join("Applications", "onto.app", "Contents", "Info.plist")
+	for name, c := range map[string]struct {
+		to     string
+		before func(t *testing.T, h *harness)
+		left   int // what ~/Applications ends with
+		says   string
+	}{
+		"renamed":           {to: "renamed", left: 1, says: "removed "},
+		"in another case":   {to: "Onto", left: 1},
+		"now another app's": {to: "renamed", left: 2, says: "belongs to dev.other", before: func(t *testing.T, h *harness) { h.replace(info, "dev.onto.menubar", "dev.other") }},
+		"cannot be deleted": {to: "renamed", left: 2, says: "still at ", before: func(t *testing.T, h *harness) { lockInside(t, filepath.Join(h.home, "Applications"), "onto.app") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			install(t, h, "onto")
+			if c.before != nil {
+				c.before(t, h)
+			}
+			install(t, h, c.to)
+			if left, err := os.ReadDir(filepath.Join(h.home, "Applications")); err != nil || len(left) != c.left {
+				t.Errorf("~/Applications holds %v, %v; want %d", left, err, c.left)
+			}
+			if !strings.Contains(h.stdout(), c.says) {
+				t.Errorf("stdout = %q, want %q", h.stdout(), c.says)
+			}
+		})
 	}
 }
 
@@ -710,9 +883,13 @@ func TestUninstallRemovesNothingWhenLaunchctlCannotRun(t *testing.T) {
 	}
 	h.out.Reset()
 	h.env.launchd = nil
-	t.Setenv("PATH", t.TempDir())
-	if got := h.run("uninstall"); got != 1 {
-		t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+	bin := t.TempDir()
+	if err := os.Symlink("/usr/bin/plutil", filepath.Join(bin, "plutil")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if got := h.run("uninstall"); got != 1 || !strings.Contains(h.stderr(), "launchctl") {
+		t.Fatalf("status = %d, want 1 for launchctl\n%s%s", got, h.stdout(), h.stderr())
 	}
 	for _, path := range []string{
 		filepath.Join(h.home, "Applications", "onto.app"),
@@ -725,6 +902,107 @@ func TestUninstallRemovesNothingWhenLaunchctlCannotRun(t *testing.T) {
 	if h.stdout() != "" {
 		t.Errorf("stdout = %q, want nothing claimed", h.stdout())
 	}
+}
+
+// Only an app that says it is this one is perch's to delete or replace. A
+// directory of the user's own can have its name.
+func TestWhatIsNoAppIsLeftAlone(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	kept := filepath.Join(h.home, "Applications", "onto.app", "notes.txt")
+	if err := os.MkdirAll(filepath.Dir(kept), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kept, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left in place") {
+		t.Errorf("uninstall: status = %d, stdout = %q, want it to say what stays", got, h.stdout())
+	}
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "not an app perch installed") {
+		t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	if body, err := os.ReadFile(kept); err != nil || string(body) != "mine" {
+		t.Errorf("the user's file holds %q, %v", body, err)
+	}
+}
+
+// The plist is what finds an app installed under an earlier name, so it stays,
+// and the agent with it, while either cannot be read.
+func TestUninstallCanBeRetriedWhenItCannotTellWhoseTheAppIs(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	for _, unreadable := range []string{"Applications/onto.app/Contents/Info.plist", "Applications/onto.app/Contents", "Library/LaunchAgents/dev.onto.menubar.plist"} {
+		t.Run(filepath.Base(unreadable), func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			h.booted = nil
+			h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+			path := filepath.Join(h.home, unreadable)
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(path, info.Mode()) })
+			if got := h.run("uninstall"); got != 1 || !strings.Contains(h.stderr(), "nothing was removed") {
+				t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+			}
+			if len(h.booted) != 0 {
+				t.Errorf("launchctl calls = %v, want the agent left loaded", h.booted)
+			}
+			if err := os.Chmod(path, info.Mode()); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.run("uninstall"); got != 0 {
+				t.Fatalf("retry: status = %d\n%s", got, h.stderr())
+			}
+			for _, dir := range []string{"Applications", "Library/LaunchAgents"} {
+				if left, err := os.ReadDir(filepath.Join(h.home, dir)); err != nil || len(left) != 0 {
+					t.Errorf("~/%s holds %v, %v; want nothing", dir, left, err)
+				}
+			}
+		})
+	}
+}
+
+// Part of an app may have lost what says whose it is, so it is not left where
+// the app was, and the command says where it is.
+func TestUninstallSaysWhereAnAppItCannotDeleteIs(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	apps := filepath.Join(h.home, "Applications")
+	lockInside(t, apps, "onto.app")
+	got := h.run("uninstall")
+	left, err := os.ReadDir(apps)
+	if err != nil || len(left) != 1 || !strings.HasPrefix(left[0].Name(), ".perch-old-") {
+		t.Fatalf("~/Applications holds %v, %v; want only what is left of the app", left, err)
+	}
+	if got != 1 || !strings.Contains(h.stderr(), "still at "+filepath.Join(apps, left[0].Name())) {
+		t.Errorf("status = %d, stderr = %q, want it to say where the app is", got, h.stderr())
+	}
+	if left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil || len(left) != 0 {
+		t.Errorf("LaunchAgents holds %v, %v; want no plist for an app that is gone", left, err)
+	}
+}
+
+// lockInside puts a file in a bundle that nothing can delete until the test ends.
+func lockInside(t *testing.T, apps, bundle string) {
+	t.Helper()
+	locked := filepath.Join(apps, bundle, "Contents", "locked")
+	if err := os.WriteFile(locked, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("chflags", "uchg", locked).CombinedOutput(); err != nil {
+		t.Skipf("chflags: %v: %s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("chflags", "-R", "nouchg", apps).Run() })
 }
 
 // Removing an app needs only where it went, so source artwork that has moved
@@ -800,6 +1078,25 @@ func TestSchemaWritesToStdoutOrAFile(t *testing.T) {
 	}
 	if len(body) == 0 || h.stdout() != "" {
 		t.Errorf("with -o the schema still went to stdout: %.60q", h.stdout())
+	}
+}
+
+// full is a file on a volume with no room left.
+type full struct{}
+
+func (full) Write([]byte) (int, error) { return 0, syscall.ENOSPC }
+
+// What these print is redirected into a file, and the exit status is all that
+// says the file is whole.
+func TestShapeAndSchemaFailWhenTheirOutputCannotBeWritten(t *testing.T) {
+	h := newHarness(t, "")
+	h.write("one.json", `{"a": 1}`)
+	h.env.out = full{}
+	for _, args := range [][]string{{"shape", "-sample", "one.json"}, {"schema"}, {"schema", "-template"}} {
+		h.errOut.Reset()
+		if got := run(args, h.env); got != 1 || !strings.Contains(h.stderr(), "no space left") {
+			t.Errorf("%v: status = %d, stderr = %q, want the failed write", args, got, h.stderr())
+		}
 	}
 }
 

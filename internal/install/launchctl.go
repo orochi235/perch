@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/proc"
 )
 
 // Launchctl is the launchd surface install needs. It is an interface so the
@@ -120,7 +122,7 @@ func (c *CLI) domain() string { return "gui/" + strconv.Itoa(c.UID) }
 const noSuchService = 113
 
 func (c *CLI) Loaded(label string) (bool, error) {
-	err := grouped("launchctl", "print", c.domain()+"/"+label).Run()
+	err := proc.Grouped("launchctl", "print", c.domain()+"/"+label).Run()
 	if err == nil {
 		return true, nil
 	}
@@ -142,7 +144,7 @@ func (c *CLI) Bootstrap(plist string) error {
 // Disabled reads launchd's disabled database, where a label with no entry is
 // enabled. Older macOS writes `=> true` where 27 writes `=> disabled`.
 func (c *CLI) Disabled(label string) (bool, error) {
-	out, err := grouped("launchctl", "print-disabled", c.domain()).Output()
+	out, err := proc.Grouped("launchctl", "print-disabled", c.domain()).Output()
 	if err != nil {
 		return false, fmt.Errorf("launchctl print-disabled: %w", err)
 	}
@@ -165,7 +167,7 @@ func (c *CLI) Disable(label string) error {
 // run reports a failure with launchctl's own output, the only place its reason
 // is written down.
 func (c *CLI) run(args ...string) error {
-	out, err := grouped("launchctl", args...).CombinedOutput()
+	out, err := proc.Grouped("launchctl", args...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("launchctl %s: %w: %s", args[0], err, out)
 	}

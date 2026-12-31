@@ -20,23 +20,23 @@ func executable(bundle string, app install.App) string {
 	return filepath.Join(bundle, "Contents", "MacOS", app.Executable)
 }
 
-// bundleApp compiles the project's Swift into an .app at dest. A signal caught
-// before dest is replaced ends the build, and is the error. A replaced app that
-// could not be deleted is only reported, since the new one is in place.
-func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stops) error {
+// stageApp compiles the project's Swift into an .app to be published at dest. A
+// signal caught before that ends the build, and is the error. commit is
+// install.BundleOpts.Commit.
+func stageApp(p *project.Project, app install.App, dest string, commit func() error, e *env, s *stops) (*install.Staged, error) {
 	sources, err := p.SwiftSources()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	icon, err := findAppIcon(p)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if icon != "" {
 		app.IconFile = "AppIcon"
 	}
 	fmt.Fprintln(e.out, "compiling…")
-	err = install.BuildBundle(install.BundleOpts{
+	return install.StageBundle(install.BundleOpts{
 		Ctx:     s.ctx,
 		App:     app,
 		Sources: sources,
@@ -45,7 +45,14 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 		Sign:    e.sign,
 		Icons:   p.IconsDir(),
 		AppIcon: icon,
+		Commit:  commit,
 	})
+}
+
+// publishApp puts a staged app in place. A replaced app that could not be
+// deleted is only reported, since the new one is in place.
+func publishApp(built *install.Staged, e *env) error {
+	err := built.Publish()
 	var left *install.Leftover
 	if errors.As(err, &left) {
 		fmt.Fprintf(e.out, "  %v\n", left)

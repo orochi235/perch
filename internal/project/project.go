@@ -5,6 +5,7 @@ package project
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image/png"
@@ -146,24 +147,14 @@ func checkPNG(file string) error {
 }
 
 // Lock keeps other builds of this project out until unlock is called, so that
-// what this one generates is what it compiles. It calls waiting first if one is
-// under way. It locks menubar/ itself, which leaves no lock file to be
-// committed, and goes without on a volume that has no locks. unlock may be
-// called twice.
-func (p *Project) Lock(waiting func()) (unlock func(), err error) {
+// what this one generates is what it compiles. It locks menubar/, as
+// files.LockDir does.
+func (p *Project) Lock(ctx context.Context, waiting func()) (unlock func(), err error) {
 	menubar, err := p.makeMenubar()
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(menubar)
-	if err != nil {
-		return nil, err
-	}
-	if err := files.Lock(f, waiting); err != nil && !errors.Is(err, errors.ErrUnsupported) {
-		_ = f.Close()
-		return nil, fmt.Errorf("locking %s: %w", menubar, err)
-	}
-	return func() { _ = f.Close() }, nil
+	return files.LockDir(ctx, menubar, waiting)
 }
 
 // makeMenubar is menubar/, made if it is not there, and refused if it is a link.

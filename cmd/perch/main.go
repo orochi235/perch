@@ -18,6 +18,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/schema"
 	"github.com/orochi235/perch/v2/internal/shape"
+	"github.com/orochi235/perch/v2/internal/spec/watch"
 )
 
 const usage = `perch generates a macOS menu bar app from a menubar.yaml.
@@ -202,30 +203,38 @@ func enter(dir string) (string, error) {
 
 // emit loads the project and rewrites menubar/Generated/. No other build of the
 // project touches that until unlock is called, which a command that compiles it
-// does once it has.
-func emit(dir string, e *env) (p *project.Project, unlock func(), err error) {
+// does once it has. Stops are caught from before the first file is written, so
+// that one leaves nothing half done in a directory meant to be committed, and
+// the caller releases them.
+func emit(dir string, e *env) (p *project.Project, s *stops, unlock func(), err error) {
 	p, err = project.Load(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	files, err := swiftappkit.New().Emit(p.Spec)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
-	unlock, err = p.Lock(func() {
+	s = catchStops()
+	unlock, err = p.Lock(s.ctx, func() {
 		fmt.Fprintln(e.out, "waiting for another build of this project…")
 	})
 	if err != nil {
-		return nil, nil, err
+		s.release()
+		return nil, nil, nil, err
 	}
-	if err := p.WriteGenerated(files); err != nil {
+	if err = p.WriteGenerated(files); err == nil {
+		err = s.caught()
+	}
+	if err != nil {
 		unlock()
-		return nil, nil, err
+		s.release()
+		return nil, nil, nil, err
 	}
 	for _, f := range files {
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
-	return p, unlock, nil
+	return p, s, unlock, nil
 }
 
 func runBuild(args []string, e *env) error {
@@ -237,11 +246,15 @@ func runBuild(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, s, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
+	defer s.release()
 	defer unlock()
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 	fmt.Fprintf(e.out, "built %s\n", p.Spec.App.Name)
 	return nil
 }
@@ -255,13 +268,12 @@ func runRun(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, s, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
-	defer unlock()
-	s := catchStops()
 	defer s.release()
+	defer unlock()
 	tmp, err := os.MkdirTemp("", "perch-run-")
 	if err != nil {
 		return err
@@ -270,7 +282,10 @@ func runRun(args []string, e *env) error {
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
 	app := appOf(p)
-	err = bundleApp(p, app, dest, e, s)
+	built, err := stageApp(p, app, dest, nil, e, s)
+	if err == nil {
+		err = publishApp(built, e)
+	}
 	unlock() // the app runs until Ctrl-C, and builds go on meanwhile
 	if err != nil {
 		return err
@@ -289,10 +304,11 @@ func runInstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, s, unlock, err := emit(root, e)
 	if err != nil {
 		return err
 	}
+	defer s.release()
 	defer unlock()
 	bundle, err := p.BundlePath()
 	if err != nil {
@@ -303,10 +319,9 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 
-	s := catchStops()
-	defer s.release()
-	// Staged first, so a plist that cannot be written fails the install while
-	// the app already there still stands.
+	// Staged first, so a plist that cannot be written fails the install before
+	// the compile, and renamed as part of replacing the app, so one that cannot
+	// be put in place then leaves the app already there.
 	app := appOf(p)
 	// The directory -C moved perch into, as perch run gives the app. It is
 	// unknown only when it has been deleted, and then there is none to give.
@@ -316,20 +331,32 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	defer os.Remove(staged)
-	if err := bundleApp(p, app, bundle, e, s); err != nil {
+	commit := func() error { return os.Rename(staged, plistPath) }
+	built, err := stageApp(p, app, bundle, commit, e, s)
+	if err != nil {
 		return err
 	}
-	unlock()
+	defer built.Discard()
+	done, err := lockAgents(plistPath, e, s)
+	if err != nil {
+		return err
+	}
+	defer done()
+	// Read before the new plist takes the place of the only record of it. One
+	// that names no app of perch's has nothing here to remove.
+	was, _ := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	if err := publishApp(built, e); err != nil {
+		return err
+	}
+	unlock() // only now, so that a later build of this project is published later
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
 	// until the bundle's mtime moves.
 	now := time.Now()
 	_ = os.Chtimes(bundle, now, now)
-	fmt.Fprintf(e.out, "  %s\n", bundle)
-
-	if err := os.Rename(staged, plistPath); err != nil {
-		return err
+	fmt.Fprintf(e.out, "  %s\n  %s\n", bundle, plistPath)
+	if was != "" {
+		removeRenamed(was, bundle, app.ID, e)
 	}
-	fmt.Fprintf(e.out, "  %s\n", plistPath)
 	// A stop too late to keep the old app still leaves the new one and its
 	// plist agreeing.
 	if stop := s.caught(); stop != nil {
@@ -345,6 +372,37 @@ func runInstall(args []string, e *env) error {
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
 	fmt.Fprint(e.out, networkNote(p.Spec))
 	return s.caught()
+}
+
+// removeRenamed deletes the app an install replaced where that had another
+// app.name. The new one is in place by now, so one that cannot be deleted is only
+// reported.
+func removeRenamed(was, bundle, id string, e *env) {
+	// Asked of the volume: one that ignores case has both names for the new app.
+	old, err := os.Lstat(was)
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if now, statErr := os.Lstat(bundle); err == nil && statErr == nil && os.SameFile(old, now) {
+		return
+	}
+	claim, err := install.CheckOwner(was, id)
+	if claim == install.Ours {
+		var left error
+		if left, err = removeApp(was, e); left != nil {
+			err = left
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(e.out, "  the app under its earlier name was not removed: %v\n", err)
+	}
+}
+
+// lockAgents is install.LockAgents for the directory plistPath is in.
+func lockAgents(plistPath string, e *env, s *stops) (unlock func(), err error) {
+	return install.LockAgents(s.ctx, filepath.Dir(plistPath), func() {
+		fmt.Fprintln(e.out, "waiting for another perch install or uninstall…")
+	})
 }
 
 func runUninstall(args []string, e *env) error {
@@ -369,12 +427,43 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	s := catchStops() // so that Ctrl-C does not end this halfway
+	defer s.release()
+	done, err := lockAgents(plistPath, e, s)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if err := install.CheckAgent(plistPath); err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}
 	// The spec's app.name may have changed since the install; the plist still
 	// says where the app went.
 	recorded, unknown := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	var unread *os.PathError
+	if errors.As(unknown, &unread) {
+		return fmt.Errorf("nothing was removed: %w", unknown)
+	}
+	if recorded == "" {
+		recorded = bundle
+	}
+	// Asked before anything is touched: the plist is what finds the app on a
+	// retry, so it stays until every app here is known for ours or not.
+	claim, theirs := install.CheckOwner(recorded, id)
+	named := install.Absent
+	if recorded != bundle {
+		var err error
+		if named, err = install.CheckOwner(bundle, id); named == install.Unknown {
+			return fmt.Errorf("nothing was removed: %w", err)
+		}
+	}
+	if claim == install.Unknown {
+		return fmt.Errorf("nothing was removed: %w", theirs)
+	}
+
+	if stop := s.caught(); stop != nil {
+		return stop
+	}
 	was, err := install.Unload(e.launchctl(), id)
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
@@ -385,37 +474,49 @@ func runUninstall(args []string, e *env) error {
 	if unknown != nil {
 		fmt.Fprintf(e.out, "  cannot tell which app was installed, so going by app.name: %v\n", unknown)
 	}
-	if recorded == "" {
-		recorded = bundle
+	if claim == install.Foreign {
+		fmt.Fprintf(e.out, "  left in place: %v\n", theirs)
 	}
-	if err := install.CheckOwner(recorded, id); err != nil {
-		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
-	} else if err := remove(recorded, os.RemoveAll, e); err != nil {
-		return err
-	}
-	if recorded != bundle && install.Owns(bundle, id) {
-		if err := remove(bundle, os.RemoveAll, e); err != nil {
+	var left error
+	if claim == install.Ours {
+		if left, err = removeApp(recorded, e); err != nil {
 			return err
 		}
 	}
+	// On a volume that ignores case, both names can be the one just removed.
+	if _, err := os.Lstat(bundle); err == nil && named == install.Ours {
+		more, err := removeApp(bundle, e)
+		if err != nil {
+			return err
+		}
+		left = errors.Join(left, more)
+	}
 	// Last, because it is what finds the app if removing that has to be retried.
-	if err := remove(plistPath, os.Remove, e); err != nil {
-		return err
+	if err := os.Remove(plistPath); err == nil {
+		fmt.Fprintf(e.out, "  removed %s\n", plistPath)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return errors.Join(left, err)
+	}
+	if left != nil {
+		return left
 	}
 	fmt.Fprintf(e.out, "%s is uninstalled\n", p.Spec.App.Name)
-	return nil
+	return s.caught()
 }
 
-// remove removes path with rm and says so, or does nothing when it is not there.
-func remove(path string, rm func(string) error, e *env) error {
-	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
-		return nil
+// removeApp deletes an app and says so. left is an app that is out of its place
+// and only partly deleted, which a retry could do no more about.
+func removeApp(bundle string, e *env) (left, err error) {
+	err = install.RemoveBundle(bundle)
+	var leftover *install.Leftover
+	if errors.As(err, &leftover) {
+		return leftover, nil
 	}
-	if err := rm(path); err != nil {
-		return err
+	if err != nil {
+		return nil, err
 	}
-	fmt.Fprintf(e.out, "  removed %s\n", path)
-	return nil
+	fmt.Fprintf(e.out, "  removed %s\n", bundle)
+	return nil, nil
 }
 
 // repeated collects a flag given more than once.
@@ -427,7 +528,7 @@ func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 func runShape(args []string, e *env) error {
 	fs, dir := flagsAnywhere("shape")
 	var from, samples repeated
-	fs.Var(&from, "from", "command to run once, as argv: quotes and backslashes group words, but no shell runs and nothing is expanded; repeatable")
+	fs.Var(&from, "from", "command to run once, as a run watch would: its argv, with any NAME=value ahead of it set as a variable. Quotes and backslashes group words, but no shell runs and nothing is expanded. One still going after a minute, or printing over 4 MiB, fails; repeatable")
 	fs.Var(&samples, "sample", "JSON file to read instead of running a command; repeatable")
 	if err := parse(fs, args, e); err != nil {
 		return err
@@ -439,20 +540,9 @@ func runShape(args []string, e *env) error {
 		return fmt.Errorf("shape needs --from '<command>' or --sample <file>")
 	}
 
-	var docs [][]byte
-	for _, cmd := range from {
-		argv, err := splitArgv(cmd)
-		if err != nil {
-			return fmt.Errorf("--from: %w in %s", err, cmd)
-		}
-		if len(argv) == 0 {
-			return fmt.Errorf("--from: empty; it takes the argv of a command")
-		}
-		out, err := runOnce(argv)
-		if err != nil {
-			return fmt.Errorf("running %s: %w", cmd, err)
-		}
-		docs = append(docs, out)
+	docs, err := sampleAll(from)
+	if err != nil {
+		return err
 	}
 	for _, path := range samples {
 		out, err := os.ReadFile(path)
@@ -466,37 +556,31 @@ func runShape(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprint(e.out, "shape:\n")
-	for _, line := range strings.Split(strings.TrimRight(body, "\n"), "\n") {
-		fmt.Fprintf(e.out, "  %s\n", line)
-	}
-	return nil
+	// One write, whose error is the command's: a script redirecting this has only
+	// the exit status to tell it the file is short.
+	body = strings.ReplaceAll(strings.TrimRight(body, "\n"), "\n", "\n  ")
+	_, err = fmt.Fprintf(e.out, "shape:\n  %s\n", body)
+	return err
 }
 
-// runOnce captures a sample from a command. stderr goes into the error because a
-// command that prints its complaint there is the usual reason shape has nothing
-// to read.
-func runOnce(argv []string) ([]byte, error) {
-	var stderr bytes.Buffer
-	c := exec.Command(argv[0], argv[1:]...)
-	// Go refuses a command found through a relative PATH entry. The user put it
-	// there, and the app's own lookup, /usr/bin/env, takes it.
-	if errors.Is(c.Err, exec.ErrDot) {
-		c.Err = nil
-	}
-	c.Stderr = &stderr
-	// What the command left running may hold its pipes open. As the emitted
-	// Watcher.run does, give that a second and take what was printed.
-	c.WaitDelay = time.Second
-	out, err := c.Output()
-	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return nil, fmt.Errorf("%w: %s", err, msg)
+// sampleAll is what each command prints. Every one runs in a process group that
+// the terminal's Ctrl-C does not reach, so perch catches it for them.
+func sampleAll(commands []string) ([][]byte, error) {
+	s := catchStops()
+	defer s.release()
+	var docs [][]byte
+	for _, cmd := range commands {
+		argv, err := splitArgv(cmd)
+		if err != nil {
+			return nil, fmt.Errorf("--from: %w in %s", err, cmd)
 		}
-		return nil, err
+		out, err := sample(s.ctx, argv, watch.DefaultRunTimeout)
+		if err != nil {
+			return nil, fmt.Errorf("running %s: %w", cmd, err)
+		}
+		docs = append(docs, out)
 	}
-	// Watcher.run repairs bytes that are not UTF-8, so a run watch can read them.
-	return bytes.ToValidUTF8(out, []byte("\ufffd")), nil
+	return docs, s.caught()
 }
 
 func runSchema(args []string, e *env) error {
@@ -514,8 +598,8 @@ func runSchema(args []string, e *env) error {
 		body = schema.TemplateJSON()
 	}
 	if *out == "" {
-		fmt.Fprint(e.out, body)
-		return nil
+		_, err := io.WriteString(e.out, body)
+		return err
 	}
 	return os.WriteFile(*out, []byte(body), 0o644)
 }

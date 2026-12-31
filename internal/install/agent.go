@@ -1,13 +1,28 @@
 package install
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
+
+// LockAgents keeps other installs and uninstalls of this user out until unlock
+// is called. An app, its plist and what launchd has loaded are one thing, which
+// two checkouts of a project can share, so whatever changes them holds this from
+// its first look to its last change. dir is ~/Library/LaunchAgents, made if it is
+// not there. A project's own lock is always taken before it.
+func LockAgents(ctx context.Context, dir string, waiting func()) (unlock func(), err error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return files.LockDir(ctx, dir, waiting)
+}
 
 // CheckAgent refuses an agent path holding what perch never puts there, a
 // directory above all: a plist could not be renamed over one, and removing it
@@ -53,25 +68,23 @@ func StageAgent(path, body string) (staged string, err error) {
 		}
 	}
 	// No .plist on the name: launchd loads every one in the directory at login.
-	f, err := os.CreateTemp(dir, ".perch-agent-")
-	if err != nil {
-		return "", err
-	}
-	_, err = f.WriteString(body)
-	if err := errors.Join(err, f.Chmod(0o644), f.Close()); err != nil {
-		return "", errors.Join(err, os.Remove(f.Name()))
-	}
-	return f.Name(), nil
+	return files.Stage(dir, ".perch-agent-", []byte(body))
 }
 
 // AgentBundle is the app the plist at path starts, or "" when there is no
 // plist. The path is the user's to edit and the app is about to be removed, so
 // anything but an .app directly inside apps, holding the program where perch
-// puts it, is an error.
+// puts it, is an error. One that may pass, a plist that cannot be opened, is an
+// *fs.PathError.
 func AgentBundle(path, apps string) (string, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
+	if err != nil {
+		return "", err
+	}
+	_ = f.Close()
 	program, err := plistValue(path, "ProgramArguments.0")
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", path, err)

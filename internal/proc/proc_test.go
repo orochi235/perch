@@ -1,4 +1,4 @@
-package install
+package proc
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 
 // swiftc compiles in children of its own, so ending swiftc alone would leave
 // them at work on a build nobody wants.
-func TestAStoppedToolTakesItsChildrenWithIt(t *testing.T) {
+func TestAStoppedCommandTakesItsChildrenWithIt(t *testing.T) {
 	for name, script := range map[string]string{
 		"willing":   `sleep 60 & echo $! > "$1.new"; mv "$1.new" "$1"; wait`,
 		"unwilling": `(trap "" TERM; sleep 60) & echo $! > "$1.new"; mv "$1.new" "$1"; wait`,
@@ -35,7 +35,7 @@ func TestAStoppedToolTakesItsChildrenWithIt(t *testing.T) {
 				}
 			}()
 			began := time.Now()
-			if _, err := toolOutput(ctx, "sh", "-c", script, "sh", pidFile); err != why {
+			if err := Run(ctx, Grouped("sh", "-c", script, "sh", pidFile)); err != why {
 				t.Errorf("err = %v, want the cause of the stop", err)
 			}
 			if took := time.Since(began); took > 20*time.Second {

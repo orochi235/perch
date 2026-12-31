@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = MResult(Watcher.run(["echo", "{}"], timeout: 60.0))
+            let r = MResult(Watcher.run(["echo", "{}"], timeout: 60.0, stopsWithApp: true))
             sync.async {
                 next.m = r
                 group.leave()
@@ -75,6 +75,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+Watcher.stopCommandsWithApp()
 let controller = Controller()
 app.delegate = controller
 app.run()

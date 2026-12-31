@@ -14,11 +14,7 @@ func CheckArgv(path string, argv []string) error {
 	if len(argv) == 0 {
 		return fmt.Errorf("%s: empty; run takes the argv of a command", path)
 	}
-	command := 0
-	// A = inside a hole is the expression's, and says nothing of what it gives.
-	for command < len(argv) && setsVariable(FillHoles(argv[command], "")) {
-		command++
-	}
+	command := CommandAt(argv)
 	if command == len(argv) {
 		return fmt.Errorf("%s: sets variables but names no command to run with them", path)
 	}
@@ -31,6 +27,17 @@ func CheckArgv(path string, argv []string) error {
 		}
 	}
 	return nil
+}
+
+// CommandAt is the index of the command in a run:, after the strings that set
+// variables for it, or len(argv) when they are all there is.
+func CommandAt(argv []string) int {
+	command := 0
+	// A = inside a hole is the expression's, and says nothing of what it gives.
+	for command < len(argv) && setsVariable(FillHoles(argv[command], "")) {
+		command++
+	}
+	return command
 }
 
 func setsVariable(arg string) bool {

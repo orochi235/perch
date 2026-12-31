@@ -51,7 +51,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = AgentResult(Watcher.run(["launchctl", "print", "gui/501/dev.brainhouse"], timeout: 60.0))
+            let r = AgentResult(Watcher.run(["launchctl", "print", "gui/501/dev.brainhouse"], timeout: 60.0, stopsWithApp: true))
             sync.async {
                 next.agent = r
                 group.leave()
@@ -94,6 +94,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+Watcher.stopCommandsWithApp()
 let controller = Controller()
 app.delegate = controller
 app.run()

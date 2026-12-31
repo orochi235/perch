@@ -14,3 +14,13 @@ func Exchange(a, b string) error {
 	}
 	return nil
 }
+
+// MoveNew renames old to new in one step that fails, as errors.Is
+// os.ErrExist, when anything is at new, a link included. On a volume that cannot,
+// the error is errors.ErrUnsupported.
+func MoveNew(old, new string) error {
+	if err := unix.RenamexNp(old, new, unix.RENAME_EXCL); err != nil {
+		return &os.LinkError{Op: "rename", Old: old, New: new, Err: err}
+	}
+	return nil
+}

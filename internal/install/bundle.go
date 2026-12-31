@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/orochi235/perch/v2/internal/files"
+	"github.com/orochi235/perch/v2/internal/proc"
 )
 
 // Compiler turns Swift sources into one executable. It is a function so a test
@@ -25,10 +26,10 @@ func SwiftC(ctx context.Context, sources []string, out string) error {
 		}
 		args = append(args, arg)
 	}
-	cmd := grouped("swiftc", args...)
+	cmd := proc.Grouped("swiftc", args...)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
-	if err := runTool(ctx, cmd); err != nil {
+	if err := proc.Run(ctx, cmd); err != nil {
 		return fmt.Errorf("swiftc: %w", err)
 	}
 	return nil
@@ -61,8 +62,8 @@ func Codesign(ctx context.Context, bundle, identity string) error {
 
 // BundleOpts describes one .app build.
 type BundleOpts struct {
-	// Ctx stops the build when it is canceled: Dest is left as it was, and
-	// BuildBundle returns the cause. Nil is a build nothing stops.
+	// Ctx stops the build when it is canceled: Dest is left as it was, and the
+	// cause is the error. Nil is a build nothing stops.
 	Ctx     context.Context
 	App     App
 	Sources []string
@@ -75,26 +76,52 @@ type BundleOpts struct {
 	// AppIcon is a source .png rendered into Resources/<App.IconFile>.icns.
 	// Empty is ordinary: only an app that takes a Dock tile needs one.
 	AppIcon string
+	// Commit does what has to agree with the app at Dest, once it is there. An
+	// error from it puts back what was at Dest and fails the build. Nil is a
+	// build with nothing more to do.
+	Commit func() error
 }
 
-// Leftover is BuildBundle's error for an app that is installed and working, with
-// what it replaced not fully deleted. Any other error means the build was not installed.
+// Leftover is the error for an app that is out of its place but not fully
+// deleted. From Publish, the new one is installed and working, and any other
+// error means that it is not.
 type Leftover struct {
 	Path string // the directory holding what is left
 	Err  error
 }
 
 func (l *Leftover) Error() string {
-	return fmt.Sprintf("the replaced app is still at %s: %v", l.Path, l.Err)
+	return fmt.Sprintf("the old app is still at %s: %v", l.Path, l.Err)
 }
 
 func (l *Leftover) Unwrap() error { return l.Err }
 
 // BuildBundle stages a complete .app in a temporary directory and only then
-// replaces Dest, refusing one that is another app's. Two failures this avoids: a
+// replaces Dest, refusing one that is not this app. Two failures this avoids: a
 // failed build damaging a working install, and a resource dropped from the
 // build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
+	b, err := StageBundle(o)
+	if err != nil {
+		return err
+	}
+	return b.Publish()
+}
+
+// Staged is a complete .app that is not at its Dest yet.
+type Staged struct {
+	o   BundleOpts
+	tmp string
+}
+
+func (b *Staged) app() string { return filepath.Join(b.tmp, filepath.Base(b.o.Dest)) }
+
+// Discard deletes what was staged. After Publish there is nothing left to delete.
+func (b *Staged) Discard() { _ = os.RemoveAll(b.tmp) }
+
+// StageBundle is the slow half of BuildBundle, which changes nothing at Dest. The
+// caller has to Publish or Discard what it returns.
+func StageBundle(o BundleOpts) (_ *Staged, err error) {
 	if o.Ctx == nil {
 		o.Ctx = context.Background()
 	}
@@ -104,31 +131,39 @@ func BuildBundle(o BundleOpts) error {
 	if o.Sign == nil {
 		o.Sign = Codesign
 	}
-	if err := CheckOwner(o.Dest, o.App.ID); err != nil {
-		return refusal(err)
+	if _, err := CheckOwner(o.Dest, o.App.ID); err != nil {
+		return nil, refusal(err)
 	}
 	// Staged beside Dest rather than in the system temp dir: the final step is a
 	// rename, and a rename across filesystems fails.
 	if err := os.MkdirAll(filepath.Dir(o.Dest), 0o755); err != nil {
-		return err
+		return nil, err
 	}
 	tmp, err := os.MkdirTemp(filepath.Dir(o.Dest), ".perch-build-")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer os.RemoveAll(tmp)
-
-	staged := filepath.Join(tmp, filepath.Base(o.Dest))
-	err = stage(o, staged)
-	// The last look at Ctx: once publishing starts, it finishes. A stop also
-	// outranks the error of whatever it cut short.
+	b := &Staged{o: o, tmp: tmp}
+	err = stage(o, b.app())
+	// A stop outranks the error of whatever it cut short.
 	if o.Ctx.Err() != nil {
-		return context.Cause(o.Ctx)
+		err = context.Cause(o.Ctx)
 	}
 	if err != nil {
-		return err
+		b.Discard()
+		return nil, err
 	}
-	return publish(staged, o.Dest, o.App.ID)
+	return b, nil
+}
+
+// Publish puts the app at Dest, unless Ctx has been canceled by now: once
+// publishing starts, it finishes.
+func (b *Staged) Publish() error {
+	defer b.Discard()
+	if b.o.Ctx.Err() != nil {
+		return context.Cause(b.o.Ctx)
+	}
+	return publish(b.app(), b.o.Dest, b.o.App.ID, b.o.Commit)
 }
 
 // stage builds the whole of the .app at staged.
@@ -157,15 +192,16 @@ func stage(o BundleOpts, staged string) error {
 	return o.Sign(o.Ctx, staged, o.App.Identity)
 }
 
-// refusal is what an install over another app's bundle fails with.
+// refusal is what an install over something not its own fails with.
 func refusal(err error) error {
-	return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
+	return fmt.Errorf("%w; give this app another app.name, or move that one away first", err)
 }
 
-// publish moves staged to dest. A bundle already there is set aside beside it,
-// deleted only once the new one is in place, and put back if that fails or if it
-// is not id's: another app can have been installed there during the compile.
-func publish(staged, dest, id string) error {
+// publish moves staged to dest and then calls commit, if there is one. A bundle
+// already there is set aside beside it, deleted only once both have worked, and
+// put back if either fails or if it is not id's: another app can have been
+// installed there during the compile.
+func publish(staged, dest, id string, commit func() error) error {
 	dir, err := os.MkdirTemp(filepath.Dir(dest), ".perch-old-")
 	if err != nil {
 		return err
@@ -177,17 +213,30 @@ func publish(staged, dest, id string) error {
 		return fmt.Errorf("replacing %s: %w", dest, aside)
 	}
 	if aside == nil {
-		if err := checkOwnerAt(old, dest, id); err != nil {
+		if _, err := checkOwnerAt(old, dest, id); err != nil {
 			err = refusal(err)
-			// Another app's bundle is never deleted, whatever is at dest by now.
+			// What is not ours is never deleted, whatever is at dest by now.
 			if back := os.Rename(old, dest); back != nil {
-				return fmt.Errorf("%w; that app is now at %s: %w", err, old, back)
+				return fmt.Errorf("%w; what was there is now at %s: %w", err, old, back)
 			}
 			_ = os.Remove(dir)
 			return err
 		}
 	}
-	if err := os.Rename(staged, dest); err != nil {
+	err = os.Rename(staged, dest)
+	if err == nil && commit != nil {
+		if err = commit(); err != nil {
+			// Back where the caller deletes it from, so that dest is free.
+			if back := os.Rename(dest, staged); back != nil {
+				err = fmt.Errorf("installing %s: %w; the new app is still there: %w", dest, err, back)
+				if aside == nil {
+					err = fmt.Errorf("%w; the previous app is at %s", err, old)
+				}
+				return err
+			}
+		}
+	}
+	if err != nil {
 		err = fmt.Errorf("installing %s: %w", dest, err)
 		if aside == nil {
 			if back := os.Rename(old, dest); back != nil {
@@ -201,10 +250,30 @@ func publish(staged, dest, id string) error {
 		_ = os.RemoveAll(dir)
 		return err
 	}
+	return discard(dir)
+}
+
+// discard deletes the directory an old app was set aside in.
+func discard(dir string) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return &Leftover{Path: dir, Err: err}
 	}
 	return nil
+}
+
+// RemoveBundle deletes a bundle CheckOwner found to be Ours. It is set aside
+// first: one deleted only in part may have lost the Info.plist that says whose it
+// is, and nothing could then claim the rest. What is left is a Leftover, and any
+// other error means the bundle is still in place.
+func RemoveBundle(bundle string) error {
+	dir, err := os.MkdirTemp(filepath.Dir(bundle), ".perch-old-")
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(bundle, filepath.Join(dir, filepath.Base(bundle))); err != nil {
+		return errors.Join(err, os.Remove(dir))
+	}
+	return discard(dir)
 }
 
 // copyIcons stages every .png beside the spec. Nothing is filtered against what

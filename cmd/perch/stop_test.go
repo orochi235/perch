@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // Ctrl-C is how perch run says to stop it, so it has to take the temporary
@@ -42,6 +44,53 @@ func TestTheAppsOwnSignalTellsAStopFromACrash(t *testing.T) {
 		}
 		if got := h.run("run"); got != want || (h.stderr() == "") != (want > 1) {
 			t.Errorf("%s: status = %d, stderr = %q, want %d", sig, got, h.stderr(), want)
+		}
+	}
+}
+
+// stopsAt is a stdout that sends perch a Ctrl-C when at is first written to it.
+type stopsAt struct {
+	t    *testing.T
+	at   string
+	done bool
+}
+
+func (s *stopsAt) Write(b []byte) (int, error) {
+	if !s.done && strings.Contains(string(b), s.at) {
+		s.done = true
+		interrupt(s.t)
+		time.Sleep(200 * time.Millisecond)
+	}
+	return len(b), nil
+}
+
+// Generated/ is meant to be committed, so from the wait for another build until
+// its last file is listed, a stop ends perch only once its staging is gone.
+func TestStoppingEmissionLeavesNothingStaged(t *testing.T) {
+	for _, cmd := range []string{"build", "run", "install"} {
+		for _, at := range []string{"waiting for another build", "main.swift"} {
+			h := newHarness(t, exampleSpec)
+			menubar := filepath.Join(h.dir, "menubar")
+			if err := os.Mkdir(menubar, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if at != "main.swift" {
+				unlock, err := files.LockDir(t.Context(), menubar, func() {})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unlock()
+			}
+			h.env.out = &stopsAt{t: t, at: at}
+			if got := h.run(cmd); got != 130 || h.stderr() != "" {
+				t.Errorf("%s: %s: status = %d, stderr = %q, want a quiet 130", cmd, at, got, h.stderr())
+			}
+			if left, _ := filepath.Glob(filepath.Join(menubar, ".perch-build-*")); len(left) != 0 {
+				t.Errorf("%s: %s: left %v behind", cmd, at, left)
+			}
+			if len(h.booted) != 0 {
+				t.Errorf("%s: %s: went on to %v", cmd, at, h.booted)
+			}
 		}
 	}
 }

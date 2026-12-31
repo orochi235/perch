@@ -31,9 +31,12 @@ needs the generator.
 | `~/Library/LaunchAgents/<id>.plist` | the LaunchAgent that starts it at login |
 
 `perch uninstall` removes both and unloads the agent. Re-running `perch install`
-over a running copy replaces it and restarts it. The `.app` is named by
-`app.name`, so installing over one whose `app.id` is different is refused, and
-uninstalling leaves it alone.
+over a running copy replaces it and restarts it, and if you have changed
+`app.name` since, the app under the earlier name is removed. The `.app` is named by
+`app.name`, which something else in `~/Applications` can have too. Installing over
+an app whose `app.id` is different, or over anything that is not an app, is
+refused, and uninstalling leaves it alone. If perch cannot tell whose the app is,
+because its `Info.plist` cannot be read, uninstalling removes nothing.
 
 An installed widget runs its commands from the directory you ran `perch install`
 in, with the `PATH` you had there, so `run: [./bin/health]` finds the same script
