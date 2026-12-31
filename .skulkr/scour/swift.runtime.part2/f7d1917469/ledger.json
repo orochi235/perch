@@ -64,6 +64,66 @@
    "at": "2026-12-31T00:10:09.787Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3367365,
+   "minutes": 2.3122000000000003,
+   "at": "2026-12-31T03:30:34.768Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.342395,
+   "minutes": 2.6133333333333333,
+   "at": "2026-12-31T03:33:17.764Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3817205,
+   "minutes": 2.610733333333333,
+   "at": "2026-12-31T03:38:42.959Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2977172,
+   "minutes": 2.147283333333333,
+   "at": "2026-12-31T03:40:57.513Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.250376,
+   "minutes": 2.1683166666666667,
+   "at": "2026-12-31T03:43:13.084Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -554,12 +614,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     6
     ]
    }
   },
@@ -662,6 +724,262 @@
      5
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "A timed-out watch drops its shutdown registration while its descendants are still running",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:605 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "A shell watch hits its timeout, and its SIGTERM trap starts a worker in the same process group before exiting. The worker starts after the initial group signal. The wait loop reaps the shell and unregisters the family immediately, so quitting during the grace period never sends the new worker the documented shutdown SIGTERM.",
+   "size": "design",
+   "cause": "shutdown registration follows the leader's lifetime rather than the cleanup lifetime",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     10
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "A watch can exceed its timeout before the runtime starts measuring it",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:573 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "A short-timeout command begins at posix_spawn, but the app is descheduled or suspended immediately afterward. If the command exits during that pause, its recorded exit time can predate started, so the runtime reports success even though the command ran longer than its timeout. Start measuring from the successful spawn attempt.",
+   "size": "function",
+   "cause": "deadline starts after spawning and pipe setup",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "Interpolation can turn the command argument into an environment assignment",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:474 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "A field with `run: [\"{{query}}\", date]` passes build validation with its first element in the command position. Typing `TZ=UTC` makes the runtime consume that element as an assignment and run `date` instead. The field contract says the text is passed as typed in one argument, and the command position established by the spec should survive interpolation.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "runtime infers the command position again from rendered arguments",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Quitting can interrupt a LaunchAgent action by canceling its lookup as if it were a watch",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:365 (Launchd.lookUp)",
+   "severity": "medium",
+   "scenario": "Choose Restart, let bootout finish, then quit while the action is waiting on a launchctl print probe. The runtime registers that probe as ending with the app and terminates it, so the action may stop after bootout and leave the service down. The disabled-job Start path has the same shutdown classification at line 428 for its print-disabled probe. Action probes should follow the lifetime of the action they serve.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "shared lookup hard-codes watch shutdown policy",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "An explicit executable path loses its real launch error",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:540 (Watcher.run)",
+   "severity": "low",
+   "scenario": "Set a run watch to `[/usr/bin/true/status]`, where an intermediate component is a file. The only spawn attempt returns ENOTDIR, but the PATH-search continuation discards it and reports ENOENT and code 127. The explicit path should report the actual not-a-directory error, as perch shape --from already does.",
+   "size": "line",
+   "cause": "PATH miss handling also discards errors from explicit paths",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Quitting can kill a run action that is still writing output",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:501 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "Start a run action that prints progress between steps, then quit before its next print. The app is the sole reader of the child's output pipes. Once it exits, the next print can terminate the command with SIGPIPE because the spawn attributes restore the default signal disposition. The remaining steps never run even though the schema says an action's command is left to finish.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "action output depends on an app-owned pipe reader",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Timeout cleanup can lose a reparented worker that changes process group",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:781 (Family.look)",
+   "severity": "low",
+   "scenario": "A watched launcher remains running while an intermediate helper starts a worker in the launcher's process group and exits. At timeout, the reparented worker receives the group SIGTERM and moves into a new process group as it enters a long cleanup. The ancestry walk never recorded it, so the SIGKILL pass misses it after the group change. It remains in the original session, so the documented exception for a detached daemon does not apply.",
+   "size": "design",
+   "cause": "family tracking records descendants but misses reparented group members",
+   "confidence": "likely",
+   "recurs": "D22",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "An oversized HTTP response can lose its status at the polling deadline",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:838 (Watcher.Receiver.urlSession)",
+   "severity": "low",
+   "scenario": "A server sends a 200 response whose body crosses 4 MiB just before the polling deadline. The data callback sees the response and cancels the task, but if the completion callback runs after the semaphore wait expires and the outcome is read, the caller gets status 0. The schema promises status 200 with an empty body and ok false for this case. The oversize decision has already been made before the wait ends.",
+   "size": "function",
+   "cause": "oversize outcome published only by the task completion callback",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A run watch can build even though its literal argv contains only assignments, leaving no command to run",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:474 (Watcher.run)",
+   "severity": "medium",
+   "scenario": "Set a watch to `run: ['KEY{{a=b}}']`. Watch strings are literal. The watch validator uses `CheckArgv`, whose `CommandAt` strips the brace segment before checking for an assignment, so the spec builds and `watchCall` emits the original string. The runtime sees the literal equals sign and never starts a command. The build should reject the assignment-only argv using the same classification as the runtime.",
+   "fix": [
+    "internal/spec/node/argv.go",
+    "internal/spec/watch/validate.go"
+   ],
+   "size": "function",
+   "cause": "watch argv validated with action interpolation rules",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A late launchd poll can replace a newer cached job state",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:905 (Watcher.launchAgent)",
+   "severity": "low",
+   "scenario": "Two valid watch names, for example for two plist locations, can refer to one launchd label. The emitted app polls both concurrently. If the first reads a loaded job just before an external stop and pauses before publishing, the second reads not loaded and clears the cache, then the first writes its older loaded result back. A following lookup with no answer now resurrects the stale loaded state and can offer Stop for an unloaded job. Fallback should retain the newest authoritative observation.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "shared cache published in completion order",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "An orphan still in the watched process group can hide a live descendant from timeout cleanup",
+   "where": "internal/backend/swiftappkit/runtime/Runtime.swift:781 (Watcher.Family.look)",
+   "severity": "low",
+   "scenario": "A watched wrapper waits for work started by a short-lived launcher. The launcher exits, leaving its worker in the watched process group. The worker starts a helper in a separate process group in the same session and is still the helper's parent when the watch times out. The scan starts from the wrapper alone, so it misses the reparented worker and cannot discover the helper. Group signals stop the wrapper and worker, but the helper survives. It never took a session of its own, and its parent was alive when cleanup began. The same gap affects Quit.",
+   "size": "design",
+   "cause": "descendant discovery starts from the original leader alone",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "carried": {
@@ -760,5 +1078,61 @@
   "after": 8,
   "lines": 932
  },
- "lines": 817
+ "lines": 817,
+ "reviewAt": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "fixMoves": [
+  {
+   "run": 105,
+   "after": 5,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  },
+  {
+   "id": "D18",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  },
+  {
+   "id": "D19",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "kept": 1
+  }
+ ]
 }

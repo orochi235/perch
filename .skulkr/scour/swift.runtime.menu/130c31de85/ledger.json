@@ -154,6 +154,66 @@
    "at": "2026-12-31T00:26:21.852Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3241253,
+   "minutes": 2.2772166666666664,
+   "at": "2026-12-31T03:55:14.187Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.21167040000000004,
+   "minutes": 1.2812166666666667,
+   "at": "2026-12-31T03:56:34.814Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.2914995,
+   "minutes": 1.7658833333333335,
+   "at": "2026-12-31T03:58:24.839Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.33849760000000007,
+   "minutes": 2.502133333333333,
+   "at": "2026-12-31T04:00:59.444Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.2723302,
+   "minutes": 1.5586833333333332,
+   "at": "2026-12-31T04:02:35.971Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -756,10 +816,232 @@
      11
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "A poll can discard typed search text even though a field with an identical search action remains",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:335 (Reuse.pairFields)",
+   "severity": "medium",
+   "scenario": "A top-level `each:` has fields labeled Web and Docs, both running `[search, \"{{query}}\"]`. Click Docs and type a query. The next poll replaces the two labels with All. The placeholder pass finds nothing and the action-only pass gives All the first old field, Web, removing the Docs editor and its query. The same search action remains available and should retain the query.",
+   "size": "function",
+   "cause": "action-only matching takes candidates in old menu order without considering the active editor",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A poll can clear a submenu's query when two unchanged search actions move independently",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:362 (Reuse.pairSubmenus)",
+   "severity": "medium",
+   "scenario": "An `each:` builds project submenus labeled Web and Docs, each with a search by project ID and a separate search by site ID. Type into Web's project search. On the next poll the labels become Web (2) and Docs (2), and the two projects exchange sites. The project search still has the same arguments, but each new submenu now claims a field from both old submenus. The ownership pass rejects both matches, and both label fallbacks miss because the new labels also form the new origin rows. The poll replaces the open submenu and loses the query for the unchanged project action.",
+   "size": "design",
+   "cause": "submenu reuse requires all uniquely matched descendant actions to agree on a single owner",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "The menu item subtitle path assumes support that macOS Sonoma does not provide",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:81 (Draw.look)",
+   "severity": "medium",
+   "scenario": "The documented styled menu rows can combine `subtitle: \"{{it.note}}\"` with a custom font size, weight, or badge. Draw.look assigns both an attributed title and a native subtitle, but AppKit suppresses the subtitle on macOS 14 when an attributed title is present. On 14.0–14.3 the same code also enters the subtitle setter branch on every ordinary row, even with no subtitle, although the SDK marks the setter as introduced in 14.4.",
+   "fix": [
+    "docs/schema.md"
+   ],
+   "size": "function",
+   "cause": "native subtitle availability and attributed-title support are treated as one macOS 14.0 capability",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Refreshing a field can leave a stale placeholder in the key the next poll matches against",
+   "where": "internal/backend/swiftappkit/runtime/menu/Field.swift:55 (FieldItem.update)",
+   "severity": "low",
+   "scenario": "A repeated field has the placeholder Café with a precomposed é. While a query is typed, the source changes its spelling to an e plus combining acute, and leaves the action alone. Reuse keeps the field by its action, but update stores the new origin while leaving the old title and placeholder because Swift considers the spellings equal. On the following poll a second, precomposed Café appears with the same action. Reuse.pairFields reads the old title by its bytes and attaches the query to the newly arrived field, leaving the existing decomposed row empty.",
+   "size": "line",
+   "cause": "placeholder refresh and reuse use different equality rules",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A repeated Swift field misses duplicate-label changes in sibling submenus",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:324 (Reuse.pairFields)",
+   "severity": "medium",
+   "scenario": "An `each:` draws two equally titled project submenus, both with a conditional `field: Search` calling the same Swift helper. Each also has an always-present ordinary search field targeting that project's unique ID. Type in the Swift field in the first submenu, then let a poll hide the Swift field in the second. The ordinary searches identify the original submenus, and the recursive refresh sees one Swift field before and after in the first submenu. Its query survives even though another row lost the identical label path, a case the field documentation says clears the text.",
+   "size": "design",
+   "cause": "Swift field label counts are scoped to each individual submenu",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A repeated field loses its typed query when its action moves to another existing submenu",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:175 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "Each project opens a submenu with a project-wide search and repeated per-job search fields, whose commands include the job ID. Type in the search for job 42 under project A. A poll moves job 42 to project B, while both projects and their project-wide searches stay. The per-job search still runs exactly the same command. The project-wide searches give the submenu matcher conflicting owners, so the unchanged project titles pair instead. Refresh then compares fields only within each paired submenu, discarding the editor in A and building an empty one in B. The schema says the poll keeps the text when a row still has the same action.",
+   "size": "design",
+   "cause": "field reuse is scoped to matched parent menus",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A change to an unused action branch clears a repeated field",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:337 (Reuse.pairFields)",
+   "severity": "medium",
+   "scenario": "A repeated field runs `[search, \"{{it.useDefault ? it.defaultTerm : query}}\"]`. While a row has `useDefault: false`, type into it and let a poll change only `defaultTerm`. The emitted identity includes the default term because CEL lowering walks both branches of a query-dependent expression. Pairing rejects the changed identity and creates a blank field, even though every possible query still produces the identical argv for that row.",
+   "fix": [
+    "internal/celswift/reads.go",
+    "internal/backend/swiftappkit/render/menu.go"
+   ],
+   "size": "design",
+   "cause": "field matching treats unused branch values as action changes",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A literal newline-only pill can leave a clickable blank row",
+   "where": "internal/backend/swiftappkit/runtime/menu/Badge.swift:40 (Badges.shown)",
+   "severity": "low",
+   "scenario": "A menu action with no label, icon, or subtitle uses `badges: [{text: \"\\n\"}]` as its only presentation. The static check counts the nonempty badge list, but the runtime correctly draws no pill for a newline-only badge. This accepts and enables a row with nothing visible. The schema requires refusing a statically blank action. Keep the existing newline normalization and account for it at build time.",
+   "fix": [
+    "internal/spec/menu/menu.go",
+    "internal/spec/look/badge.go"
+   ],
+   "size": "function",
+   "cause": "static visibility counts badge presence instead of drawable content",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A repeated Swift search field can keep its typed text after its own label disappears",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:324 (Reuse.pairFields)",
+   "severity": "medium",
+   "scenario": "An `each:` project submenu is titled with the project's stable name and contains a `swift:` field whose placeholder comes from that row, for example \"Search staging\". Type into it and let the poll replace the placeholder with \"Search production\". The renderer emits the field's own placeholder separately and puts only the enclosing project's title in `Origin.rows`. The submenu stays and the field keeps the staging query under the production label, even though the schema says a repeated Swift field clears its text when its label is gone.",
+   "size": "function",
+   "cause": "opaque field matching ignores the field's own placeholder",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Polling removes the highlighted action during keyboard navigation",
+   "where": "internal/backend/swiftappkit/runtime/menu/Menu.swift:166 (Draw.refresh)",
+   "severity": "medium",
+   "scenario": "With a one-second watch interval, open the status menu and arrow to a fixed Reload action. A poll returning the same data constructs a replacement action item because pairing only recognizes fields and submenus. The highlighted item is removed in `arrange` with no restoration of the selection, so the user can lose the target before pressing Return even though the menu contents stayed the same.",
+   "size": "design",
+   "cause": "unconditional replacement of ordinary menu rows",
+   "confidence": "likely",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "lines": 387,
- "reviewAt": "69134bf1330c7aa8e8a6111a3e4764f1adb09ce1",
+ "reviewAt": "d1b7fdbcc6dc8ff53d89bea2f96b26bfff521ef8",
  "fixMoves": [
   {
    "run": 31,
@@ -773,6 +1055,13 @@
    "after": 8,
    "from": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
    "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "changed": true
+  },
+  {
+   "run": 105,
+   "after": 13,
+   "from": "69134bf1330c7aa8e8a6111a3e4764f1adb09ce1",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
    "changed": true
   }
  ],
@@ -788,6 +1077,12 @@
    "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
    "to": "69134bf1330c7aa8e8a6111a3e4764f1adb09ce1",
    "kept": 0.999
+  },
+  {
+   "after": 13,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "d1b7fdbcc6dc8ff53d89bea2f96b26bfff521ef8",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -798,6 +1093,33 @@
    "after": 8,
    "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
    "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "changed": false
+  },
+  {
+   "id": "D19",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
    "changed": false
   }
  ]

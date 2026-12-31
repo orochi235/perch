@@ -1,0 +1,506 @@
+{
+ "run": 144,
+ "areas": [
+  {
+   "area": "swift.runtime.part2",
+   "ledgerCommit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "16fae044f58426e149eab4676451b77f40576c7a",
+     "defects": [
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Runtime.swift"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/argv.go",
+        "internal/spec/watch/validate.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed 1c6cba4e30 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "1c6cba4e30"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed fd1d159dc5 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "fd1d159dc5"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed 43f447ef02 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "43f447ef02"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed c949652694 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c949652694"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed c949652694 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c949652694"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed faf6b29289 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "faf6b29289"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed 3938ac2994 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3938ac2994"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 9aab3c7d8a (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "9aab3c7d8a"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed c8a904b651 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c8a904b651"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed e0f50e77ac (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "e0f50e77ac"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 041ad933cd (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "041ad933cd"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour144-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 15.192955555555557
+    }
+   ]
+  },
+  {
+   "area": "swift.runtime.menu",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "16fae044f58426e149eab4676451b77f40576c7a",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/look/badge.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Field.swift"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/reads.go",
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 231d5a93a8 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "231d5a93a8"
+      },
+      {
+       "id": "D30",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D29",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 516d37f0a4 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "516d37f0a4"
+      },
+      {
+       "id": "D26",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 77a78cd309 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "77a78cd309"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 2e6ae6421f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "2e6ae6421f"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed e5f6e4d88e (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "e5f6e4d88e"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 793059b3ad (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "793059b3ad"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour144-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 15.192955555555557
+    }
+   ]
+  },
+  {
+   "area": "site.part1",
+   "ledgerCommit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "16fae044f58426e149eab4676451b77f40576c7a",
+     "defects": [
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "cmd/site/main.go",
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": true,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go",
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "internal/project/project.go"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "internal/files/outside.go"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "internal/site/install.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed c748fff6ed (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "c748fff6ed"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed f8a2554231 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f8a2554231"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed f8a2554231 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f8a2554231"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed ba0832244a (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ba0832244a"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed da4df29da2 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "da4df29da2"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed a07f26626f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a07f26626f"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed a07f26626f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a07f26626f"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed a07f26626f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a07f26626f"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed a07f26626f (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a07f26626f"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 5dba86f6ce (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "5dba86f6ce"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed df728d3560 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "df728d3560"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed bccd22f917 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "bccd22f917"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour144-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 15.192955555555557
+    }
+   ]
+  }
+ ],
+ "commit": "16fae044f58426e149eab4676451b77f40576c7a",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T04:25:37.745Z"
+}

@@ -78,6 +78,66 @@
    "at": "2026-12-31T01:10:35.848Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3065126,
+   "minutes": 2.1996,
+   "at": "2026-12-31T04:00:36.857Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2779893,
+   "minutes": 1.49805,
+   "at": "2026-12-31T04:02:14.257Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.25432499999999997,
+   "minutes": 1.56725,
+   "at": "2026-12-31T04:03:52.230Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.28334,
+   "minutes": 1.7750166666666667,
+   "at": "2026-12-31T04:05:41.064Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3379836,
+   "minutes": 2.12135,
+   "at": "2026-12-31T04:07:50.309Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1061,6 +1121,310 @@
      5
     ]
    }
+  },
+  {
+   "id": "D42",
+   "claim": "Copying a displayed YAML sample can change the content of its final block scalar",
+   "where": "internal/site/fences.go:48 (shown)",
+   "severity": "low",
+   "scenario": "A complete sample ends with a literal block scalar such as a menu item's `run` argument written with `|` and a final content line of `ready`. The site validates and previews the original YAML, which gives the argument `\"ready\\n\"`. The rendered code omits the final newline, so saving the copied text verbatim gives the command `\"ready\"` instead.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "line",
+   "cause": "display trims a significant YAML line ending",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A non-directory component before `..` in the output path is silently accepted",
+   "where": "internal/site/build.go:76 (resolveOutput)",
+   "severity": "low",
+   "scenario": "From the checkout, run `cmd/site` with `-o README.md/../_site`. `files.Resolve` accepts `README.md` as an existing path component and then strips it with `filepath.Join`, so the build can replace `_site`. The requested path cannot be traversed because `README.md` is a regular file, so the build should fail before publishing.",
+   "fix": [
+    "internal/files/outside.go"
+   ],
+   "size": "function",
+   "cause": "output parent resolution applies dot-dot without checking directory traversal",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A preview can publish a broken asset image when the asset name comes from a template",
+   "where": "internal/site/build.go:143 (render)",
+   "severity": "low",
+   "scenario": "A recipe uses a menu icon whose asset name comes from watch data. A preview state resolves it to `ready` and `docs/recipes/icons/ready.png` is a truncated PNG export. The static asset check only reads that templated file as a regular file, `artOf` treats its existence as sufficient, and the link check accepts the copied file. The site shows a broken image where the app would omit the unusable icon. A truncated `ready~dark.png` similarly breaks the dark preview where the app would use the light image instead.",
+   "fix": [
+    "internal/project/project.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "preview artwork inventory uses filenames without checking whether their PNG data is usable",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Concurrent publishers can report success for a site that another publisher's rollback removes",
+   "where": "internal/site/install.go:78 (lockDir)",
+   "severity": "low",
+   "scenario": "On a shared volume where the lock service returns `ENOLCK`, two builds pass preflight while the output is empty. The user adds notes to the output during rendering. Build A moves the notes aside and installs its site. Build B then replaces A's site and returns success because A's site has a marker. A detects the notes and rolls back, displacing and deleting B's published site because it also has a marker. B reports a completed build even though the output holds the user's notes.",
+   "size": "design",
+   "cause": "lock-free fallback allows another publisher inside replacement and rollback",
+   "confidence": "sure",
+   "recurs": "D31",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A successful publication can leave the old site behind in a staging directory",
+   "where": "internal/site/build.go:96 (publish)",
+   "severity": "low",
+   "scenario": "Two accounts publish to a shared writable parent. The first account's built site has the normal 0755 directories. The second can move that site aside and publish its own, but cannot unlink files inside the first account's directories. Cleanup drops the error and returns success with the old site still under the staging directory. Later builds leave that staging directory in place.",
+   "size": "function",
+   "cause": "staging cleanup discards removal failures",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A symlink followed by `..` in `-C` can mix documentation and CLI from different versions",
+   "where": "internal/site/build.go:303 (perch)",
+   "severity": "low",
+   "scenario": "Keep two perch checkouts at `work/perch` and `releases/perch`, and make `work/current` a link to `releases/latest`. With `-C work/current/../perch`, the `filepath.Join` calls in document loading and asset lookup read `work/perch`, but `go build` runs from `releases/perch` because its working directory follows the link before traversing `..`. The generated reference can contain usage text from the wrong revision, or reject a help fence for a command that exists in the docs' checkout.",
+   "size": "function",
+   "cause": "repository root is joined lexically for reads and traversed by the system for command execution",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Preview artwork is published from a second, unchecked read, so the published file can differ from the one that was validated",
+   "where": "internal/site/build.go:476 (writeAssets)",
+   "severity": "medium",
+   "scenario": "Regenerate a recipe's referenced logo while the build is compiling previews, after CheckIcons has read the valid PNG. If the new file is still being written when writeAssets reads it, the build can publish a truncated PNG and pass link checking because the file exists. The published preview should use the bytes that passed validation.",
+   "fix": [
+    "internal/project/project.go"
+   ],
+   "size": "design",
+   "cause": "validation discards the artwork snapshot",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A bare help fence with no command silently renders as a code sample instead of being reported as an error",
+   "where": "internal/site/fences.go:100 (takeFences)",
+   "severity": "low",
+   "scenario": "A docs author leaves a `help` fence without its command. The fence falls through to codeBlock and publishes an empty code box if its body is empty. It should report that the help fence needs a command, as the builder does for an unknown command.",
+   "size": "line",
+   "cause": "help dispatch skips a missing argument",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Canceling publication partway through the swap can leave the served site stranded away from its output path",
+   "where": "internal/site/install.go:103 (swap)",
+   "severity": "medium",
+   "scenario": "Rebuild a served site on a volume that falls back to two renames. Ctrl-C or SIGTERM after the first rename and before the second terminates cmd/site immediately, leaving the output path absent and the last good site under the staging directory. A subsequent successful build does not recover or clean that directory. The two renames and any rollback need to complete before ordinary cancellation takes effect.",
+   "fix": [
+    "cmd/site/main.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "publication moves are interruptible",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Publishing images can block indefinitely when an image path is a named pipe",
+   "where": "internal/site/build.go:455 (writeAssets)",
+   "severity": "medium",
+   "scenario": "A Markdown image points at a local file that is a FIFO, such as a diagram path linked to a pipe left by a local generator. publishImage queues that path, and os.ReadFile waits for a writer that may never arrive. The build should reject the nonregular input, as project.readRegular already does for project artwork.",
+   "fix": [
+    "internal/project/project.go"
+   ],
+   "size": "function",
+   "cause": "unguarded read of a nonregular input",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Artwork whose names differ only by case silently overwrites another published file when no preview is rendered",
+   "where": "internal/site/build.go:480 (writeAssets)",
+   "severity": "low",
+   "scenario": "A case-sensitive checkout has two PNGs named `Logo.png` and `logo.png` in the artwork directory, and a docs-only build with no state previews publishes to a case-insensitive Mac volume. The second write overwrites the first and any page that shows the first gets the other image. The site should refuse the collision, as it already does when a preview triggers the artwork checks.",
+   "fix": [
+    "internal/project/project.go"
+   ],
+   "size": "function",
+   "cause": "output filename collision checks run only for state previews",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Restoring a displaced file during the swap can delete a file created at the output path during publication",
+   "where": "internal/site/install.go:107 (swap)",
+   "severity": "low",
+   "scenario": "On a volume without exchange support, the output is absent at preflight and another process creates a regular file there before installation. The fallback moves that file aside. If a second writer recreates the file before the next rename, moving the staged directory into its place fails. Restoring the first file with plain rename then overwrites the second file and returns an error with the second file lost. The rollback should preserve both files and report the one it could not restore.",
+   "size": "design",
+   "cause": "fallback rollback renames over an occupied destination",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Interrupting the help build leaves its temporary directory behind",
+   "where": "internal/site/build.go:296 (perch)",
+   "severity": "low",
+   "scenario": "Run the documented site's build command and press Ctrl-C while it is running go build to collect CLI help, for example on a cold Go cache. The site CLI has no signal handler. Default SIGINT termination bypasses Build's deferred clean, so the perch-site-* directory remains in the system temporary directory. Repeated interruptions accumulate directories, sometimes with the completed binary.",
+   "fix": [
+    "cmd/site/main.go"
+   ],
+   "size": "design",
+   "cause": "help build cleanup depends on normal return from the process",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "carried": {
@@ -1160,13 +1524,48 @@
   "lines": 850
  },
  "lines": 672,
- "reviewAt": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+ "reviewAt": "f221c893dc1a1f12f4a3db509026332c67636a2b",
  "drifts": [
   {
    "after": 5,
    "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
    "to": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
    "kept": 1
+  },
+  {
+   "after": 6,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D31",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": true
+  },
+  {
+   "id": "D33",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": false
+  },
+  {
+   "id": "D34",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": false
   }
  ]
 }
