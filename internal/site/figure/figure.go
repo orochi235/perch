@@ -313,6 +313,8 @@ func actionText(a preview.Action) string {
 		return "opens an empty target"
 	case a.Open != nil:
 		return "opens " + *a.Open
+	case a.Post != nil && a.Post.Body == "":
+		return "posts to " + a.Post.URL
 	case a.Post != nil:
 		return "posts " + a.Post.Body + " to " + a.Post.URL
 	case a.Agent != nil:

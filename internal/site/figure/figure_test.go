@@ -237,6 +237,14 @@ func TestAnOpenItemWithAnEmptyTargetStillOpens(t *testing.T) {
 	}
 }
 
+func TestAPostWithNoBodySaysOnlyWhereItGoes(t *testing.T) {
+	for body, want := range map[string]string{"": "posts to http://x/a", "{}": "posts {} to http://x/a"} {
+		if got := actionText(preview.Action{Post: &preview.Post{URL: "http://x/a", Body: body}}); got != want {
+			t.Errorf("body %q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
 func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
 	if got := actionText(preview.Action{Swift: true}); got != "runs the app's own Swift" {
 		t.Errorf("a swift: item says %q", got)
