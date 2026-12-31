@@ -1,12 +1,14 @@
 package site
 
 import (
+	"html"
 	"image"
 	"image/png"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -879,6 +881,20 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 	}
 	if err := pageOf("```yaml\n" + exampleApp + "menu: [{text: Hello}]\n```\n").render(t.TempDir()); err != nil {
 		t.Errorf("a good example: %v", err)
+	}
+}
+
+// Its last value ends with a line, which a copy without one would change.
+func TestAnExampleIsShownWithItsLastLinesEnd(t *testing.T) {
+	md := "```yaml\n" + exampleApp + "menu:\n  - text: Hello\n    run:\n      - echo\n      - |\n        ready\n```\n"
+	page := rendered(t, pageOf(md))
+	code := regexp.MustCompile(`(?s)<pre>.*</pre>`).FindString(page)
+	shown := html.UnescapeString(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(code, ""))
+	if want := exampleApp + "menu:\n  - text: Hello\n    run:\n      - echo\n      - |\n        ready\n"; shown != want {
+		t.Errorf("the page shows %q, want %q", shown, want)
+	}
+	if !strings.HasSuffix(code, "\n</code></pre>") {
+		t.Errorf("the last line ends inside a span: %s", code)
 	}
 }
 

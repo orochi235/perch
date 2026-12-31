@@ -171,7 +171,7 @@ func (s *Site) render(root string) error {
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
 					continue
 				}
-				b.html = codeHTML("yaml", b.shown())
+				b.html = codeHTML("yaml", b.text)
 			case helpBlock:
 				text, err := s.help(root, b.text)
 				if err != nil {
@@ -179,7 +179,7 @@ func (s *Site) render(root string) error {
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			case codeBlock:
-				b.html = codeHTML(b.lang, b.shown())
+				b.html = codeHTML(b.lang, b.text)
 			}
 		}
 	}
@@ -264,7 +264,7 @@ func (j previewJob) run(r preview.Renderer) error {
 	}
 	art := j.art
 	art.Base = j.page.root() + iconsPath
-	j.block.html = figure.HTML(art, j.block.shown(), frames)
+	j.block.html = figure.HTML(art, j.block.text, frames)
 	return nil
 }
 
