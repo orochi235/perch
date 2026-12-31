@@ -156,3 +156,18 @@ func TestAWindowRefusesAHotkeyItsMenuUses(t *testing.T) {
 		}
 	}
 }
+
+// The default title is the app's name, which is text whatever it holds.
+func TestWindowRefusesAHoleInWhatIsWritten(t *testing.T) {
+	const app = "app: {name: \"a {{b}}\", id: dev.a, icon: circle, interval: 1s}\n"
+	for doc, want := range map[string]string{
+		`window: {url: "http://x/?q={{w.out}}"}`:         "window.url: takes no {{ }} holes",
+		`window: {url: "http://{{w.out}}/"}`:             "window.url: takes no {{ }} holes",
+		`window: {url: "http://x/", title: "{{w.out}}"}`: "window.title: takes no {{ }} holes",
+	} {
+		if got := parseErr(t, app+doc+"\n"); !strings.Contains(got, want) {
+			t.Errorf("%s: error = %q, want %q", doc, got, want)
+		}
+	}
+	parse(t, app+"window: {url: \"http://x/\"}\n")
+}

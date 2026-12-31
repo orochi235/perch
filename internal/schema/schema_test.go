@@ -953,6 +953,22 @@ app: {name: a, id: dev.a, icon: circle, interval: 1s, sign: `+v+`}
 	}
 }
 
+// The window is set up from fixed strings, so a hole in one would show its source.
+// Braces that make no whole hole are text.
+func TestSchemaAgreesWithTheParserOnWindowHoles(t *testing.T) {
+	for _, v := range []string{"a {{w.out}}", "{{w.out}}", "a {{b", "a }} b", "{{ '}}' }}"} {
+		q := strconv.Quote(v)
+		agreeOnFile(t, "title: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: "http://localhost:4747", title: `+q+`}
+`)
+		agreeOnFile(t, "url query: "+v, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s}
+window: {url: `+strconv.Quote("http://localhost:4747/?q="+v)+`}
+`)
+	}
+}
+
 // A qualifier may be a ${param} where its kind takes one. On any other kind the
 // key is refused whatever the param holds.
 func TestTemplateWatchesAllowAParamForAQualifier(t *testing.T) {

@@ -212,8 +212,8 @@ const body = `{
       "required": ["url"],
       "additionalProperties": false,
       "properties": {
-        "url": {"$ref": "#/definitions/httpURL", "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747."},
-        "title": {"type": "string", "description": "Window title; defaults to app.name."},
+        "url": {"allOf": [{"$ref": "#/definitions/httpURL"}], "not": {"pattern": "` + hole + `"}, "description": "The page the window loads: an http or https URL, e.g. http://localhost:4747. It takes no {{ }} holes."},
+        "title": {"type": "string", "not": {"pattern": "` + hole + `"}, "description": "Window title; defaults to app.name. It takes no {{ }} holes."},
         "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "[width, height] in points; defaults to [1024, 768]."},
         "zoom": {
           "type": "object",
