@@ -389,8 +389,10 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		return nil, err
 	}
 	entry := ""
-	if r.CacheDir != "" {
-		entry = filepath.Join(r.CacheDir, sourceHash(files))
+	// Absolute, since exec looks for a bare name on PATH and not here. A directory
+	// that cannot be found is one that cannot be cached in.
+	if dir, err := filepath.Abs(r.CacheDir); r.CacheDir != "" && err == nil {
+		entry = filepath.Join(dir, sourceHash(files))
 		found := hit(entry)
 		r.prune()
 		if found {
