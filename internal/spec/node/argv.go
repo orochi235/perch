@@ -8,7 +8,8 @@ import (
 // CheckArgv refuses a run: that names no command, or that holds a NUL, which
 // would end the argument early. Strings with a = ahead of the command set
 // variables for it, as in [LANG=C, tool], unless they start with a /: those are
-// paths. The app's Watcher.run decides it the same way. Only the command has to
+// paths. One that starts with the = names no variable. The app's Watcher.run
+// decides it the same way. Only the command has to
 // say something: an empty argument is one a command may be given.
 //
 // It reads each string as it stands, braces included, which is how a watch's is
@@ -31,6 +32,11 @@ func CheckArgvHoles(path string, argv []string) error {
 func checkArgv(path string, argv []string, command int) error {
 	if len(argv) == 0 {
 		return fmt.Errorf("%s: empty; run takes the argv of a command", path)
+	}
+	for i, arg := range argv[:command] {
+		if strings.HasPrefix(arg, "=") {
+			return fmt.Errorf("%s[%d]: %q names no variable ahead of its =", path, i, arg)
+		}
 	}
 	if command == len(argv) {
 		return fmt.Errorf("%s: sets variables but names no command to run with them", path)

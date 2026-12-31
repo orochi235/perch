@@ -163,7 +163,7 @@ Each watch is exactly one of four kinds. The kind is the key it carries:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it. A string that starts with `/` is the command, even with a `=` in it. Never a shell, so no pipes, no globbing, no `~`. |
+| `run` | A list of strings: argv, the command first, or after strings like `LANG=C` that set variables for it; one with nothing ahead of its `=` names no variable, and is refused. A string that starts with `/` is the command, even with a `=` in it. Never a shell, so no pipes, no globbing, no `~`. |
 | `http` | A string: the `http://` or `https://` URL to GET. |
 | `exists` | A string: a path to test for. A leading `~` is expanded. |
 | `launchagent` | A string: a launchd label, written like a bundle identifier — `dev.example.worker`. |
@@ -640,7 +640,7 @@ written with no value is refused; leave the key out for a label:
 
 | Key | Takes |
 |---|---|
-| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, and one that starts with `/` is the command. |
+| `run` | A list of strings: argv, never a shell. The command comes first and cannot be empty; only strings like `LANG=C`, which set variables for it, may come before it, each with a name ahead of its `=`, and one that starts with `/` is the command. |
 | `open` | A string: a URL, or a path with `~` expanded. One whose holes leave it empty opens nothing, and an alert says so. |
 | `post` | A mapping of `url` (an `http://` or `https://` URL) and, optionally, `body` (any YAML, sent as JSON). Without a `body` the request carries none, and no content type. A 301 or 302 answer is a failure, since following one would drop the POST; 303, 307 and 308 are followed. |
 | `agent` | A string, `<watch>.<verb>`: `worker.stop`, `daemon.agent.stop`, or `self.agent.stop` in a template. The watch is a `launchagent` watch; the verb is `start`, `stop`, `restart`, `enable` or `disable`. |

@@ -474,6 +474,9 @@ enum Watcher {
         let settings = argv.prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
         guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
+        if let nameless = settings.first(where: { $0.utf8.first == UInt8(ascii: "=") }) {
+            return failed("perch: \(nameless) names no variable ahead of its =")
+        }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }

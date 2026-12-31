@@ -321,6 +321,26 @@ func TestAPortNothingListensOnIsRefused(t *testing.T) {
 	}
 }
 
+// The empty name would go into the command's environment, and set nothing.
+func TestASettingAheadOfACommandNamesAVariable(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for run, at := range map[string]string{
+		`["=C", locale]`:         "[0]: \"=C\" names no variable",
+		`[LANG=C, "=C", locale]`: "[1]: \"=C\" names no variable",
+		`[echo, "=C"]`:           "",
+	} {
+		for doc, path := range map[string]string{
+			"watch: {w: {run: " + run + "}}":      "watch.w.run",
+			"menu: [{text: a, run: " + run + "}]": "menu[0].run",
+		} {
+			_, err := Parse([]byte(head + doc + "\n"))
+			if at == "" && err != nil || at != "" && (err == nil || !strings.Contains(err.Error(), path+at)) {
+				t.Errorf("%s: err = %v, want %q", doc, err, path+at)
+			}
+		}
+	}
+}
+
 // env, which the app runs argv through, prints its environment and exits 0
 // when it is given variables and no command.
 func TestARunThatOnlySetsVariablesNamesNoCommand(t *testing.T) {

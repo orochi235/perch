@@ -56,6 +56,8 @@ print("after a variable \(said(["PERCH_PROBE=x=y", bin + "/build=local", "z"]))"
 print("on its own PATH \(said(["PATH=/nowhere:" + bin, "-status", "now"]))")
 print("not executable \(said([bin + "/locked"]))")
 print("only variables ok=\(Watcher.run(["PERCH_PROBE=x"]).ok)")
+print("no name \(said(["PERCH_PROBE=x", "=C", "echo", "ran"]))")
+print("= in an argument \(said(["echo", "=C"]))")
 
 // An accent right behind the = or a colon is one Character with it.
 try! FileManager.default.createDirectory(atPath: bin + "/\u{301}dir", withIntermediateDirectories: true)
@@ -247,6 +249,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"on its own PATH 0 no shebang now",
 		"not executable 126 perch: BIN/locked: Permission denied",
 		"only variables ok=false",
+		"no name -1 perch: =C names no variable ahead of its =",
+		"= in an argument 0 =C",
 		`accent first ["30", "20", "301", "61"]`,
 		"accent in PATH 0 found",
 		"dashed path 0 ran now",
