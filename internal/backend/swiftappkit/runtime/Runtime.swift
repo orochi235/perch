@@ -839,11 +839,14 @@ enum Watcher {
         o.enabled = !Launchd.disabled(label)
         var job = Launchd.Job()
         switch Launchd.lookUp(label, timeout: 10) {
-        case .loaded(let printed): job = Launchd.Job(printed: printed)
-        case .notLoaded: break
+        case .loaded(let printed):
+            job = Launchd.Job(printed: printed)
+            Launchd.jobs.mutate { $0[label] = job }
+        case .notLoaded:
+            Launchd.jobs.mutate { $0[label] = job }
+        // Not kept again: another watch's lookup may have had an answer since.
         case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
-        Launchd.jobs.mutate { $0[label] = job }
         o.loaded = job.loaded
         o.running = job.running
         o.pid = job.pid
