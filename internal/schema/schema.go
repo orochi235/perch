@@ -17,12 +17,14 @@ func JSON() string { return body }
 // a JSON string, and has no lookaround, which Go's regexp lacks. Where a string
 // marked raw holds a backslash, it can take a hole HoleEnd would not.
 const (
-	hole = `\\{\\{(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+	hole = `\\{\\{(` + holeLone + `(/?([^}/'\"]|` + holeName + `|` + holeString + `)|//` + holeNote + `\\}?\\n))*(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
 
 	// holeLone is any run of } and / with neither doubled, up to a last }.
 	holeLone = `\\}?(/\\})*`
 	// holeNote is what follows the // of a comment.
 	holeNote = `([^\\n}]|\\}[^\\n}])*`
+	// holeName is an escaped field name, whose // opens no comment.
+	holeName = `\\x60[A-Za-z0-9_./ -]+\\x60`
 	// holeString is a CEL string, single or triple quoted. One marked raw needs a
 	// form of its own only when it ends in a backslash.
 	holeString = `'([^'\\\\]|\\\\[\\s\\S])*'|'''('{0,2}([^'\\\\]|\\\\[\\s\\S]))*'''|[rR]'[^']*\\\\'|[rR]'''('{0,2}[^'])*\\\\'''|` +
