@@ -64,11 +64,13 @@ let hotkey = PerchHotkey(key: kVK_F19, modifiers: mods) { status.button?.perform
 print("registered=\(hotkey != nil)")
 print("again=\(PerchHotkey(key: kVK_F19, modifiers: mods) {} != nil)")
 
-let check = Timer(timeInterval: 0.5, repeats: false) { _ in
+// A busy machine can take longer than any one delay to open the menu.
+let check = Timer(timeInterval: 0.05, repeats: true) { check in
     let field = (menu.items[0] as! FieldItem).field
-    let editor = field.currentEditor()
-    print("focused=\(editor != nil && field.window?.firstResponder === editor)")
-    editor?.insertText("q")
+    guard let editor = field.currentEditor(), field.window?.firstResponder === editor else { return }
+    check.invalidate()
+    print("focused=true")
+    editor.insertText("q")
     field.sendAction(field.action, to: field.target)
 }
 RunLoop.main.add(check, forMode: .common)

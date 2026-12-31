@@ -8,9 +8,9 @@ import (
 // CheckArgv refuses a run: that names no command, or that holds a NUL, which
 // would end the argument early. Strings with a = ahead of the command set
 // variables for it, as in [LANG=C, tool], unless they start with a /: those are
-// paths. One that starts with the = names no variable. The app's Watcher.run
-// decides it the same way. Only the command has to say something: an empty
-// argument is one a command may be given.
+// paths. One that starts with the = names no variable. Watcher.argvRefusal in
+// the app decides it the same way. Only the command has to say something: an
+// empty argument is one a command may be given.
 //
 // It reads each string as it stands, braces included, which is how a watch's is
 // run. An action's may have holes: CheckArgvHoles.

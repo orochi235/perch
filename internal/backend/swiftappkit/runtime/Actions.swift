@@ -35,16 +35,26 @@ enum Act {
     }
 
     /// Why an action is not attempted, or nil for one that is. Asked as it is
-    /// chosen, since a hole can supply what is wrong with it, and by a preview.
+    /// chosen, since a hole can supply what is wrong with it, and by a preview. The
+    /// parser refuses the same of an action written without holes: node.CheckArgv,
+    /// CheckPath and CheckHTTPURL.
     static func refusal(_ action: MenuAction) -> String? {
         switch action {
+        case .run(let argv, let settings): return Watcher.argvRefusal(argv, settings: settings)
         // As a path, it would be the directory the app runs in.
         case .open(""): return "The target is empty."
+        case .open(let target): return target.utf8.contains(0) ? "The target holds a NUL character, which no path or URL can." : nil
         // A receiver keeps one of two equal keys.
         case .post(let url, _, let keys):
             if let key = repeated(keys) { return "The body names the key \"\(key)\" twice in one object." }
-            guard let url = URL(string: url), ["http", "https"].contains(url.scheme?.lowercased()),
-                  url.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            guard !url.utf8.contains(0), let parsed = URL(string: url), ["http", "https"].contains(parsed.scheme?.lowercased()),
+                  parsed.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            // Read here, since URL.port is nil for one too long to be an Int.
+            let authority = url.drop { $0 != "/" }.dropFirst(2).prefix { !"/?#".contains($0) }
+            if let port = authority.range(of: ":[0-9]+$", options: .regularExpression).map({ authority[$0].dropFirst() }),
+               !(1...65535).contains(Int(port) ?? 0) {
+                return "The URL asks for port \(port), and a port is 1 to 65535."
+            }
             return nil
         default: return nil
         }
@@ -115,20 +125,23 @@ enum Act {
     /// The body of the answer is dropped as it arrives, since nothing reads it. A
     /// completion handler would have the session hold all of it.
     private final class Posting: NSObject, URLSessionDataDelegate {
-        private let finish: (HTTPURLResponse?, Swift.Error?) -> Void
+        private let finish: (HTTPURLResponse?, _ refused: String?, Swift.Error?) -> Void
+        /// Where the redirect that was not followed led.
+        private var refused: String?
 
-        init(_ finish: @escaping (HTTPURLResponse?, Swift.Error?) -> Void) { self.finish = finish }
+        init(_ finish: @escaping (HTTPURLResponse?, _ refused: String?, Swift.Error?) -> Void) { self.finish = finish }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {}
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Swift.Error?) {
-            finish(task.response as? HTTPURLResponse, error)
+            finish(task.response as? HTTPURLResponse, refused, error)
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST"
-            completionHandler(drops && response.statusCode != 303 ? nil : request)
+            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST" && response.statusCode != 303
+            if drops { refused = response.value(forHTTPHeaderField: "Location") }
+            completionHandler(drops ? nil : request)
         }
     }
 
@@ -148,14 +161,13 @@ enum Act {
             request.httpBody = body.data(using: .utf8)
         }
         let task = URLSession.shared.dataTask(with: request)
-        task.delegate = Posting { http, error in
+        task.delegate = Posting { http, refused, error in
             onMain {
                 let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
                 if !ok {
-                    let moved = (300..<400).contains(status) ? http?.value(forHTTPHeaderField: "Location") : nil
                     alert("POST \(urlString)", error?.localizedDescription
-                        ?? "HTTP \(status)" + (moved.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
+                        ?? "HTTP \(status)" + (refused.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
                 }
                 done(ok)
             }
@@ -218,47 +230,76 @@ enum Act {
     /// A failed bootout is only a failure if the label stays: launchctl also
     /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String, lock: Int32?) -> RunOutcome {
-        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
-        let deadline = Elapsed.now + 2
-        var unanswered: RunOutcome?, seenLoaded = false
-        while case let left = deadline - Elapsed.now, left > 0 {
-            switch Launchd.lookUp(label, timeout: left, endsWithApp: false) {
-            case .notLoaded: return bootstrap(label: label, plist: plist, lock: lock)
-            case .loaded: (unanswered, seenLoaded) = (nil, true)
-            // -1 is a look this deadline cut short, which is no error to report.
-            case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
-            }
-            Thread.sleep(forTimeInterval: 0.05)
+        let outcome = bootstrap(label: label, plist: plist, lock: lock, after: release)
+        // What each launchctl said, then what it exited with: the bootout, then
+        // every look that had an answer.
+        let fields = outcome.out.components(separatedBy: mark)
+        let answers = stride(from: 0, to: fields.count - 1, by: 2).map { (said: fields[$0], code: fields[$0 + 1]) }
+        guard let stopped = answers.first, let last = answers.last, last.code != "\(Launchd.noSuchService)" else { return outcome }
+        let why: String
+        if stopped.code != "0" {
+            why = stopped.said
+        } else if answers.count > 1, last.code != "0" {
+            why = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(last.said)"
+        } else {
+            why = "launchd was not seen to let go of \(label) within two seconds, so it was not bootstrapped again."
         }
-        guard stopped.ok else { return stopped }
-        if var failed = unanswered {
-            failed.err = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(failed.err)"
-            return failed
-        }
-        return RunOutcome(
-            ok: false, code: -1, out: "",
-            err: seenLoaded
-                ? "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
-                : "launchd did not say within two seconds whether it let go of \(label), so it was not bootstrapped again."
-        )
+        return RunOutcome(ok: false, code: -1, out: "", err: why)
     }
+
+    /// Ends each field that release prints. No launchctl message holds one.
+    private static let mark = "\u{1e}"
+
+    /// Boots $2 out, and goes on once launchd says it has no such label. It looks
+    /// for two seconds, even when a look hangs, and then exits. A look it cuts
+    /// short prints no code. Nothing it starts is left behind, to hold the lock.
+    private static let release = """
+        trap '' PIPE
+        launchctl bootout "$2" 2>&1 >/dev/null
+        printf '\\036%d\\036' $?
+        {
+            trap 'kill $look; exit 1' TERM
+            while :; do
+                launchctl print "$2" 2>&1 >/dev/null & look=$!
+                wait $look
+                code=$?
+                [ $code = \(Launchd.noSuchService) ] && trap '' TERM
+                printf '\\036%d\\036' $code
+                [ $code = \(Launchd.noSuchService) ] && exit 0
+                sleep 0.05
+            done
+        } 2>/dev/null & looks=$!
+        {
+            trap 'kill $nap; exit' TERM
+            sleep 2 & nap=$!
+            wait $nap
+            kill $looks
+        } >/dev/null 2>&1 & limit=$!
+        wait $looks 2>/dev/null || exit 1
+        kill $limit
+
+        """
 
     /// launchd refuses to bootstrap a disabled label, and disabling is how a
     /// job is kept from starting at login — so starting one by hand enables
     /// it for the bootstrap and disables it again, which leaves it running.
     /// When launchd does not say which it is, the setting is left alone, and a
     /// disabled label fails to bootstrap.
-    private static func bootstrap(label: String, plist: String, lock: Int32?) -> RunOutcome {
-        let plist = Launchd.expand(plist)
+    ///
+    /// One child does it all, with the shell commands in first ahead of it, since
+    /// the app can quit partway. So it has the lock as well as the app, for as long
+    /// as it runs.
+    private static func bootstrap(label: String, plist: String, lock: Int32?, after first: String = "") -> RunOutcome {
+        func child(_ start: String) -> RunOutcome {
+            Watcher.run(["/bin/sh", "-c", first + start, "sh", Launchd.domain, Launchd.target(label), Launchd.expand(plist)], holding: lock)
+        }
         guard Launchd.lookUpDisabled(label, endsWithApp: false) == true else {
-            return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
+            return child("exec launchctl bootstrap \"$1\" \"$3\"")
         }
-        var outcome = Launchd.lending(label) {
-            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist], holding: lock)
-        }
+        var outcome = Launchd.lending(label) { child(startDisabled) }
         // Whether it was disabled again, then what launchctl said of that. Nothing,
         // when the script did not get that far.
-        let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        let restored = (outcome.out.components(separatedBy: mark).last ?? "").split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label, endsWithApp: false) != false : restored[0] == "0"
         if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
@@ -267,10 +308,8 @@ enum Act {
         return outcome
     }
 
-    /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
-    /// three, since the app can quit before the last, so it has the lock as well as
-    /// the app, for as long as it runs. It ignores SIGPIPE, so no reader that goes
-    /// away stops it part way. It disables even when enabling failed, since that
+    /// Enables $2, bootstraps $3 into $1 and disables $2 again. It ignores SIGPIPE,
+    /// so no reader that goes away stops it part way. It disables even when enabling failed, since that
     /// may have landed, and exits as the start did.
     private static let startDisabled = """
         trap '' PIPE

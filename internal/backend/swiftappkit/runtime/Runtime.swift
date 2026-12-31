@@ -393,7 +393,7 @@ enum Launchd {
 
     /// What launchctl print exits with for a label launchd does not have. Any
     /// other failure is launchctl's own, and says nothing of the label.
-    private static let noSuchService = 113
+    static let noSuchService = 113
 
     enum Lookup {
         /// launchd holds the label, and printed this about it.
@@ -532,18 +532,9 @@ enum Watcher {
     /// goes in cmd/perch/sample.go too.
     static func run(_ argv: [String], settings count: Int? = nil, timeout: TimeInterval? = nil, endsWithApp: Bool = false,
                     holding lock: Int32? = nil) -> RunOutcome {
-        guard !argv.isEmpty else { return RunOutcome() }
-        // A C string ends at its first NUL, so the command would get less than
-        // it was given and could do the wrong thing with it.
-        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
-            return failed("perch: argument \(i) holds a NUL character, which no command can be given")
-        }
-        let settings = argv.prefix(count ?? argv.count).prefix(while: setsVariable)
+        if let why = argvRefusal(argv, settings: count) { return failed("perch: " + why) }
+        let settings = Self.settings(of: argv, atMost: count)
         let command = Array(argv[settings.count...])
-        guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
-        if let nameless = settings.first(where: { $0.utf8.first == UInt8(ascii: "=") }) {
-            return failed("perch: \(nameless) names no variable ahead of its =")
-        }
         var streams: [Stream] = []
         for _ in ["stdout", "stderr"] {
             guard let stream = endsWithApp ? Stream.pipe() : Stream.file() else {
@@ -801,15 +792,37 @@ enum Watcher {
         return unsafeBitCast(action.__sigaction_u.__sa_handler, to: Int.self)
     }
 
+    /// Why argv is not run, whatever the machine holds, or nil when it is. The
+    /// parser's CheckArgv decides it the same way. count is run's settings.
+    static func argvRefusal(_ argv: [String], settings count: Int?) -> String? {
+        // A C string ends at its first NUL, so the command would get less than
+        // it was given and could do the wrong thing with it.
+        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
+            return "argument \(i) holds a NUL character, which no command can be given"
+        }
+        let settings = Self.settings(of: argv, atMost: count)
+        guard settings.count < argv.count else {
+            return argv.isEmpty ? "there is no command to run" : "\(argv.joined(separator: " ")) sets variables but names no command"
+        }
+        if let nameless = settings.first(where: { $0.utf8.first == UInt8(ascii: "=") }) {
+            return "\(nameless) names no variable ahead of its ="
+        }
+        return argv[settings.count].allSatisfy(\.isWhitespace) ? "the command to run is empty" : nil
+    }
+
+    /// The strings ahead of the command that set variables for it: the first count
+    /// at most, or any where it is nil.
+    private static func settings(of argv: [String], atMost count: Int?) -> ArraySlice<String> {
+        argv.prefix(count ?? argv.count).prefix(while: setsVariable)
+    }
+
     /// Whether a string ahead of the command sets a variable for it. One that
     /// starts with a / is a path, so it is the command, whatever its name holds.
-    /// The parser's CheckArgv decides it the same way.
     private static func setsVariable(_ arg: String) -> Bool { arg.utf8.contains(UInt8(ascii: "=")) && arg.utf8.first != UInt8(ascii: "/") }
 
     /// Where a command may be: itself when it is a path, or in each directory of
     /// PATH. posix_spawnp would look on the app's PATH, not one set for the command.
     private static func files(named command: String, on path: String?) -> [String] {
-        if command.isEmpty { return [] }
         if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
         // By bytes, as a shell cuts it: a Character is the colon and any accent behind it.
         return (path ?? "/usr/bin:/bin").utf8.split(separator: UInt8(ascii: ":"), omittingEmptySubsequences: false)

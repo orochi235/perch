@@ -251,6 +251,7 @@ func TestAnActionTheAppRefusesSaysWhy(t *testing.T) {
 	for want, a := range map[string]preview.Action{
 		"opens nothing: The target is empty.": {Open: &target, Refused: "The target is empty."},
 		"sends nothing: Not a URL.":           {Post: &preview.Post{URL: "x"}, Refused: "Not a URL."},
+		"runs nothing: No command.":           {Run: []string{"A=b"}, Refused: "No command."},
 	} {
 		if got := actionText(a); got != want {
 			t.Errorf("got %q, want %q", got, want)

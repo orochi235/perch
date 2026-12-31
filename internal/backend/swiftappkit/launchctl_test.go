@@ -27,7 +27,8 @@ print-disabled)
 	exit 0 ;;
 print)
 	[ -e slow-print ] && sleep 0.5
-	[ -e hung-print ] && sleep 5
+	[ -e hung-print ] && exec sleep 5
+	[ -e hung-second-print ] && { [ -e printed ] && exec sleep 5; touch printed; }
 	[ -e fail-print ] && { echo "print refused" >&2; exit 1; }
 	[ -e "$label.loaded" ] || exit 113
 	mv stall-print stalled 2>/dev/null && sleep 1
@@ -44,6 +45,7 @@ bootstrap)
 bootout)
 	[ -e "$label.loaded" ] || { echo "Boot-out failed: 3: No such process" >&2; exit 3; }
 	[ -e fail-bootout ] && { echo "bootout refused" >&2; exit 5; }
+	[ -e slow-release ] && { (sleep 1; rm -f "$label.loaded") >/dev/null 2>&1 & exit 0; }
 	[ -e held ] || rm -f "$label.loaded" ;;
 esac
 `
@@ -194,14 +196,18 @@ false false 0`},
 on("a.loaded", "held", "slow-print")
 let started = Date()
 begin("a", .restart)
-print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first?.contains("still holds") == true)")
-reset()
-alerts = []
-on("a.loaded", "hung-print")
-begin("a", .restart)
-print(settle(1), alerts)
-`, `a.restart=false prompt=true says=true
-a.restart=false ["launchd did not say within two seconds whether it let go of a, so it was not bootstrapped again."]`},
+print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first ?? "")")
+for hang in ["hung-print", "hung-second-print"] {
+    reset()
+    alerts = []
+    on("a.loaded", "held", hang)
+    let started = Date()
+    begin("a", .restart)
+    print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 4) bootstrapped=\(log().contains { $0.hasPrefix("bootstrap") }) says=\(alerts.first ?? "")")
+}
+`, `a.restart=false prompt=true says=launchd was not seen to let go of a within two seconds, so it was not bootstrapped again.
+a.restart=false prompt=true bootstrapped=false says=launchd was not seen to let go of a within two seconds, so it was not bootstrapped again.
+a.restart=false prompt=true bootstrapped=false says=launchd was not seen to let go of a within two seconds, so it was not bootstrapped again.`},
 	// Start's enabling is a loan, paid back even when the app quits before the
 	// bootstrap is done.
 	{"an app that quits during Start", `
@@ -263,6 +269,27 @@ NotificationCenter.default.post(name: NSApplication.willTerminateNotification, o
 group.wait()
 print(answers.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
 `, `action disabled=true action print=loaded poll disabled=stopped poll print=stopped`},
+	// A job somebody asked to restart is not left stopped by a quit in between.
+	{"an app that quits during Restart", `
+begin("a", .restart)
+while !log().contains(where: { $0.hasPrefix("print ") }) { usleep(10_000) }
+exit(0)
+`, ``},
+	{"a quit during Restart", `
+for off in [false, true] {
+    reset()
+    on("a.loaded", "slow-release")
+    if off { on("a.disabled") }
+    let app = Watcher.run([CommandLine.arguments[0], "an app that quits during Restart"])
+    func done() -> Bool { log().last?.hasPrefix(off ? "disable " : "bootstrap ") == true && has("a.loaded") && has("a.disabled") == off }
+    print("quit=\(app.ok) done=\(done()) locked=\(lockAgents() < 0)")
+    for _ in 0..<1000 where !done() { usleep(10_000) }
+    print("then done=\(done())")
+}
+`, `quit=true done=false locked=true
+then done=true
+quit=true done=false locked=true
+then done=true`},
 	// A choice made while Start is still running outlasts Start putting the old
 	// setting back, and a slow job does not hold up another.
 	{"overlapping actions", `

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"sync"
 	"syscall"
 )
 
@@ -20,7 +21,10 @@ func (s Stopped) Error() string { return fmt.Sprintf("stopped: %v", s.Sig) }
 // Status is the exit status a shell reports for the signal.
 func (s Stopped) Status() int { return 128 + int(s.Sig) }
 
-var signals = []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP}
+// signals are the ones that ask a command to stop. SIGQUIT is Ctrl-\, which
+// reaches the command alone like the rest, since its children are in groups of
+// their own.
+var signals = []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}
 
 // Asks reports whether sig is one that asks a command to stop. Any other that
 // ends one is a crash.
@@ -29,40 +33,47 @@ func Asks(sig syscall.Signal) bool { return slices.Contains(signals, sig) }
 // Signals holds the signals that would otherwise kill the process before its
 // deferred cleanup runs.
 type Signals struct {
-	Ctx   context.Context  // canceled by the first signal, a Stopped its cause
-	Again <-chan os.Signal // each signal, for a caller to send on to a child
-	ch    chan os.Signal
-	done  chan struct{}
+	Ctx    context.Context // canceled by the first signal, a Stopped its cause
+	cancel context.CancelCauseFunc
+	// One for each kind of signal, since a full channel drops what comes next:
+	// only a repeat of the same kind can be lost.
+	chs  []chan os.Signal
+	done sync.WaitGroup
 }
 
-// Catch holds the signals until Release.
-func Catch() *Signals {
+// Catch holds the signals until Release. Each one is given to each, unless that
+// is nil, once it has canceled Ctx. Two kinds may be given at once.
+func Catch(each func(syscall.Signal)) *Signals {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	again := make(chan os.Signal, 1)
-	s := &Signals{Ctx: ctx, Again: again, ch: make(chan os.Signal, 1), done: make(chan struct{})}
+	s := &Signals{Ctx: ctx, cancel: cancel}
 	for _, sig := range signals {
 		// Asking for an ignored signal would undo a nohup.
-		if !signal.Ignored(sig) {
-			signal.Notify(s.ch, sig)
+		if signal.Ignored(sig) {
+			continue
 		}
-	}
-	go func() {
-		defer close(s.done)
-		for sig := range s.ch {
-			cancel(Stopped{sig.(syscall.Signal)}) // only the first is kept
-			select {
-			case again <- sig:
-			default:
+		ch := make(chan os.Signal, 1)
+		s.chs = append(s.chs, ch)
+		signal.Notify(ch, sig)
+		s.done.Add(1)
+		go func() {
+			defer s.done.Done()
+			for range ch {
+				s.cancel(Stopped{sig}) // only the first is kept
+				if each != nil {
+					each(sig)
+				}
 			}
-		}
-	}()
+		}()
+	}
 	return s
 }
 
 // Release gives the signals back their usual effect. One that came before it
 // has canceled Ctx by the time it returns.
 func (s *Signals) Release() {
-	signal.Stop(s.ch)
-	close(s.ch)
-	<-s.done
+	for _, ch := range s.chs {
+		signal.Stop(ch)
+		close(ch)
+	}
+	s.done.Wait()
 }

@@ -683,6 +683,10 @@ Every action re-polls the watches as soon as it finishes, which is what makes a
 Start item feel like it did something. A failure raises an alert naming what was
 attempted.
 
+What the build refuses of an action written out, the app refuses of one a hole
+fills in: a `run:` left with no command, a `post:` URL whose port is over 65535,
+a NUL character anywhere. It does nothing, and an alert says why.
+
 A hole can also fill in a key of a `post:` body. When that gives one object the
 same key twice, nothing is sent, and the alert names the key.
 

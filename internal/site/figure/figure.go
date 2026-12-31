@@ -325,8 +325,10 @@ func actionText(a preview.Action) string {
 		return "quits"
 	case a.Refused != "" && a.Post != nil:
 		return "sends nothing: " + a.Refused
-	case a.Refused != "":
+	case a.Refused != "" && a.Open != nil:
 		return "opens nothing: " + a.Refused
+	case a.Refused != "":
+		return "runs nothing: " + a.Refused
 	case a.Open != nil:
 		return "opens " + *a.Open
 	case a.Post != nil && a.Post.Body == "":

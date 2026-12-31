@@ -679,7 +679,11 @@ func polled() {
     print(state())
     let sub = menu.items[0].submenu!
     Draw.refresh(more([field("Newer", 4), field("New", 3), field("Old", 2)]) + [.item("x", nil)], into: menu, repoll: {})
-    after(0.5) { print(state(), menu.items[0].submenu === sub); exit(0) }
+    after(0.5) {
+        print(state(), menu.items[0].submenu === sub)
+        // AppKit says the menu closed only once it has faded.
+        after(sub.items.contains { ($0 as! FieldItem).field.window != nil } ? 0 : 1) { exit(0) }
+    }
 }
 let center = NotificationCenter.default
 center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: menu, queue: nil) { _ in opened() }

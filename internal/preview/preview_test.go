@@ -3,6 +3,7 @@ package preview
 import (
 	"encoding/json"
 	"os/exec"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -614,7 +615,7 @@ func TestRenderResolvesATemplatedIconPerElement(t *testing.T) {
 		t.Fatalf("got %d items, want %d and Quit: %+v", len(menu), len(want), menu)
 	}
 	for i, w := range want {
-		if got := menu[i].Icon; (got == nil) != (w == nil) || got != nil && *got != *w {
+		if !reflect.DeepEqual(menu[i].Icon, w) {
 			t.Errorf("%s's icon is %+v, want %+v", menu[i].Title, menu[i].Icon, w)
 		}
 	}

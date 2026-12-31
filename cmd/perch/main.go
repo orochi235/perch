@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/install"
+	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/schema"
 	"github.com/orochi235/perch/v2/internal/shape"
@@ -72,7 +72,7 @@ func (e *env) run(bin string, s *stops) error {
 	if e.start != nil {
 		return e.start(bin)
 	}
-	c := exec.Command(bin)
+	c := proc.Grouped(bin)
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
 	return s.runChild(c)
 }

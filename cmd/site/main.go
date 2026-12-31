@@ -42,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// Held only while there is something to clean up, so Ctrl-C ends the server.
-	signals := stop.Catch()
+	signals := stop.Catch(nil)
 	built, err := site.Build(signals.Ctx, *root, *out)
 	signals.Release()
 	var stopped stop.Stopped

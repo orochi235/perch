@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/spec/node"
@@ -74,7 +75,57 @@ func sample(ctx context.Context, argv []string, timeout time.Duration) ([]byte, 
 		return nil, fmt.Errorf("it printed more than the %d MiB a run watch keeps, so a watch could not read it", outputCap>>20)
 	}
 	// Watcher.run repairs bytes that are not UTF-8, so a run watch can read them.
-	return bytes.ToValidUTF8(stdout.kept.Bytes(), []byte("\ufffd")), nil
+	return repairUTF8(stdout.kept.Bytes()), nil
+}
+
+// repairUTF8 is b with bytes that are not UTF-8 replaced as Swift's
+// String(decoding:as:) does: one U+FFFD for each byte, but only one for as much
+// of a sequence as was started well. bytes.ToValidUTF8 gives one for a whole run.
+func repairUTF8(b []byte) []byte {
+	if utf8.Valid(b) {
+		return b
+	}
+	fixed := make([]byte, 0, len(b)+len(b)/8)
+	for len(b) > 0 {
+		r, n := utf8.DecodeRune(b)
+		if r == utf8.RuneError && n == 1 {
+			n = startedWell(b)
+		}
+		fixed = utf8.AppendRune(fixed, r)
+		b = b[n:]
+	}
+	return fixed
+}
+
+// startedWell is how many bytes of b, which starts with no whole rune, could
+// have begun one, and at least 1.
+func startedWell(b []byte) int {
+	more, lo, hi := 0, byte(0x80), byte(0xbf)
+	switch c := b[0]; {
+	case c >= 0xc2 && c <= 0xdf:
+		more = 1
+	case c >= 0xe0 && c <= 0xef:
+		more = 2
+	case c >= 0xf0 && c <= 0xf4:
+		more = 3
+	}
+	// The second byte rules out overlong forms, surrogates and what is past U+10FFFF.
+	switch b[0] {
+	case 0xe0:
+		lo = 0xa0
+	case 0xed:
+		hi = 0x9f
+	case 0xf0:
+		lo = 0x90
+	case 0xf4:
+		hi = 0x8f
+	}
+	n := 1
+	for n <= more && n < len(b) && b[n] >= lo && b[n] <= hi {
+		n++
+		lo, hi = 0x80, 0xbf
+	}
+	return n
 }
 
 // start starts argv, with the settings ahead of its command in its environment.

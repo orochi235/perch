@@ -214,6 +214,9 @@ print("moved=\([301, 302, 303, 307, 308].map { delivered(base + "/moved?code=\($
 print("said=\(alerts.map { $0.contains("/landed") })")
 print("receipt moved=\(delivered(base + "/moved?code=303&to=/receipt") == true)")
 
+alerts = []
+print("receipt has choices=\(delivered(base + "/moved?code=303&to=/choices") == true) said=\(alerts)")
+
 // A hole can supply the whole URL, so nothing before this has checked it.
 alerts = []
 let refusedURLs = ["", "/restart", "file:///etc/hosts", "localhost:80/restart", "http:///restart"].map { delivered($0) == false }
@@ -310,6 +313,10 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		}
 		http.Redirect(w, r, to, code)
 	})
+	mux.HandleFunc("/choices", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/landed")
+		w.WriteHeader(http.StatusMultipleChoices)
+	})
 	mux.Handle("/receipt", http.RedirectHandler("/landed", http.StatusFound))
 	mux.HandleFunc("/landed", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -354,6 +361,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"moved=[false, false, true, true, true]",
 		"said=[true, true]",
 		"receipt moved=true",
+		`receipt has choices=false said=["HTTP 300"]`,
 		"not http=[true, true, true, true, true] said=true",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
