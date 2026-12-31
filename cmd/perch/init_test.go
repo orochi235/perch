@@ -187,6 +187,65 @@ func TestInitRefusesASchemaLinkThatLeadsNowhere(t *testing.T) {
 	}
 }
 
+// The starter's first line sends the editor to the schema.
+func TestInitRefusesASchemaTheEditorCannotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	for _, linked := range []bool{false, true} {
+		h := newHarness(t, "")
+		path := schemaFile
+		if linked {
+			path = "shared/mine.json"
+		}
+		h.write(path, "{}")
+		if linked {
+			if err := os.Symlink(path, filepath.Join(h.dir, schemaFile)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chmod(filepath.Join(h.dir, path), 0); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.run("init"); got != 1 || !strings.Contains(h.stderr(), schemaFile) {
+			t.Errorf("linked %v: status = %d, stderr = %q, want it to name the schema", linked, got, h.stderr())
+		}
+		if _, err := os.Lstat(filepath.Join(h.dir, project.SpecFile)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("linked %v: init wrote a spec: %v", linked, err)
+		}
+	}
+}
+
+// What another program puts there after the first look is judged as if it had
+// been there all along.
+func TestInitJudgesASchemaThatAppearsMeanwhile(t *testing.T) {
+	move := moveNew
+	t.Cleanup(func() { moveNew = move })
+	for name, c := range map[string]struct {
+		appear func(path string) error
+		status int
+	}{
+		"a schema":    {func(path string) error { return os.WriteFile(path, []byte("{}"), 0o644) }, 0},
+		"a directory": {func(path string) error { return os.Mkdir(path, 0o755) }, 1},
+	} {
+		h := newHarness(t, "")
+		moveNew = func(staged, path string) error {
+			if filepath.Base(path) == schemaFile {
+				if err := c.appear(path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return move(staged, path)
+		}
+		if got := h.run("init"); got != c.status {
+			t.Errorf("%s: status = %d, want %d; stderr = %q", name, got, c.status, h.stderr())
+		}
+		if _, err := os.Lstat(filepath.Join(h.dir, project.SpecFile)); (err == nil) != (c.status == 0) {
+			t.Errorf("%s: the spec: %v", name, err)
+		}
+	}
+}
+
 func TestInitCanBeRetriedAfterTheSchemaFails(t *testing.T) {
 	h := newHarness(t, "")
 	blocker := filepath.Join(h.dir, schemaFile)

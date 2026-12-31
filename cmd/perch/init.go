@@ -107,7 +107,15 @@ func runInit(args []string, e *env) error {
 	// The spec goes last: init refuses a directory that has one, so a failure
 	// after it was written could not be retried.
 	if !kept {
-		if err := writeNew(schemaPath, []byte(schema.JSON()), e.out); err != nil {
+		err := writeNew(schemaPath, []byte(schema.JSON()), e.out)
+		if errors.Is(err, os.ErrExist) {
+			// Another program's, just now, and no more sure to be a schema.
+			var here error
+			if kept, here = hasSchema(schemaPath); here != nil {
+				return here
+			}
+		}
+		if err != nil && !kept {
 			return err
 		}
 	}
@@ -130,8 +138,8 @@ func runInit(args []string, e *env) error {
 }
 
 // hasSchema reports whether a schema is already at path, directly or through a
-// link. Anything else there is an error: an editor could not read it, and init
-// does not write over it.
+// link. Anything else there is an error, a file this user cannot read included: an
+// editor could not read it, and init does not write over it.
 func hasSchema(path string) (bool, error) {
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -148,7 +156,12 @@ func hasSchema(path string) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, fmt.Errorf("%s is in the way: not a file", path)
 	}
-	return true, nil
+	// Only now, since opening a pipe would block.
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	return true, f.Close()
 }
 
 // writeNew writes a file that must not be there yet. It appears at path only
