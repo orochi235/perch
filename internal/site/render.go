@@ -29,7 +29,6 @@ const repo = "https://github.com/orochi235/perch"
 
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Table),
-	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 	goldmark.WithRendererOptions(gohtml.WithUnsafe(), renderer.WithNodeRenderers(
 		util.Prioritized(blockRenderer{}, 100),
 		util.Prioritized(tableRenderer{}, 100), // ahead of the extension's own, at 500
@@ -51,22 +50,21 @@ func (tableRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	})
 }
 
-// parse reads the markdown p publishes, which starts on line first of its
-// source. refs are link definitions elsewhere in that source. The anchors come
-// from the tree that is rendered, so a link resolved against them lands on an
-// id the page has.
-func (p *Page) parse(src []byte, first int, refs []parser.Reference) {
+// parse reads the markdown p publishes, which is part of doc. Its headings keep
+// the ids they have in the whole of doc.
+func (p *Page) parse(doc *document, part span) {
 	ctx := parser.NewContext()
-	for _, ref := range refs {
+	for _, ref := range doc.refs {
 		ctx.AddReference(ref)
 	}
-	p.markdown = src
-	p.doc = md.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
-	p.blocks = takeFences(p.doc, src, first)
+	p.markdown = doc.text[part.start:part.end]
+	p.doc = md.Parser().Parse(text.NewReader(p.markdown), parser.WithContext(ctx))
+	p.blocks = takeFences(p.doc, p.markdown, part.line)
 	p.anchors = nil
 	for h := range headings(p.doc) {
-		if id, ok := h.AttributeString("id"); ok {
-			p.anchors = append(p.anchors, string(id.([]byte)))
+		if a := doc.headings[part.start+h.Pos()]; a.id != "" {
+			h.SetAttributeString("id", []byte(a.id))
+			p.anchors = append(p.anchors, a)
 		}
 	}
 }
@@ -141,7 +139,8 @@ func destination(url string) []byte {
 // into a schema.md section that is now its own page is the case that matters:
 // the text is unchanged and the target moved. A heading the linking page has
 // itself wins over the same one on another page of its source; one that only
-// several other pages have is an error, since the link could mean any of them.
+// several other pages have is an error, since the link could mean any of them. A
+// heading's numbered id, which GitHub gives a repeated name, is never in doubt.
 func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	u, ok := relativeLink(dest)
 	if !ok || strings.HasPrefix(u.Path, "/") {
@@ -153,15 +152,18 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	}
 
 	targets := s.anchors[source+"#"+frag]
+	own := slices.IndexFunc(targets, func(t target) bool { return t.page == p })
 	switch {
-	case slices.Contains(targets, p):
+	case own >= 0:
+		u.Fragment, u.RawFragment = targets[own].id, ""
 		return moved(u, ""), nil
 	case len(targets) == 1:
-		return moved(u, p.linkTo(targets[0])), nil
+		u.Fragment, u.RawFragment = targets[0].id, ""
+		return moved(u, p.linkTo(targets[0].page)), nil
 	case len(targets) > 1:
 		var urls []string
 		for _, t := range targets {
-			urls = append(urls, t.URL)
+			urls = append(urls, t.page.URL)
 		}
 		return "", fmt.Errorf("%s links to %s, a heading on several pages: %s; rename one, so the link can say which it means",
 			p.Source, dest, strings.Join(urls, ", "))

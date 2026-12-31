@@ -172,7 +172,7 @@ func TestTitleSetsABackquotedSpanAsCode(t *testing.T) {
 
 // A heading set as code still has to be the section its slug names.
 func TestCheckSubsRefusesAHeadingThePageLacks(t *testing.T) {
-	p := &Page{URL: "menubar/builtins/", anchors: []string{"builtins", "launchagents"}, Sub: []Sub{{Title: "LaunchAgents", Anchor: "launchagents"}}}
+	p := &Page{URL: "menubar/builtins/", anchors: []anchor{{id: "builtins"}, {id: "launchagents"}}, Sub: []Sub{{Title: "LaunchAgents", Anchor: "launchagents"}}}
 	if err := checkSubs(p); err != nil {
 		t.Errorf("a heading the page has: %v", err)
 	}
@@ -189,7 +189,7 @@ func sectionPage(t *testing.T, src, slug string) *Site {
 	if err := p.parseFrom(readDocument([]byte(src))); err != nil {
 		t.Fatal(err)
 	}
-	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
+	return &Site{pages: []*Page{p}, anchors: map[string][]target{}}
 }
 
 func TestASectionIsFoundByACodeHeading(t *testing.T) {
@@ -198,8 +198,8 @@ func TestASectionIsFoundByACodeHeading(t *testing.T) {
 
 func TestASectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 	src := "# menubar.yaml\n\nintro\n\n## watch\n\nbody\n\n### shape\n\ndeeper\n\nstatus\n------\n\nother\n"
-	if _, line, _ := readDocument([]byte(src)).section("watch"); line != 5 {
-		t.Errorf("the section starts on line %d, want 5, where schema.md has it", line)
+	if part, _ := readDocument([]byte(src)).section("watch"); part.line != 5 {
+		t.Errorf("the section starts on line %d, want 5, where schema.md has it", part.line)
 	}
 	html := rendered(t, sectionPage(t, src, "watch"))
 	if !strings.HasPrefix(html, `<h1 id="watch">`) {
@@ -311,9 +311,9 @@ func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
 	install := &Page{URL: "guide/install/", Source: "docs/install.md"}
 	checkout := t.TempDir()
 	putFile(t, filepath.Join(checkout, "docs", "notes old.md"), "")
-	s := &Site{Root: checkout, pages: []*Page{guide, install}, anchors: map[string][]*Page{
-		"docs/guide.md#usage":     {guide},
-		"docs/install.md#signing": {install},
+	s := &Site{Root: checkout, pages: []*Page{guide, install}, anchors: map[string][]target{
+		"docs/guide.md#usage":     {{guide, "usage"}},
+		"docs/install.md#signing": {{install, "signing"}},
 	}}
 	for link, want := range map[string]string{
 		"?from=a#usage":                   "?from=a#usage",
@@ -362,7 +362,7 @@ func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 	watch := &Page{URL: "menubar/watch/", Source: "docs/schema.md"}
 	menu := &Page{URL: "menubar/menu/", Source: "docs/schema.md"}
 	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
-	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]*Page{"docs/schema.md#usage": {watch, menu}}}
+	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]target{"docs/schema.md#usage": {{watch, "usage"}, {menu, "usage-1"}}}}
 	for _, link := range []string{"#usage", "schema.md#usage"} {
 		if got, err := s.rewrite(watch, link); err != nil || got != "#usage" {
 			t.Errorf("%s from watch resolves to %q, %v, want its own heading", link, got, err)
@@ -374,20 +374,56 @@ func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 	}
 }
 
-// The page's ids are goldmark's, so the index a link resolves against is too.
+// A fragment copied from GitHub has to work here, so the ids are GitHub's.
 func TestAnchorsAreTheIdsThePageIsGiven(t *testing.T) {
-	s := pageOf("Set below\n=========\n\n## a_b\n\n## Same\n\n## Same\n\n```sh\n# not one\n```\n")
+	s := pageOf("Set below\n=========\n\n## a_b\n\n## Café *setup*!\n\n## See [the site](https://example.com) \\& `x_y`\n\nIn a\nrow\n---\n\n## Same\n\n## Same\n\n## Same-1\n\n```sh\n# not one\n```\n")
 	if err := s.render(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	p := s.pages[0]
-	if got := strings.Join(p.anchors, " "); got != "set-below a-b same same-1" {
+	var ids []string
+	for _, a := range p.anchors {
+		ids = append(ids, a.id)
+		if !strings.Contains(p.html, `id="`+a.id+`"`) {
+			t.Errorf("no id %q in:\n%s", a.id, p.html)
+		}
+	}
+	if got := strings.Join(ids, " "); got != "set-below a_b café-setup see-the-site--x_y in-a-row same same-1 same-1-1" {
 		t.Errorf("anchors are %q", got)
 	}
-	for _, a := range p.anchors {
-		if !strings.Contains(p.html, `id="`+a+`"`) {
-			t.Errorf("no id %q in:\n%s", a, p.html)
+}
+
+// GitHub numbers a name that repeats across the whole file, however the site
+// splits it.
+func TestARepeatedHeadingKeepsItsNumberOnItsOwnPage(t *testing.T) {
+	doc := readDocument([]byte("## app\n\n### Usage\n\n## watch\n\n### Usage\n\n### Usage\n"))
+	app := &Page{URL: "app/", Source: "docs/schema.md", Schema: "app"}
+	watch := &Page{URL: "watch/", Source: "docs/schema.md", Schema: "watch"}
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	for _, p := range []*Page{app, watch} {
+		if err := p.parseFrom(doc); err != nil {
+			t.Fatal(err)
 		}
+	}
+	s := &Site{pages: []*Page{app, watch, guide}, anchors: map[string][]target{}}
+	s.index()
+	for _, c := range []struct {
+		from *Page
+		link string
+		want string
+	}{
+		{guide, "schema.md#usage-1", "../watch/#usage-1"},
+		{guide, "schema.md#usage-2", "../watch/#usage-2"},
+		{app, "#usage-1", "../watch/#usage-1"},
+		{app, "#usage", "#usage"},
+		{watch, "#usage", "#usage-1"},
+	} {
+		if got, err := s.rewrite(c.from, c.link); err != nil || got != c.want {
+			t.Errorf("%s from %s resolves to %q, %v, want %q", c.link, c.from.URL, got, err, c.want)
+		}
+	}
+	if _, err := s.rewrite(guide, "schema.md#usage"); err == nil || !strings.Contains(err.Error(), "app/, watch/") {
+		t.Errorf("a name on two pages: err = %v, want both named", err)
 	}
 }
 
@@ -600,8 +636,9 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.parse([]byte(markdown), 1, nil)
-	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
+	doc := readDocument([]byte(markdown))
+	p.parse(doc, span{0, len(doc.text), 1})
+	return &Site{pages: []*Page{p}, anchors: map[string][]target{}}
 }
 
 // rendered is the one page of s, drawn.
@@ -634,10 +671,9 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 }
 
 func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
-	src := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
-	s := pageOf("")
-	s.pages[0].parse([]byte(src), 101, nil) // as a section schema.md has further down
-	err := s.render(t.TempDir())
+	above := strings.Repeat("\n", 100) // as in a section schema.md has further down
+	src := above + "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
+	err := pageOf(src).render(t.TempDir())
 	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
 		t.Errorf("render = %v, want the second state's line", err)
 	}
