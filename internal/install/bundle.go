@@ -76,8 +76,8 @@ type BundleOpts struct {
 	// Empty is ordinary: only an app that takes a Dock tile needs one.
 	AppIcon string
 	// Ready is called once the app is built and signed, right before Dest is
-	// replaced. Its error, or a stop during it, leaves Dest as it was. Nil is
-	// nothing to do.
+	// replaced, which is when to take a lock other installs may be holding. Its
+	// error, or a stop during it, leaves Dest as it was. Nil is nothing to do.
 	Ready func() error
 }
 
@@ -95,7 +95,7 @@ func (l *Leftover) Error() string {
 func (l *Leftover) Unwrap() error { return l.Err }
 
 // BuildBundle stages a complete .app in a temporary directory and only then
-// replaces Dest, refusing one that is another app's. Two failures this avoids: a
+// exchanges it for Dest, refusing one that is another app's. Two failures this avoids: a
 // failed build damaging a working install, and a resource dropped from the
 // build lingering in the old bundle.
 func BuildBundle(o BundleOpts) error {
@@ -120,7 +120,12 @@ func BuildBundle(o BundleOpts) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
 
 	staged := filepath.Join(tmp, filepath.Base(o.Dest))
 	err = stage(o, staged)
@@ -135,7 +140,17 @@ func BuildBundle(o BundleOpts) error {
 	if err != nil {
 		return err
 	}
-	return publish(staged, o.Dest, o.App.ID)
+	only, err := publish(staged, o.Dest, o.App.ID)
+	if err != nil {
+		keep = only != ""
+		return err
+	}
+	// The replaced app is in tmp now.
+	if err := os.RemoveAll(tmp); err != nil {
+		keep = true
+		return &Leftover{Path: tmp, Err: err}
+	}
+	return nil
 }
 
 // stage builds the whole of the .app at staged.
@@ -169,49 +184,38 @@ func refusal(err error) error {
 	return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
 }
 
-// publish moves staged to dest. A bundle already there is set aside beside it,
-// deleted only once the new one is in place, and put back if that fails or if it
-// is not id's: another app can have been installed there during the compile.
-func publish(staged, dest, id string) error {
-	dir, err := os.MkdirTemp(filepath.Dir(dest), ".perch-old-")
+// publish puts staged at dest in one step, and leaves the app that was there
+// beside staged. An error leaves that app at dest, or names where it is and
+// returns that as only: the only copy, which is not to be deleted.
+func publish(staged, dest, id string) (only string, err error) {
+	// Again, since another app can have been installed there during the compile.
+	checked, _ := os.Lstat(dest)
+	if err := CheckOwner(dest, id); err != nil {
+		return "", refusal(err)
+	}
+	old, err := files.Replace(staged, dest, exchange)
 	if err != nil {
-		return err
-	}
-	old := filepath.Join(dir, filepath.Base(dest))
-	aside := os.Rename(dest, old)
-	if aside != nil && !errors.Is(aside, fs.ErrNotExist) {
-		_ = os.Remove(dir)
-		return fmt.Errorf("replacing %s: %w", dest, aside)
-	}
-	if aside == nil {
-		if err := checkOwnerAt(old, dest, id); err != nil {
-			err = refusal(err)
-			// Another app's bundle is never deleted, whatever is at dest by now.
-			if back := os.Rename(old, dest); back != nil {
-				return fmt.Errorf("%w; that app is now at %s: %w", err, old, back)
-			}
-			_ = os.Remove(dir)
-			return err
-		}
-	}
-	if err := os.Rename(staged, dest); err != nil {
 		err = fmt.Errorf("installing %s: %w", dest, err)
-		if aside == nil {
-			if back := os.Rename(old, dest); back != nil {
-				// With something at dest, another install got there first and
-				// the old app is spent. Otherwise this is the only copy.
-				if _, gone := os.Lstat(dest); gone != nil {
-					return fmt.Errorf("%w; the previous app is at %s: %w", err, old, back)
-				}
-			}
+		if old != "" {
+			err = fmt.Errorf("%w; the previous app is at %s", err, old)
 		}
-		_ = os.RemoveAll(dir)
-		return err
+		return old, err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return &Leftover{Path: dir, Err: err}
+	if old == "" {
+		return "", nil
 	}
-	return nil
+	// The lock keeps this the app that was checked, on a volume that has locks.
+	if was, err := os.Lstat(old); err == nil && checked != nil && os.SameFile(checked, was) {
+		return "", nil
+	}
+	if err := checkOwnerAt(old, dest, id); err != nil {
+		err = refusal(err)
+		if _, back := files.Replace(old, dest, exchange); back != nil {
+			return old, fmt.Errorf("%w; that app is now at %s: %w", err, old, back)
+		}
+		return "", err
+	}
+	return "", nil
 }
 
 // copyIcons stages every .png beside the spec. Nothing is filtered against what

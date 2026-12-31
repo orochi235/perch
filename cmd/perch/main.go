@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -313,16 +314,26 @@ func runInstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	letOthersIn := func() {}
+	defer func() { letOthersIn() }()
 	defer agent.Discard()
-	// The plist goes in just before the app does, so one that cannot be replaced
-	// fails the install while the app already there still stands.
-	if err := bundleApp(p, app, bundle, agent.Publish, e, s); err != nil {
+	ready := func() error {
+		unlock() // compiled, so builds of this project go on while this waits
+		unlock, err := lockInstalls(s.ctx, plistPath, e)
+		if err != nil {
+			return err
+		}
+		letOthersIn = unlock
+		// The plist goes in just before the app does, so one that cannot be
+		// replaced fails the install while the app already there still stands.
+		return agent.Publish()
+	}
+	if err := bundleApp(p, app, bundle, ready, e, s); err != nil {
 		if back := agent.PutBack(); back != nil {
-			return fmt.Errorf("%w; %w", err, back)
+			return fmt.Errorf("%v; %w", err, back) // not as a stop, which goes unreported
 		}
 		return err
 	}
-	unlock()
 	// LaunchServices caches icons per bundle, so a changed icon does not appear
 	// until the bundle's mtime moves.
 	now := time.Now()
@@ -344,6 +355,13 @@ func runInstall(args []string, e *env) error {
 	fmt.Fprintf(e.out, "%s is running\n", app.Name)
 	fmt.Fprint(e.out, networkNote(p.Spec))
 	return s.caught()
+}
+
+// lockInstalls keeps other installs and uninstalls out until unlock is called.
+func lockInstalls(ctx context.Context, plistPath string, e *env) (unlock func(), err error) {
+	return install.Lock(ctx, filepath.Dir(plistPath), func() {
+		fmt.Fprintln(e.out, "waiting for another install or uninstall…")
+	})
 }
 
 func runUninstall(args []string, e *env) error {
@@ -368,6 +386,11 @@ func runUninstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
+	unlock, err := lockInstalls(context.Background(), plistPath, e)
+	if err != nil {
+		return fmt.Errorf("nothing was removed: %w", err)
+	}
+	defer unlock()
 	if err := install.CheckAgent(plistPath, id); err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}

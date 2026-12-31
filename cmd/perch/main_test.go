@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -405,6 +406,122 @@ func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
 	}
 }
 
+// second runs another perch command on h's project beside the one under way,
+// and returns once it says it is waiting or ends. finish is its status.
+func (h *harness) second(cmd string, lc install.Launchctl) (said *signals, finish func() int) {
+	h.t.Helper()
+	said = &signals{want: "waiting for another install", seen: make(chan struct{})}
+	e := &env{out: said, err: said, sign: h.env.sign, launchd: lc, wait: threeSleeps(),
+		compile: func(_ context.Context, _ []string, out string) error {
+			return os.WriteFile(out, []byte("SECOND"), 0o755)
+		}}
+	status := make(chan int, 1)
+	go func() { status <- run([]string{cmd, "-C", h.dir}, e) }()
+	select {
+	case <-said.seen:
+	case got := <-status:
+		h.t.Errorf("the second %s did not wait: status %d", cmd, got)
+		status <- got
+	}
+	return said, func() int { return <-status }
+}
+
+// onOff is a launchd with one label, off at login, which it refuses to
+// bootstrap. during runs once, inside the first enable.
+type onOff struct {
+	mu              sync.Mutex
+	loaded, enabled bool
+	during          func()
+}
+
+func (o *onOff) do(f func() error) error { o.mu.Lock(); defer o.mu.Unlock(); return f() }
+
+func (o *onOff) Loaded(string, time.Duration) (loaded bool, err error) {
+	return loaded, o.do(func() error { loaded = o.loaded; return nil })
+}
+func (o *onOff) Bootout(string) error {
+	return o.do(func() error { o.loaded = false; return nil })
+}
+func (o *onOff) Disabled(string) (disabled bool, err error) {
+	return disabled, o.do(func() error { disabled = !o.enabled; return nil })
+}
+func (o *onOff) Enable(string) error {
+	_ = o.do(func() error { o.enabled = true; return nil })
+	if during := o.during; during != nil {
+		o.during = nil
+		during()
+	}
+	return nil
+}
+func (o *onOff) Disable(string) error {
+	return o.do(func() error { o.enabled = false; return nil })
+}
+func (o *onOff) Bootstrap(string) error {
+	return o.do(func() error {
+		if !o.enabled || o.loaded {
+			return errors.New("Bootstrap failed: 5: Input/output error")
+		}
+		o.loaded = true
+		return nil
+	})
+}
+
+// A reload turns an agent that is off at login on for a moment. Another that
+// overlapped it would take that for the setting, and be refused once it is off.
+func TestAnotherInstallWaitsForAReloadToFinish(t *testing.T) {
+	for _, cmd := range []string{"install", "uninstall"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			lc := &onOff{}
+			h.env.launchd = lc
+			var said *signals
+			var finish func() int
+			lc.during = func() { said, finish = h.second(cmd, lc) }
+			if got := h.run("install"); got != 0 {
+				t.Errorf("install: status = %d\n%s", got, h.stderr())
+			}
+			if got := finish(); got != 0 {
+				t.Errorf("the second %s: status = %d\n%s", cmd, got, said.said.String())
+			}
+			if lc.enabled {
+				t.Error("the agent now loads at login")
+			}
+			if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); lc.loaded != (cmd == "install") || (err == nil) != lc.loaded {
+				t.Errorf("running = %v, app: %v", lc.loaded, err)
+			}
+		})
+	}
+}
+
+// Another install can take as long as launchd does, and nothing has been
+// replaced yet.
+func TestStoppingAWaitForAnotherInstallKeepsTheOldApp(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	unlock, err := install.Lock(t.Context(), filepath.Join(h.home, "Library", "LaunchAgents"), func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	said := &signals{want: "waiting for another install", seen: make(chan struct{})}
+	h.env.out = said
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		return os.WriteFile(out, []byte("NEWER"), 0o755)
+	}
+	go func() { <-said.seen; _ = syscall.Kill(os.Getpid(), syscall.SIGINT) }()
+	if got := h.run("install"); got != 130 || h.stderr() != "" {
+		t.Errorf("status = %d, stderr = %q, want a quiet 130", got, h.stderr())
+	}
+	if b, err := os.ReadFile(filepath.Join(h.home, "Applications", "onto.app", "Contents", "MacOS", "onto")); err != nil || string(b) != "BINARY" {
+		t.Errorf("installed binary = %q, %v; want the old one", b, err)
+	}
+	if len(h.loaded) != 1 {
+		t.Errorf("bootstrapped %v, want only the first install's", h.loaded)
+	}
+}
+
 func TestInstallOmitsTheNetworkNoteWithoutWatches(t *testing.T) {
 	h := newHarness(t, `
 app: {name: onto, id: dev.onto.menubar, icon: circle, interval: 5s}
@@ -652,7 +769,7 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
-	left, err := filepath.Glob(filepath.Join(apps, ".perch-old-*"))
+	left, err := filepath.Glob(filepath.Join(apps, ".perch-build-*"))
 	if err != nil || len(left) != 1 {
 		t.Fatalf("left beside the app: %v, %v; want the old one", left, err)
 	}

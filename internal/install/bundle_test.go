@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 func stubCompiler(body string) Compiler {
@@ -95,6 +97,49 @@ func TestBuildBundleLeavesAnAppInstalledDuringTheCompileAlone(t *testing.T) {
 		t.Errorf("the other app was lost: %q %v", b, err)
 	}
 	wantOnly(t, dest)
+}
+
+// Without a lock to keep it out, another app's install can land at the very last
+// moment. While this app is installed it must find it there; on a first install
+// it gets there first, and is put back.
+func TestBuildBundleLeavesAnAppInstalledAsItIsPublishedAlone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		first bool
+		want  string
+	}{
+		"a reinstall":          {false, "MINE"},
+		"over the other's app": {true, "THEIRS"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dest := filepath.Join(t.TempDir(), "onto.app")
+			var refused error
+			swap := files.Exchange
+			t.Cleanup(func() { exchange = files.Exchange })
+			other := opts(dest, stubCompiler("THEIRS"))
+			other.App.ID = "dev.other.menubar"
+			if !tc.first {
+				if err := BuildBundle(opts(dest, stubCompiler("OLD"))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exchange = func(a, b string) error {
+				exchange = swap
+				refused = BuildBundle(other)
+				return swap(a, b)
+			}
+			err := BuildBundle(opts(dest, stubCompiler("MINE")))
+			if tc.first {
+				err, refused = refused, err
+			}
+			if err != nil || refused == nil || !strings.Contains(refused.Error(), dest+" belongs to ") {
+				t.Errorf("the winner got %v and the loser %v, want nil and a refusal", err, refused)
+			}
+			if b, err := os.ReadFile(filepath.Join(dest, "Contents", "MacOS", "onto")); err != nil || string(b) != tc.want {
+				t.Errorf("installed = %q, %v, want %q", b, err, tc.want)
+			}
+			wantOnly(t, dest)
+		})
+	}
 }
 
 // wantOnly fails if anything but the bundle is left in its directory.
