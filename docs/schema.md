@@ -4,8 +4,8 @@ The reference for the file perch reads. It is for someone writing one; for why
 the schema stops where it does, see [the design](superpowers/specs/2026-09-05-perch-design.md).
 
 A document has seven top-level keys — `app`, `watch`, `state`, `use`, `status`,
-`window` and `menu`. Only `app` is required, though an app with no `menu` offers nothing but
-its icon.
+`window` and `menu`. Only `app` is required, though an app with no `menu` shows its icon and a
+menu holding only Quit.
 
 ```yaml
 # yaml-language-server: $schema=./menubar.schema.json
