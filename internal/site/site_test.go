@@ -309,7 +309,9 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
 	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
 	install := &Page{URL: "guide/install/", Source: "docs/install.md"}
-	s := &Site{pages: []*Page{guide, install}, anchors: map[string][]*Page{
+	checkout := t.TempDir()
+	putFile(t, filepath.Join(checkout, "docs", "notes old.md"), "")
+	s := &Site{Root: checkout, pages: []*Page{guide, install}, anchors: map[string][]*Page{
 		"docs/guide.md#usage":     {guide},
 		"docs/install.md#signing": {install},
 	}}
@@ -329,6 +331,29 @@ func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
 	}
 	if len(s.images) != 1 || s.images[0] != "docs/art/a b.svg" {
 		t.Errorf("published images are %q", s.images)
+	}
+}
+
+// GitHub answers a link to nothing with a 404, which no later check sees.
+func TestALinkToARepoFileNeedsTheFile(t *testing.T) {
+	checkout := filepath.Join(t.TempDir(), "perch")
+	putFile(t, filepath.Join(checkout, "shipped", "service.yaml"), "")
+	putFile(t, filepath.Join(checkout, "..", "outside.md"), "")
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	s := &Site{Root: checkout, pages: []*Page{guide}}
+	for link, missing := range map[string]string{
+		"../shipped/service.yaml": "",
+		"../shipped/":             "",
+		"..":                      "",
+		"../shipped/servcie.yaml": "shipped/servcie.yaml",
+		"../shipped/Service.yaml": "shipped/Service.yaml",
+		"../Shipped/service.yaml": "Shipped/service.yaml",
+		"../../outside.md":        "../outside.md",
+	} {
+		_, err := s.rewrite(guide, link)
+		if missing == "" && err != nil || missing != "" && (err == nil || !strings.Contains(err.Error(), "docs/guide.md links to "+link+", but the repo has no "+missing)) {
+			t.Errorf("%s: err = %v, want missing: %q", link, err, missing)
+		}
 	}
 }
 

@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"html"
+	"io/fs"
 	"iter"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -103,7 +105,7 @@ func (s *Site) renderMarkdown(p *Page) error {
 }
 
 // rewriteLinks sends every relative link somewhere that exists on the site, and
-// everything else to the file on GitHub. An image is published with the page.
+// everything else to the file on GitHub, which has to be there. An image is published with the page.
 func (s *Site) rewriteLinks(p *Page) error {
 	return ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -157,7 +159,30 @@ func (s *Site) rewrite(p *Page, dest string) (string, error) {
 	if target := s.pageFor(source); target != nil {
 		return moved(u, p.linkTo(target)), nil
 	}
+	if !inRepo(s.Root, source) {
+		return "", fmt.Errorf("%s links to %s, but the repo has no %s", p.Source, dest, source)
+	}
 	return repo + "/blob/main/" + moved(u, source), nil
+}
+
+// inRepo is whether root holds a file or directory at a slash-separated path,
+// written in the case it has: GitHub minds case where this volume may not.
+func inRepo(root, source string) bool {
+	if !filepath.IsLocal(source) {
+		return false
+	}
+	if source == "." {
+		return true
+	}
+	dir := root
+	for _, name := range strings.Split(source, "/") {
+		entries, err := os.ReadDir(dir)
+		if err != nil || !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == name }) {
+			return false
+		}
+		dir = filepath.Join(dir, name)
+	}
+	return true
 }
 
 // publishImage queues the file an image shows for writeAssets to copy, at its
