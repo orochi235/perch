@@ -242,24 +242,26 @@ func TestInitShowsEachFileOnlyOnceItIsWhole(t *testing.T) {
 	}
 }
 
-// Both ways of writing a file, for a volume that can rename without replacing
-// and one that cannot.
+// Every way of putting a file in place: on a volume that can rename without
+// replacing, on one that can only link, and on one, as FAT is, that can do neither.
 func TestWriteNewReplacesNothing(t *testing.T) {
-	move := moveNew
-	t.Cleanup(func() { moveNew = move })
-	for name, with := range map[string]func(string, string) error{
-		"renamed": move,
-		"filled":  func(string, string) error { return errors.ErrUnsupported },
+	move, link := moveNew, linkNew
+	t.Cleanup(func() { moveNew, linkNew = move, link })
+	cannot := func(string, string) error { return errors.ErrUnsupported }
+	for name, with := range map[string][2]func(string, string) error{
+		"moved":   {move, link},
+		"linked":  {cannot, link},
+		"renamed": {cannot, cannot},
 	} {
 		t.Run(name, func(t *testing.T) {
-			moveNew = with
+			moveNew, linkNew = with[0], with[1]
 			dir := t.TempDir()
 			path, link := filepath.Join(dir, "new"), filepath.Join(dir, "link")
-			if err := errors.Join(writeNew(path, []byte("mine")), os.Symlink("nowhere", link)); err != nil {
+			if err := errors.Join(writeNew(path, []byte("mine"), io.Discard), os.Symlink("nowhere", link)); err != nil {
 				t.Fatal(err)
 			}
 			for _, taken := range []string{path, link} {
-				if err := writeNew(taken, []byte("theirs")); !errors.Is(err, os.ErrExist) {
+				if err := writeNew(taken, []byte("theirs"), io.Discard); !errors.Is(err, os.ErrExist) {
 					t.Errorf("over %s: %v, want os.ErrExist", taken, err)
 				}
 			}
@@ -273,6 +275,28 @@ func TestWriteNewReplacesNothing(t *testing.T) {
 				t.Errorf("the directory holds %v, %v; want the file and the link", left, err)
 			}
 		})
+	}
+}
+
+// A spec in place blocks a retry, so a spare copy that cannot be deleted does not
+// fail the init that wrote it.
+func TestInitReportsAStagedCopyItCannotDelete(t *testing.T) {
+	move, link := moveNew, linkNew
+	t.Cleanup(func() { moveNew, linkNew = move, link })
+	h := newHarness(t, "")
+	moveNew = func(string, string) error { return errors.ErrUnsupported }
+	linkNew = func(staged, path string) error {
+		// The copy is gone and a full directory has its name, which Remove refuses.
+		if err := link(staged, path); err != nil {
+			return err
+		}
+		return errors.Join(os.Remove(staged), os.MkdirAll(filepath.Join(staged, "x"), 0o755))
+	}
+	if got := h.run("init"); got != 0 || !strings.Contains(h.stdout(), ".perch-init-") {
+		t.Errorf("status = %d, stdout = %q, stderr = %q, want it to say where the copy is", got, h.stdout(), h.stderr())
+	}
+	if _, err := project.Load(h.dir); err != nil {
+		t.Error(err)
 	}
 }
 
