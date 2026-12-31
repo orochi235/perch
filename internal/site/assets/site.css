@@ -294,7 +294,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .pill .glyph { display: inline-block; width: .8em; height: .8em; vertical-align: 0; }
 .pill .glyph.spaced { margin-right: .3em; }
 .pill .glyph > svg { display: block; width: 100%; height: 100%; }
-.run { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.run { color: var(--ink-faint); font-weight: 400; font-variant-numeric: tabular-nums; }
 .run .glyph { display: inline-block; width: 0.8em; height: 0.8em; }
 .run .glyph.spaced { margin-right: .15em; }
 .run .glyph > svg { display: block; width: 100%; height: 100%; }
