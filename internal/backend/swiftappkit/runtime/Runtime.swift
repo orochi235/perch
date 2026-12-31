@@ -522,9 +522,12 @@ enum Watcher {
             changed = variables.values.map { strdup($0.map(CChar.init(bitPattern:)) + [0]) } + [nil]
         }
         var pid: pid_t = 0
+        // Read ahead of each try, so a pause right after the spawn counts as running.
+        var started = Elapsed.now
         func start(_ file: String, _ args: [String]) -> Int32 {
             var cargs = args.map { strdup($0) } + [nil]
             defer { cargs.forEach { free($0) } }
+            started = Elapsed.now
             guard !changed.isEmpty else { return posix_spawn(&pid, file, &actions, &attr, &cargs, environ) }
             return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
         }
@@ -569,7 +572,6 @@ enum Watcher {
             return pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         }
         var captured = [Capture(), Capture()]
-        let started = Elapsed.now
         var status: Int32 = 0
         var exitedAt: TimeInterval?
         var termAt: TimeInterval?
