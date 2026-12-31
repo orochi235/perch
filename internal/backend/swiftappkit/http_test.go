@@ -135,6 +135,7 @@ func delivered(_ url: String) -> Bool? {
 }
 print("moved=\([301, 302, 303, 307, 308].map { delivered(base + "/moved?code=\($0)") == true })")
 print("said=\(alerts.map { $0.contains("/landed") })")
+print("receipt moved=\(delivered(base + "/moved?code=303&to=/receipt") == true)")
 
 // A hole can supply the whole URL, so nothing before this has checked it.
 alerts = []
@@ -226,8 +227,13 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	var landed []string
 	mux.HandleFunc("/moved", func(w http.ResponseWriter, r *http.Request) {
 		code, _ := strconv.Atoi(r.FormValue("code"))
-		http.Redirect(w, r, "/landed", code)
+		to := r.FormValue("to")
+		if to == "" {
+			to = "/landed"
+		}
+		http.Redirect(w, r, to, code)
 	})
+	mux.Handle("/receipt", http.RedirectHandler("/landed", http.StatusFound))
 	mux.HandleFunc("/landed", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
@@ -270,6 +276,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		"distinct=true",
 		"moved=[false, false, true, true, true]",
 		"said=[true, true]",
+		"receipt moved=true",
 		"not http=[true, true, true, true, true] said=true",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
@@ -295,7 +302,7 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		t.Errorf("%d bodies were sent, want only the one with no key twice", keyed)
 	}
 	// A 301 or 302 would arrive as a GET without the body, so it is not followed.
-	if want := []string{"GET", "POST {}", "POST {}"}; !slices.Equal(landed, want) {
+	if want := []string{"GET", "POST {}", "POST {}", "GET"}; !slices.Equal(landed, want) {
 		t.Errorf("the redirects arrived as %q, want %q", landed, want)
 	}
 	if postMethod != "POST" {

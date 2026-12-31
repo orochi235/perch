@@ -89,11 +89,13 @@ enum Act {
     /// URLSession follows a 301 or 302 with a GET that has no body, whose 200
     /// would pass for the post having arrived. Such a redirect is not followed,
     /// so its own status is the answer. A 303 says the post was taken and where
-    /// to read about it, and a 307 or 308 is posted again as it was.
+    /// to read about it, and a 307 or 308 is posted again as it was. Once a 303
+    /// has made it a GET, no redirect has a post to drop.
     private final class PostRedirects: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(request.httpMethod == "POST" || response.statusCode == 303 ? request : nil)
+            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST"
+            completionHandler(drops && response.statusCode != 303 ? nil : request)
         }
     }
 
