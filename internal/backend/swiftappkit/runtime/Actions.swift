@@ -221,47 +221,70 @@ enum Act {
     /// A failed bootout is only a failure if the label stays: launchctl also
     /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
-        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
-        let deadline = Elapsed.now + 2
-        var unanswered: RunOutcome?, seenLoaded = false
-        while case let left = deadline - Elapsed.now, left > 0 {
-            switch Launchd.lookUp(label, timeout: left) {
-            case .notLoaded: return bootstrap(label: label, plist: plist)
-            case .loaded: (unanswered, seenLoaded) = (nil, true)
-            // -1 is a look this deadline cut short, which is no error to report.
-            case .noAnswer(let failed): if failed.code != -1 { unanswered = failed }
-            }
-            Thread.sleep(forTimeInterval: 0.05)
+        let outcome = bootstrap(label: label, plist: plist, after: release)
+        // What each launchctl said, then what it exited with: the bootout, then
+        // every look that had an answer.
+        let fields = outcome.out.components(separatedBy: mark)
+        let answers = stride(from: 0, to: fields.count - 1, by: 2).map { (said: fields[$0], code: fields[$0 + 1]) }
+        guard let stopped = answers.first, let last = answers.last, last.code != "\(Launchd.noSuchService)" else { return outcome }
+        let why: String
+        if stopped.code != "0" {
+            why = stopped.said
+        } else if answers.count > 1, last.code != "0" {
+            why = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(last.said)"
+        } else {
+            why = "launchd was not seen to let go of \(label) within two seconds, so it was not bootstrapped again."
         }
-        guard stopped.ok else { return stopped }
-        if var failed = unanswered {
-            failed.err = "launchctl could not say whether launchd let go of \(label), so it was not bootstrapped again.\n\(failed.err)"
-            return failed
-        }
-        return RunOutcome(
-            ok: false, code: -1, out: "",
-            err: seenLoaded
-                ? "launchd still holds \(label) after two seconds, so it was not bootstrapped again."
-                : "launchd did not say within two seconds whether it let go of \(label), so it was not bootstrapped again."
-        )
+        return RunOutcome(ok: false, code: -1, out: "", err: why)
     }
+
+    /// Ends each field that release prints. No launchctl message holds one.
+    private static let mark = "\u{1e}"
+
+    /// Boots $2 out, and goes on once launchd says it has no such label. It looks
+    /// for two seconds, even when a look hangs, and then exits. A look it cuts
+    /// short prints no code.
+    private static let release = """
+        trap '' PIPE
+        launchctl bootout "$2" 2>&1 >/dev/null
+        printf '\\036%d\\036' $?
+        {
+            trap 'kill $look; exit 1' TERM
+            while :; do
+                launchctl print "$2" 2>&1 >/dev/null & look=$!
+                wait $look
+                code=$?
+                [ $code = \(Launchd.noSuchService) ] && trap '' TERM
+                printf '\\036%d\\036' $code
+                [ $code = \(Launchd.noSuchService) ] && exit 0
+                sleep 0.05
+            done
+        } 2>/dev/null & looks=$!
+        { sleep 2; kill $looks; } >/dev/null 2>&1 & limit=$!
+        wait $looks 2>/dev/null || exit 1
+        kill $limit
+
+        """
 
     /// launchd refuses to bootstrap a disabled label, and disabling is how a
     /// job is kept from starting at login — so starting one by hand enables
     /// it for the bootstrap and disables it again, which leaves it running.
     /// When launchd does not say which it is, the setting is left alone, and a
     /// disabled label fails to bootstrap.
-    private static func bootstrap(label: String, plist: String) -> RunOutcome {
-        let plist = Launchd.expand(plist)
+    ///
+    /// One child does it all, with the shell commands in first ahead of it, since
+    /// the app can quit partway.
+    private static func bootstrap(label: String, plist: String, after first: String = "") -> RunOutcome {
+        func child(_ start: String) -> RunOutcome {
+            Watcher.run(["/bin/sh", "-c", first + start, "sh", Launchd.domain, Launchd.target(label), Launchd.expand(plist)])
+        }
         guard Launchd.lookUpDisabled(label) == true else {
-            return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
+            return child("exec launchctl bootstrap \"$1\" \"$3\"")
         }
-        var outcome = Launchd.lending(label) {
-            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist])
-        }
+        var outcome = Launchd.lending(label) { child(startDisabled) }
         // Whether it was disabled again, then what launchctl said of that. Nothing,
         // when the script did not get that far.
-        let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        let restored = (outcome.out.components(separatedBy: mark).last ?? "").split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label) != false : restored[0] == "0"
         if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
@@ -270,9 +293,8 @@ enum Act {
         return outcome
     }
 
-    /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
-    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
-    /// its output would then raise. It disables even when enabling failed, since that
+    /// Enables $2, bootstraps $3 into $1 and disables $2 again. It ignores SIGPIPE,
+    /// which its output would raise once the app has quit. It disables even when enabling failed, since that
     /// may have landed, and exits as the start did.
     private static let startDisabled = """
         trap '' PIPE

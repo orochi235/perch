@@ -352,7 +352,7 @@ enum Launchd {
 
     /// What launchctl print exits with for a label launchd does not have. Any
     /// other failure is launchctl's own, and says nothing of the label.
-    private static let noSuchService = 113
+    static let noSuchService = 113
 
     enum Lookup {
         /// launchd holds the label, and printed this about it.
