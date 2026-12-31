@@ -6,7 +6,9 @@ package shape
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strconv"
 	"strings"
@@ -85,7 +87,8 @@ type observed struct {
 	kind   spec.TypeKind
 	fields []observedField // TypeObject, in document order
 	elem   *observed       // TypeList; nil while every list seen was empty
-	// inexact is set once a number was an int no double holds exactly.
+	// inexact is set once a number was an int no double holds exactly, however
+	// it was written.
 	inexact bool
 }
 
@@ -93,6 +96,9 @@ type observedField struct {
 	name string
 	seen *observed
 }
+
+// sampleOrder says which sample a number in an error means.
+const sampleOrder = "samples count every --from, then every --sample"
 
 func inferType(docs [][]byte) (*spec.Type, error) {
 	if len(docs) == 0 {
@@ -103,6 +109,9 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 	for i, doc := range docs {
 		one, err := parseDocument(doc)
 		if err != nil {
+			if len(docs) > 1 {
+				err = fmt.Errorf("sample %d: %w; %s", i+1, err, sampleOrder)
+			}
 			return nil, err
 		}
 		// Below the root a disagreement widens to any. At the root that would
@@ -112,7 +121,7 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 			first = root
 		}
 		if root != first {
-			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; samples count every --from, then every --sample", i+1, root, first)
+			return nil, fmt.Errorf("sample %d printed %s, but sample 1 printed %s; %s", i+1, root, first, sampleOrder)
 		}
 		t = unify(t, one)
 	}
@@ -145,7 +154,8 @@ func rootName(k spec.TypeKind) string {
 // unknown, which any observed element decides, where any would widen it.
 //
 // A number seen as both int and double is a double, unless one of the ints would
-// change on the way through: an epoch in nanoseconds would show other digits. The
+// change on the way through: an epoch in nanoseconds would show other digits. So
+// would one written 1760000000000000001.0, which is a double here on its own. The
 // app reads any as whichever the number is.
 //
 // A key too long to print is refused, here rather than where it is read because
@@ -253,7 +263,13 @@ func parseDocument(doc []byte) (*observed, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
-	t, err := parse(dec)
+	t, err := parse(dec, 0)
+	if endsEarly(err) {
+		if len(bytes.Trim(doc, " \t\r\n")) == 0 {
+			return nil, fmt.Errorf("the sample is empty")
+		}
+		return nil, fmt.Errorf("the sample ends before its JSON is complete")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -267,18 +283,37 @@ func parseDocument(doc []byte) (*observed, error) {
 	return t, nil
 }
 
-func parse(dec *json.Decoder) (*observed, error) {
+// endsEarly reports whether err is one Go's decoder gives a document that stops
+// short: an EOF, or between two tokens a syntax error known only by its text.
+func endsEarly(err error) bool {
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		return syntax.Error() == "unexpected end of JSON input"
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
+// maxDepth is how many lists and objects deep the built app reads: Foundation's
+// JSONDecoder refuses a whole document that nests any further. Go's token reader
+// has no limit of its own.
+const maxDepth = 512
+
+// parse reads one value, which depth lists and objects enclose.
+func parse(dec *json.Decoder, depth int) (*observed, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
 	}
 	switch v := tok.(type) {
 	case json.Delim:
+		if depth == maxDepth {
+			return nil, fmt.Errorf("the sample nests lists and objects more than %d deep, which the built app cannot read", maxDepth)
+		}
 		switch v {
 		case '{':
-			return parseObject(dec)
+			return parseObject(dec, depth+1)
 		case '[':
-			return parseArray(dec)
+			return parseArray(dec, depth+1)
 		}
 		return nil, fmt.Errorf("unexpected %v", v)
 	case string:
@@ -289,11 +324,49 @@ func parse(dec *json.Decoder) (*observed, error) {
 		if n, err := v.Int64(); err == nil {
 			return &observed{kind: spec.TypeInt, inexact: !doubleHolds(n)}, nil
 		}
-		return &observed{kind: spec.TypeDouble}, nil
+		n, ok := wholeNumber(v.String())
+		return &observed{kind: spec.TypeDouble, inexact: ok && !doubleHolds(n)}, nil
 	case nil:
 		return &observed{kind: spec.TypeAny}, nil
 	}
 	return nil, fmt.Errorf("unexpected JSON token %v", tok)
+}
+
+// wholeNumber reads a number written with a point or an exponent whose value is
+// nonetheless an int, as 1760000000000000001.0 is. The app's decoder reads such a
+// number as that int, except where the nearest double is 2^63 or more: there it
+// has only the double, so there are no digits to keep and this reports false.
+func wholeNumber(s string) (int64, bool) {
+	s, negative := strings.CutPrefix(s, "-")
+	exp := 0
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		// An exponent past 32 bits is no int whatever the digits before it.
+		e, err := strconv.ParseInt(s[i+1:], 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		s, exp = s[:i], int(e)
+	}
+	whole, frac, _ := strings.Cut(s, ".")
+	exp -= len(frac)
+	digits := strings.TrimLeft(whole+frac, "0")
+	if digits == "" {
+		return 0, true
+	}
+	trimmed := strings.TrimRight(digits, "0")
+	exp += len(digits) - len(trimmed)
+	// An int64 has at most 19 digits, which also bounds the zeros written here.
+	if exp < 0 || len(trimmed)+exp > 19 {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(trimmed+strings.Repeat("0", exp), 10, 64)
+	if negative {
+		n = -n
+	}
+	if err != nil || float64(n) >= 1<<63 {
+		return 0, false
+	}
+	return n, true
 }
 
 // doubleHolds reports whether n survives a round trip through a double. The top
@@ -303,9 +376,10 @@ func doubleHolds(n int64) bool {
 	return f < 1<<63 && int64(f) == n
 }
 
-func parseObject(dec *json.Decoder) (*observed, error) {
+// parseObject reads the fields of an object that is itself depth deep.
+func parseObject(dec *json.Decoder, depth int) (*observed, error) {
 	t := &observed{kind: spec.TypeObject}
-	seen := map[string]int{}
+	seen := map[string]bool{}
 	for dec.More() {
 		key, err := dec.Token()
 		if err != nil {
@@ -315,18 +389,16 @@ func parseObject(dec *json.Decoder) (*observed, error) {
 		if !ok {
 			return nil, fmt.Errorf("object key is not a string")
 		}
-		ft, err := parse(dec)
+		ft, err := parse(dec, depth)
 		if err != nil {
 			return nil, err
 		}
-		// JSON allows a key twice; YAML's simple-key form does not, and emitting
-		// it twice puts the whole shape out of reach. Two occurrences are two
-		// observations of the same position, so they unify.
-		if i, ok := seen[name]; ok {
-			t.fields[i].seen = unify(t.fields[i].seen, ft)
+		// JSON allows a key twice, and the app's decoder keeps the first. A field
+		// only a later one has would build and then always show its zero value.
+		if seen[name] {
 			continue
 		}
-		seen[name] = len(t.fields)
+		seen[name] = true
 		t.fields = append(t.fields, observedField{name: name, seen: ft})
 	}
 	_, err := dec.Token() // closing }
@@ -335,10 +407,10 @@ func parseObject(dec *json.Decoder) (*observed, error) {
 
 // parseArray leaves elem nil for an empty list, which says nothing about its
 // elements; settle fills in what is still nil once every sample is merged.
-func parseArray(dec *json.Decoder) (*observed, error) {
+func parseArray(dec *json.Decoder, depth int) (*observed, error) {
 	var elem *observed
 	for dec.More() {
-		et, err := parse(dec)
+		et, err := parse(dec, depth)
 		if err != nil {
 			return nil, err
 		}

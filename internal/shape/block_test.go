@@ -67,6 +67,23 @@ func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
 		{[]string{"9007199254740993", "1.5"}, "any"},
 		{[]string{"9223372036854775807", "1.5"}, "any"},
 		{[]string{"-9223372036854775808", "1.5"}, "double"},
+		// The same rule for an int written as a decimal.
+		{[]string{big + ".0"}, "any"},
+		{[]string{"-" + big + ".00"}, "any"},
+		{[]string{big + "e0"}, "any"},
+		{[]string{"1.760000000000000001E+18"}, "any"},
+		{[]string{big + "00e-2"}, "any"},
+		{[]string{big + ".0", "1"}, "any"},
+		{[]string{"0.5", big + ".0"}, "any"},
+		{[]string{"9223372036854775295.0"}, "any"},
+		{[]string{"-9223372036854775807.0"}, "any"},
+		{[]string{"9007199254740992.0"}, "double"},
+		{[]string{"1.0", "1e3", "0.0", "0e5"}, "double"},
+		{[]string{big + ".5"}, "double"},
+		// The app has only a double for these, so any would keep nothing.
+		{[]string{"9223372036854775296.0"}, "double"},
+		{[]string{"9223372036854775808.0"}, "double"},
+		{[]string{"1e999999999", "1e99999999999999999999"}, "double"},
 	} {
 		var across, objects [][]byte
 		for _, n := range c.nums {
@@ -74,14 +91,12 @@ func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
 			objects = append(objects, []byte(`{"n": [{"at": `+n+`}]}`))
 		}
 		list := [][]byte{[]byte(`{"n": [` + strings.Join(c.nums, ", ") + `]}`)}
-		repeated := [][]byte{[]byte(`{"n": ` + strings.Join(c.nums, `, "n": `) + `}`)}
 		for _, in := range []struct {
 			docs [][]byte
 			want string
 		}{
 			{across, "n: " + c.want + "\n"},
 			{list, "n: [" + c.want + "]\n"},
-			{repeated, "n: " + c.want + "\n"},
 			{objects, "n: [{at: " + c.want + "}]\n"},
 		} {
 			got, err := InferAll(in.docs)
@@ -128,9 +143,38 @@ func TestInferRejectsTrailingContent(t *testing.T) {
 }
 
 func TestInferRejectsTruncatedJSON(t *testing.T) {
-	for _, doc := range []string{`{`, `{"a":`, `{"a": [1,`, `[`, ``} {
-		if got, err := Infer([]byte(doc)); err == nil {
-			t.Errorf("%q: want an error, inferred %q", doc, got)
+	const cut, empty = "the sample ends before its JSON is complete", "the sample is empty"
+	for doc, want := range map[string]string{
+		`{`: cut, `{"a"`: cut, `{"a":`: cut, `{"a": 1`: cut, `{"a": 1,`: cut, `{"a": [1,`: cut,
+		`[`: cut, `[1`: cut, `"x`: cut, `tru`: cut, ``: empty, " \n": empty,
+	} {
+		if got, err := Infer([]byte(doc)); err == nil || err.Error() != want {
+			t.Errorf("%q: got %q, %v, want %s", doc, got, err, want)
+		}
+	}
+}
+
+// Every way a sample can be refused has to say which of several it was.
+func TestInferNamesTheSampleItCannotRead(t *testing.T) {
+	good := `{"a": 1}`
+	for _, c := range []struct {
+		docs []string
+		want string
+	}{
+		{[]string{good, `{"a": [1,`}, "sample 2: the sample ends"},
+		{[]string{`{"a": [1,`, good}, "sample 1: the sample ends"},
+		{[]string{good, good, ``}, "sample 3: the sample is empty"},
+		{[]string{good, `{"a": x}`}, "sample 2: invalid character"},
+		{[]string{good, "\"\xe9\""}, "sample 2: the sample is not UTF-8"},
+		{[]string{good, `{} {}`}, "sample 2: trailing content"},
+	} {
+		var docs [][]byte
+		for _, d := range c.docs {
+			docs = append(docs, []byte(d))
+		}
+		got, err := InferAll(docs)
+		if err == nil || !strings.HasPrefix(err.Error(), c.want) || !strings.Contains(err.Error(), "every --from, then every --sample") {
+			t.Errorf("%q: got %q, %v, want %s", c.docs, got, err, c.want)
 		}
 	}
 }
@@ -315,14 +359,16 @@ func TestInferKeyEscapes(t *testing.T) {
 	}
 }
 
-// JSON allows a key twice. YAML's simple-key form does not, so the two
-// occurrences unify into one field rather than being printed twice.
-func TestInferUnifiesARepeatedKey(t *testing.T) {
+// JSON allows a key twice, and the app's JSONDecoder keeps the first. The later
+// ones say nothing about what the app reads, but still have to be JSON.
+func TestInferKeepsTheFirstOfARepeatedKey(t *testing.T) {
 	cases := []struct{ doc, want string }{
 		{`{"a": 1, "a": 2}`, "a: int\n"},
-		{`{"a": 1, "a": "x"}`, "a: any\n"},
-		{`{"a": 1, "b": 2, "a": 1.5}`, "a: double\nb: int\n"},
-		{`{"a": {"x": 1}, "a": {"y": 2}}`, "a: {x: int, y: int}\n"},
+		{`{"a": 1, "a": "x"}`, "a: int\n"},
+		{`{"a": null, "a": "x"}`, "a: any\n"},
+		{`{"a": 1, "b": 2, "\u0061": 1.5}`, "a: int\nb: int\n"},
+		{`{"config": {"debug": false}, "config": {"port": 8080}}`, "config: {debug: bool}\n"},
+		{`[{"a": {"x": 1}}, {"a": {"y": 2}, "a": {"z": 3}}]`, "-\n  a: {x: int, y: int}\n"},
 	}
 	for _, c := range cases {
 		got, err := Infer([]byte(c.doc))
@@ -333,6 +379,9 @@ func TestInferUnifiesARepeatedKey(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s\n got %q\nwant %q", c.doc, got, c.want)
 		}
+	}
+	if got, err := Infer([]byte(`{"a": 1, "a": [1,,2]}`)); err == nil {
+		t.Errorf("a repeated key with a malformed value: want an error, inferred %q", got)
 	}
 }
 

@@ -61,6 +61,47 @@ func TestInferredShapeSurvivesARoundTrip(t *testing.T) {
 	}
 }
 
+// The app's JSONDecoder reads 512 levels and refuses the whole document past
+// that, so a deeper sample would infer a shape for data the app never shows.
+func TestInferStopsAtTheDepthTheAppReads(t *testing.T) {
+	nest := func(depth int, open, end string) string {
+		return strings.Repeat(open, depth) + "1" + strings.Repeat(end, depth)
+	}
+	for name, at := range map[string]func(depth int) string{
+		"lists":   func(d int) string { return nest(d, "[", "]") },
+		"objects": func(d int) string { return nest(d, `{"a": `, "}") },
+		"both": func(d int) string {
+			if d%2 == 1 {
+				return "[" + nest(d/2, `{"a": [`, "]}") + "]"
+			}
+			return nest(d/2, `{"a": [`, "]}")
+		},
+	} {
+		body, err := Infer([]byte(at(512)))
+		if err != nil {
+			t.Errorf("%s 512 deep: %v", name, err)
+			continue
+		}
+		if got, err := reparse(t, body); err != nil {
+			t.Errorf("%s 512 deep: perch build rejects the shape: %v", name, err)
+		} else if render(got) != body {
+			t.Errorf("%s 512 deep: the shape does not round-trip", name)
+		}
+		if _, err := Infer([]byte(at(513))); err == nil || !strings.Contains(err.Error(), "more than 512 deep") {
+			t.Errorf("%s 513 deep: got %v, want an error giving the limit", name, err)
+		}
+	}
+	// Only what encloses a value counts, not brackets beside it or in a string.
+	for _, doc := range []string{
+		`["` + strings.Repeat("[", 600) + `"]`,
+		`[` + strings.Repeat("[1], ", 600) + `[1]]`,
+	} {
+		if _, err := Infer([]byte(doc)); err != nil {
+			t.Errorf("%.20s…: %v", doc, err)
+		}
+	}
+}
+
 // perch shape runs a command and prints whatever comes back, so the input is
 // never trusted. The block it prints has to be YAML that says exactly what was
 // inferred: a nested list written as a bare `-`, a control character left raw,
