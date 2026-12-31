@@ -412,13 +412,16 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .row > .check { grid-column: 1; margin-left: -3px; }
 
 /* The preview sits at the page's right edge, so a submenu opens to the left, as
-   macOS opens one with no room on its right. */
-.row > .submenu { grid-area: 3 / 1 / auto / -1; }
+   macOS opens one with no room on its right. It is placed from its whole row, not
+   an area of the row's grid, and is no shorter than the row, so that a pointer
+   going straight left from anywhere on the title lands in it. */
+.row > .submenu { grid-area: auto; }
 .submenu {
   display: none;
   position: absolute;
   right: calc(100% - 8px);
   top: -6px;
+  min-height: calc(100% + 12px);
   min-width: 150px;
   z-index: 5;
 }
@@ -462,7 +465,8 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 
 /* A submenu is drawn in line where it has no room, or nothing can hover to open it. */
 @media (max-width: 940px), (hover: none) {
-  .submenu { position: static; display: block; margin: 4px 0 0 14px; }
+  .submenu { position: static; display: block; min-height: 0; margin: 4px 0 0 14px; }
+  .row > .submenu { grid-area: 3 / 1 / auto / -1; }
 }
 
 /* The header's links wrap below its name. */
