@@ -685,6 +685,32 @@ func TestUninstallFindsTheAppByTheProgramLaunchdRuns(t *testing.T) {
 	}
 }
 
+// The plist spells the home directory as it was at the install, and a later HOME
+// may reach the same one by another path.
+func TestUninstallFindsTheAppThroughAnotherPathToTheHome(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(h.home, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", link)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	t.Setenv("HOME", h.home)
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	apps := filepath.Join(h.home, "Applications")
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+	if want := "removed " + filepath.Join(apps, "onto.app"); !strings.Contains(h.stdout(), want) {
+		t.Errorf("stdout = %q, want %q", h.stdout(), want)
+	}
+}
+
 // What the plist names goes to RemoveAll, and anyone can edit a plist.
 func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
 	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {

@@ -67,7 +67,7 @@ func StageAgent(path, body string) (staged string, err error) {
 // AgentBundle is the app the plist at path starts, or "" when there is no
 // plist. The path is the user's to edit and the app is about to be removed, so
 // anything but an .app directly inside apps, holding the program where perch
-// puts it, is an error.
+// puts it, is an error. The answer is spelled as apps is.
 func AgentBundle(path, apps string) (string, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -85,9 +85,32 @@ func AgentBundle(path, apps string) (string, error) {
 	macos := filepath.Dir(program)
 	bundle := filepath.Dir(filepath.Dir(macos))
 	name, isApp := strings.CutSuffix(filepath.Base(bundle), ".app")
-	if !isApp || name == "" || filepath.Dir(bundle) != apps ||
-		program != filepath.Join(bundle, "Contents", "MacOS", filepath.Base(program)) {
+	inApps := isApp && name != "" && filepath.IsAbs(program) &&
+		program == filepath.Join(bundle, "Contents", "MacOS", filepath.Base(program))
+	if inApps {
+		if inApps, err = sameDir(filepath.Dir(bundle), apps); err != nil {
+			return "", fmt.Errorf("%s starts %s: %w", path, program, err)
+		}
+	}
+	if !inApps {
 		return "", fmt.Errorf("%s starts %s, which is not in an app in %s", path, program, apps)
 	}
-	return bundle, nil
+	return filepath.Join(apps, filepath.Base(bundle)), nil
+}
+
+// sameDir reports whether two paths lead to one directory, which a home reached
+// through a link, or spelled in another case, has several of.
+func sameDir(a, b string) (bool, error) {
+	if a == b {
+		return true, nil
+	}
+	first, err := os.Stat(a)
+	if err != nil {
+		return false, err
+	}
+	second, err := os.Stat(b)
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(first, second), nil
 }
