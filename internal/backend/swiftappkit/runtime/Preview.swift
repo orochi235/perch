@@ -80,7 +80,7 @@ private func encoded(_ icon: MenuIcon) -> [String: Any] {
 }
 
 private func encoded(_ face: Face) -> [String: Any] {
-    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": face.badge]
+    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": StatusButton.oneLine(face.badge)]
     if let tint = face.tint {
         out["tint"] = ["color": tint.name, "alpha": tint.alpha, "style": tint.style.rawValue,
                        "size": tint.size.rawValue, "corner": tint.corner.rawValue, "wrap": tint.wrap.rawValue, "menu": tint.menu]
@@ -121,6 +121,10 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         look = l
     case .field(let placeholder, let make, _):
         return ["field": placeholder, "action": encoded(make("query"))]
+    }
+    // AppKit leaves the newlines out of a title with nothing to style.
+    if let title = out["title"] as? String, title.contains(where: \.isNewline), look.title(title) == nil {
+        out["title"] = title.filter { !$0.isNewline }
     }
     if let icon = look.icon { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }
