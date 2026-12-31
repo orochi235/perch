@@ -91,6 +91,66 @@
    "at": "2026-12-23T14:06:41.215Z",
    "matcher": "claude-opus-5-6",
    "findings": 13
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3849218,
+   "minutes": 2.083483333333333,
+   "at": "2026-12-31T00:39:24.037Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4536134,
+   "minutes": 1.9942333333333335,
+   "at": "2026-12-31T00:41:24.091Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3792733,
+   "minutes": 1.9704,
+   "at": "2026-12-31T00:43:22.887Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3805917,
+   "minutes": 1.9660833333333332,
+   "at": "2026-12-31T00:45:21.215Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3718379,
+   "minutes": 1.8634,
+   "at": "2026-12-31T01:10:36.037Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
   }
  ],
  "defects": [
@@ -705,7 +765,8 @@
     5,
     6,
     7,
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
@@ -713,7 +774,8 @@
      5,
      6,
      7,
-     8
+     8,
+     9
     ]
    }
   },
@@ -1036,16 +1098,18 @@
    "where": "internal/schema/schema.go:335 (TemplateJSON)",
    "severity": "low",
    "scenario": "A template with `params: {row: separator}` and `menu: {default: ['${row}']}` builds with a separator after scalar substitution. The template editor rejects the parameterized row because the bare item enum is inside a oneOf branch and acceptParamsWithin never widens that branch itself. Nested menu lists have the same problem.",
-   "size": "line",
+   "size": "function",
    "cause": "bare item variant bypasses parameter widening",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    9
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     9
     ]
    }
   },
@@ -1086,11 +1150,13 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    9
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     9
     ]
    }
   },
@@ -1174,10 +1240,328 @@
      8
     ]
    }
+  },
+  {
+   "id": "D45",
+   "claim": "Editor rejects commands supplied by a template parameter before a literal equals sign",
+   "where": "internal/schema/schema.go:230 (JSON)",
+   "severity": "medium",
+   "scenario": "A template uses `run: [\"${bin}=debug\"]` and supplies `bin: /usr/local/bin/tool`. Substitution produces an absolute command path that the build accepts. The argv schema sees the unexpanded argument as an environment assignment and reports that the list has no command.",
+   "size": "function",
+   "cause": "argv's contains rule sees CEL holes but ignores template parameters",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Editor accepts an empty command slot after environment assignments",
+   "where": "internal/schema/schema.go:230 (JSON)",
+   "severity": "medium",
+   "scenario": "`run: [\"LANG=C\", \"\", \"echo\", \"hello\"]` passes the editor's argv check because the first slot is nonblank and a later one contains a command candidate. The build stops at the empty second slot, which is the command position after LANG has been consumed.",
+   "size": "design",
+   "cause": "argv checks existence of a candidate without checking its position",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Editor accepts malformed URL escapes after the authority",
+   "where": "internal/schema/schema.go:232 (JSON)",
+   "severity": "medium",
+   "scenario": "A window URL or HTTP watch URL of `https://example.com/report%2` passes the editor. The build rejects the truncated percent escape in the path. A literal post URL has the same mismatch through its shared HTTP URL branch.",
+   "size": "function",
+   "cause": "HTTP URL pattern ends at the first path delimiter",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Editor accepts templated ports that are already out of range",
+   "where": "internal/schema/schema.go:43 (holeAuthority)",
+   "severity": "low",
+   "scenario": "`post: {url: \"http://localhost:70000{{port.data.suffix}}/reload\"}` passes editor validation. CheckHTTPURLHoles removes the hole when comparing its two probe URLs and rejects the literal 70000 even if the suffix would be empty.",
+   "size": "function",
+   "cause": "port branch with a hole skips the bounds on literal digits",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Editor accepts a global shortcut that the configured window needs",
+   "where": "internal/schema/schema.go:85 (JSON)",
+   "severity": "medium",
+   "scenario": "An app with `hotkey: cmd+q` and a window URL passes editor validation, but the build rejects it because the global hotkey would steal Close Window. The same gap applies to the documented zoom shortcut conflicts when the window has zoom controls.",
+   "size": "design",
+   "cause": "shortcut grammar is checked without the window's conditional reservations",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Editor accepts zoom controls with no zoom range",
+   "where": "internal/schema/schema.go:220 (JSON)",
+   "severity": "medium",
+   "scenario": "`zoom: {min: 1, max: 1, step: 0.1}` passes editor validation because both inclusive bounds allow 1. The build rejects it because there must be some range to zoom through. With the existing bounds, this is the only equal pair and can be excluded directly.",
+   "size": "line",
+   "cause": "inclusive endpoints lack an exclusion for the shared boundary",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "docs/schema.md"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "A CEL comment hides an always-on header from editor validation",
+   "where": "internal/schema/schema.go:346 (JSON)",
+   "severity": "low",
+   "scenario": "`{text: Reload, header: \"true // always a heading\", run: [tool, reload]}` passes editor validation. The build parses the condition as literal true, then rejects the action because the row is always a header.",
+   "size": "function",
+   "cause": "literal-true pattern ignores CEL comments",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Editor mistakes braces in a badge expression comment for interpolation",
+   "where": "internal/schema/schema.go:313 (JSON)",
+   "severity": "low",
+   "scenario": "Using the docs' shaped badge list, write `badges: \"it.badges // use the list directly, without {{ }}\"` on the repeated row. CEL parses and lowers the list selection normally, but the editor flags the braces in the comment as a forbidden interpolation hole.",
+   "size": "function",
+   "cause": "badge expression pattern scans through CEL comments",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The POST editor accepts a URL with a missing host",
+   "where": "internal/schema/schema.go:43 (holeAuthority)",
+   "severity": "low",
+   "scenario": "A menu action uses `post: {url: \"http:///refresh\"}`. The POST-specific authority can match zero characters even when there is no hole, so the slash satisfies the following delimiter and the editor accepts it. CheckHTTPURLHoles delegates to CheckHTTPURL for this literal URL, which rejects it for lacking a host.",
+   "size": "line",
+   "cause": "the entire POST authority is optional",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "The template editor accepts agent and toggle targets outside self",
+   "where": "internal/schema/schema.go:382 (TemplateJSON)",
+   "severity": "medium",
+   "scenario": "A template declares a launchagent watch called worker and writes `agent: worker.stop` or `toggle: worker.enabled` in its default menu. TemplateJSON keeps the main file's target patterns, so both pass editor validation. When the template is used, AgentWatch rejects these targets and directs the author to `self.worker`. The template-specific menu definition can enforce the prefix while retaining parameter substitution.",
+   "size": "function",
+   "cause": "menu target patterns are reused across different expression scopes",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "The editor rejects an empty menu weight that the build treats as the default",
+   "where": "internal/schema/schema.go:315 (JSON, menu weight)",
+   "severity": "low",
+   "scenario": "A menu item uses `{text: Reload, weight: \"\", run: [my-tool, reload]}`. The schema accepts only a named weight or a string with a hole. parseLook explicitly accepts an empty string, and the emitted item uses its default font weight. An explicit empty string should pass the editor too.",
+   "size": "line",
+   "cause": "the weight alternatives omit the parser's empty value",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Editor accepts interpolation in window URL and title settings that the generated window never evaluates",
+   "where": "internal/schema/schema.go:210 (JSON, window URL and title)",
+   "severity": "medium",
+   "scenario": "Write `window: {url: \"http://localhost:4747/{{missing}}\", title: \"{{missing}}\"}`. The editor accepts both strings. Window.validate accepts the braces in the URL path, and emitWindowMembers quotes both strings directly for WebWindow. The unknown CEL name should be caught at build time under the reference's rule for holes outside watches. The app instead displays literal braces in the title and attempts to load a URL with the literal hole in its path.",
+   "fix": [
+    "internal/spec/window.go",
+    "docs/schema.md"
+   ],
+   "size": "function",
+   "cause": "fixed window strings lack the hole exclusion used for fixed icons",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The POST URL pattern rejects a URL where a hole ends the authority after a port",
+   "where": "internal/schema/schema.go:43 (holeAuthority)",
+   "severity": "low",
+   "scenario": "Give a run watch w a JSON shape {prefix: string}, and write post.url as \"http://localhost:8080{{w.data.prefix}}refresh\". A value of \"/api/\" produces http://localhost:8080/api/refresh. The editor's port branch allows only digits and further holes before the authority delimiter and rejects this URL. The build likewise rejects the template because its validation substitutes a digit for the hole, leaving \"refresh\" inside the port.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "A port hole is assumed to stay inside the port",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "lines": 450,
- "reviewAt": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+ "reviewAt": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
  "fixMoves": [
   {
    "run": 1,
@@ -1192,6 +1576,13 @@
    "from": "90b80ca077923bf8e01f75d7cfb91a273dc87016",
    "to": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
    "changed": true
+  },
+  {
+   "run": 73,
+   "after": 8,
+   "from": "255509c7092f0d7926148f3f936b96dd0ee3999f",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1200,6 +1591,74 @@
    "from": "4fb1b3a55e9df4461ff621056a1135760450b6cd",
    "to": "255509c7092f0d7926148f3f936b96dd0ee3999f",
    "kept": 0.969
+  },
+  {
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "79f32a059c4bcbb8eb73e7adbde0bfac41acb373",
+   "kept": 0.984
+  },
+  {
+   "after": 12,
+   "from": "79f32a059c4bcbb8eb73e7adbde0bfac41acb373",
+   "to": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
+  },
+  {
+   "id": "D24",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
+  },
+  {
+   "id": "D25",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
+  },
+  {
+   "id": "D28",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
+  },
+  {
+   "id": "D33",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
+  },
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "to": "5b3754c7582a5f7c415714021a8109d813f47cc0",
+   "changed": false
   }
  ]
 }

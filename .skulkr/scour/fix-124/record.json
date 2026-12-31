@@ -1,0 +1,177 @@
+{
+ "run": 124,
+ "areas": [
+  {
+   "area": "schema",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+     "defects": [
+      {
+       "id": "D48",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": true,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go",
+        "docs/schema.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Editor accepts templated ports already out of range (scour): fixed 10c3ec9. Resource cost flagged: an editor compiles two `post.url` patterns of 4 to 7 KB where it had one of 2 KB. That took about 0.2 s once, in Node on a loaded Mac; matching after that is under 1 ms.",
+       "sha": "10c3ec9"
+      },
+      {
+       "id": "D53",
+       "verdict": "not a defect",
+       "line": "[D53] The POST editor accepts a URL with a missing host (scour): not a defect (no longer applies). The authority pattern at 06b4905 already requires a host, and the old schema refuses `http:///refresh` just as the build does. I kept that URL in the agreement test, and the rewritten pattern also requires a host.",
+       "sha": null
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Editor accepts malformed URL escapes after the authority (scour): fixed 10c3ec9. One departure from the ruling: a control character after `#` is still accepted, because `url.Parse` takes it and the ruling also says never to refuse what the parser takes.",
+       "sha": "10c3ec9"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Editor accepts a global shortcut that the configured window needs (scour): fixed c4d8442",
+       "sha": "c4d8442"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Editor rejects a command supplied by a template parameter before a literal equals sign (scour): fixed 9abd9a2",
+       "sha": "9abd9a2"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Editor mistakes braces in a badge expression comment for interpolation (scour): fixed 69cec47. I did not reuse `holeString` as the ruling suggested: it can read `'''` as an empty string plus a quote, which would refuse valid badges. A stricter string pattern sits beside it.",
+       "sha": "69cec47"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] A CEL comment hides an always-on header from editor validation (scour): fixed 69cec47",
+       "sha": "69cec47"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] The editor rejects an empty menu weight (scour): fixed d18f2a1",
+       "sha": "d18f2a1"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] The template editor accepts agent and toggle targets outside self (scour): fixed 23073e8",
+       "sha": "23073e8"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] The POST URL pattern rejects a URL where a hole ends the authority after a port (scour): fixed 10c3ec9, in the build check and the schema. It shares a commit with D47 and D48 because the same patterns decide all three.",
+       "sha": "10c3ec9"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Editor accepts interpolation in window URL and title (scour): fixed 3ca60ec, in the parser, schema and docs",
+       "sha": "3ca60ec"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour124-schema-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.597749199999999,
+     "minutes": 31.531816666666668
+    }
+   ]
+  }
+ ],
+ "commit": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+ "on": "main",
+ "started": "2026-12-31T02:28:46.438Z"
+}
