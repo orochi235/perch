@@ -35,7 +35,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Line("private var polling = false")
 	b.Line("private var pollQueued = false")
 	if s.App.Hotkey.IsSet() {
-		b.Line("private var hotkey: PerchHotkey?")
+		b.Line("private var hotkey: %s?", hotkeyType(s))
 	}
 	b.Line("")
 	emitWindowMembers(b, s)
@@ -67,6 +67,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	if s.Window != nil {
 		b.Line("setUpWindow()")
 	}
+	// After the window's main menu is up, which a hotkey must not take from.
 	emitHotkey(b, s)
 	b.Out()
 	b.Line("}")

@@ -134,7 +134,11 @@ With a [`window:`](#window), a shortcut its menus use is refused, because the
 hotkey would take it even with the window in front: `cmd+q`, `cmd+opt+q`,
 `cmd+w`, `cmd+r`, `cmd+m`, `cmd+h`, `cmd+opt+h`, `cmd+z`, `cmd+shift+z`,
 `cmd+x`, `cmd+c`, `cmd+v` and `cmd+a`, and with `zoom:` also `cmd+0`, `cmd+-`
-and `cmd+shift+=`.
+and `cmd+shift+=`. Those are the keys on a US keyboard, and the menus go by the
+character typed, so the app checks again on the layout in use, at launch and
+whenever that changes. On a German keyboard `cmd+y` types ⌘Z, which is Undo.
+While the hotkey would take a menu's shortcut, the app runs without one and
+writes `perch: on this keyboard layout the hotkey …` to its log.
 
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already

@@ -1,6 +1,7 @@
 package swiftappkit
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
@@ -49,6 +50,15 @@ func carbonModifiers(h spec.Hotkey) string {
 	return strings.Join(mods, " | ")
 }
 
+// hotkeyType is the runtime type that holds app.hotkey: with a window, one that
+// also keeps it off the main menu's shortcuts.
+func hotkeyType(s *spec.Spec) string {
+	if s.Window != nil {
+		return "PerchWindowHotkey"
+	}
+	return "PerchHotkey"
+}
+
 // emitHotkey registers app.hotkey to open the menu, which hands a field: the
 // keyboard as a click would.
 func emitHotkey(b *swift.Buf, s *spec.Spec) {
@@ -56,14 +66,22 @@ func emitHotkey(b *swift.Buf, s *spec.Spec) {
 	if !h.IsSet() {
 		return
 	}
-	b.Line("hotkey = PerchHotkey(key: %s, modifiers: %s) { [weak self] in", carbonKeys[h.Key], carbonModifiers(h))
+	refused := celswift.SwiftString("perch: the system refused the hotkey " + h.String() + "; another app may hold it")
+	args := ""
+	if s.Window != nil {
+		args = fmt.Sprintf(", name: %s, refused: %s, menu: NSApp.mainMenu", celswift.SwiftString(h.String()), refused)
+	}
+	b.Line("hotkey = %s(key: %s, modifiers: %s%s) { [weak self] in", hotkeyType(s), carbonKeys[h.Key], carbonModifiers(h), args)
 	b.In()
 	b.Line("self?.statusItem.button?.performClick(nil)")
 	b.Out()
 	b.Line("}")
+	if s.Window != nil {
+		return // it logs a refusal itself, whenever it registers
+	}
 	b.Line("if hotkey == nil {")
 	b.In()
-	b.Line("NSLog(\"%%@\", %s)", celswift.SwiftString("perch: the system refused the hotkey "+h.String()+"; another app may hold it"))
+	b.Line("NSLog(\"%%@\", %s)", refused)
 	b.Out()
 	b.Line("}")
 }
