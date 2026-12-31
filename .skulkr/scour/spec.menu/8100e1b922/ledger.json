@@ -96,6 +96,78 @@
    "at": "2026-12-23T14:12:22.452Z",
    "matcher": "claude-opus-5-6",
    "findings": 8
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.34611290000000006,
+   "minutes": 1.8593833333333334,
+   "at": "2026-12-31T00:28:08.009Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3470277,
+   "minutes": 1.9938500000000001,
+   "at": "2026-12-31T00:30:10.665Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2948577,
+   "minutes": 1.57385,
+   "at": "2026-12-31T00:31:51.286Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.28049090000000004,
+   "minutes": 1.72115,
+   "at": "2026-12-31T00:33:37.162Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3482484,
+   "minutes": 1.9917666666666667,
+   "at": "2026-12-31T00:35:39.739Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3345742,
+   "minutes": 1.6930333333333334,
+   "at": "2026-12-31T01:12:55.691Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -643,16 +715,19 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    8
+    8,
+    12
    ],
    "sources": {
     "codex": [
      6,
-     8
+     8,
+     12
     ]
    },
    "fix": [
-    "internal/schema/schema.go"
+    "internal/schema/schema.go",
+    "internal/spec/menu/menu.go"
    ]
   },
   {
@@ -741,10 +816,331 @@
      8
     ]
    }
+  },
+  {
+   "id": "D27",
+   "claim": "A quit button whose label is interpolated can render as Cancel and bypass the reserved-label check, quitting the app beside the real Cancel button",
+   "where": "internal/spec/menu/quit.go:89 (parseQuitButton)",
+   "severity": "medium",
+   "scenario": "Put `{text: \"{{'Cancel'}}\"}` in a quit rule. The raw template passes the label check in `Spec.validateQuit`. The renderer evaluates it and `Quit.should` adds it alongside the implicit Cancel, so clicking the first Cancel quits. A template resolving to an empty string likewise produces a blank quitting button, despite the documented label restrictions. Reject statically invalid labels at build time and keep dynamically invalid labels from being presented as quitting choices.",
+   "fix": [
+    "internal/spec/validate.go",
+    "internal/backend/swiftappkit/render/quit.go",
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "design",
+   "cause": "label validation sees the template source only",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A null quit button list is accepted and silently selects the default Quit button",
+   "where": "internal/spec/menu/quit.go:36 (rawQuitRule)",
+   "severity": "low",
+   "scenario": "Write `app.quit: [{confirm: \"Quit?\", buttons:}]` within the app block while filling in a custom prompt. YAML decoding leaves the Go slice nil and the emitted alert supplies a Quit button. A written `buttons` must be a list, and the documented default applies when the list is omitted.",
+   "size": "function",
+   "cause": "slice decoding erases the distinction between null and absent",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Search fields accept forbidden label keys and silently discard them",
+   "where": "internal/spec/menu/menu.go:348 (checkField)",
+   "severity": "low",
+   "scenario": "Set `{field: Search, text: \"\", subtitle: \"\", badges: [], run: [find, \"{{query}}\"]}`, for example when extending a shared YAML mapping. The parser tests the decoded values and accepts the row, then the field renderer emits only the placeholder and action. The documented field variant takes none of these label keys, so their presence should be rejected.",
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/spec/menu/menu.go"
+   ],
+   "size": "function",
+   "cause": "field exclusions test decoded content instead of key presence",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A command supplied entirely by a template hole is wrongly rejected by argv validation",
+   "where": "internal/spec/menu/menu.go:388 (actionFrom)",
+   "severity": "medium",
+   "scenario": "Use `run: [\"{{it.cmd}}\", --status]` on an `each:` driven by a shaped list with an absolute executable path in each row. The argument lowers to a single Swift string and the runner can execute that argv, but `CheckArgv` substitutes empty text for every hole and rejects the resulting empty first argument before lowering. The documented argv and CEL interpolation rules allow the hole to supply the command as one element.",
+   "fix": [
+    "internal/spec/node/argv.go",
+    "internal/spec/validate.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "argv validation treats an unknown interpolation as definitely empty",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Agent actions and toggles overwrite explicitly empty labels with verb defaults",
+   "where": "internal/spec/menu/verbs.go:37 (ApplyVerbDefaults)",
+   "severity": "low",
+   "scenario": "Write `{agent: worker.stop, text: \"\", icon: stop.circle, badges: [{text: Stop Worker}]}` to show only the icon and badge. Menu items support icon-and-badge-only presentation, and the default verb label is documented for omitted text. The parser collapses omitted and explicitly empty text into the same value, so the renderer receives a new “Stop” label beside the badge. The toggle branch has the same issue.",
+   "fix": [
+    "internal/spec/menu/menu.go"
+   ],
+   "size": "design",
+   "cause": "text presence is lost before applying defaults",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "An explicitly false header blocks an otherwise valid shortcut or toggle",
+   "where": "internal/spec/menu/look.go:88 (checkLook)",
+   "severity": "low",
+   "scenario": "A template-controlled row with `{text: Refresh, run: [refresh], key: cmd+r, header: false}` fails to build. The same happens to a launchagent toggle with `header: false`. The parser rejects both on the presence of a header expression even though this expression cannot make a header.",
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/spec/menu/look.go"
+   ],
+   "size": "function",
+   "cause": "tests for header presence instead of whether it can hold",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A literal empty weight passes the build and fails editor validation",
+   "where": "internal/spec/menu/look.go:41 (parseLook)",
+   "severity": "low",
+   "scenario": "Set a row's `weight: \"\"` while editing its appearance. The editor schema allows the named weights and templates containing a hole. The parser treats a written empty string as omission, so the emitted item uses its default font. A dynamic hole that resolves to empty already has a separate documented fallback.",
+   "size": "function",
+   "cause": "empty string and omission share the validation path",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Swift actions reject valid identifiers containing accented letters",
+   "where": "internal/spec/menu/menu.go:502 (parseSwiftAction)",
+   "severity": "low",
+   "scenario": "A Swift source declares `struct Café { static func ouvrir() {} }` and the menu specifies `swift: Café.ouvrir`. The documented Type.method form names a valid static method, but parsing stops before emitting the call because the identifier pattern allows only ASCII.",
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/spec/menu/menu.go"
+   ],
+   "size": "design",
+   "cause": "ASCII-only Swift identifier pattern",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "An unfinished text value can build an unlabeled action",
+   "where": "internal/spec/menu/menu.go:251 (parseItem)",
+   "severity": "low",
+   "scenario": "Leave `text:` empty on a row that still has `run: [refresh]`. The documented `text` type and editor schema require a string when the key is written. The parser turns the YAML null into an empty string, and the Swift emitter adds an enabled action with no title. An explicitly empty string remains available for a deliberately unlabeled row.",
+   "size": "line",
+   "cause": "optional string parser conflates null with omission",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "internal/spec/menu/look.go"
+   ]
+  },
+  {
+   "id": "D36",
+   "claim": "POST bodies lose data when distinct YAML keys become the same JSON key",
+   "where": "internal/spec/menu/menu.go:423 (actionFrom)",
+   "severity": "low",
+   "scenario": "Write a POST body with `{1: numeric, \"1\": textual}`. The YAML keys have different types, but node.JSON uses their written text as the Go map key and keeps only the later value. Swift receives a JSON body with one key and sends it. Perch should reject the ambiguous body before the overwritten value disappears.",
+   "fix": [
+    "internal/spec/node/strict.go"
+   ],
+   "size": "function",
+   "cause": "JSON object construction overwrites keys after coercing them to strings",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A Quit item that omits its presentation is accepted and leaves an unlabeled exit control",
+   "where": "internal/spec/menu/menu.go:309 (parseItem)",
+   "severity": "medium",
+   "scenario": "Write `menu: [{quit: true}]` on an app without a window. The parser accepts an explicit Quit item without a label, icon or badges. AddQuit suppresses the labeled default and Swift draws a blank action row that quits when selected. A build should reject a Quit item with no visible presentation or give it a default label.",
+   "fix": [
+    "internal/spec/menu/quit_item.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "function",
+   "cause": "explicit quit detection does not require a usable control",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A POST silently replaces a run or open action on the same entry",
+   "where": "internal/spec/menu/menu.go:410 (actionFrom)",
+   "severity": "medium",
+   "scenario": "A menu item or quit button with both `post: {url: \"https://example.com/save\"}` and `run: [echo, saved]` builds and sends the POST when selected. The run is discarded. The same happens with `open` in place of `run`. Both forms must fail the build because only one action is allowed.",
+   "size": "line",
+   "cause": "POST is omitted from the action conflict list",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A null quit prompt detail is accepted and silently discarded",
+   "where": "internal/spec/menu/quit.go:61 (ParseQuit)",
+   "severity": "low",
+   "scenario": "A rule with `confirm: Quit?` and a bare `detail:` builds and shows the question without detail. The schema requires a string for a written detail key, so the build should report the null value.",
+   "size": "line",
+   "cause": "optional string reader conflates null and omitted",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "lines": 799,
- "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+ "reviewAt": "c8a1254d104df6d56b322749fe97314b643fc0b8",
  "fixMoves": [
   {
    "run": 12,
@@ -759,6 +1155,13 @@
    "from": "a5a534136f31587f505edded418aff07f1724f69",
    "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "changed": true
+  },
+  {
+   "run": 72,
+   "after": 8,
+   "from": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "to": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "changed": true
   }
  ],
  "drifts": [
@@ -767,6 +1170,47 @@
    "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "to": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
+   "kept": 1
+  },
+  {
+   "after": 13,
+   "from": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
+   "to": "c8a1254d104df6d56b322749fe97314b643fc0b8",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D12",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "to": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "changed": false
+  },
+  {
+   "id": "D13",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "to": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "changed": false
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 8,
+   "from": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "to": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "changed": false
   }
  ]
 }

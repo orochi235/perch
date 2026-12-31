@@ -106,6 +106,66 @@
    "at": "2026-12-23T13:53:52.728Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.38563369999999997,
+   "minutes": 2.4066666666666667,
+   "at": "2026-12-31T00:19:42.327Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.47600650000000005,
+   "minutes": 2.669516666666667,
+   "at": "2026-12-31T00:22:24.244Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3884414,
+   "minutes": 2.1512,
+   "at": "2026-12-31T00:24:33.733Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3272258,
+   "minutes": 1.8983999999999999,
+   "at": "2026-12-31T00:26:28.156Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3701795,
+   "minutes": 2.0254833333333333,
+   "at": "2026-12-31T01:12:56.207Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -649,10 +709,214 @@
     "internal/backend/swiftappkit/render/menu.go",
     "internal/backend/swiftappkit/runtime/Actions.swift"
    ]
+  },
+  {
+   "id": "D24",
+   "claim": "Duplicate non-identity app keys make identity parsing fail and block uninstall",
+   "where": "internal/spec/spec.go:90 (ParseIdentity)",
+   "severity": "medium",
+   "scenario": "Install an app, then accidentally paste a second interval line into its app block. Uninstall fails on the duplicate interval because YAML struct decoding checks every key in the mapping before selecting fields. It should still read the unchanged, unambiguous name and id and remove the install.",
+   "size": "function",
+   "cause": "identity parser decodes the whole app mapping",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "internal/spec/validate_test.go"
+   ]
+  },
+  {
+   "id": "D25",
+   "claim": "Interpolated quit button labels can expand to impersonate Cancel or be blank, bypassing validation",
+   "where": "internal/spec/validate.go:242 (validateQuit)",
+   "severity": "medium",
+   "scenario": "Give a quit button the label \"{{label.out}}\" and an action. When the label watch prints Cancel, the prompt shows two Cancel buttons and the author's button runs its action and quits. Empty output gives an unlabeled button that still quits. The schema prohibits both labels, but validation checks the template source and Quit.should passes the rendered text directly to NSAlert.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "internal/backend/swiftappkit/render/quit.go"
+   ],
+   "size": "function",
+   "cause": "label constraints checked before interpolation only",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "POST URL validation rejects an interpolated port suffix after an IPv6 host",
+   "where": "internal/spec/validate.go:152 (validateAction)",
+   "severity": "low",
+   "scenario": "Set post.url to 'http://[::1]{{port.out}}/reload' and have the port watch print ':8080' for a custom port or an empty string for the default. Both results are valid URLs, but build rejects the template. CheckHTTPURLHoles tries a bare digit after the closing bracket, then tries the unexpanded hole. Neither represents a suffix that supplies its own colon.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "hole probes cannot supply URL delimiters",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "The global app hotkey can shadow a menu item's identical shortcut without being rejected",
+   "where": "internal/spec/validate.go:105 (validateItems)",
+   "severity": "medium",
+   "scenario": "Set app.hotkey to cmd+r and give a Reload action key: cmd+r. The app builds, but the Carbon registration consumes the shortcut to click the status item, so the menu's AppKit key equivalent cannot reload. The window's shortcuts are checked for this same conflict, but menu item shortcuts are only checked against other items.",
+   "size": "function",
+   "cause": "menu shortcuts are validated without comparing the global hotkey",
+   "confidence": "likely",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "docs/schema.md"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "An interpolated program name in a run action is rejected as an empty command",
+   "where": "internal/spec/validate.go:145 (validateAction)",
+   "severity": "medium",
+   "scenario": "A menu item uses `run: [\"{{config.data.program}}\", \"--version\"]` with a declared string field populated by a JSON watch. Build rejects the first argument as empty because CheckArgv removes its hole before checking for a command. The action lowerer can emit the program name as one argv element, just as it emits interpolated arguments.",
+   "fix": [
+    "internal/spec/node/argv.go",
+    "internal/backend/swiftappkit/render/menu.go"
+   ],
+   "size": "function",
+   "cause": "validation treats a hole as a guaranteed empty string",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A window accepts CEL holes and emits their source as literal text",
+   "where": "internal/spec/window.go:63 (parseWindow)",
+   "severity": "medium",
+   "scenario": "Set `title: \"Dashboard — {{config.data.environment}}\"` and `url: \"https://example.com/dashboard?team={{config.data.team}}\"`. The schema reference says holes outside watches are build-time CEL, but the window emitter passes both strings directly into WebWindow. The window title shows braces and the request carries the placeholder instead of the team. Misspelled fields inside these holes also pass the build. The build should either lower these holes or refuse them for fields that must be static.",
+   "fix": [
+    "internal/backend/swiftappkit/window.go",
+    "docs/schema.md",
+    "internal/schema/schema.go",
+    "internal/spec/window_test.go"
+   ],
+   "size": "design",
+   "cause": "static window fields accept interpolation syntax",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "POST URL validation rejects a hole that supplies an entire bracketed IPv6 address",
+   "where": "internal/spec/validate.go:152 (validateAction)",
+   "severity": "low",
+   "scenario": "Use `post: {url: \"http://[{{config.data.address}}]:8080/reload\"}` with a declared string field containing `::1`. The editor schema accepts the bracketed host hole, and the lowered URL would be `http://[::1]:8080/reload`. On Go 1.27.4, the build validator tries `[1]` and then the raw bracketed hole, and Go's URL parser rejects both as invalid IPv6 before the action can be lowered.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "numeric placeholder is invalid as a complete IPv6 literal",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The window parser rejects a zoom range that the schemas accept",
+   "where": "internal/spec/window.go:175 (validate)",
+   "severity": "low",
+   "scenario": "Set window.zoom to {min: 1, max: 1, step: 0.1}. The reference says min is at most 1 and max at least 1, and the editor schema accepts both bounds. Build rejects the range because min must be strictly below max. The runtime clamp would keep the page at actual size. The reference and editor should expose the strict range requirement if the parser intends to refuse a fixed zoom.",
+   "fix": [
+    "docs/schema.md",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "the strict range requirement is present only in validation",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "lines": 640,
- "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+ "reviewAt": "c8a1254d104df6d56b322749fe97314b643fc0b8",
  "fixMoves": [
   {
    "run": 11,
@@ -667,6 +931,13 @@
    "from": "19e6a5ae2f0e9175f70108cc4cddfbd0b72a1a09",
    "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "changed": true
+  },
+  {
+   "run": 77,
+   "after": 9,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+   "changed": true
   }
  ],
  "drifts": [
@@ -674,6 +945,18 @@
    "after": 3,
    "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "kept": 1
+  },
+  {
+   "after": 9,
+   "from": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+   "to": "e62bf6c74ffd3f4f2ae81eb7a46a3c67b89e8053",
+   "kept": 1
+  },
+  {
+   "after": 13,
+   "from": "e62bf6c74ffd3f4f2ae81eb7a46a3c67b89e8053",
+   "to": "c8a1254d104df6d56b322749fe97314b643fc0b8",
    "kept": 1
   }
  ],
@@ -694,6 +977,15 @@
    "after": 9,
    "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": false
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
+   "to": "1de6df60d596bda71a423d1bcbbc0bcd7978bde1",
    "changed": false
   }
  ]

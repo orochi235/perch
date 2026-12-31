@@ -4,8 +4,8 @@ Repeated blind reviews of the area `spec` (5 files, 640 lines) at the frozen com
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
-Stopped: D17 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report spec` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
+Stopped: D25 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.54. `skulkr ledger report spec` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,6 +24,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        5 |   1 |       22 |   8 |   6 |       26.6 |    4.6 |    14.2% | $0.24 |    $0.08 |     1.3 |
 |   8 | codex  |        4 |   1 |       23 |   9 |   6 |       28.9 |    5.9 |    15.4% | $0.26 |    $0.09 |     1.3 |
 |   9 | codex  |        6 |   0 |       23 |   6 |   9 |       24.8 |    1.8 |     7.9% | $0.24 |    $0.10 |     1.2 |
+|  10 | codex  |        4 |   4 |       27 |  10 |   9 |       32.0 |    5.0 |    14.1% | $0.39 |    $0.10 |     2.4 |
+|  11 | codex  |        5 |   3 |       29 |  10 |  11 |       33.1 |    4.1 |    13.0% | $0.48 |    $0.11 |     2.7 |
+|  12 | codex  |        3 |   0 |       29 |   8 |  12 |       31.4 |    2.4 |     9.5% | $0.39 |    $0.12 |     2.2 |
+|  13 | codex  |        4 |   1 |       30 |   9 |  11 |       33.4 |    3.4 |    10.8% | $0.33 |    $0.13 |     1.9 |
+|  14 | codex  |        3 |   0 |       30 |   9 |  11 |       33.4 |    3.4 |    10.7% | $0.37 |    $0.14 |     2.0 |
 
 ## Estimates
 
@@ -32,8 +37,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       11 |       11.3 |    0.3 |     3.2% |       – |
-| all sources | Chao2     |         9 |       23 |        9.0 |    1.8 |     7.9% |       – |
+| codex       | Chao2     |         5 |        7 |        8.8 |    1.8 |    14.1% |       – |
+| all sources | Chao2     |        14 |       30 |       14.0 |    3.4 |    10.7% |       – |
 
 ## Defects
 
@@ -64,3 +69,11 @@ Each source's column counts the occasions that found the defect.
 | D21 | An explicit null app gutter silently enables the gutter instead of being rejected                    | internal/spec/spec.go:162 (ParseWith)          |     6 |     2 | low      |
 | D22 | POST URL validation rejects a hole that supplies the authority delimiter after a literal scheme      | internal/spec/validate.go:148 (checkPostURL)   |     7 |     2 | low      |
 | D23 | A POST URL template whose scheme has a fixed invalid prefix before a hole bypasses scheme validation | internal/spec/validate.go:144 (checkPostURL)   |     8 |     2 | medium   |
+| D24 | Duplicate non-identity app keys make identity parsing fail and block uninstall                       | internal/spec/spec.go:90 (ParseIdentity)       |    10 |     2 | medium   |
+| D25 | Interpolated quit button labels can expand to impersonate Cancel or be blank, bypassing validation   | internal/spec/validate.go:242 (validateQuit)   |    10 |     5 | medium   |
+| D26 | POST URL validation rejects an interpolated port suffix after an IPv6 host                           | internal/spec/validate.go:152 (validateAction) |    10 |     1 | low      |
+| D27 | The global app hotkey can shadow a menu item's identical shortcut without being rejected             | internal/spec/validate.go:105 (validateItems)  |    10 |     2 | medium   |
+| D28 | An interpolated program name in a run action is rejected as an empty command                         | internal/spec/validate.go:145 (validateAction) |    11 |     3 | medium   |
+| D29 | A window accepts CEL holes and emits their source as literal text                                    | internal/spec/window.go:63 (parseWindow)       |    11 |     4 | medium   |
+| D30 | POST URL validation rejects a hole that supplies an entire bracketed IPv6 address                    | internal/spec/validate.go:152 (validateAction) |    11 |     1 | low      |
+| D31 | The window parser rejects a zoom range that the schemas accept                                       | internal/spec/window.go:175 (validate)         |    13 |     1 | low      |

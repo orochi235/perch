@@ -1,0 +1,277 @@
+{
+ "run": 122,
+ "areas": [
+  {
+   "area": "spec",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+     "defects": [
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/window.go",
+        "docs/schema.md",
+        "internal/schema/schema.go",
+        "internal/spec/window_test.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate_test.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift",
+        "internal/backend/swiftappkit/render/quit.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D27",
+       "verdict": "question",
+       "line": "[D27] A global hotkey can shadow a menu item's identical shortcut (scour): question (with the status menu open, does an item whose `key:` equals `app.hotkey` run?). The ruling wants that shown on a node before the clash is refused, and no node could show it.",
+       "sha": null
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] A window accepts `{{ }}` holes and shows their source as text (scour): fixed 75c6947",
+       "sha": "75c6947"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] The parser rejects a zoom range the schema accepts (scour): fixed 5138d68",
+       "sha": "5138d68"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] POST URL check rejects a hole supplying the port after an IPv6 host (scour): fixed 454d2ac",
+       "sha": "454d2ac"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] POST URL check rejects a hole supplying a whole bracketed IPv6 address (scour): fixed 454d2ac",
+       "sha": "454d2ac"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] A repeated key beside the identity blocks uninstall (scour): fixed 697580e",
+       "sha": "697580e"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] An interpolated quit label can read as Cancel or be blank (scour): fixed 6c54e30",
+       "sha": "6c54e30"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour122-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.14515496,
+     "minutes": 16.286759999999997
+    }
+   ]
+  },
+  {
+   "area": "spec.menu",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+     "defects": [
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": true,
+       "files": [
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go",
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit_item.go",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go",
+        "internal/spec/menu/menu.go"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/quit.go"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "internal/spec/validate.go",
+        "internal/backend/swiftappkit/render/quit.go",
+        "internal/backend/swiftappkit/runtime/Actions.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] `weight: \"\"` builds but fails the schema (scour): fixed cb0ebf2",
+       "sha": "cb0ebf2"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] A null `text:` builds an unlabeled action (scour): fixed cb0ebf2",
+       "sha": "cb0ebf2"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] A null `buttons:` silently gives the default Quit button (scour): fixed cb0ebf2",
+       "sha": "cb0ebf2"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] `text: \"\"` on an agent or toggle item is overwritten by the default label (scour): fixed cb0ebf2",
+       "sha": "cb0ebf2"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] `header: false` blocks a shortcut or toggle (scour): fixed bd869b5",
+       "sha": "bd869b5"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] A Quit item with no label draws a blank live row (scour): fixed 553788e. The check covers every item with an action or a `toggle:`.",
+       "sha": "553788e"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] `swift:` rejects names with accented letters (scour): fixed 049ad77",
+       "sha": "049ad77"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] A null quit `detail:` is silently dropped (scour): fixed cb0ebf2",
+       "sha": "cb0ebf2"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] A quit label that resolves to Cancel still quits (scour): fixed 6c54e30, the same change as [spec D25]",
+       "sha": "6c54e30"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour122-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.2177324400000002,
+     "minutes": 24.430139999999998
+    }
+   ]
+  }
+ ],
+ "commit": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T02:07:53.749Z"
+}
