@@ -434,7 +434,9 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 
 @media (max-width: 940px) {
   .shell { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 16px 56px; }
-  .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
+  /* The script moves it there in the document too. Without one it stays above. */
+  .js .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
+  :root:not(.js) .sidebar { border-bottom: 1px solid var(--line); }
   .preview { grid-template-columns: minmax(0, 1fr); }
   .built { position: static; }
   .top { gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
