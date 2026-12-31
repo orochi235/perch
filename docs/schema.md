@@ -577,8 +577,8 @@ menu:
   - {text: Open Dashboard, window: open}
 ```
 
-These are fixed when perch builds, so neither `url` nor `title` takes `{{ }}`
-holes.
+These are fixed when perch builds, before any poll has results, so neither `url`
+nor `title` takes `{{ }}` holes.
 
 Only `url` is required. It is an `http://` or `https://` URL, whose port, if it
 names one, is 1 to 65535. The window opens at a zoom of 1.0 and Actual Size

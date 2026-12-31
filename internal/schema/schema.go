@@ -17,7 +17,13 @@ func JSON() string { return body }
 // a JSON string, and has no lookaround, which Go's regexp lacks. Where a string
 // marked raw holds a backslash, it can take a hole HoleEnd would not.
 const (
-	hole = `\\{\\{(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+	hole = `\\{\\{` + holeText + `(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+
+	// holeOpen is a {{ that nothing closes, which is text like any other.
+	holeOpen = `\\{\\{` + holeText + holeLone + `(//` + holeNote + `\\}?|/?('([^'\\\\]|\\\\[\\s\\S])*|\"([^\"\\\\]|\\\\[\\s\\S])*)?\\\\?)$`
+
+	// holeText is all of a hole but an ending / or comment.
+	holeText = `(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*`
 
 	// holeLone is any run of } and / with neither doubled, up to a last }.
 	holeLone = `\\}?(/\\})*`
@@ -29,19 +35,71 @@ const (
 		`\"([^\"\\\\]|\\\\[\\s\\S])*\"|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|[rR]\"[^\"]*\\\\\"|[rR]\"\"\"(\"{0,2}[^\"])*\\\\\"\"\"`
 )
 
-// The parts of an http URL's authority, as net/url takes them and
-// node.CheckHTTPURL limits them, spelled as hole is. urlUser and urlHost match
-// one character or escape.
+// The parts of a CEL expression written bare, outside any hole, spelled as hole
+// is.
+const (
+	// celComment is a comment, which ends with its line.
+	celComment = `//[^\\n]*(\\n|$)`
+
+	// celOpens matches an expression up to a {{ that no string or comment holds.
+	// It steps over whole ones, so it reads a string only as CEL does, where
+	// holeString may also take ''' for an empty string and a quote. The r of a raw
+	// string and the / of a division are each held back until what follows says
+	// they are that. An expression it cannot follow is left to the build.
+	celOpens = `^(` + celLead + `([rR]*` + celPlain + `|` + celComment + `|` + celString + `|[rR]` + celRaw + `))*[rR]*/?\\{\\{`
+	celPlain = `[^'\"{/rR]`
+	celLead  = `([rR]*(/\\{?|\\{/?))?`
+	// An empty string takes the character behind it, which shows it is not the
+	// start of a triple quote.
+	celString = `'''('{0,2}([^'\\\\]|\\\\[\\s\\S]))*'''|'([^'\\\\]|\\\\[\\s\\S])+'|''` + celPlain +
+		`|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|\"([^\"\\\\]|\\\\[\\s\\S])+\"|\"\"` + celPlain
+	celRaw = `('''('{0,2}[^'])*'''|'[^']+'|''` + celPlain + `|\"\"\"(\"{0,2}[^\"])*\"\"\"|\"[^\"]+\"|\"\"` + celPlain + `)`
+)
+
+// The parts of an http URL, as net/url takes them and node.CheckHTTPURL limits
+// them, spelled as hole is. urlUser, urlHost, urlZone and urlPath match one
+// character or escape.
 const (
 	urlUser = `[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2}`
 	urlHost = `[^\\x00-\\x20\\x7f/?#@:\\[\\]<>\"{}|\\\\^\\x60%]|%(25|[89A-Fa-f][0-9A-Fa-f])`
-	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25[^/?#@\\]\\x00-\\x20]+)?\\]`
+	urlZone = `[^\\x00-\\x20\\x7f/?#@\\[\\]{}|\\\\^\\x60%]|%[0-9A-Fa-f]{2}`
+	urlPath = `[^\\x00-\\x1f\\x7f%?#]|%[0-9A-Fa-f]{2}`
+	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25(` + urlZone + `)+)?\\]`
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
 
-	// holeAuthority is a user, host and port that may have holes, one right after
-	// a % being the rest of an escape. One right after a ] may supply the :port or
-	// the start of the path, so anything may follow it.
-	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\](` + hole + `[^/?#]*)?|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
+	urlScheme = `[Hh][Tt][Tt][Pp][Ss]?`
+	// urlServer is the host, which a URL has to have, and its port.
+	urlServer = `(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?`
+	// urlTail is all that follows. net/url checks no escape in a query, and takes
+	// a control character in a fragment.
+	urlTail = `(/(` + urlPath + `)*)?(\\?[^\\x00-\\x1f\\x7f#]*)?(#([^%]|%[0-9A-Fa-f]{2})*)?`
+)
+
+// The same parts in a URL that may have holes, as node.CheckHTTPURLHoles reads
+// them. A hole right after a % is the rest of an escape.
+const (
+	// holeStart is the scheme, which a hole may finish, and the user.
+	holeStart = `(` + urlScheme + `|` + schemeStart + hole + `)://(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?`
+	// holeIPv6 is what may stand ahead of the first hole in a bracketed host.
+	holeIPv6 = `\\[([0-9A-Fa-f]{0,4}[:.])*([0-9A-Fa-f]{0,4}|[0-9A-Fa-f]{0,4}%(25(` + urlZone + `)*(%[0-9A-Fa-f]?)?)?)`
+	// holeEnds is a host, and a port if it has one, up to a hole that may give the
+	// / that ends them, so what is written behind it may be any path.
+	holeEnds = `((` + urlHost + `)*(%[89A-Fa-f]?)?|((` + urlHost + `)+|` + urlIPv6 + `):(` + urlPort + `|0*)|` + urlIPv6 + `|` + holeIPv6 + `)` + hole
+	// holePath, holeQuery and holeFragment stop at a {{ that is no hole's.
+	holePath     = `(\\{?([^\\x00-\\x1f\\x7f%?#{]|%[0-9A-Fa-f]{2})|(\\{?%[0-9A-Fa-f]?)?` + hole + `)*(\\{|` + holeOpen + `)?`
+	holeQuery    = `(\\{?[^\\x00-\\x1f\\x7f#{]|` + hole + `)*(\\{|` + holeOpen + `)?`
+	holeFragment = `(\\{?([^%{]|%[0-9A-Fa-f]{2})|(\\{?%[0-9A-Fa-f]?)?` + hole + `)*(\\{|` + holeOpen + `)?`
+
+	// holeBadPort is a URL whose port is past 65535 by the digits written around
+	// its holes, or is a plain 0. What is written behind a hole is no path when it
+	// reads as one of these.
+	holeBadPort = holeStart + `(((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+|(` + urlIPv6 + `|` + holeIPv6 + hole + `(` + urlZone + `|(%[0-9A-Fa-f]?)?` + hole + `)*\\])(` + hole + `)*):(0+|(0|` + hole + `)*(` +
+		`[1-9]` + holes + `([0-9]` + holes + `){5,}|[7-9]` + holes + `([0-9]` + holes + `){4}|6` + holes + `(` +
+		`[6-9]` + holes + `([0-9]` + holes + `){3}|5` + holes + `(` +
+		`[6-9]` + holes + `([0-9]` + holes + `){2}|5` + holes + `(` +
+		`[4-9]` + holes + `[0-9]` + holes + `|3` + holes + `[6-9]` + holes + `)))))([/?#]|$)`
+	holes = `(` + hole + `)*`
+
 	// schemeStart is as much of http or https as may stand ahead of a hole that
 	// supplies the rest.
 	schemeStart = `([Hh]([Tt]([Tt]([Pp][Ss]?)?)?)?)?`
@@ -72,7 +130,9 @@ const body = `{
   "not": {"anyOf": [
     {"required": ["app", "menu"], "properties": {"app": {"required": ["gutter"], "properties": {"gutter": {"enum": [false]}}}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}},
     {"required": ["app", "status"], "properties": {"app": {"required": ["tint"], "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}, "status": {"contains": {"type": "object", "required": ["icon"], "not": {"required": ["tint"]}, "properties": {"icon": {"$ref": "#/definitions/artwork"}}}}}},
-    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}}
+    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}},
+    {"required": ["app", "window"], "properties": {"app": {"required": ["hotkey"], "properties": {"hotkey": {"pattern": "^(cmd\\+[acmhqrvwxz]|(cmd\\+opt|opt\\+cmd)\\+[hq]|(cmd\\+shift|shift\\+cmd)\\+z)$"}}}}},
+    {"required": ["app", "window"], "properties": {"app": {"required": ["hotkey"], "properties": {"hotkey": {"pattern": "^(cmd\\+[-0]|(cmd\\+shift|shift\\+cmd)\\+=)$"}}}, "window": {"required": ["zoom"]}}}
   ]},
   "properties": {
     "app": {
@@ -88,7 +148,7 @@ const body = `{
         "interval": {"$ref": "#/definitions/duration", "description": "Poll interval, e.g. 5s or 1m30s."},
         "sign": {"type": "string", "description": "Keychain code signing identity for the .app. Omit to sign ad-hoc."},
         "gutter": {"type": "boolean", "description": "false drops the menu's checkmark column, so its rows sit left. A toggle: item then has nowhere to draw and is refused."},
-        "hotkey": {"$ref": "#/definitions/shortcut", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20."},
+        "hotkey": {"$ref": "#/definitions/shortcut", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20. With a window:, it cannot be a shortcut the window's menus use."},
         "quit": {
           "type": "array",
           "description": "What quitting asks first. First matching rule wins; the last takes no when:.",
@@ -119,7 +179,7 @@ const body = `{
                     "run": {"$ref": "#/definitions/argv"},
                     "open": {"$ref": "#/definitions/path"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
-                    "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
+                    "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "not": {"pattern": "^self\\."}},
                     "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$"}
                   }
                 }
@@ -236,8 +296,8 @@ const body = `{
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
     "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(` + hole + `)*(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
-    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + urlUser + `)*@)?(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
-    "postURL": {"description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|` + schemeStart + hole + `)://` + holeAuthority + `([/?#]|$)"}, {"type": "string", "pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?:/?` + hole + `"}]},
+    "httpURL": {"type": "string", "pattern": "^` + urlScheme + `://((` + urlUser + `)*@)?` + urlServer + urlTail + `$", "description": "An http or https URL with a host. A port is 1 to 65535."},
+    "postURL": {"type": "string", "description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "not": {"pattern": "^` + holeBadPort + `"}, "anyOf": [{"pattern": "^` + holeStart + `(` + holeEnds + holePath + `|` + urlServer + `(/` + holePath + `)?)(\\?` + holeQuery + `)?(#` + holeFragment + `)?$"}, {"pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"pattern": "^` + urlScheme + `:/?` + hole + `"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
@@ -315,10 +375,10 @@ const body = `{
             "additionalProperties": false,
             "properties": {
               "text": {"type": "string", "description": "Label; {{ }} holes are CEL."},
-              "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
+              "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "not": {"pattern": "^\\s*(!\\s*)?self\\."}, "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
               "field": {"type": "string", "description": "A search field; this is its placeholder, which may be empty. Enter fires the item's run, open, post or swift with the typed text bound as query. It takes one of those, and no text, look, key, toggle or submenu. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|` + hole + `)+$"}}}]},
-              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge is not drawn when its text resolves to nothing and it has no symbol macOS knows.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
+              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge is not drawn when its text resolves to nothing and it has no symbol macOS knows.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "` + celOpens + `"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
               "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(\\+?0*([1-5](\\.[0-9]{0,14})?|` + fraction + `|(3[3-9]|[4-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|32` + fraction + `)|` + notFinite + `)\\s*$"}}]},
               "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "` + hole + `"}]},
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*((1[6-9]|[2-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|15` + fraction + `)|` + notFinite + `)\\s*$"}}]},
@@ -340,7 +400,7 @@ const body = `{
                 "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}
               },
               "quit": {"type": "boolean"},
-              "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},
+              "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "not": {"pattern": "^self\\."}, "description": "<watch> or <use>.<watch>, then .start, .stop, .restart, .enable or .disable."},
               "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "description": "A static method in menubar/Sources/, written Type.method."},
               "window": {"enum": ["open", "close", "reload"], "description": "Act on the declared window."}
             }
@@ -351,8 +411,8 @@ const body = `{
     },
     "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
     "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
-    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
-    "never": {"description": "A condition that is literally false.", "anyOf": [{"enum": [false]}, {"type": "string", "pattern": "^[\\s(]*false[\\s)]*$"}]},
+    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^([\\s(]|` + celComment + `)*true([\\s)]|` + celComment + `)*$"}]},
+    "never": {"description": "A condition that is literally false.", "anyOf": [{"enum": [false]}, {"type": "string", "pattern": "^([\\s(]|` + celComment + `)*false([\\s)]|` + celComment + `)*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",
@@ -368,6 +428,21 @@ const body = `{
 // filled before it is parsed, so any of them may be one. A $ ahead of it escapes
 // it, however many there are: $${param} and $$${param} are both filled with none.
 var paramHole = map[string]any{"type": "string", "pattern": `(^|[^$])\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
+
+// paramFirst is an argv string that opens with a ${param}, after any {{ }} holes.
+// What fills it may start with a /, which makes the string a command whatever =
+// it holds. A param further in cannot change what the string is.
+var paramFirst = unquoted(`^(` + hole + `)*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}`)
+
+// unquoted is a pattern spelled as it stands inside a JSON string, as hole is,
+// decoded.
+func unquoted(pattern string) string {
+	var s string
+	if err := json.Unmarshal([]byte(`"`+pattern+`"`), &s); err != nil {
+		panic("schema: " + err.Error())
+	}
+	return s
+}
 
 // TemplateJSON is the schema for a template file. It is cut from JSON rather
 // than written again, so a watch, state, rule or item means the same in both.
@@ -392,7 +467,19 @@ func TemplateJSON() string {
 	if !ok {
 		panic("schema: TemplateJSON: definitions.menu.items.oneOf.1 is not an object")
 	}
-	at(menuItem, "properties").(map[string]any)["menu"] = map[string]any{"$ref": "#/definitions/templateMenu"}
+	fields := at(menuItem, "properties").(map[string]any)
+	fields["menu"] = map[string]any{"$ref": "#/definitions/templateMenu"}
+	// The template's own watches are all an item in it can name, and self is how.
+	fields["agent"] = map[string]any{
+		"type":        "string",
+		"pattern":     `^self\.[A-Za-z_][A-Za-z0-9_]*\.(start|stop|restart|enable|disable)$`,
+		"description": "self.<watch>, then .start, .stop, .restart, .enable or .disable.",
+	}
+	fields["toggle"] = map[string]any{
+		"type":        "string",
+		"pattern":     `^\s*(!\s*)?self\.[A-Za-z_][A-Za-z0-9_]*\.enabled\s*$`,
+		"description": "A checkmark item: self.<watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !self.<watch>.enabled shows the checkmark the other way round.",
+	}
 	defs["templateMenu"] = map[string]any{
 		"type": "array",
 		"items": map[string]any{
@@ -434,6 +521,8 @@ func TemplateJSON() string {
 			},
 		},
 	}
+	argv := at(defs, "argv").(map[string]any)
+	argv["contains"] = map[string]any{"anyOf": []any{argv["contains"], map[string]any{"type": "string", "pattern": paramFirst}}}
 	for _, name := range []string{"watch", "state", "status", "menu"} {
 		acceptParamsWithin(at(tmpl, "properties", name).(map[string]any))
 	}

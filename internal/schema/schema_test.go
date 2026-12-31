@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/json"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -92,7 +91,9 @@ menu: [{text: Q, quit: true, key: `+strconv.Quote(key)+`}]
 
 	watchURL := nameRule(t, "properties", "watch", "additionalProperties", "properties", "http")
 	windowURL := nameRule(t, "properties", "window", "properties", "url")
-	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:abcd/", "http://[::1", "http://[fe80::1%25en0]/", "http://[1.2.3.4]/", "http://a b/", "http://{{w.host}}/", "http://a%20b/", "http://\u00e9.example/", "http://a b@host/", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456", "http://<host>/", "http://a]b/", "http://a\"b/", "http://host/a b?c={d}|[e]#f#g"} {
+	for _, u := range []string{"http://localhost:4747", "https://example.com/a?b#c", "http://me@host/", "http://[::1]:80/", "localhost:4747", "example.com", "/index.html", "file:///tmp/a.html", "htp://localhost:4747/", "file://localhost/a.html", "HTTPS://example.com", "http://:80/", "http://", "http:///x", "http://localhost:65535/", "http://localhost:65536/", "http://localhost:0", "http://localhost:70000?q", "http://localhost:/", "http://localhost:00080", "http://me:99999@host/", "http://[::1]:65536", "", "http://localhost:74747/", "http://localhost:65535", "http://localhost:65536?a", "http://localhost:abcd/", "http://[::1", "http://[fe80::1%25en0]/", "http://[1.2.3.4]/", "http://a b/", "http://{{w.host}}/", "http://a%20b/", "http://\u00e9.example/", "http://a b@host/", "http://localhost:0/", "http://localhost:000", "http://localhost:080/", "http://[::1]:99999", "http://u:99999@host/", "http://host/:99999", "http://localhost:123456", "http://localhost:4747/{{w.page}}", "http://localhost:4747/{a}",
+		"https://example.com/report%2", "https://example.com/report%", "https://example.com/%zz", "https://example.com/%2F?q=%2", "https://example.com/?q=%zz#a", "https://example.com/#%2", "https://example.com/#%20?#", "https://example.com#%", "https://example.com/a b", "https://example.com/a\nb", "https://example.com/?a\tb", "https://example.com/#a\x7f", "http://me@/", "http://?q", "http://#f", "http://me@:80/", "http://[fe80::1%25{]/",
+		"http://<host>/", "http://a]b/", "http://a\"b/", "http://host/a b?c={d}|[e]#f#g"} {
 		agree(t, u, windowURL, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: `+strconv.Quote(u)+`}
@@ -187,6 +188,9 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, icon: {symbol: folder, fg: "{{\n  worker.ok ? 'green' : 'red' }}"}}`,
 		`{text: a, icon: {asset: "o-{{ worker.ok ? '}}' : 'b' }}"}}`,
 		`{text: a, weight: "{{worker.ok\n  ? 'bold' : 'regular'}}"}`,
+		`{text: a, weight: ""}`,
+		`{text: a, weight: " "}`,
+		`{text: a, weight: chunky}`,
 		`{text: a, badges: [{text: b, bg: "{{worker.ok\n  ? 'green' : 'red'}}"}]}`,
 		`{text: a, badges: [{text: b, fg: "", bg: "#ff0000"}]}`,
 		`{text: a, badges: [{text: b, plain: true, bg: teal}]}`,
@@ -216,6 +220,18 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, badges: "it.ok ? 'a' : {{it.badges}}"}`,
 		`{text: a, badges: "source.data['{{']"}`,
 		`{text: a, badges: "source.data['it\\'s {{']"}`,
+		`{text: a, badges: "it.badges // use the list directly, without {{ }}"}`,
+		`{text: a, badges: "it.badges // the list\n"}`,
+		`{text: a, badges: "it.badges // the author's\n + {{it.more}}"}`,
+		`{text: a, badges: "// {{\nit.badges"}`,
+		`{text: a, badges: "it.a / it.b[{{it.c}}]"}`,
+		`{text: a, badges: "it.a[4 / 2] // {{"}`,
+		`{text: a, badges: "source.data['''it's {{''']"}`,
+		`{text: a, badges: "source.data[r'C:\\'].rows['{{']"}`,
+		`{text: a, badges: "it.name == '' ? it.a : it['{{']"}`,
+		`{text: a, badges: "it.name == '' ? it.a : {{it.b}}"}`,
+		`{text: a, badges: "it.other / {{it.rate}}"}`,
+		`{text: a, badges: "it.url == 'http://x' ? it.a : {{it.b}}"}`,
 		`{text: a, when: " "}`,
 		`{text: a, header: ""}`,
 		`{text: a, header: " "}`,
@@ -239,6 +255,13 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, header: " true ", run: [x]}`,
 		`{text: a, header: "( (true))", run: [x]}`,
 		`{text: a, header: "(true)", menu: [{text: b}]}`,
+		`{text: a, header: "true // always a heading", run: [x]}`,
+		`{text: a, header: "// always a heading\n( // open\ntrue // close\n)", run: [x]}`,
+		`{text: a, header: "true // a heading", menu: [{text: b}]}`,
+		`{text: a, header: "true // a heading\n && worker.ok", run: [x]}`,
+		`{text: a, header: "// true", when: worker.ok}`,
+		`{text: a, header: "worker.ok // true", run: [x]}`,
+		`{text: a, header: "true / true", when: worker.ok}`,
 		`{text: a, header: "(false)", run: [x]}`,
 		`{text: a, header: true, quit: true}`,
 		`{text: a, header: true, agent: worker.stop}`,
@@ -336,6 +359,89 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: a, post: {url: "http://[{{worker.label}}]:x/"}}`,
 		`{text: a, post: {url: "http://h:{{worker.pid}}:80/"}}`,
 		`{text: a, post: {url: "http://h:65535{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http:///refresh"}}`,
+		`{text: a, post: {url: "http:///{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://me@/{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}@/x"}}`,
+		`{text: a, post: {url: "http://?{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}@:80/"}}`,
+		`{text: a, post: {url: "http://localhost:70000{{worker.pid}}/reload"}}`,
+		`{text: a, post: {url: "http://localhost:65536{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:655{{worker.pid}}36/"}}`,
+		`{text: a, post: {url: "http://localhost:655{{worker.pid}}35/"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}65535"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}65536?q"}}`,
+		`{text: a, post: {url: "http://localhost:0{{worker.pid}}/"}}`,
+		`{text: a, post: {url: "http://localhost:00{{worker.pid}}65536/"}}`,
+		`{text: a, post: {url: "http://localhost:6{{worker.pid}}5{{worker.pid}}536/"}}`,
+		`{text: a, post: {url: "http://localhost:6{{worker.pid}}5{{worker.pid}}535/"}}`,
+		`{text: a, post: {url: "http://localhost:1{{worker.pid}}00000/"}}`,
+		`{text: a, post: {url: "http://localhost:7{{worker.pid}}0000/"}}`,
+		`{text: a, post: {url: "http://localhost:66{{worker.pid}}000#f"}}`,
+		`{text: a, post: {url: "http://localhost:656{{worker.pid}}00/"}}`,
+		`{text: a, post: {url: "http://localhost:6554{{worker.pid}}0/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:0/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:00"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:65535/"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.label}}:65536/"}}`,
+		`{text: a, post: {url: "http://[::{{worker.pid}}]:65536/"}}`,
+		`{text: a, post: {url: "http://u:70000{{worker.label}}@h/"}}`,
+		`{text: a, post: {url: "http://localhost/a%2"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}%2"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}%zz"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}?%2"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}#%2"}}`,
+		`{text: a, post: {url: "http://localhost/#%2{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost/#%{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}/%2"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}/a?%2#b"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.pid}}/a#%2"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.ok ? 'a' : 'b'}}%zz"}}`,
+		`{text: a, post: {url: "{{'https'}}://localhost/{{worker.ok ? 'a' : 'b'}}%zz"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}\nb"}}`,
+		`{text: a, post: {url: "http://localhost/?{{worker.pid}}\x7f"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}/a b"}}`,
+		`{text: a, post: {url: "http://localhost/{{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost/{a}{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}/{"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}/{{worker"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}?{{worker"}}`,
+		`{text: a, post: {url: "http://localhost/{%4{{worker.pid}}"}}`,
+		`{text: a, post: {url: "http://localhost/{{worker.pid}}/{{ 'a"}}`,
+		`{text: a, post: {url: "http://localhost:8080{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://localhost:{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}items:all"}}`,
+		`{text: a, post: {url: "{{'https'}}://localhost:8080{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://localhost:70000{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://localhost:80{{worker.label}}refresh?a=%#b"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}a%2"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}#%2"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}:65536refresh"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}:abc/"}}`,
+		`{text: a, post: {url: "http://localhost{{worker.label}}:65536/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}:65536{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://a b{{worker.label}}c"}}`,
+		`{text: a, post: {url: "http://:{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://:{{worker.label}}@h{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://%4{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://h:%{{worker.pid}}refresh"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}]:80/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}en0]/"}}`,
+		`{text: a, post: {url: "http://[{{worker.pid}}:{{worker.pid}}]/"}}`,
+		`{text: a, post: {url: "http://[1:2:{{worker.pid}}]/"}}`,
+		`{text: a, post: {url: "http://[zz{{worker.pid}}]/"}}`,
+		`{text: a, post: {url: "http://[{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://[::1]{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://[::1]:80{{worker.label}}refresh"}}`,
+		`{text: a, post: {url: "http://[::1{{worker.label}}/x"}}`,
+		`{text: a, post: {url: "http://[::1%25a%{{worker.label}}]/"}}`,
+		`{text: a, post: {url: "http://[12345{{worker.label}}]/"}}`,
+		`{text: a, post: {url: "http://a<b{{worker.label}}/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}<b>/"}}`,
+		`{text: a, post: {url: "http://a]b{{worker.label}}/"}}`,
+		`{text: a, post: {url: "http://{{worker.label}}a<b:70000/"}}`,
+		`{text: a, post: {url: "http://<{{worker.label}}>:80/"}}`,
 		`{text: a, header: worker.ok, run: [x]}`,
 		`{text: a, header: worker.ok, menu: [{text: b}]}`,
 		`{text: a, header: worker.ok, run: [x], key: cmd+r}`,
@@ -381,7 +487,6 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{text: ~}`,
 		`{text: ~, run: [x]}`,
 		`{text: a, weight: ~}`,
-		`{text: a, weight: ""}`,
 		`{text: a, subtitle: ~}`,
 		`{text: a, subtitle: ""}`,
 		`{text: a, post: {url: ~}}`,
@@ -393,6 +498,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{toggle: " worker.enabled "}`,
 		`{toggle: "worker .enabled"}`,
 		`{toggle: "!!worker.enabled"}`,
+		`{toggle: self.worker.enabled}`,
+		`{toggle: "!self.worker.enabled"}`,
+		`{agent: self.worker.stop}`,
+		`{agent: worker.stop}`,
 	} {
 		agreeOnItem(t, item)
 	}
@@ -536,6 +645,7 @@ func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
 		`{text: a, key: cmd+r, header: worker.ok, run: [x]}`,
 		`{text: a, header: false, toggle: worker.enabled}`,
 		`{text: a, header: "(false)", toggle: worker.enabled}`,
+		`{text: a, header: "false // no heading", toggle: worker.enabled}`,
 		`{text: a, header: true, toggle: worker.enabled}`,
 		`{text: a, header: "!false", toggle: worker.enabled}`,
 	} {
@@ -579,21 +689,17 @@ menu: `+menu+`
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
-		"worker.start": true, "daemon.agent.stop": true, "self.agent.restart": true,
+		"worker.start": true, "daemon.agent.stop": true, "self.agent.restart": false, "self.stop": false, "selfish.stop": true,
 		"worker": false, "a.b.c.start": false, "worker.reload": false,
 	}
 	for _, path := range []string{
 		"definitions.menu.items.oneOf.1.properties.agent",
 		"properties.app.properties.quit.items.properties.buttons.items.properties.agent",
 	} {
-		field, ok := walk(t, doc, path).(map[string]any)
-		if !ok {
-			t.Fatalf("%s: not a schema object", path)
-		}
-		re := regexp.MustCompile(field["pattern"].(string))
+		field := walk(t, doc, path)
 		for v, want := range cases {
-			if re.MatchString(v) != want {
-				t.Errorf("%s: %q: matches = %v, want %v", path, v, !want, want)
+			if takes(t, doc, field, v) != want {
+				t.Errorf("%s: %q: takes it = %v, want %v", path, v, !want, want)
 			}
 		}
 	}
@@ -675,6 +781,26 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 		`[{text: a, size: "${size}", indent: "${depth}"}]`:              true,
 		`[{text: a, size: "36"}]`:                                       false,
+	})
+}
+
+// A template sees only self, so an agent: or toggle: naming a watch any other way
+// is refused once it is used.
+func TestTemplateTargetsNameSelf(t *testing.T) {
+	templateTakes(t, "definitions.templateMenu", map[string]bool{
+		`[{agent: self.worker.stop}]`:                        true,
+		`[{agent: worker.stop}]`:                             false,
+		`[{agent: daemon.worker.stop}]`:                      false,
+		`[{agent: self.stop}]`:                               false,
+		`[{agent: "self.${name}.stop"}]`:                     true,
+		`[{agent: "${target}"}]`:                             true,
+		`[{toggle: self.worker.enabled}]`:                    true,
+		`[{toggle: "! self.worker.enabled"}]`:                true,
+		`[{toggle: worker.enabled}]`:                         false,
+		`[{toggle: "!worker.enabled"}]`:                      false,
+		`[{toggle: "!${target}.enabled"}]`:                   true,
+		`[{text: a, menu: [{agent: worker.stop}]}]`:          false,
+		`[{text: a, menu: [{toggle: self.worker.enabled}]}]`: true,
 	})
 }
 
@@ -874,11 +1000,16 @@ status: [{`+look+`}]
 
 func TestTemplateArgvAllowsAParam(t *testing.T) {
 	templateTakes(t, "definitions.argv", map[string]bool{
-		`["${tool}"]`:            true,
-		`[sleep, "${seconds}"]`:  true,
-		`["${tool}", ~]`:         false,
-		`["${tool}", "a\0b"]`:    false,
-		`[LANG=C, "${tool}", 5]`: true,
+		`["${tool}"]`:                    true,
+		`[sleep, "${seconds}"]`:          true,
+		`["${tool}", ~]`:                 false,
+		`["${tool}", "a\0b"]`:            false,
+		`[LANG=C, "${tool}", 5]`:         true,
+		`["${bin}=debug"]`:               true,
+		`["{{self.w.dir}}${bin}=debug"]`: true,
+		`["$${bin}=debug"]`:              false,
+		`["LANG=${lang}"]`:               false,
+		`["x${bin}=debug"]`:              false,
 	})
 }
 
@@ -954,8 +1085,41 @@ window: {url: "http://localhost:4747", zoom: `+zoom+`}
 	}
 }
 
+// A window's menus answer their shortcuts, which a hotkey would take from them.
+func TestSchemaAgreesWithTheParserOnTheWindowsShortcuts(t *testing.T) {
+	keys := []string{"cmd+shift+space", "cmd+shift+q", "cmd+shift+0", "cmd+opt+w", "cmd+ctrl+q", "ctrl+q", "cmd+=", "cmd+k", "cmd+shift+-", "cmd+opt+shift+z", "f5"}
+	for _, s := range (&spec.Window{Zoom: &spec.Zoom{}}).Shortcuts() {
+		mods := []string{"cmd"}
+		if s.Keys.Opt {
+			mods = append(mods, "opt")
+		}
+		if s.Keys.Shift {
+			mods = append(mods, "shift")
+		}
+		if s.Keys.Ctrl || len(mods) > 2 {
+			t.Fatalf("%s: this test spells only cmd with opt or shift", s.Keys)
+		}
+		keys = append(keys, strings.Join(mods, "+")+"+"+s.Keys.Key)
+		if len(mods) == 2 {
+			keys = append(keys, mods[1]+"+"+mods[0]+"+"+s.Keys.Key)
+		}
+	}
+	for _, key := range keys {
+		for _, window := range []string{
+			"",
+			`window: {url: "http://localhost:4747"}`,
+			`window: {url: "http://localhost:4747", zoom: {min: 0.5, max: 2, step: 0.1}}`,
+		} {
+			agreeOnFile(t, key+" "+window, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(key)+`}
+`+window+`
+`)
+		}
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnStringsWithADefault(t *testing.T) {
-	for _, v := range []string{`null`, `""`, `a`, `off`, `5`} {
+	for _, v := range []string{`null`, `""`, `a`, `off`, `5`, `"{{w.name}}"`, `"{a}"`} {
 		agreeOnFile(t, "title: "+v, `
 app: {name: a, id: dev.a, icon: circle, interval: 1s}
 window: {url: "http://localhost:4747", title: `+v+`}

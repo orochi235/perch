@@ -3,7 +3,6 @@ package node
 import (
 	"fmt"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -25,7 +24,9 @@ func CheckHTTPURL(path, raw string) error {
 // CheckHTTPURLHoles is CheckHTTPURL for a URL that may have {{ }} holes. What a
 // hole gives is known only once the app polls, so it refuses only what the text
 // around the holes already rules out: a start no http:// or https:// has, no
-// host, text no host can hold, or a port already too large.
+// host, text no host can hold, or a port already too large. A hole in the authority may give the / that
+// ends it, so text behind one is refused only when it is no path either, or when
+// it reads as a port no server can have.
 func CheckHTTPURLHoles(path, raw string) error {
 	before, after, found := cutHole(raw)
 	if !found {
@@ -43,77 +44,110 @@ func CheckHTTPURLHoles(path, raw string) error {
 		}
 		target = "http" + after
 	}
-	if strings.ContainsFunc(FillHoles(target, ""), func(r rune) bool { return r < ' ' || r == 0x7f }) {
-		return notHTTPURL(path, raw)
+	port, lo, ok := filledPort(target)
+	if ok {
+		return checkPort(path, raw, port, lo)
 	}
-	_, rest, _ := strings.Cut(FillHoles(target, holeMark), "://")
-	authority, tail := rest, ""
-	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
-		authority, tail = rest[:i], rest[i:]
+	refusal := notHTTPURL(path, raw)
+	for _, ended := range endedAuthorities(target) {
+		port, lo, ok := filledPort(ended)
+		if !ok {
+			continue
+		}
+		err := checkPort(path, raw, port, lo)
+		if err == nil {
+			return nil
+		}
+		refusal = err
 	}
-	at := strings.LastIndex(authority, "@") + 1
-	user, host := authority[:at], authority[at:]
-	// A digit fits anywhere in a user, a path, a query or a fragment.
-	if _, err := httpURL(path, "http://"+fillURLHoles(user)+"h"+fillURLHoles(tail)); err != nil {
-		return notHTTPURL(path, raw)
-	}
-	port, ok := portAfterHost(host)
-	if !ok {
-		return notHTTPURL(path, raw)
-	}
-	digits := strings.ReplaceAll(port, holeMark, "")
-	if strings.Trim(digits, "0123456789") != "" {
-		return notHTTPURL(path, raw)
-	}
-	lo := 1
-	if digits != port {
-		lo = 0
-	}
-	return checkPort(path, raw, digits, lo)
+	return refusal
 }
 
-// holeMark stands for a hole in a URL checked for control characters, which can
-// hold no other.
-const holeMark = "\x00"
-
-// bracketHoles is what the brackets of an IPv6 host may hold around at least one
-// hole: an address, then a zone after a %25. The first hole can supply the %25,
-// or the rest of one, so anything a zone takes may follow it.
-var bracketHoles = regexp.MustCompile(`^[0-9A-Fa-f:.]*(%25|(%2?)?\x00)([^\x01-\x20\x7f/?#@%\\\]^{|}\x60]|%[0-9A-Fa-f]?\x00|%[0-9A-Fa-f]{2})*$`)
-
-// portAfterHost is the port of a marked host, "" for none, and whether the text
-// ahead of it can be in a host. The two are read apart, because no one stand-in
-// for a hole fits a name, a bracketed address and what may follow a bracket.
-func portAfterHost(host string) (port string, ok bool) {
-	if !strings.HasPrefix(host, "[") {
-		name, port, _ := strings.Cut(host, ":")
-		_, err := httpURL("", "http://"+fillURLHoles(name))
-		return port, err == nil
+// endedAuthorities is target once for each hole in its authority, with what ends
+// an authority written behind that hole.
+func endedAuthorities(target string) []string {
+	var out []string
+	for rest := target; ; {
+		_, after, found := cutHole(rest)
+		if !found {
+			return out
+		}
+		through := target[:len(target)-len(after)]
+		_, authority, _ := strings.Cut(fillURLHoles(through, "1", ""), "://")
+		if strings.ContainsAny(authority, "/?#") {
+			return out
+		}
+		end := "/"
+		if inBrackets(authority) {
+			end = "]/"
+		}
+		out = append(out, through+end+after)
+		rest = after
 	}
-	inside, after, closed := strings.Cut(host[1:], "]")
-	if !closed {
-		return "", false
-	}
-	if strings.Contains(inside, holeMark) {
-		ok = bracketHoles.MatchString(inside)
-	} else {
-		_, err := httpURL("", "http://["+inside+"]")
-		ok = err == nil
-	}
-	// A hole here can supply the :port, the start of the path, or nothing, so it
-	// says nothing about the text after it.
-	if after == "" || strings.HasPrefix(after, holeMark) {
-		return "", ok
-	}
-	port, isPort := strings.CutPrefix(after, ":")
-	return port, ok && isPort
 }
 
-// fillURLHoles is a marked s with a digit for each hole. A hole right after a %
-// gives an escape's two hex digits first, and 25 is the one escape a host and a
-// path both take.
-func fillURLHoles(s string) string {
-	return strings.NewReplacer("%"+holeMark, "%251", holeMark, "1").Replace(s)
+// filledPort is the port of target, an http URL, once its holes are filled, and
+// the least it can be: just the digits written around a hole in it, to which the
+// hole may add. It is false for ok when no filling makes a URL with a host.
+func filledPort(target string) (port string, lo int, ok bool) {
+	// The rest of an IPv6 address depends on what is written of it: its last
+	// digits, all of it, or the end behind a colon. A zone takes any text after.
+	for _, address := range []string{"", "::1%25z", ":1%25z"} {
+		ones, err := httpURL("", fillURLHoles(target, "1", address))
+		if err != nil {
+			continue
+		}
+		twos, err := httpURL("", fillURLHoles(target, "2", address))
+		if err != nil {
+			continue
+		}
+		// The two ports differ exactly where a hole is.
+		port, other := ones.Port(), twos.Port()
+		if port == other {
+			return port, 1, true
+		}
+		var written []byte
+		for i := range len(port) {
+			if port[i] == other[i] {
+				written = append(written, port[i])
+			}
+		}
+		return string(written), 0, true
+	}
+	return "", 0, false
+}
+
+// fillURLHoles is s with digit for each {{ }} hole, which fits a host, a port or
+// a path. A hole right after a % gives an escape's two hex digits first, and 25
+// is the one escape a host, a zone and a path all take. One right after a
+// bracketed host gives nothing, since only a port or a path may follow. The first
+// inside the brackets gives address, unless that is "".
+func fillURLHoles(s, digit, address string) string {
+	var b strings.Builder
+	for {
+		before, after, found := cutHole(s)
+		b.WriteString(before)
+		if !found {
+			return b.String()
+		}
+		if strings.HasSuffix(before, "%") {
+			b.WriteString("25")
+		}
+		switch {
+		case strings.HasSuffix(b.String(), "]"):
+		case address != "" && inBrackets(b.String()):
+			b.WriteString(address)
+			address = ""
+		default:
+			b.WriteString(digit)
+		}
+		s = after
+	}
+}
+
+// inBrackets reports whether s ends inside a [ that nothing has closed.
+func inBrackets(s string) bool {
+	return strings.LastIndexByte(s, '[') > strings.LastIndexByte(s, ']')
 }
 
 func notHTTPURL(path, raw string) error {

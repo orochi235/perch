@@ -68,6 +68,7 @@ func parseWindow(n *yaml.Node, appName string) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A default title is app.name's text, not one the author wrote here.
 	for _, f := range []struct {
 		key string
 		n   *yaml.Node

@@ -64,7 +64,7 @@ func takes(t *testing.T, doc map[string]any, s, v any) bool {
 				ok = ok || reflect.DeepEqual(e, v)
 			}
 		case "pattern":
-			ok = !isStr || regexp.MustCompile(rule.(string)).MatchString(str)
+			ok = !isStr || compiled(rule.(string)).MatchString(str)
 		case "minLength":
 			ok = !isStr || float64(utf8.RuneCountInString(str)) >= rule.(float64)
 		case "minimum":
@@ -133,6 +133,19 @@ func takes(t *testing.T, doc map[string]any, s, v any) bool {
 		}
 	}
 	return true
+}
+
+// patterns holds each pattern takes has compiled, since the tests put hundreds of
+// values to the same few dozen and the URL ones are long.
+var patterns = map[string]*regexp.Regexp{}
+
+func compiled(pattern string) *regexp.Regexp {
+	re, ok := patterns[pattern]
+	if !ok {
+		re = regexp.MustCompile(pattern)
+		patterns[pattern] = re
+	}
+	return re
 }
 
 func number(v any) (float64, bool) {
