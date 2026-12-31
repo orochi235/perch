@@ -75,24 +75,26 @@ func Parse(src []byte) (*Spec, error) { return ParseWith(src, template.In("", ""
 
 // ParseIdentity reads only app.name and app.id, which say where an install
 // went. Removing an app must not depend on artwork, templates or anything else
-// a build needs.
+// a build needs, so it looks up those keys rather than decode the mappings
+// around them, which refuses a key repeated anywhere in one.
 func ParseIdentity(src []byte) (*Spec, error) {
-	var raw struct {
-		App struct {
-			Name yaml.Node `yaml:"name"`
-			ID   yaml.Node `yaml:"id"`
-		} `yaml:"app"`
-	}
 	root, err := node.SoleDocument(src)
 	if err != nil {
 		return nil, err
 	}
-	if root != nil {
-		if err := root.Decode(&raw); err != nil {
-			return nil, err
-		}
+	app, err := node.Lookup(root, "app")
+	if err != nil {
+		return nil, err
 	}
-	name, id, err := parseIdentity(&raw.App.Name, &raw.App.ID)
+	nameNode, err := node.Lookup(app, "name")
+	if err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
+	idNode, err := node.Lookup(app, "id")
+	if err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
+	name, id, err := parseIdentity(nameNode, idNode)
 	if err != nil {
 		return nil, err
 	}

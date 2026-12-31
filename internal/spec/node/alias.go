@@ -128,6 +128,74 @@ func expandMerge(content []*yaml.Node, at int) ([]*yaml.Node, error) {
 	return out, nil
 }
 
+// Lookup is the value of key in the mapping n, whose aliases may still be as
+// written, or a zero node when it has none. It reads nothing else in n, so a
+// mistake beside the key does not stop it. As in ResolveAliases, a written key
+// beats a merged one, an earlier merge source beats a later one, and a key
+// written twice is refused.
+func Lookup(n *yaml.Node, key string) (*yaml.Node, error) {
+	v, err := lookup(n, key, map[*yaml.Node]bool{})
+	if v == nil {
+		v = &yaml.Node{}
+	}
+	return v, err
+}
+
+// lookup is Lookup giving nil for none. seen is the mappings already searched,
+// which a merge may name again, or be inside.
+func lookup(n *yaml.Node, key string, seen map[*yaml.Node]bool) (*yaml.Node, error) {
+	n = target(n)
+	if n == nil || n.Kind != yaml.MappingNode || seen[n] {
+		return nil, nil
+	}
+	seen[n] = true
+	var found, foundAt, merge, mergeAt *yaml.Node
+	var mergedTwice error
+	twice := func(text string, first, again *yaml.Node) error {
+		return fmt.Errorf("%q is written twice in one mapping, on lines %d and %d", text, first.Line, again.Line)
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		at, k := n.Content[i], target(n.Content[i])
+		switch {
+		case k == nil || k.Kind != yaml.ScalarNode:
+		case isMerge(k):
+			if merge != nil {
+				mergedTwice = twice(k.Value, mergeAt, at)
+			}
+			merge, mergeAt = n.Content[i+1], at
+		case k.Value == key:
+			if found != nil {
+				return nil, twice(key, foundAt, at)
+			}
+			found, foundAt = n.Content[i+1], at
+		}
+	}
+	if found != nil || merge == nil {
+		return found, nil
+	}
+	if mergedTwice != nil {
+		return nil, mergedTwice
+	}
+	sources := []*yaml.Node{merge}
+	if m := target(merge); m != nil && m.Kind == yaml.SequenceNode {
+		sources = m.Content
+	}
+	for _, src := range sources {
+		if v, err := lookup(src, key, seen); v != nil || err != nil {
+			return v, err
+		}
+	}
+	return nil, nil
+}
+
+// target is what n points at when it is an alias, or n.
+func target(n *yaml.Node) *yaml.Node {
+	if n != nil && n.Kind == yaml.AliasNode {
+		return n.Alias
+	}
+	return n
+}
+
 // isMerge reports a << that merges, which a quoted "<<" does not.
 func isMerge(k *yaml.Node) bool { return k.ShortTag() == "!!merge" }
 

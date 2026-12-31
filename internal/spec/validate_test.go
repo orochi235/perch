@@ -365,6 +365,31 @@ func TestParseIdentityReadsOneAppAndNothingElse(t *testing.T) {
 	if s, err := ParseIdentity([]byte(app + "menu: [{text: a, text: b}]\n")); err != nil || s.App.ID != "dev.a" {
 		t.Errorf("a duplicate key in menu: %+v, %v", s, err)
 	}
+	for _, doc := range []string{
+		"app: {name: a, id: dev.a, interval: 1s, interval: 5s}\n",
+		app + "menu: []\nmenu: []\n",
+		"x: &x {id: dev.a}\napp: {<<: *x, name: a}\n",
+		"x: &x {id: dev.b, name: a}\napp: {id: dev.a, <<: *x}\n",
+		"x: [&x {name: a}, &y {name: b, id: dev.a}]\napp: {<<: [*x, *y]}\n",
+		"x: &x {name: a, id: dev.a}\napp: *x\n",
+		"app: &a {<<: *a, name: a, id: dev.a}\n",
+	} {
+		if s, err := ParseIdentity([]byte(doc)); err != nil || s.App.Name != "a" || s.App.ID != "dev.a" {
+			t.Errorf("%s = %+v, %v; want a and dev.a", doc, s, err)
+		}
+	}
+	for doc, want := range map[string]string{
+		app + "app: {name: b, id: dev.b}\n":                                     `"app" is written twice`,
+		"app: {name: a, name: b, id: dev.a}\n":                                  `app: "name" is written twice`,
+		"app: {name: a, id: dev.a, id: dev.a}\n":                                `app: "id" is written twice`,
+		"x: [&x {id: dev.a}, &y {id: dev.b}]\napp: {name: a, <<: *x, <<: *y}\n": `app: "<<" is written twice`,
+		"app: {name: a}\n":            "app.id: required",
+		"app: &a {<<: *a, name: a}\n": "app.id: required",
+	} {
+		if _, err := ParseIdentity([]byte(doc)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error = %v, want %q", doc, err, want)
+		}
+	}
 	if _, err := ParseIdentity(nil); err == nil || !strings.Contains(err.Error(), "app.name: required") {
 		t.Errorf("an empty file: error = %v, want app.name required", err)
 	}
