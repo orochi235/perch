@@ -306,6 +306,9 @@ func parseItem(n *yaml.Node, path string, repeated bool) (Item, error) {
 			return Item{}, err
 		}
 	}
+	if f.Text.Kind == 0 {
+		text = defaultLabel(act, tog)
+	}
 	return Item{Text: text, IsField: isField, Field: placeholder, Toggle: tog, Icon: icon, Badges: badges, Look: lk, SeparatorBefore: separator, When: when, Each: each, Menu: sub, Action: act, path: path}, nil
 }
 

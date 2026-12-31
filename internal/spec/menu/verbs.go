@@ -1,12 +1,26 @@
 package menu
 
-// verbLabel is what an agent: item says when it has no text:.
+// verbLabel is what an agent: item says when its text: is left out.
 var verbLabel = map[AgentVerb]string{
 	AgentStart:   "Start",
 	AgentStop:    "Stop",
 	AgentRestart: "Restart",
 	AgentEnable:  "Start at Login",
 	AgentDisable: "Don't Start at Login",
+}
+
+// defaultLabel is the text of an item that leaves text: out: its verb's or its
+// toggle's label, or none.
+func defaultLabel(a Action, t Toggle) string {
+	switch {
+	case a.Kind == ActionAgent:
+		return verbLabel[a.Verb]
+	case t.IsZero():
+		return ""
+	case t.Negated:
+		return verbLabel[AgentDisable]
+	}
+	return verbLabel[AgentEnable]
 }
 
 // verbGuard is when a verb can work, written against the watch the item acts
@@ -26,25 +40,16 @@ func verbGuard(target string, v AgentVerb) string {
 	return target + ".installed"
 }
 
-// ApplyVerbDefaults labels every agent: and toggle: item that has no text: and
-// guards it, so a menu never offers a verb that fails.
-func ApplyVerbDefaults(items []Item) {
+// GuardVerbs guards every agent: and toggle: item, so a menu never offers a verb
+// that fails.
+func GuardVerbs(items []Item) {
 	for i := range items {
 		it := &items[i]
-		ApplyVerbDefaults(it.Menu)
+		GuardVerbs(it.Menu)
 		switch {
 		case it.Action.Kind == ActionAgent:
-			if it.Text == "" {
-				it.Text = verbLabel[it.Action.Verb]
-			}
 			it.Guard = verbGuard(it.Action.Agent, it.Action.Verb)
 		case !it.Toggle.IsZero():
-			if it.Text == "" {
-				it.Text = verbLabel[AgentEnable]
-				if it.Toggle.Negated {
-					it.Text = verbLabel[AgentDisable]
-				}
-			}
 			it.Guard = it.Toggle.Target + ".installed"
 		}
 	}

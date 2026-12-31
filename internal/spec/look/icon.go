@@ -58,15 +58,6 @@ func written(n *yaml.Node) bool { return n.Kind != 0 }
 // blank reports a key written with nothing in it.
 func blank(n *yaml.Node) bool { return written(n) && node.IsBlank(n) }
 
-// text reads a string that may be written empty, or "" for one left out. A null
-// is refused: "" is how to write none.
-func text(n *yaml.Node, path string) (string, error) {
-	if node.IsNull(n) {
-		return "", fmt.Errorf("%s: want a string, got nothing; write \"\" or leave the key out for none", path)
-	}
-	return node.String(n, path)
-}
-
 // colors reads the fg: and bg: of a symbol or a badge.
 func colors(fg, bg *yaml.Node, path string) (f, b string, err error) {
 	if f, err = color(fg, path+".fg"); err != nil {
@@ -77,7 +68,7 @@ func colors(fg, bg *yaml.Node, path string) (f, b string, err error) {
 }
 
 func color(n *yaml.Node, path string) (string, error) {
-	c, err := text(n, path)
+	c, err := node.String(n, path)
 	if err != nil {
 		return "", err
 	}

@@ -39,6 +39,24 @@ menu:
 	}
 }
 
+// The default label is for a text: left out. One written empty is how an item
+// shows only its icon and badges.
+func TestAnEmptyTextIsKeptOverTheVerbsLabel(t *testing.T) {
+	s := parseDoc(t, agentHead+`
+watch:
+  worker: {launchagent: dev.example.worker}
+menu:
+  - {agent: worker.stop, text: "", icon: stop.circle}
+  - {toggle: worker.enabled, text: "", icon: power}
+  - {toggle: "!worker.enabled"}
+`)
+	for i, want := range []string{"", "", "Don't Start at Login"} {
+		if got := s.Menu[i]; got.Text != want || got.Guard == "" {
+			t.Errorf("menu[%d] = %q guard %q, want %q and a guard", i, got.Text, got.Guard, want)
+		}
+	}
+}
+
 func TestAnAuthorsCommentDoesNotSwallowTheGuard(t *testing.T) {
 	s := parseDoc(t, agentHead+`
 watch:

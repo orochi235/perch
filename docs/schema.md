@@ -491,7 +491,8 @@ click flips the same field either way. Anything richer — `worker.enabled &&
 worker.running`, a comparison — is refused, because a click would have nothing
 single to flip; use `when:` to decide whether the item shows. It shows only
 while the plist is installed, and with no `text:` it is labeled Start at Login,
-or Don't Start at Login when negated.
+or Don't Start at Login when negated. `text: ""` on an `agent:` or `toggle:` item
+keeps it unlabeled, to show only its icon and badges.
 
 launchd refuses to bootstrap a disabled job, so Start and Restart on one enable
 it, bootstrap it, and disable it again: the job runs now and still stays off at

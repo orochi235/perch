@@ -40,7 +40,7 @@ window: {url: "http://x", zoom: {min: abc, max: 2, step: 0.1}}
 `, "window.zoom: want a number, got a string"},
 		{`
 app: {name: a, id: b, icon: c, interval: 1s, quit: [{confirm: Quit now, buttons: Quit}]}
-`, "app.quit[0]: want a list, got a string"},
+`, "app.quit[0].buttons: want a list of buttons"},
 	}
 	for _, c := range cases {
 		got := parseErr(t, c.doc)

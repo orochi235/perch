@@ -38,7 +38,7 @@ func parseLook(f itemFields, path string) (Look, error) {
 	if err != nil {
 		return Look{}, err
 	}
-	if weight != "" && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
+	if f.Weight.Kind != 0 && !node.HasHole(weight) && !slices.Contains(FontWeights, weight) {
 		return Look{}, fmt.Errorf("%s.weight: %q is not one of %v", path, weight, FontWeights)
 	}
 	subtitle, err := node.String(&f.Subtitle, path+".subtitle")

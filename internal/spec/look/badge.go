@@ -91,11 +91,11 @@ func parseBadge(n *yaml.Node, path string) (Badge, error) {
 	if err := node.Strict(n, &raw, path); err != nil {
 		return Badge{}, err
 	}
-	label, err := text(&raw.Text, path+".text")
+	label, err := node.String(&raw.Text, path+".text")
 	if err != nil {
 		return Badge{}, err
 	}
-	symbol, err := text(&raw.Symbol, path+".symbol")
+	symbol, err := node.String(&raw.Symbol, path+".symbol")
 	if err != nil {
 		return Badge{}, err
 	}

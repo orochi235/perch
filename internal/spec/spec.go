@@ -209,7 +209,7 @@ func ParseWith(src []byte, ts template.Source) (*Spec, error) {
 		return nil, err
 	}
 	s.Uses = uses
-	menu.ApplyVerbDefaults(s.Menu)
+	menu.GuardVerbs(s.Menu)
 	s.Menu = menu.AddQuit(s.Menu)
 	if err := s.validate(); err != nil {
 		return nil, err
