@@ -16,7 +16,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, PerchWi
         title: "dash",
         width: 1280, height: 860,
         zoom: PerchZoomConfig(min: 0.5, max: 2.0, step: 0.1),
-        autosaveName: "WWindow")
+        autosaveName: "Window",
+        formerAutosaveName: "WWindow")
     private var mirror: PerchMenuMirror?
 
     override init() {

@@ -27,7 +27,10 @@ func emitWindowMembers(b *swift.Buf, s *spec.Spec) {
 	b.Line("title: %s,", celswift.SwiftString(w.Title))
 	b.Line("width: %d, height: %d,", w.Width, w.Height)
 	b.Line("zoom: %s,", zoom)
-	b.Line("autosaveName: %s)", celswift.SwiftString(swift.Exported(s.App.Name)+"Window"))
+	// One window per app, in preferences app.id picks, so its name says nothing
+	// of the app. It was made from app.name once, and frames are saved under that.
+	b.Line("autosaveName: \"Window\",")
+	b.Line("formerAutosaveName: %s)", celswift.SwiftString(swift.Exported(s.App.Name)+"Window"))
 	b.Out()
 	b.Line("private var mirror: PerchMenuMirror?")
 	b.Line("")

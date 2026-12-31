@@ -255,3 +255,60 @@ func TestAnOpenMirrorFollowsAPoll(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
+
+// The window's frame follows app.id, whose preferences hold it, so the name it is
+// saved under must not change with app.name.
+func TestARenamedAppKeepsItsWindowFrame(t *testing.T) {
+	for _, name := range []string{"w", "Other App"} {
+		main := emit(t, strings.Replace(windowDoc, "name: w,", "name: "+name+",", 1))["main.swift"]
+		if want := `autosaveName: "Window",`; !strings.Contains(main, want) {
+			t.Errorf("%s: main.swift lacks %s\n%s", name, want, main)
+		}
+	}
+}
+
+// frameProbe never shows its windows. The defaults it writes are its own.
+const frameProbe = `
+import AppKit
+
+_ = NSApplication.shared
+func window() -> NSWindow {
+    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 400), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+    w.isReleasedWhenClosed = false
+    return w
+}
+func size(_ former: String?) -> Int {
+    let w = window()
+    PerchWebWindow.rememberFrame(of: w, as: "FrameProbeNew", formerly: former)
+    defer { w.setFrameAutosaveName("") }
+    return Int(w.frame.width)
+}
+func forget() { for n in ["New", "Old", "Older"] { NSWindow.removeFrame(usingName: "FrameProbe" + n) } }
+func save(_ width: CGFloat, _ name: String) {
+    let w = window()
+    w.setFrame(NSRect(x: 100, y: 100, width: width, height: 300), display: false)
+    w.saveFrame(usingName: name)
+}
+forget()
+print("none", size("FrameProbeOld"))
+forget()
+save(320, "FrameProbeOld")
+print("former", size("FrameProbeOld"))
+print("renamed", size("FrameProbeOlder"))
+save(360, "FrameProbeNew")
+print("current", size("FrameProbeOld"))
+forget()
+`
+
+// A frame saved when the name came from app.name is picked up once, and then kept
+// through a rename.
+func TestAFrameSavedUnderTheFormerNameIsKept(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildWindowProbe(t, frameProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	if want := "none 500\nformer 320\nrenamed 320\ncurrent 360\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}

@@ -18,6 +18,7 @@ final class PerchWebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WK
     private let height: CGFloat
     private let zoom: PerchZoomConfig?
     private let autosaveName: String
+    private let formerAutosaveName: String?
 
     private var window: NSWindow?
     private var webView: WKWebView?
@@ -35,13 +36,15 @@ final class PerchWebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WK
     /// Opens a link the page wants in a new tab or window.
     var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
-    init(url: String, title: String, width: Int, height: Int, zoom: PerchZoomConfig?, autosaveName: String) {
+    init(url: String, title: String, width: Int, height: Int, zoom: PerchZoomConfig?, autosaveName: String,
+         formerAutosaveName: String? = nil) {
         self.url = URL(string: url) ?? URL(fileURLWithPath: "/")
         self.windowTitle = title
         self.width = CGFloat(width)
         self.height = CGFloat(height)
         self.zoom = zoom
         self.autosaveName = autosaveName
+        self.formerAutosaveName = formerAutosaveName
     }
 
     /// Whether the window was shown and not closed since. Kept here because
@@ -82,12 +85,22 @@ final class PerchWebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WK
         window.isReleasedWhenClosed = false
         window.center()
         // After center(), so a remembered size and position wins.
-        window.setFrameAutosaveName(autosaveName)
+        Self.rememberFrame(of: window, as: autosaveName, formerly: formerAutosaveName)
 
         self.window = window
         self.webView = webView
         load()
         present(window)
+    }
+
+    /// Restores the frame saved under name and keeps it saved there. One saved only
+    /// under the former name moves over at once, since that name may not be known
+    /// at the next launch.
+    static func rememberFrame(of window: NSWindow, as name: String, formerly former: String?) {
+        if let former, !window.setFrameUsingName(name), window.setFrameUsingName(former) {
+            window.saveFrame(usingName: name)
+        }
+        window.setFrameAutosaveName(name)
     }
 
     /// Loads the window's own page: the first load, and the retry on reopening,
