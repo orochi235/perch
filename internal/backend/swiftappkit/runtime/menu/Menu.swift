@@ -300,14 +300,17 @@ enum Reuse {
 
 
     /// Pairs those with the same key, in order, where there are as many now as
-    /// before: once one came or went, nothing says which it was.
-    private static func level<New, Old>(_ new: [New], by newKey: (New) -> Spelled,
-                                        with old: [Old], by oldKey: (Old) -> Spelled) -> [(New, Old)] {
+    /// before: once one came or went, nothing says which it was. free leaves out
+    /// those paired already, though they still count.
+    private static func level<New, Old>(_ new: [New], by newKey: (New) -> Spelled, free isNew: (New) -> Bool = { _ in true },
+                                        with old: [Old], by oldKey: (Old) -> Spelled, free isOld: (Old) -> Bool = { _ in true })
+        -> [(New, Old)] {
         let before = Dictionary(grouping: old, by: oldKey)
         var out: [(New, Old)] = []
         for (key, now) in Dictionary(grouping: new, by: newKey) {
             guard let same = before[key], same.count == now.count else { continue }
-            out += zip(now, same)
+            let nowFree = now.filter(isNew), sameFree = same.filter(isOld)
+            if nowFree.count == sameFree.count { out += zip(nowFree, sameFree) }
         }
         return out
     }
@@ -341,28 +344,35 @@ enum Reuse {
         }
     }
 
-    /// Repeated submenus are the same where they read the same, unless there are
-    /// several and one came or went. Failing that, one whose title changed is known
-    /// by the rows it is under, where their labels stayed, or by a field in it that
-    /// does the same, where only one old and one new have it.
+    /// Repeated submenus are the same where a field in them does the same, since what
+    /// is typed there has to stay with it, if only one old and one new have it. Those
+    /// that no field tells apart are the same where they read the same, unless there
+    /// are several and one came or went; and failing that, where their title changed
+    /// but the labels of the rows they are under did not, by those.
     private static func pairSubmenus(_ new: [Submenu], with old: [SubmenuItem], into kept: inout [Int: NSMenuItem]) {
-        for (row, item) in level(new, by: { Spelled([$0.title]) }, with: old, by: { Spelled([$0.title]) }) { kept[row.row] = item }
-        let titles = Set(new.map { Spelled([$0.title]) }), oldTitles = Set(old.map { Spelled([$0.title]) })
-        var renamed = new.filter { !oldTitles.contains(Spelled([$0.title])) }
-        var gone = old.filter { !titles.contains(Spelled([$0.title])) }
-        for (row, item) in level(renamed, by: { Spelled($0.origin.rows) }, with: gone, by: { Spelled($0.origin.rows) }) {
+        var used: Set<ObjectIdentifier> = []
+        func pair(_ row: Submenu, _ item: SubmenuItem) {
             kept[row.row] = item
-            renamed.removeAll { $0.row == row.row }
-            gone.removeAll { $0 === item }
+            used.insert(ObjectIdentifier(item))
         }
-        if renamed.isEmpty || gone.isEmpty { return }
-
-        let newHeld = renamed.map { held(in: $0.nodes) }, oldHeld = gone.map { held(in: $0.submenu) }
+        let newHeld = new.map { held(in: $0.nodes) }, oldHeld = old.map { held(in: $0.submenu) }
         let newOwners = owners(newHeld), oldOwners = owners(oldHeld)
         for (i, fields) in newHeld.enumerated() {
             guard let o = sole(fields, oldOwners), sole(oldHeld[o], newOwners) == i else { continue }
-            kept[renamed[i].row] = gone[o]
+            pair(new[i], old[o])
         }
+
+        let titled = level(new, by: { Spelled([$0.title]) }, free: { kept[$0.row] == nil },
+                           with: old, by: { Spelled([$0.title]) }, free: { !used.contains(ObjectIdentifier($0)) })
+        for (row, item) in titled { pair(row, item) }
+        if used.count == min(new.count, old.count) { return }
+
+        let titles = Set(new.map { Spelled([$0.title]) }), oldTitles = Set(old.map { Spelled([$0.title]) })
+        let labeled = level(new.filter { !oldTitles.contains(Spelled([$0.title])) }, by: { Spelled($0.origin.rows) },
+                            free: { kept[$0.row] == nil },
+                            with: old.filter { !titles.contains(Spelled([$0.title])) }, by: { Spelled($0.origin.rows) },
+                            free: { !used.contains(ObjectIdentifier($0)) })
+        for (row, item) in labeled { pair(row, item) }
     }
 
     /// A field inside a submenu: which one it is, and what it does.
@@ -406,12 +416,13 @@ enum Reuse {
         return out
     }
 
-    /// The only submenu holding any of these fields.
+    /// The submenu these fields are in, by those that only one holds: a field
+    /// several share says nothing of which it is. Nil where they are in different ones.
     private static func sole(_ fields: Set<Held>, _ owners: [Held: Int?]) -> Int? {
         var found: Int?
         for field in fields {
-            guard let owner = owners[field] else { continue }
-            guard let owner, found == nil || found == owner else { return nil }
+            guard let owner = owners[field] ?? nil else { continue }
+            guard found == nil || found == owner else { return nil }
             found = owner
         }
         return found

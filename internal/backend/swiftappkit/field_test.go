@@ -282,6 +282,18 @@ print("submenus:", texts(), menu.items[1] === lit && lit.submenu === open, menu.
 draw(jobs([("web 1", "w"), ("docs 1", "d")])); type(); poll(jobs([("docs 2", "d"), ("web 2", "w")])); print("retitled:", texts())
 draw(jobs([("web", "w"), ("web", "x")])); type(); poll(jobs([("web", "x")])); print("alike:", texts())
 draw(jobs([("web", "w")])); type(); poll(jobs([("web", "x")])); print("other job:", texts())
+draw(jobs([("web", "w"), ("web", "x")])); type()
+let right = menu.items[1]
+poll(jobs([("web", "x"), ("web", "w")]))
+print("alike swap:", texts(), menu.items[0] === right)
+
+// Every project searches everything too, which says nothing of which it is.
+func projects(_ named: [(String, String)]) -> [MenuNode] {
+    named.map { .submenu($0.0, [find("All", .each(2, rows: [$0.0]), "all"), find("Here", .each(3, rows: [$0.0]), $0.1)], origin: .each(1, rows: [$0.0])) }
+}
+draw(projects([("web 1", "w"), ("docs 1", "d")])); type()
+poll(projects([("docs 2", "d"), ("web 2", "w")]))
+print("shared field:", texts())
 
 // Two spellings of one character are two ids, and two titles.
 let one = "\u{e9}", two = "e\u{301}"
@@ -299,6 +311,10 @@ draw(acts([one, two]))
 let second = menu.items[1]
 poll(acts([two]))
 print("titles respelled:", menu.items[0] === second)
+draw(acts(["a", "a"]))
+let twins = menu.items
+poll(acts(["a"]))
+print("alike acts, one goes:", twins.contains(menu.items[0]))
 
 func files(_ n: Int) -> [MenuNode] {
     [.submenu("web", [.submenu("Files (\(n))", [find("Find", .each(3, rows: ["web"]), "\(n)")], origin: .each(2, rows: ["web"]))],
@@ -337,13 +353,16 @@ swapped: Filter[]
 reordered: Filter[c] Filter[a] Filter[b]
 submenus: docs[d] web[w] true false
 retitled: docs 2[d] web 2[w]
-alike: web[]
+alike: web[x]
 other job: web[]
+alike swap: web[x] web[w] true
+shared field: docs 2[all,d] web 2[all,w]
 spellings swap: [3, 2]
 one goes: [3]
 respelled: [0]
 actions: true ["Kill b"] 0
 titles respelled: true
+alike acts, one goes: false
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
 `
