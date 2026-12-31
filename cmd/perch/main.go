@@ -374,7 +374,7 @@ func runUninstall(args []string, e *env) error {
 	// The spec's app.name may have changed since the install; the plist still
 	// says where the app went.
 	recorded, unknown := install.AgentBundle(plistPath, filepath.Dir(bundle))
-	was, err := install.Unload(e.launchctl(), id)
+	was, err := install.Unload(e.launchctl(), id, e.waiter())
 	if err != nil {
 		return fmt.Errorf("nothing was removed: %w", err)
 	}

@@ -866,6 +866,45 @@ func TestUninstallRemovesNothingWhenLaunchctlCannotRun(t *testing.T) {
 	}
 }
 
+// bootout answers before launchd has let go of the agent, which may be running
+// from the app until it does.
+func TestUninstallRemovesNothingWhileLaunchdHoldsTheAgent(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	app := filepath.Join(h.home, "Applications", "onto.app")
+	h.env.launchd = holding{h, func() bool { return true }}
+	if got := h.run("uninstall"); got != 1 || !strings.Contains(h.stderr(), "nothing was removed: launchd still holds dev.onto.menubar") {
+		t.Errorf("status = %d, stderr = %q, want it to say launchd holds the agent", got, h.stderr())
+	}
+	for _, path := range []string{app, filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+
+	checks := 0
+	h.env.launchd = holding{h, func() bool {
+		if _, err := os.Stat(app); err != nil {
+			t.Errorf("the app was removed first: %v", err)
+		}
+		checks++
+		return checks < 3
+	}}
+	if got := h.run("uninstall"); got != 0 || checks != 3 {
+		t.Errorf("status = %d after %d checks, want 0 after 3\n%s", got, checks, h.stderr())
+	}
+}
+
+// holding is a launchd that has the label for as long as held says.
+type holding struct {
+	*harness
+	held func() bool
+}
+
+func (l holding) Loaded(string, time.Duration) (bool, error) { return l.held(), nil }
+
 // Removing an app needs only where it went, so source artwork that has moved
 // since the install does not keep it on the machine.
 func TestUninstallSurvivesMissingSourceArtwork(t *testing.T) {

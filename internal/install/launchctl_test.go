@@ -165,14 +165,17 @@ func TestUnloadTakesOnlyLaunchdsWordThatNothingWasLoaded(t *testing.T) {
 		name, script string
 		was, wantErr bool
 	}{
-		{"unloaded", "exit 0", true, false},
+		{"unloaded", `[ "$1" = bootout ] && exit 0; exit 113`, true, false},
+		{"unloaded after a few checks", `[ "$1" = bootout ] && exit 0; echo >> "$0.asked"; [ $(wc -l < "$0.asked") -gt 2 ] && exit 113; exit 0`, true, false},
+		{"never let go", "exit 0", true, true},
 		{"was not loaded", `[ "$1" = bootout ] && exit 3; exit 113`, false, false},
+		{"already stopping", `[ "$1" = bootout ] && exit 36; [ -e "$0.asked" ] && exit 113; touch "$0.asked"`, true, false},
 		{"still loaded", `[ "$1" = bootout ] && exit 5; exit 0`, true, true},
-		{"no answer", "exit 1", false, true},
+		{"no answer", "exit 1", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stubLaunchctl(t, tc.script)
-			was, err := Unload(NewCLI(), "dev.x")
+			was, err := Unload(NewCLI(), "dev.x", sleeps(3))
 			if was != tc.was || (err != nil) != tc.wantErr {
 				t.Errorf("Unload = %v, %v; want %v, error %v", was, err, tc.was, tc.wantErr)
 			}

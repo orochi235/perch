@@ -28,7 +28,7 @@ type Launchctl interface {
 	Disable(label string) error
 }
 
-// Wait tunes the poll between bootout and bootstrap: how long it goes on, on
+// Wait tunes the poll after a bootout: how long it goes on, on
 // what clock, and the sleep between two checks. The last sleep is followed by a
 // check too.
 type Wait struct {
@@ -46,13 +46,30 @@ func DefaultWait() Wait {
 // poll is up. launchctl print takes some ten milliseconds.
 const lastCheck = 250 * time.Millisecond
 
-// Reload replaces a running agent. bootout returns before launchd has let go of
-// the label, and bootstrapping into that gap fails with Input/output error — so
-// this polls until launchd says the label is gone, and reports rather than
-// bootstrapping blind if it never does. A bootout that failed is only worth
-// reporting then: until launchd says otherwise the label may not have been loaded.
+// Reload replaces a running agent. Bootstrapping while launchd still has the old
+// one fails with Input/output error, so this reports rather than bootstrapping
+// blind when launchd never says it is gone.
 func Reload(lc Launchctl, label, plist string, w Wait) error {
+	if _, err := letGo(lc, label, w); err != nil {
+		return fmt.Errorf("not bootstrapping into the gap: %w", err)
+	}
+	return bootstrap(lc, label, plist)
+}
+
+// Unload stops an agent and reports whether launchd had it. An error means it
+// may still be running.
+func Unload(lc Launchctl, label string, w Wait) (was bool, err error) {
+	return letGo(lc, label, w)
+}
+
+// letGo boots an agent out and returns once launchd says it does not have the
+// label, or with an error if it never does. bootout returns before that, so this
+// polls. A bootout that failed is only worth reporting then: until launchd says
+// otherwise the label may not have been loaded. was is false only for that one,
+// which launchd was never seen to have.
+func letGo(lc Launchctl, label string, w Wait) (was bool, err error) {
 	failed := lc.Bootout(label)
+	was = failed == nil
 
 	deadline := w.Now().Add(w.For)
 	var unanswered error // why the last check that ran its course got no answer
@@ -60,42 +77,25 @@ func Reload(lc Launchctl, label, plist string, w Wait) error {
 		left := deadline.Sub(w.Now())
 		loaded, err := lc.Loaded(label, max(left, lastCheck))
 		if err == nil && !loaded {
-			return bootstrap(lc, label, plist)
+			return was, nil
 		}
+		was = was || loaded
 		// A check the deadline cut short says less than the one before it.
 		if first || !errors.Is(err, errNoAnswer) {
 			unanswered = err
 		}
 		if left <= 0 {
 			if unanswered != nil {
-				return fmt.Errorf("cannot tell whether launchd still holds %s after %v; not bootstrapping into the gap: %w", label, w.For, errors.Join(failed, unanswered))
+				return true, fmt.Errorf("cannot tell whether launchd still holds %s after %v: %w", label, w.For, errors.Join(failed, unanswered))
 			}
-			err = fmt.Errorf("launchd still holds %s after %v; not bootstrapping into the gap", label, w.For)
+			err = fmt.Errorf("launchd still holds %s after %v", label, w.For)
 			if failed != nil {
 				err = fmt.Errorf("%w: %w", err, failed)
 			}
-			return err
+			return true, err
 		}
 		w.Sleep()
 	}
-}
-
-// Unload stops an agent and reports whether launchd had it. A bootout that
-// failed is an agent that was not loaded only when launchd says so; otherwise it
-// may still be running, and that is an error.
-func Unload(lc Launchctl, label string) (was bool, err error) {
-	failed := lc.Bootout(label)
-	if failed == nil {
-		return true, nil
-	}
-	loaded, err := lc.Loaded(label, launchctlLimit)
-	if err != nil {
-		return false, fmt.Errorf("cannot tell whether launchd still holds %s: %w", label, errors.Join(failed, err))
-	}
-	if loaded {
-		return true, fmt.Errorf("launchd still holds %s: %w", label, failed)
-	}
-	return false, nil
 }
 
 // bootstrap starts an agent, even one turned off at login. launchd refuses to
