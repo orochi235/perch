@@ -9,20 +9,36 @@ import (
 	"strings"
 )
 
+// ErrUnidentified is something at an app's path that does not say which app it
+// is: a bundle partly copied or partly deleted, or no bundle at all.
+var ErrUnidentified = errors.New("it has no Contents/Info.plist to say which app it is")
+
 // owner is the CFBundleIdentifier of the app at at, which an error calls bundle.
-// It is not found where no Info.plist is under at.
-func owner(at, bundle string) (id string, found bool, err error) {
+// It is "" where nothing is, or an empty directory.
+func owner(at, bundle string) (id string, err error) {
 	info := filepath.Join(at, "Contents", "Info.plist")
 	if _, err := os.Stat(info); errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		if vacant(at) {
+			return "", nil
+		}
+		return "", fmt.Errorf("cannot tell whose %s is: %w", bundle, ErrUnidentified)
 	} else if err != nil {
-		return "", false, err
+		return "", err
 	}
 	id, err = plistValue(info, "CFBundleIdentifier")
 	if err != nil {
-		return "", false, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
+		return "", fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
 	}
-	return id, true, nil
+	return id, nil
+}
+
+// vacant reports whether nothing is at path that replacing it would lose.
+func vacant(path string) bool {
+	if _, err := os.Lstat(path); err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	entries, err := os.ReadDir(path)
+	return err == nil && len(entries) == 0
 }
 
 // plistValue reads a string out of a plist. It asks plutil rather than an XML
@@ -38,24 +54,24 @@ func plistValue(path, key string) (string, error) {
 
 // Owns reports whether the app at bundle says it is id's.
 func Owns(bundle, id string) bool {
-	is, found, err := owner(bundle, bundle)
-	return err == nil && found && is == id
+	is, err := owner(bundle, bundle)
+	return err == nil && is == id
 }
 
-// CheckOwner refuses a bundle that is some app other than id. A bundle is named
-// by app.name, which two apps can share, so before install replaces one or
-// uninstall removes one it has to be known for this app's. A path with no
-// Info.plist under it is nobody's.
+// CheckOwner refuses a bundle that is not known to be id's. A bundle is named by
+// app.name, which two apps can share, so before install replaces one or
+// uninstall removes one it has to be known for this app's. One that does not say
+// is ErrUnidentified; nothing there, or an empty directory, is no one's.
 func CheckOwner(bundle, id string) error { return checkOwnerAt(bundle, bundle, id) }
 
 // checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
 // still called bundle in what it reports.
 func checkOwnerAt(at, bundle, id string) error {
-	is, found, err := owner(at, bundle)
+	is, err := owner(at, bundle)
 	if err != nil {
 		return err
 	}
-	if found && is != id {
+	if is != "" && is != id {
 		return fmt.Errorf("%s belongs to %s, not %s", bundle, is, id)
 	}
 	return nil

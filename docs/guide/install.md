@@ -33,7 +33,9 @@ needs the generator.
 `perch uninstall` removes both and unloads the agent. Re-running `perch install`
 over a running copy replaces it and restarts it. The `.app` is named by
 `app.name`, so installing over one whose `app.id` is different is refused, and
-uninstalling leaves it alone.
+uninstalling leaves it alone. So is installing over one with no
+`Contents/Info.plist` to say whose it is, such as an app only partly copied:
+move it out of the way first.
 
 An installed widget runs its commands from the directory you ran `perch install`
 in, with the `PATH` you had there, so `run: [./bin/health]` finds the same script

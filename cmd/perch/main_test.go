@@ -560,6 +560,43 @@ func TestAnotherAppOfTheSameNameIsLeftAlone(t *testing.T) {
 	}
 }
 
+// An app with no Info.plist says nothing of whose it is. The name alone does not
+// make it this one's to delete, but the LaunchAgent plist does: uninstall can
+// fail partway through removing the app it names.
+func TestAnAppThatDoesNotSayWhoseItIsIsKept(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	contents := filepath.Join(h.home, "Applications", "onto.app", "Contents")
+	kept := filepath.Join(contents, "Resources", "kept")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(kept), 0o755), os.WriteFile(kept, nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	h.env.compile = func(context.Context, []string, string) error {
+		t.Error("compiled an app with nowhere to go")
+		return nil
+	}
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "move it out of the way") {
+		t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left the app in place") {
+		t.Errorf("uninstall: status = %d, stdout = %q, want the app left", got, h.stdout())
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatalf("the app was removed: %v", err)
+	}
+
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	body := install.AgentPlist("dev.onto.menubar", filepath.Join(contents, "MacOS", "onto"), "/bin", "/")
+	if err := os.WriteFile(plist, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("uninstall"); got != 0 {
+		t.Errorf("uninstall again: status = %d\n%s", got, h.stderr())
+	}
+	if _, err := os.Stat(filepath.Dir(contents)); err == nil {
+		t.Error("the rest of an app removed in part was left")
+	}
+}
+
 // A failed compile must not leave a plist pointing at a bundle that is not
 // there, and must not load anything.
 func TestInstallStopsAtAFailedCompile(t *testing.T) {

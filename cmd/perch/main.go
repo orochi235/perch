@@ -407,10 +407,17 @@ func runUninstall(args []string, e *env) error {
 	if unknown != nil {
 		fmt.Fprintf(e.out, "  cannot tell which app was installed, so going by app.name: %v\n", unknown)
 	}
-	if recorded == "" {
+	named := recorded != ""
+	if !named {
 		recorded = bundle
 	}
-	if err := install.CheckOwner(recorded, id); err != nil {
+	err = install.CheckOwner(recorded, id)
+	// An uninstall that failed partway may have taken Info.plist already. The
+	// plist still says the rest is this app's; app.name alone would be a guess.
+	if named && errors.Is(err, install.ErrUnidentified) {
+		err = nil
+	}
+	if err != nil {
 		fmt.Fprintf(e.out, "  left the app in place: %v\n", err)
 	} else if err := remove(recorded, os.RemoveAll, e); err != nil {
 		return err

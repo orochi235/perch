@@ -179,8 +179,11 @@ func stage(o BundleOpts, staged string) error {
 	return o.Sign(o.Ctx, staged, o.App.Identity)
 }
 
-// refusal is what an install over another app's bundle fails with.
+// refusal is what an install over a bundle that is not its own fails with.
 func refusal(err error) error {
+	if errors.Is(err, ErrUnidentified) {
+		return fmt.Errorf("%w; move it out of the way first", err)
+	}
 	return fmt.Errorf("%w; give this app another app.name, or remove that one first", err)
 }
 
