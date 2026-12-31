@@ -482,13 +482,20 @@ enum Watcher {
         var changed: [UnsafeMutablePointer<CChar>?] = []
         defer { changed.forEach { free($0) } }
         if !settings.isEmpty {
-            var variables = ProcessInfo.processInfo.environment
-            for setting in settings {
-                let halves = setting.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                variables[String(halves[0])] = String(halves[1])
+            // Whole NAME=value entries by the bytes of the name: a String takes two
+            // spellings of one name for the same.
+            var variables: [ArraySlice<UInt8>: [UInt8]] = [:]
+            func name(_ entry: [UInt8]) -> ArraySlice<UInt8> { entry.prefix { $0 != UInt8(ascii: "=") } }
+            var next = environ
+            while let entry = next.pointee {
+                let bytes = Array(UnsafeRawBufferPointer(start: entry, count: strlen(entry)))
+                // getenv reads the first of two.
+                if variables[name(bytes)] == nil { variables[name(bytes)] = bytes }
+                next += 1
             }
-            path = variables["PATH"]
-            changed = variables.map { strdup($0.key + "=" + $0.value) } + [nil]
+            for setting in settings.map({ Array($0.utf8) }) { variables[name(setting)] = setting }
+            path = variables[ArraySlice("PATH".utf8)].map { String(decoding: $0.dropFirst("PATH=".utf8.count), as: UTF8.self) }
+            changed = variables.values.map { strdup($0.map(CChar.init(bitPattern:)) + [0]) } + [nil]
         }
         var pid: pid_t = 0
         func start(_ file: String, _ args: [String]) -> Int32 {
@@ -579,7 +586,7 @@ enum Watcher {
         let code = termAt != nil ? -1 : Int(signal == 0 ? (status >> 8) & 0xff : signal)
         var err = String(decoding: captured[1].data, as: UTF8.self)
         for note in notes {
-            if !err.isEmpty, !err.hasSuffix("\n") { err += "\n" }
+            if let last = err.utf8.last, last != UInt8(ascii: "\n") { err += "\n" }
             err += note + "\n"
         }
         return RunOutcome(
@@ -600,7 +607,9 @@ enum Watcher {
     private static func files(named command: String, on path: String?) -> [String] {
         if command.isEmpty { return [] }
         if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
-        return (path ?? "/usr/bin:/bin").split(separator: ":", omittingEmptySubsequences: false).map { ($0.isEmpty ? "." : $0) + "/" + command }
+        // By bytes, as a shell cuts it: a Character is the colon and any accent behind it.
+        return (path ?? "/usr/bin:/bin").utf8.split(separator: UInt8(ascii: ":"), omittingEmptySubsequences: false)
+            .map { ($0.isEmpty ? "." : String(Substring($0))) + "/" + command }
     }
 
     private static func failed(_ why: String) -> RunOutcome {

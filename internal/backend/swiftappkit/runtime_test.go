@@ -54,6 +54,16 @@ print("after a variable \(said(["PERCH_PROBE=x=y", bin + "/build=local", "z"]))"
 print("on its own PATH \(said(["PATH=/nowhere:" + bin, "-status", "now"]))")
 print("not executable \(said([bin + "/locked"]))")
 print("only variables ok=\(Watcher.run(["PERCH_PROBE=x"]).ok)")
+
+// An accent right behind the = or a colon is one Character with it.
+try! FileManager.default.createDirectory(atPath: bin + "/\u{301}dir", withIntermediateDirectories: true)
+tool("\u{301}dir/accented", "#!/bin/sh\necho found\n")
+print("accent first \(said(["LABEL=\u{301}a", "printenv", "LABEL"]).unicodeScalars.map { String($0.value, radix: 16) })")
+let home = FileManager.default.currentDirectoryPath
+FileManager.default.changeCurrentDirectoryPath(bin)
+print("accent in PATH \(said(["PATH=/nowhere:\u{301}dir", "accented"]))")
+FileManager.default.changeCurrentDirectoryPath(home)
+print("two spellings \(said(["\u{e9}=1", "e\u{301}=2", "sh", "-c", "env | LC_ALL=C grep -c '^[^A-Z_a-df-z]*=[12]$'"]))")
 try! FileManager.default.removeItem(atPath: bin)
 
 let empty = Watcher.run([])
@@ -215,6 +225,9 @@ func TestRuntimeBehavior(t *testing.T) {
 		"on its own PATH 0 no shebang now",
 		"not executable 126 perch: BIN/locked: Permission denied",
 		"only variables ok=false",
+		`accent first ["30", "20", "301", "61"]`,
+		"accent in PATH 0 found",
+		"two spellings 0 2",
 		"empty ok=false code=-1",
 		"hung ok=false code=-1 prompt=true said=true",
 		"late codes=[-1]",
