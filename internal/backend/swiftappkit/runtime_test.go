@@ -476,6 +476,13 @@ DispatchQueue.main.async { queued = answer(1) }
 let until = Date().addingTimeInterval(15)
 while queued == nil && Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
 print("queued \(queued ?? "never")")
+
+// Only Cancel may be called that, whatever a watch says.
+for labels in [["cancel ", " ", "Stop"], ["Cancel"]] {
+    Quit.ask = { print($0.buttons.map(\.title)); return .alertFirstButtonReturn }
+    let named = QuitPrompt(message: "Quit?", detail: "", buttons: labels.map { QuitChoice(text: $0, action: nil) })
+    print("first quits=\(Quit.should(named, event: nil) { _ in } == .terminateNow)")
+}
 `
 
 func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
@@ -489,6 +496,10 @@ fails later early=0 replies=[false]
 quit now early=0 replies=[]
 cancel cancel early=0 replies=[]
 queued later early=0 replies=[false]
+["Stop", "Cancel"]
+first quits=true
+["Quit", "Cancel"]
+first quits=true
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)

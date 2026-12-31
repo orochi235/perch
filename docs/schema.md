@@ -88,7 +88,8 @@ menu:
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. Every button listed quits, so none may be named Cancel, and
-none may be blank. A button's action runs before the app terminates; if it fails,
+none may be blank. One whose holes make it either is left out of the prompt. A
+button's action runs before the app terminates; if it fails,
 the alert names the command and the quit is canceled. With no `buttons:` the
 prompt offers one button named Quit.
 

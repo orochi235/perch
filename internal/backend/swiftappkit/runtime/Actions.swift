@@ -361,7 +361,13 @@ enum Quit {
         let alert = NSAlert()
         alert.messageText = prompt.message
         alert.informativeText = prompt.detail
-        let choices = prompt.buttons.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : prompt.buttons
+        // A hole can give a button the name of the one that does not quit, or none.
+        // The parser refuses the same of a label written out.
+        let named = prompt.buttons.filter {
+            let label = $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !label.isEmpty && label.caseInsensitiveCompare("Cancel") != .orderedSame
+        }
+        let choices = named.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : named
         for choice in choices {
             alert.addButton(withTitle: choice.text)
         }
