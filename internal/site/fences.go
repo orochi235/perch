@@ -96,7 +96,7 @@ func takeFences(doc ast.Node, src []byte, first int) []*block {
 			// Nothing to preview: a state fence with no file above it, or a
 			// template, which is not a menubar.yaml. Both stay code.
 			b.lang = "yaml"
-		case kind == "help" && rest != "":
+		case kind == "help":
 			b.kind, b.text = helpBlock, rest
 		default:
 			b.lang = info

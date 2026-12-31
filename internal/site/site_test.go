@@ -906,6 +906,15 @@ func TestRenderReportsAHelpFenceAtItsOwnLine(t *testing.T) {
 	}
 }
 
+func TestRenderRefusesAHelpFenceWithNoCommand(t *testing.T) {
+	for _, md := range []string{"text\n\n```help\n```\n", "text\n\n```help \nbuild\n```\n"} {
+		err := pageOf(md).render(t.TempDir())
+		if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: a help fence names one command") {
+			t.Errorf("render %q = %v, want the fence refused where it is", md, err)
+		}
+	}
+}
+
 func TestRenderFindsTheRepoTemplates(t *testing.T) {
 	checkout := t.TempDir()
 	dir := filepath.Join(checkout, "menubar", "templates")
