@@ -13,6 +13,8 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // Site is every page, loaded and split, before anything is rendered.
@@ -22,7 +24,7 @@ type Site struct {
 	pages    []*Page
 	anchors  map[string][]target // "docs/schema.md#icon-assets" -> where that heading is
 	images   []string            // repo paths of the images pages show
-	icons    []string            // the artwork previews draw, dark variants included
+	icons    []files.File        // the artwork previews draw, dark variants included, as render read it
 	perchBin string              // built once, for the usage text the commands page quotes
 	perchDir string              // holds perchBin, until clean
 }

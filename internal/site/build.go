@@ -8,7 +8,6 @@ import (
 	"html"
 	"html/template"
 	"image"
-	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -190,13 +189,10 @@ type previewJob struct {
 func (s *Site) render(ctx context.Context, root string) error {
 	var jobs []previewJob
 	var err error
-	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
+	if s.icons, err = project.ReadIcons(iconsDir(root)); err != nil {
 		return err
 	}
-	art, err := artOf(s.icons)
-	if err != nil {
-		return err
-	}
+	art := artOf(s.icons)
 	for _, p := range s.pages {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
@@ -216,7 +212,7 @@ func (s *Site) render(ctx context.Context, root string) error {
 				if len(b.states) > 0 {
 					// Only a preview draws its artwork; an example beside no
 					// states may name files that live in the reader's repo.
-					if err := project.CheckIcons(sp, iconsDir(root)); err != nil {
+					if err := project.CheckIcons(sp, iconsDir(root), s.icons); err != nil {
 						return fmt.Errorf("%s: %w", b.where(p), err)
 					}
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
@@ -489,33 +485,25 @@ const iconsPath = "docs/recipes/icons/"
 func iconsDir(root string) string { return filepath.Join(root, filepath.FromSlash(iconsPath)) }
 
 // artOf is what previews can draw from icons. The <name>~dark.png beside an
-// asset is what the app draws in dark mode, and no asset of its own.
-func artOf(icons []string) (figure.Art, error) {
+// asset is what the app draws in dark mode, and no asset of its own. A file that
+// is no usable PNG is left out, so a templated name for it draws no icon, or the
+// light one, as in the app. The app is a little laxer: NSImage loads a PNG that is
+// cut short after its first rows, and draws those.
+func artOf(icons []files.File) figure.Art {
 	art := figure.Art{Files: map[string]image.Point{}, Dark: map[string]bool{}}
-	for _, f := range icons {
-		name := strings.TrimSuffix(filepath.Base(f), ".png")
+	for _, icon := range icons {
+		img, err := project.DecodePNG(icon.Body)
+		if err != nil {
+			continue
+		}
+		name := strings.TrimSuffix(icon.Name, ".png")
 		if light, ok := strings.CutSuffix(name, "~dark"); ok {
 			art.Dark[light] = true
 			continue
 		}
-		size, err := sizeOf(f)
-		if err != nil {
-			return art, fmt.Errorf("%s: %w", f, err)
-		}
-		art.Files[name] = size
+		art.Files[name] = img.Bounds().Size()
 	}
-	return art, nil
-}
-
-// sizeOf is the size a PNG says it is, in pixels.
-func sizeOf(file string) (image.Point, error) {
-	f, err := os.Open(file)
-	if err != nil {
-		return image.Point{}, err
-	}
-	defer f.Close()
-	config, err := png.DecodeConfig(f)
-	return image.Pt(config.Width, config.Height), err
+	return art
 }
 
 func (s *Site) writeAssets(root, out string) error {
@@ -523,39 +511,46 @@ func (s *Site) writeAssets(root, out string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(out, "site.css"), css, 0o644); err != nil {
+	if err := writeNew(filepath.Join(out, "site.css"), css); err != nil {
 		return err
 	}
 
+	// By the path it has in the repo and on the site.
+	artwork := map[string]bool{}
+	for _, icon := range s.icons {
+		artwork[iconsPath+icon.Name] = true
+		if err := writeNew(filepath.Join(iconsDir(out), icon.Name), icon.Body); err != nil {
+			return err
+		}
+	}
 	for _, image := range s.images {
-		body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(image)))
+		if artwork[image] {
+			continue
+		}
+		body, err := project.ReadRegular(filepath.Join(root, filepath.FromSlash(image)))
 		if err != nil {
 			return fmt.Errorf("a page shows a file that cannot be read: %w", err)
 		}
-		dest := filepath.Join(out, filepath.FromSlash(image))
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dest, body, 0o644); err != nil {
-			return err
-		}
-	}
-
-	if len(s.icons) == 0 {
-		return nil
-	}
-	icons := iconsDir(out)
-	if err := os.MkdirAll(icons, 0o755); err != nil {
-		return err
-	}
-	for _, src := range s.icons {
-		body, err := os.ReadFile(src)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(icons, filepath.Base(src)), body, 0o644); err != nil {
+		if err := writeNew(filepath.Join(out, filepath.FromSlash(image)), body); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeNew writes a file the site does not have yet. The repo can tell apart two
+// names that the output's volume takes for one, and then one of them is lost.
+func writeNew(path string, body []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("the site already has a file by this name, or one this volume takes for it; rename one: %w", err)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(body)
+	return errors.Join(err, f.Close())
 }

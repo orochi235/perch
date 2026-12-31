@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/preview"
 )
 
@@ -1053,19 +1055,12 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
 		wantFile(t, filepath.Join(iconsDir(out), name), art[name])
 	}
-	found, err := artOf(s.icons)
-	if err != nil {
-		t.Fatal(err)
-	}
+	found := artOf(s.icons)
 	if want := (map[string]image.Point{"wall": {X: 3, Y: 2}, "plain": {X: 1, Y: 1}}); !maps.Equal(found.Files, want) {
 		t.Errorf("assets are %v, want %v", found.Files, want)
 	}
 	if len(found.Dark) != 1 || !found.Dark["wall"] {
 		t.Errorf("assets with a dark variant are %v, want wall alone", found.Dark)
-	}
-	putFile(t, filepath.Join(iconsDir(checkout), "bad.png"), "not a png")
-	if err := pageOf("text\n").render(t.Context(), checkout); err == nil || !strings.Contains(err.Error(), "bad.png") {
-		t.Errorf("render = %v, want the file that is no PNG named", err)
 	}
 }
 
@@ -1121,4 +1116,72 @@ func TestStoppingTheHelpBuildLeavesNothing(t *testing.T) {
 	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
 		t.Errorf("the temporary directory holds %v, %v", left, err)
 	}
+}
+
+// The previews take long enough to compile for someone to export a logo again.
+func TestArtworkIsPublishedAsItWasChecked(t *testing.T) {
+	checkout, out := t.TempDir(), t.TempDir()
+	logo := filepath.Join(iconsDir(checkout), "logo.png")
+	artwork := pngOf(t, 2, 2)
+	putFile(t, logo, artwork)
+	s := pageOf("![logo](../recipes/icons/logo.png)\n")
+	if err := s.render(t.Context(), checkout); err != nil {
+		t.Fatal(err)
+	}
+	putFile(t, logo, artwork[:20])
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, filepath.Join(iconsDir(out), "logo.png"), artwork)
+}
+
+// A templated name is known only as a preview runs, so no check refuses the file.
+func TestArtworkThatIsNoPNGIsNotDrawn(t *testing.T) {
+	good, cut := pngOf(t, 2, 2), pngOf(t, 2, 2)[:40]
+	art := artOf([]files.File{
+		{Name: "both.png", Body: []byte(good)}, {Name: "both~dark.png", Body: []byte(good)},
+		{Name: "day.png", Body: []byte(good)}, {Name: "day~dark.png", Body: []byte(cut)},
+		{Name: "ready.png", Body: []byte(cut)},
+	})
+	if _, ok := art.Files["ready"]; ok || len(art.Files) != 2 {
+		t.Errorf("assets are %v, want both and day", art.Files)
+	}
+	if !art.Dark["both"] || art.Dark["day"] {
+		t.Errorf("assets with a dark variant are %v, want both alone", art.Dark)
+	}
+}
+
+// Reading a pipe waits for a writer that may never come.
+func TestAPipeIsNotReadAsAnImage(t *testing.T) {
+	for name, file := range map[string]string{"a page's image": "docs/art/bar.png", "artwork": iconsPath + "bar.png"} {
+		t.Run(name, func(t *testing.T) {
+			checkout, out := t.TempDir(), t.TempDir()
+			pipe := filepath.Join(checkout, file)
+			if err := errors.Join(os.MkdirAll(filepath.Dir(pipe), 0o755), syscall.Mkfifo(pipe, 0o644)); err != nil {
+				t.Fatal(err)
+			}
+			s := pageOf("![bar](../../" + file + ")\n")
+			err := s.render(t.Context(), checkout)
+			if err == nil {
+				err = s.write(checkout, out)
+			}
+			if err == nil || !strings.Contains(err.Error(), "bar.png is not a regular file") {
+				t.Errorf("err = %v, want the pipe refused", err)
+			}
+		})
+	}
+}
+
+// Where the checkout tells Logo.png from logo.png, the site's volume may not.
+func TestTwoAssetsOfOneNameAreRefused(t *testing.T) {
+	out := t.TempDir()
+	s := pageOf("text\n")
+	s.icons = []files.File{{Name: "Logo.png", Body: []byte("one")}, {Name: "logo.png", Body: []byte("two")}}
+	if _, err := os.Stat(strings.ToUpper(out)); err != nil {
+		s.icons[1].Name = "Logo.png" // this volume tells case apart
+	}
+	if err := s.write(t.TempDir(), out); err == nil || !strings.Contains(err.Error(), "rename one") {
+		t.Errorf("write = %v, want the second file refused", err)
+	}
+	wantFile(t, filepath.Join(iconsDir(out), "Logo.png"), "one")
 }

@@ -167,14 +167,14 @@ func TestSwiftSourcesReportsASourcesDirectoryItCannotRead(t *testing.T) {
 func TestDirectoriesBehindABrokenMenubarLinkAreReported(t *testing.T) {
 	p := scratch(t)
 	menubar := filepath.Dir(p.IconsDir())
-	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
-		t.Errorf("no menubar/: CheckIcons = %v, want no error", err)
+	if _, err := ReadIcons(p.IconsDir()); err != nil {
+		t.Errorf("no menubar/: ReadIcons = %v, want no error", err)
 	}
 	if err := os.Symlink("moved", menubar); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckIcons(p.Spec, p.IconsDir()); err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
-		t.Errorf("CheckIcons = %v, want the broken menubar link named", err)
+	if _, err := ReadIcons(p.IconsDir()); err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
+		t.Errorf("ReadIcons = %v, want the broken menubar link named", err)
 	}
 	if _, err := p.SwiftSources(); err == nil || !strings.Contains(err.Error(), "stat "+menubar+":") {
 		t.Errorf("SwiftSources = %v, want the broken menubar link named", err)
@@ -182,8 +182,8 @@ func TestDirectoriesBehindABrokenMenubarLinkAreReported(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(p.Root, "moved"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
-		t.Errorf("menubar linked to a directory without Icons/: CheckIcons = %v, want no error", err)
+	if _, err := ReadIcons(p.IconsDir()); err != nil {
+		t.Errorf("menubar linked to a directory without Icons/: ReadIcons = %v, want no error", err)
 	}
 }
 
