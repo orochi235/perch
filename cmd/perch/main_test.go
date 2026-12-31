@@ -1307,6 +1307,43 @@ func TestWhatIsNoAppIsLeftAlone(t *testing.T) {
 	}
 }
 
+// What a partly deleted app leaves is a directory, so the plist naming this path
+// does not make a file or a link there the app's.
+func TestWhatTookARecordedAppsPlaceIsLeftAlone(t *testing.T) {
+	for name, put := range map[string]func(path string) error{
+		"a file":                     func(path string) error { return os.WriteFile(path, []byte("mine"), 0o644) },
+		"a link that leads nowhere":  func(path string) error { return os.Symlink("nowhere", path) },
+		"a link to another's folder": func(path string) error { return os.Symlink(t.TempDir(), path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			app := filepath.Join(h.home, "Applications", "onto.app")
+			if err := errors.Join(os.Rename(app, filepath.Join(h.home, "moved.app")), put(app)); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "move it out of the way") {
+				t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
+			}
+			h.booted = nil
+			if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left in place") {
+				t.Errorf("uninstall: status = %d, stdout = %q, stderr = %q, want it to say what stays", got, h.stdout(), h.stderr())
+			}
+			if _, err := os.Lstat(app); err != nil {
+				t.Errorf("it was removed: %v", err)
+			}
+			if len(h.booted) != 1 {
+				t.Errorf("launchctl calls = %v, want the agent unloaded", h.booted)
+			}
+			if left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil || len(left) != 0 {
+				t.Errorf("LaunchAgents holds %v, %v; want nothing", left, err)
+			}
+		})
+	}
+}
+
 // The plist is what finds an app installed under an earlier name, so it stays,
 // and the agent with it, while either cannot be read.
 func TestUninstallCanBeRetriedWhenItCannotTellWhoseTheAppIs(t *testing.T) {
