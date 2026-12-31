@@ -13,7 +13,8 @@ const lockPoll = 100 * time.Millisecond
 
 // Lock takes the exclusive advisory lock on f, held until f is closed or the
 // process ends. When another holds it, Lock calls waiting and then waits, until
-// ctx is canceled, and the cause is then the error. It asks again and again
+// ctx is canceled, and the cause is then the error, even if the lock came free at
+// the same moment: the caller closes f either way. It asks again and again
 // because nothing ends a flock that blocks. On a volume without locks, the error
 // is errors.ErrUnsupported.
 func Lock(ctx context.Context, f *os.File, waiting func()) error {
@@ -30,6 +31,9 @@ func Lock(ctx context.Context, f *os.File, waiting func()) error {
 				err = flock(f, syscall.LOCK_EX|syscall.LOCK_NB)
 			}
 		}
+	}
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
 	}
 	if errors.Is(err, syscall.ENOLCK) { // a network volume with no lock service
 		return errors.ErrUnsupported
