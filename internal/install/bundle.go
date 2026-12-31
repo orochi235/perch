@@ -288,16 +288,24 @@ func discard(dir string) error {
 	return nil
 }
 
-// RemoveBundle deletes a bundle CheckOwner found to be Ours. It is set aside
+// RemoveBundle deletes a bundle CheckOwner found to be the app id's, or what is
+// left of it. Another app that has taken its place since goes back. It is set aside
 // first: one deleted only in part may have lost the Info.plist that says whose it
 // is, and nothing could then claim the rest. What is left is a Leftover, and any
 // other error means the bundle is still in place.
-func RemoveBundle(bundle string) error {
+func RemoveBundle(bundle, id string) error {
 	dir, err := os.MkdirTemp(filepath.Dir(bundle), oldPrefix)
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(bundle, filepath.Join(dir, filepath.Base(bundle))); err != nil {
+	aside := filepath.Join(dir, filepath.Base(bundle))
+	if err := os.Rename(bundle, aside); err != nil {
+		return errors.Join(err, os.Remove(dir))
+	}
+	if claim, err := checkOwnerAt(aside, bundle, id); claim != Ours && !errors.Is(err, ErrUnidentified) {
+		if back := moveNew(aside, bundle); back != nil {
+			return fmt.Errorf("%w; it is now at %s: %w", err, aside, back)
+		}
 		return errors.Join(err, os.Remove(dir))
 	}
 	return discard(dir)

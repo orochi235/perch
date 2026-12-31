@@ -83,3 +83,21 @@ func TestAnAppThatLandsBeforeAnInstallIsUndoneStays(t *testing.T) {
 		})
 	}
 }
+
+// The same goes for an app about to be removed: Finder can have put another
+// there since it was checked.
+func TestRemoveBundlePutsAnotherAppBack(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "onto.app")
+	other := opts(dest, stubCompiler("THEIRS"))
+	other.App.ID = "dev.other.menubar"
+	if err := BuildBundle(other); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveBundle(dest, "dev.onto.menubar"); err == nil || !strings.Contains(err.Error(), "belongs to dev.other.menubar") {
+		t.Errorf("RemoveBundle = %v, want a refusal", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "Contents", "MacOS", "onto")); err != nil {
+		t.Errorf("the other app is gone: %v", err)
+	}
+	wantOnly(t, dest)
+}

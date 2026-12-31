@@ -404,7 +404,7 @@ func removeRenamed(was, bundle, id string, e *env) {
 	claim, err := install.CheckOwner(was, id)
 	if claim == install.Ours {
 		var left error
-		if left, err = removeApp(was, e); left != nil {
+		if left, err = removeApp(was, id, e); left != nil {
 			err = left
 		}
 	}
@@ -503,13 +503,13 @@ func runUninstall(args []string, e *env) error {
 	}
 	var left error
 	if claim == install.Ours {
-		if left, err = removeApp(recorded, e); err != nil {
+		if left, err = removeApp(recorded, id, e); err != nil {
 			return err
 		}
 	}
 	// On a volume that ignores case, both names can be the one just removed.
 	if _, err := os.Lstat(bundle); err == nil && named == install.Ours {
-		more, err := removeApp(bundle, e)
+		more, err := removeApp(bundle, id, e)
 		if err != nil {
 			return err
 		}
@@ -530,8 +530,8 @@ func runUninstall(args []string, e *env) error {
 
 // removeApp deletes an app and says so. left is an app that is out of its place
 // and only partly deleted, which a retry could do no more about.
-func removeApp(bundle string, e *env) (left, err error) {
-	err = install.RemoveBundle(bundle)
+func removeApp(bundle, id string, e *env) (left, err error) {
+	err = install.RemoveBundle(bundle, id)
 	var leftover *install.Leftover
 	if errors.As(err, &leftover) {
 		return leftover, nil
