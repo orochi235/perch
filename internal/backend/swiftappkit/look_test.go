@@ -48,6 +48,13 @@ for (text, plain) in [("Deploying\n2 pending", false), ("\r\nup\r\n\r\n3\r\n", f
     let preview = (menu[0]["badges"] as? [[String: Any]])?.map { $0["text"] as! String } ?? []
     print(Badges.shown(badges).map { $0.text }, preview)
 }
+for text in ["\n", "2\nup"] {
+    let face = frame("s", Face(icon: .symbol("circle"), badge: text), [])["face"] as! [String: Any]
+    print("status [\(face["badge"]!)]")
+}
+let count = Look(badges: [MenuBadge(text: "4", plain: true)], weight: "bold").title("")!
+    .fontAttributes(in: NSRange(location: 0, length: 1))[.font] as! NSFont
+print("bold count", count.fontDescriptor.symbolicTraits.contains(.bold))
 `
 
 // A pill is one line high, so a watch's two-line status is put on one.
@@ -56,6 +63,9 @@ func TestAPillsTextIsOneLine(t *testing.T) {
 ["up 3"] ["up 3"]
 [] []
 ["a\nb"] ["a\nb"]
+status []
+status [2 up]
+bold count true
 `
 	if got := runPreviewProbe(t, badgeLinesProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
