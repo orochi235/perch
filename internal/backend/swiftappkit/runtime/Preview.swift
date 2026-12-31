@@ -4,6 +4,7 @@
 // prints what PerchRender.swift decides from them. Only the docs site builds this
 // file; the app never carries it.
 
+import AppKit
 import Foundation
 
 /// What one poll of one watch returned, as a docs page writes it.
@@ -79,8 +80,19 @@ private func encoded(_ icon: MenuIcon) -> [String: Any] {
     }
 }
 
+/// Whether a menu draws the icon at all: a templated name can come out as one
+/// that names no symbol, or that no asset may have. Whether an asset's file is
+/// there is not known here, where there is no bundle.
+private func draws(_ icon: MenuIcon) -> Bool {
+    switch icon {
+    case .symbol(let name), .colored(let name, _, _):
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    case .asset(let name): return MenuIcon.namesAsset(name)
+    }
+}
+
 private func encoded(_ face: Face) -> [String: Any] {
-    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": face.badge]
+    var out: [String: Any] = ["icon": encoded(face.icon), "dim": face.dim, "badge": StatusButton.oneLine(face.badge)]
     if let tint = face.tint {
         out["tint"] = ["color": tint.name, "alpha": tint.alpha, "style": tint.style.rawValue,
                        "size": tint.size.rawValue, "corner": tint.corner.rawValue, "wrap": tint.wrap.rawValue, "menu": tint.menu]
@@ -122,7 +134,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     case .field(let placeholder, let make, _):
         return ["field": placeholder, "action": encoded(make("query"))]
     }
-    if let icon = look.icon { out["icon"] = encoded(icon) }
+    if let icon = look.icon, draws(icon) { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }
     if Look.weights[look.weight] != nil { out["weight"] = look.weight }
     if look.level > 0 { out["indent"] = look.level }
