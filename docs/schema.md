@@ -142,7 +142,9 @@ While the hotkey would take a menu's shortcut, the app runs without one and
 writes `perch: on this keyboard layout the hotkey …` to its log.
 
 A menu item's [`key:`](#indent-subtitle-and-key) cannot be the hotkey either: the
-hotkey takes it even while the menu is open, so the item would never run.
+hotkey takes it even while the menu is open, so the item would never run. It goes
+by the character typed too, so the app also checks each `key:` on the layout in
+use, and runs without the hotkey while that would take one.
 
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
@@ -689,9 +691,12 @@ element whatever it holds.
 names cannot collide with the emitted ones. The types perch makes from your
 watches and uses, and those a `window:` or a `hotkey` adds, all start with
 `Perch`, so give yours in `menubar/Sources/`, which perch never reads, any other
-start. No type there can take the name of one
-every app has, such as `Draw`, `Watcher` or `Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
-as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
+start. No type there can take the name of one every app has, such as `Draw`,
+`Watcher` or `Controller`, or of a Swift, Foundation or AppKit type that perch's
+own Swift uses, such as `String` or `Data`, and none can be named `Swift`, which
+hides the module those come from. perch emits the call without checking the
+method exists; `swiftc` does that when the app is built, in the same module as
+`menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other
 action, and raises no alert on failure: there is no exit status to inspect.
 
@@ -839,7 +844,8 @@ Generated Swift is committed, so the repo builds without perch installed.
 Builds of one project take turns: one started while another is still compiling
 says so and waits for it. Ctrl-C while `Generated/` is being replaced takes
 effect once it has been, and what a build killed outright leaves in `menubar/`,
-in a directory named `.perch-build-…`, the next one clears away.
+in a directory named `.perch-build-` and a number, the next one clears away. One
+that holds anything a build does not put there is yours, and stays.
 
 ### Hooking the app from `Sources/`
 
@@ -1044,8 +1050,9 @@ servers:
 
 Written as an expression, it names a list whose elements carry the same
 fields, so the data decides how many badges a row gets and what they say. A
-declared shape may leave out any field but `text`, which may be a number;
-`symbol`, `fg`, `bg` and `at` are each a `string` or `any`:
+declared shape may leave out any field but `text`, which is a `string`, a number
+(`int` or `double`) or `any`; `symbol`, `fg`, `bg` and `at` are each a `string`
+or `any`:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}
@@ -1074,8 +1081,10 @@ servers:
 The badges are drawn into the item's own title, so a badged item highlights,
 opens its submenu and takes the keyboard like any other. An item may leave out
 `text:` and show only its icon and badges, but one that acts has to show
-something: with a blank `text:` and no icon, badges or subtitle it is refused. An
-`agent:` or `toggle:` item that leaves `text:` out has its default label. A `field:` item takes no badges.
+something: with a blank `text:` and no icon, badges or subtitle it is refused, and
+one whose holes give it nothing to show after a poll is left out of the menu until
+they do. An `agent:` or `toggle:` item that leaves `text:` out has its default
+label. A `field:` item takes no badges.
 
 ### Size and weight
 
@@ -1101,7 +1110,7 @@ layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US
 Z's place. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
 where every row would share it. None may be the app's own `hotkey`, which would
-take it. Two items of one menu cannot share a shortcut
+take it; on a layout where the two are one key, the app runs without the hotkey. Two items of one menu cannot share a shortcut
 either, a use's items included, unless one has a `when:` or `enabled:`, or is an
 `agent:` or `toggle:` item, which perch shows only when it can work.
 
@@ -1192,9 +1201,11 @@ once the app has polled, so nothing checks it, and one that names no file draws
 no icon. Holes are refused in `app.icon` and `status:`, where that would leave
 the status item blank.
 
-`perch build` also refuses a `.png` there that is not a file, such as a pipe,
-and two whose names differ only in case, whether or not the spec names them:
-most Mac volumes would keep only one of the two in the app.
+A directory there is skipped even if its name ends in `.png`, unless the spec
+names it, which is refused. Whether or not the spec names them, `perch build`
+also refuses a `.png` that is neither a file nor a directory, such as a pipe, and
+two whose names differ only in case: most Mac volumes would keep only one of the
+two in the app.
 
 Artwork is scaled, its aspect kept, to the menu bar's thickness less 5pt (19pt
 on a 24pt bar, and never under 12pt), or to 16pt beside a menu item. Ship a PNG

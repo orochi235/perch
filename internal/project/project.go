@@ -13,9 +13,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
@@ -175,11 +177,13 @@ func CheckIcons(s *spec.Spec, dir string, icons []files.File) error {
 }
 
 // checkDistinct refuses paths that differ only in case. Most Mac volumes hold
-// one file for both, so the installed app would lose one of them.
+// one file for both, so the installed app would lose one of them. Names that a
+// volume takes for one in some other way are for the install to refuse, which can
+// ask the volume.
 func checkDistinct(paths []string) error {
 	seen := map[string]string{}
 	for _, path := range paths {
-		key := strings.ToLower(filepath.Base(path))
+		key := foldCase(filepath.Base(path))
 		if other, ok := seen[key]; ok {
 			return fmt.Errorf("%s and %s differ only in case, and the installed app may hold only one of them; rename one", other, path)
 		}
@@ -188,17 +192,25 @@ func checkDistinct(paths []string) error {
 	return nil
 }
 
-// ReadRegular is os.ReadFile for a regular file, or a link to one. Anything else
-// is refused before it is opened: a pipe would block until something wrote to it.
+// foldCase is the same for two names that differ only in case, and only for
+// those. Lower case is not: Σ has two lower case forms.
+func foldCase(name string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			least = min(least, next)
+		}
+		return least
+	}, name)
+}
+
+// ReadRegular is files.ReadRegular, with an error that says which file is to blame.
 func ReadRegular(file string) ([]byte, error) {
-	info, err := os.Stat(file)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
+	body, err := files.ReadRegular(file)
+	if errors.Is(err, files.ErrNotRegular) {
 		return nil, fmt.Errorf("%s is not a regular file", file)
 	}
-	return os.ReadFile(file)
+	return body, err
 }
 
 // DecodePNG decodes the whole file, so an export cut short is refused too.
@@ -239,29 +251,49 @@ func (p *Project) Lock(ctx context.Context, waiting func(), leftover func(*Lefto
 	return unlock, nil
 }
 
+// Recover puts back a Generated that a killed build left only in a staging
+// directory, as Lock does. It needs no spec, so it can come before anything in
+// one fails the build. It is for when there is such a directory and no
+// Generated, and does nothing otherwise, so that nothing waits for it.
+func Recover(ctx context.Context, root string, waiting func(), leftover func(*Leftover)) error {
+	p := &Project{Root: root}
+	if _, err := os.Lstat(p.GeneratedDir()); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	menubar := filepath.Dir(p.GeneratedDir())
+	if info, err := os.Lstat(menubar); err != nil || !info.IsDir() {
+		return nil
+	}
+	found, unread, err := findStaged(menubar)
+	if err != nil || len(found)+len(unread) == 0 {
+		return nil // Lock reports a menubar/ that cannot be read
+	}
+	unlock, err := p.Lock(ctx, waiting, leftover)
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
+
 // lock is files.Lock, for a test to take away.
 var lock = files.Lock
 
 // recoverKilled deletes the staging directories killed builds left in menubar/.
-// A kill on a volume that cannot exchange leaves the only copy of Generated in one, which is
-// put back first; if that fails, nothing is deleted.
+// A kill on a volume that cannot exchange leaves the only copy of Generated in
+// one, which is put back first. Nothing is deleted if that fails, or if the copy
+// may be in a directory that cannot be read.
 func (p *Project) recoverKilled(menubar string, leftover func(*Leftover)) error {
-	entries, err := os.ReadDir(menubar)
+	found, unread, err := findStaged(menubar)
 	if err != nil {
 		return err
 	}
-	var staged []string
-	for _, e := range entries {
-		if e.IsDir() && strings.HasPrefix(e.Name(), stagingPrefix) {
-			staged = append(staged, filepath.Join(menubar, e.Name()))
-		}
-	}
-	if len(staged) == 0 {
-		return nil
-	}
 	dir := p.GeneratedDir()
 	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
-		if last := newestLast(staged); last != "" {
+		if len(unread) > 0 {
+			return fmt.Errorf("a build was killed, and the only copy of %s may be in %s, which cannot be read: %w", dir, unread[0].Path, unread[0].Err)
+		}
+		if last := newestLast(found); last != "" {
 			if err := os.Rename(last, dir); err != nil {
 				return fmt.Errorf("a build was killed, and the only copy of %s is in %s, which could not be put back: %w", dir, last, err)
 			}
@@ -269,32 +301,101 @@ func (p *Project) recoverKilled(menubar string, leftover func(*Leftover)) error 
 	} else if err != nil {
 		return err
 	}
-	for _, tmp := range staged {
-		if err := os.RemoveAll(tmp); err != nil {
-			leftover(&Leftover{Path: tmp, Err: err})
+	for _, left := range unread {
+		leftover(left)
+	}
+	for _, s := range found {
+		if err := s.discard(); err != nil {
+			leftover(&Leftover{Path: s.path, Err: err})
 		}
 	}
 	return nil
 }
 
-// newestLast is the most recently written tree that files.Replace set aside in
-// the staging directories, or "" when there is none.
-func newestLast(staged []string) string {
-	var newest string
-	var at time.Time
-	for _, tmp := range staged {
-		// Every round's, though a volume with locks has only the first.
-		entries, _ := os.ReadDir(tmp) // one that cannot be read has none to give
-		for _, e := range entries {
-			if !strings.HasPrefix(e.Name(), nextName+files.AsideSuffix) {
-				continue
-			}
-			if info, err := e.Info(); err == nil && (newest == "" || info.ModTime().After(at)) {
-				newest, at = filepath.Join(tmp, e.Name()), info.ModTime()
-			}
+// staging is a directory a build is staged in, as it was found.
+type staging struct {
+	path string
+	at   time.Time // when something was last put in it or taken out
+	last []string  // what files.Replace set aside in it, each whole, by round
+}
+
+// findStaged is every staging directory in menubar/, and unread the ones that
+// may be and cannot be looked into. One that is not a build's, by its name or by
+// anything in it, is someone's own and is in neither.
+func findStaged(menubar string) (found []staging, unread []*Leftover, err error) {
+	entries, err := os.ReadDir(menubar)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !files.IsTemp(e.Name(), stagingPrefix) {
+			continue
+		}
+		path := filepath.Join(menubar, e.Name())
+		s, ours, err := lookInto(path)
+		if err != nil {
+			unread = append(unread, &Leftover{Path: path, Err: err})
+		} else if ours {
+			found = append(found, s)
 		}
 	}
-	return newest
+	return found, unread, nil
+}
+
+// lookInto reads a staging directory, and reports whether it holds only what a
+// build puts in one.
+func lookInto(path string) (s staging, ours bool, err error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return staging{}, false, err
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return staging{}, false, err
+	}
+	s, ours = staging{path: path, at: info.ModTime()}, true
+	rounds := map[string]int{}
+	for _, e := range entries {
+		of, round := files.AsideOf(e.Name())
+		switch {
+		case of == nextName:
+			s.last = append(s.last, e.Name())
+			rounds[e.Name()] = round
+		case e.Name() != nextName && of != discardName:
+			ours = false
+		}
+	}
+	slices.SortFunc(s.last, func(a, b string) int { return rounds[a] - rounds[b] })
+	return s, ours, nil
+}
+
+// newestLast is the tree that was set aside last in any of the staging
+// directories, or "" when there is none. A tree's own time is when it was
+// written, so this goes by when it was put where it is.
+func newestLast(found []staging) string {
+	var newest staging
+	for _, s := range found {
+		if len(s.last) > 0 && (newest.path == "" || s.at.After(newest.at)) {
+			newest = s
+		}
+	}
+	if newest.path == "" {
+		return ""
+	}
+	return filepath.Join(newest.path, newest.last[len(newest.last)-1])
+}
+
+// discard deletes the directory. What was set aside in it is renamed first: a
+// deletion cut short leaves part of a tree, which must not be taken for one to
+// put back.
+func (s staging) discard() error {
+	for _, name := range s.last {
+		err := os.Rename(filepath.Join(s.path, name), filepath.Join(s.path, discardName+strings.TrimPrefix(name, nextName)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) { // the last of them may have been put back
+			return err
+		}
+	}
+	return os.RemoveAll(s.path)
 }
 
 // makeMenubar is menubar/, made if it is not there, and refused if it is a link.
@@ -341,7 +442,10 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 		if stranded {
 			return
 		}
-		left := os.RemoveAll(tmp)
+		s, _, left := lookInto(tmp)
+		if left == nil {
+			left = s.discard()
+		}
 		if err == nil && left != nil {
 			err = &Leftover{Path: tmp, Err: left}
 			return
@@ -370,11 +474,13 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 // exchange is files.Exchange, for a test to take away.
 var exchange = files.Exchange
 
-// A build is staged in menubar/<stagingPrefix>…/<nextName>, and what it replaces
-// is set aside beside that, with files.AsideSuffix added.
+// A build is staged in menubar/<stagingPrefix><number>/<nextName>, and what it
+// replaces is set aside beside that, with files.AsideSuffix added. Before that is
+// deleted, <discardName> takes the place of <nextName> in its name.
 const (
 	stagingPrefix = ".perch-build-"
 	nextName      = "next"
+	discardName   = "old"
 )
 
 // checkNotLinked refuses a menubar/ that is a link, wherever it leads: the
@@ -404,6 +510,14 @@ func (p *Project) SwiftSources() ([]string, error) {
 		matches, err := files.WithExt(dir, ".swift")
 		if err != nil {
 			return nil, err
+		}
+		for _, file := range matches {
+			// swiftc would wait on a pipe until something wrote to it.
+			if err := files.CheckRegular(file); errors.Is(err, files.ErrNotRegular) {
+				return nil, fmt.Errorf("%s is not a regular file, so it cannot be compiled", file)
+			} else if err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, matches...)
 	}

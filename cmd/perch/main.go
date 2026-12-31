@@ -216,6 +216,11 @@ func enter(dir string) (string, error) {
 // that one leaves nothing half done in a directory meant to be committed, and
 // the caller releases them.
 func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err error) {
+	waiting := func() { fmt.Fprintln(e.out, "waiting for another build of this project…") }
+	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
+	if err := recoverGenerated(dir, waiting, leftover); err != nil {
+		return nil, nil, nil, err
+	}
 	p, err = project.Load(dir)
 	if err != nil {
 		return nil, nil, nil, err
@@ -224,11 +229,8 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
-	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
 	s = catchStops()
-	unlock, err = p.Lock(s.ctx, func() {
-		fmt.Fprintln(e.out, "waiting for another build of this project…")
-	}, leftover)
+	unlock, err = p.Lock(s.ctx, waiting, leftover)
 	if err != nil {
 		s.release()
 		return nil, nil, nil, err
@@ -251,6 +253,16 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
 	return p, unlock, s, nil
+}
+
+// recoverGenerated is project.Recover, whole or not at all when a stop comes.
+func recoverGenerated(dir string, waiting func(), leftover func(*project.Leftover)) error {
+	s := catchStops()
+	defer s.release()
+	if err := project.Recover(s.ctx, dir, waiting, leftover); err != nil {
+		return err
+	}
+	return s.caught()
 }
 
 func runBuild(args []string, e *env) error {
@@ -352,7 +364,7 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 	defer built.Discard()
-	done, err := lockAgents(plistPath, e, s)
+	done, err := lockAgents(plistPath, bundle, app.ID, e, s)
 	if err != nil {
 		return err
 	}
@@ -404,7 +416,7 @@ func removeRenamed(was, bundle, id string, e *env) {
 	claim, err := install.CheckOwner(was, id)
 	if claim == install.Ours {
 		var left error
-		if left, err = removeApp(was, e); left != nil {
+		if left, err = removeApp(was, id, e); left != nil {
 			err = left
 		}
 	}
@@ -413,10 +425,13 @@ func removeRenamed(was, bundle, id string, e *env) {
 	}
 }
 
-// lockAgents is install.LockAgents for the directory plistPath is in.
-func lockAgents(plistPath string, e *env, s *stops) (unlock func(), err error) {
-	return install.LockAgents(s.ctx, filepath.Dir(plistPath), func() {
+// lockAgents is install.LockAgents for one app. What a killed install left and
+// cannot be cleared away is only reported.
+func lockAgents(plistPath, bundle, id string, e *env, s *stops) (unlock func(), err error) {
+	return install.LockAgents(s.ctx, plistPath, filepath.Dir(bundle), id, func() {
 		fmt.Fprintln(e.out, "waiting for another perch install or uninstall…")
+	}, func(left error) {
+		fmt.Fprintf(e.out, "  %v\n", left)
 	})
 }
 
@@ -444,7 +459,7 @@ func runUninstall(args []string, e *env) error {
 	}
 	s := catchStops() // so that Ctrl-C does not end this halfway
 	defer s.release()
-	done, err := lockAgents(plistPath, e, s)
+	done, err := lockAgents(plistPath, bundle, id, e, s)
 	if err != nil {
 		return err
 	}
@@ -500,13 +515,13 @@ func runUninstall(args []string, e *env) error {
 	}
 	var left error
 	if claim == install.Ours {
-		if left, err = removeApp(recorded, e); err != nil {
+		if left, err = removeApp(recorded, id, e); err != nil {
 			return err
 		}
 	}
 	// On a volume that ignores case, both names can be the one just removed.
 	if _, err := os.Lstat(bundle); err == nil && named == install.Ours {
-		more, err := removeApp(bundle, e)
+		more, err := removeApp(bundle, id, e)
 		if err != nil {
 			return err
 		}
@@ -527,8 +542,8 @@ func runUninstall(args []string, e *env) error {
 
 // removeApp deletes an app and says so. left is an app that is out of its place
 // and only partly deleted, which a retry could do no more about.
-func removeApp(bundle string, e *env) (left, err error) {
-	err = install.RemoveBundle(bundle)
+func removeApp(bundle, id string, e *env) (left, err error) {
+	err = install.RemoveBundle(bundle, id)
 	var leftover *install.Leftover
 	if errors.As(err, &leftover) {
 		return leftover, nil

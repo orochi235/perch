@@ -19,7 +19,7 @@ menu:
 
 func TestSwiftActionLowersToACall(t *testing.T) {
 	files := emit(t, swiftActionDoc)
-	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = { MainActor.assumeIsolated { () -> Void in Dash.showPreferences() } }\n"} {
+	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = { Swift.MainActor.assumeIsolated { () -> Void in Dash.showPreferences() } }\n"} {
 		if !strings.Contains(files["PerchRender.swift"], want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, files["PerchRender.swift"])
 		}
@@ -47,7 +47,7 @@ menu:
 
 func TestSwiftActionInAFieldTakesTheText(t *testing.T) {
 	r := emit(t, swiftFieldDoc)["PerchRender.swift"]
-	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { text in MainActor.assumeIsolated { () -> Void in Dash.find(text) } }\n"} {
+	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { text in Swift.MainActor.assumeIsolated { () -> Void in Dash.find(text) } }\n"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, r)
 		}
@@ -159,16 +159,39 @@ protocol WindowActions {}
 `)
 }
 
-// Decoder is no name of perch's, so an author may take it: what perch means by it
-// is Swift's own, in the runtime every app has and in both kinds of shape.
-func TestAnActionsTypeMayBeNamedDecoder(t *testing.T) {
-	hand := "enum Decoder { static func show() {} }\n"
-	doc := `
-app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
-menu: [{text: Show, swift: Decoder.show}]
-`
-	compileWithHand(t, doc, hand)
-	compileWithHand(t, doc+"watch: {w: {run: [x], json: true, shape: {n: int, empty: {}}}}\n", hand)
+// Swift's own protocols are no names of perch's, so an author may take them: what
+// perch means by each is Swift's, in the runtime every app has, in a window's, and
+// in both kinds of shape. A field may be named Swift all the same.
+func TestAnActionsTypeMayHaveTheNameOfASwiftProtocol(t *testing.T) {
+	doc, hand := "app: {name: w, id: dev.example.w, icon: gear, interval: 5s}\nmenu:\n", ""
+	for _, name := range []string{"Decoder", "CodingKey", "Decodable", "Equatable", "Hashable", "Error"} {
+		doc += "  - {text: Show, swift: " + name + ".show}\n"
+		hand += "enum " + name + " { static func show() {} }\n"
+	}
+	for name, more := range map[string]string{
+		"plain":             "",
+		"window and shapes": "window: {url: \"http://localhost:4747/\"}\nwatch: {w: {run: [x], json: true, shape: {n: int, Swift: string, empty: {}}}}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			compileWithHand(t, doc+more, hand)
+		})
+	}
+}
+
+// The actor each call is made on is Swift's, whatever the author's type is named.
+func TestAnActionsTypeMayBeNamedMainActor(t *testing.T) {
+	compileWithHand(t, `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: MainActor.refresh}]}]
+menu:
+  - {text: Refresh, swift: MainActor.refresh}
+  - {field: Find, swift: MainActor.find}
+`, "enum MainActor { static func refresh() {}; static func find(_ query: String) {} }\n")
 }
 
 // Any static method that Type.method() calls will do: one with more parameters,

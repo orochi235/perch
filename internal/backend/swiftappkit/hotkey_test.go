@@ -161,14 +161,14 @@ final class Actions: NSObject, PerchWindowActions {
 }
 let actions = Actions()
 PerchMainMenu.install(appName: "probe", canZoom: true, mirror: PerchMenuMirror(nodes: { [] }, repoll: {}), target: actions)
-let commands = PerchWindowHotkey.commands(in: NSApp.mainMenu!)
+let commands = PerchLayoutHotkey.commands(in: NSApp.mainMenu!)
 
 func layout(_ name: String) -> TISInputSource {
     let filter = [kTISPropertyInputSourceID as String: "com.apple.keylayout." + name] as CFDictionary
     return (TISCreateInputSourceList(filter, true).takeRetainedValue() as! [TISInputSource])[0]
 }
 func taken(_ name: String, _ key: Int, _ modifiers: Int = cmdKey) {
-    print(name, PerchWindowHotkey.command(key: key, modifiers: modifiers, among: commands, layout: layout(name)) ?? "-")
+    print(name, PerchLayoutHotkey.command(key: key, modifiers: modifiers, among: commands, layout: layout(name))?.title ?? "-")
 }
 taken("US", kVK_ANSI_Y)
 taken("US", kVK_ANSI_Z)
@@ -197,18 +197,28 @@ undo.keyEquivalentModifierMask = [.command, .option, .control, .shift]
 sub.addItem(undo)
 menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = sub
 var current = "German"
-let hotkey = PerchWindowHotkey(key: kVK_ANSI_Y, modifiers: all, name: "y", refused: "refused", menu: menu, layout: { layout(current) }) {}
+var hotkey = PerchLayoutHotkey(key: kVK_ANSI_Y, modifiers: all, name: "y", refused: "refused", menu: menu, layout: { layout(current) }) {}
 print("held", hotkey.hotkey != nil)
 for name in ["US", "German"] {
     current = name
     hotkey.follow()
     print("held", hotkey.hotkey != nil)
 }
+// An item's shortcut, in an app with no main menu.
+hotkey = PerchLayoutHotkey(key: kVK_ANSI_Y, modifiers: all, name: "y", refused: "refused",
+                           items: [("ctrl+opt+shift+cmd+z", KeyCombo(key: "z", modifiers: [.command, .option, .control, .shift]))],
+                           layout: { layout(current) }) {}
+print("item", hotkey.hotkey != nil)
+for name in ["US", "German"] {
+    current = name
+    hotkey.follow()
+    print("item", hotkey.hotkey != nil)
+}
 `
 
 // A hotkey is a key by its place and a menu goes by the character, so what the
 // hotkey takes is for the layout in use to say.
-func TestAWindowsHotkeyLeavesItsMenusAloneOnAnyLayout(t *testing.T) {
+func TestAHotkeyLeavesTheAppsMenusAloneOnAnyLayout(t *testing.T) {
 	requireAqua(t)
 	swiftc, err := exec.LookPath("swiftc")
 	if err != nil {
@@ -217,7 +227,7 @@ func TestAWindowsHotkeyLeavesItsMenusAloneOnAnyLayout(t *testing.T) {
 	out, err := exec.Command(compileProbe(t, swiftc, append(runtimeFiles(),
 		backend.File{Name: "Window.swift", Body: windowSwift},
 		backend.File{Name: "Hotkey.swift", Body: hotkeySwift},
-		backend.File{Name: "WindowHotkey.swift", Body: windowHotkeySwift},
+		backend.File{Name: "LayoutHotkey.swift", Body: layoutHotkeySwift},
 		backend.File{Name: "main.swift", Body: []byte(layoutProbe)}))).Output()
 	if err != nil {
 		t.Fatalf("the probe died: %v\n%s", err, out)
@@ -244,21 +254,45 @@ DVORAK-QWERTYCMD -
 held false
 held true
 held false
+item false
+item true
+item false
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
 
-func TestOnlyAnAppWithAWindowChecksTheLayout(t *testing.T) {
+func TestOnlyAnAppWhoseMenusHaveShortcutsChecksTheLayout(t *testing.T) {
 	with := emit(t, strings.Replace(windowDoc, "interval: 5s", "interval: 5s, hotkey: cmd+y", 1))
-	if _, ok := with["PerchWindowHotkey.swift"]; !ok {
-		t.Error("an app with a window and a hotkey got no WindowHotkey.swift")
+	if _, ok := with["PerchLayoutHotkey.swift"]; !ok {
+		t.Error("an app with a window and a hotkey got no LayoutHotkey.swift")
 	}
-	if want := `hotkey = PerchWindowHotkey(key: kVK_ANSI_Y, modifiers: cmdKey, name: "cmd+y", refused: `; !strings.Contains(with["main.swift"], want) {
+	if want := `hotkey = PerchLayoutHotkey(key: kVK_ANSI_Y, modifiers: cmdKey, name: "cmd+y", refused: `; !strings.Contains(with["main.swift"], want) {
 		t.Errorf("main.swift lacks %s\n%s", want, with["main.swift"])
 	}
-	if _, ok := emit(t, fieldDoc)["PerchWindowHotkey.swift"]; ok {
-		t.Error("an app with no window checks a main menu it does not have")
+	if _, ok := emit(t, fieldDoc)["PerchLayoutHotkey.swift"]; ok {
+		t.Error("an app with no shortcuts in its menus checks the layout for them")
+	}
+	keyed := emit(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: cmd+y}
+watch: {w: {run: [x]}}
+menu:
+  - {text: Undo, run: [undo], key: cmd+z, when: w.ok}
+  - {text: More, menu: [{text: Left, run: [left], key: shift+cmd+left}, {text: Again, run: [undo], key: cmd+z, when: "!w.ok"}]}
+`)
+	if _, ok := keyed["PerchLayoutHotkey.swift"]; !ok {
+		t.Error("an app with a hotkey and an item's key: got no LayoutHotkey.swift")
+	}
+	want := `items: [("cmd+z", KeyCombo(key: "z", modifiers: [.command])), ("shift+cmd+left", KeyCombo(key: KeyCombo.function("left"), modifiers: [.command, .shift]))]) { [weak self] in`
+	if !strings.Contains(keyed["main.swift"], want) {
+		t.Errorf("main.swift lacks %s\n%s", want, keyed["main.swift"])
+	}
+	if swiftc, err := exec.LookPath("swiftc"); err == nil {
+		var files []backend.File
+		for name, body := range keyed {
+			files = append(files, backend.File{Name: name, Body: []byte(body)})
+		}
+		typecheck(t, swiftc, files)
 	}
 }

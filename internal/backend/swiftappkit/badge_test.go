@@ -129,6 +129,13 @@ func TestBadgesRefuseAListOfTheWrongThing(t *testing.T) {
 			t.Errorf("%s: %s gives %q, want %q", field, declared, err, want)
 		}
 	}
+	for declared, kind := range map[string]string{"bool": "bool", "{a: string}": "object", "[string]": "list"} {
+		want := "badge's text must be a string or a number, and the shape declares it " + kind
+		if err := emitErr(t, shaped("text: "+declared)); !strings.Contains(err, want) {
+			t.Errorf("text: %s gives %q, want %q", declared, err, want)
+		}
+	}
+	emit(t, shaped("text: double"))
 	emit(t, shaped("text: int, symbol: any, fg: any, bg: string, at: any"))
 }
 

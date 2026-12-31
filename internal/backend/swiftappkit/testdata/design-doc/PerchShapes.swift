@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct PerchFleetData: Decodable, Equatable, Blank {
+struct PerchFleetData: Swift.Decodable, Swift.Equatable, Blank {
     var nodes: [PerchFleetDataNodes] = []
     var jobs: [PerchFleetDataJobs] = []
 
@@ -14,7 +14,7 @@ struct PerchFleetData: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "nodes"
         case key1 = "jobs"
     }
@@ -26,7 +26,7 @@ struct PerchFleetData: Decodable, Equatable, Blank {
     }
 }
 
-struct PerchFleetDataNodes: Decodable, Equatable, Blank {
+struct PerchFleetDataNodes: Swift.Decodable, Swift.Equatable, Blank {
     var name: String = ""
     var up: Bool = false
 
@@ -38,7 +38,7 @@ struct PerchFleetDataNodes: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "name"
         case key1 = "up"
     }
@@ -50,7 +50,7 @@ struct PerchFleetDataNodes: Decodable, Equatable, Blank {
     }
 }
 
-struct PerchFleetDataJobs: Decodable, Equatable, Blank {
+struct PerchFleetDataJobs: Swift.Decodable, Swift.Equatable, Blank {
     var id: String = ""
     var node: String = ""
     var cmd: String = ""
@@ -64,7 +64,7 @@ struct PerchFleetDataJobs: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "id"
         case key1 = "node"
         case key2 = "cmd"

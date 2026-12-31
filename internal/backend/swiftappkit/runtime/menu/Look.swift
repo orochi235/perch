@@ -64,6 +64,13 @@ struct Look {
         return out
     }
 
+    /// Whether a row of this look has anything to see beside the title or in it.
+    func shows(_ title: String) -> Bool {
+        if title.contains(where: { !$0.isWhitespace }) { return true }
+        if #available(macOS 14.0, *), subtitle.contains(where: { !$0.isWhitespace }) { return true }
+        return !Badges.shown(badges).isEmpty || icon?.menuImage() != nil
+    }
+
     static let weights: [String: NSFont.Weight] = [
         "ultralight": .ultraLight, "thin": .thin, "light": .light, "regular": .regular,
         "medium": .medium, "semibold": .semibold, "bold": .bold, "heavy": .heavy, "black": .black,

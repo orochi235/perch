@@ -17,6 +17,7 @@ type fakeLaunchctl struct {
 	releaseAfter int // probes still reporting the job after bootout
 	unanswered   int // probes that fail before one gets an answer
 	disabled     bool
+	unreadable   error // what Disabled fails with
 	refuse       error // what bootstrap fails with
 	unstoppable  error // what bootout fails with though the job is loaded
 	calls        []string
@@ -61,7 +62,7 @@ func (f *fakeLaunchctl) Bootstrap(plist string) error {
 	return nil
 }
 
-func (f *fakeLaunchctl) Disabled(string) (bool, error) { return f.disabled, nil }
+func (f *fakeLaunchctl) Disabled(string) (bool, error) { return f.disabled, f.unreadable }
 func (f *fakeLaunchctl) Enable(string) error           { f.disabled = false; return nil }
 func (f *fakeLaunchctl) Disable(string) error          { f.disabled = true; return nil }
 
@@ -223,6 +224,23 @@ func TestReloadStartsAnAgentOffAtLoginAndLeavesItOff(t *testing.T) {
 	}
 	if !f.disabled {
 		t.Error("the agent now loads at login")
+	}
+}
+
+// Bootstrap refuses a disabled label, so an agent stopped without knowing that
+// could not be started again.
+func TestReloadStopsNothingItMayNotBeAbleToStart(t *testing.T) {
+	unread := errors.New("print-disabled failed")
+	f := &fakeLaunchctl{loaded: true, releaseAfter: 1, disabled: true, unreadable: unread}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); !errors.Is(err, unread) {
+		t.Errorf("error = %v, want why the setting is unknown", err)
+	}
+	if got := strings.Join(f.calls, " "); strings.Contains(got, "boot") {
+		t.Errorf("calls = %q, want the running agent left alone", got)
+	}
+	f = &fakeLaunchctl{unreadable: unread}
+	if err := Reload(f, "dev.x", "/tmp/x.plist", sleeps(3)); err != nil || !f.loaded {
+		t.Errorf("with none running: %v, loaded = %v, want it started", err, f.loaded)
 	}
 }
 

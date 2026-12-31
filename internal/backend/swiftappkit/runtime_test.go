@@ -411,6 +411,15 @@ print("icon=\(show(tidy([.submenu("s", [.item("x", nil)], look: Look(icon: .symb
 print("emptied=\(show(tidy([.submenu("s", [.separator], origin: .once(1)), .item("b", nil)])))")
 print("header=\(show(tidy([.submenu("h", [.item("x", nil)], look: Look(header: true), origin: .once(1)), .item("a", .quit, look: Look(header: true)), .submenu("s", [.item("y", nil)], origin: .once(2))])))")
 print("badged=\(show(tidy([.submenu("s", [.separator], look: Look(badges: [MenuBadge(text: "x")]), origin: .once(1))])))")
+
+let blank: [(String, Look)] = [
+    ("", Look()), (" \n", Look()), ("", Look(icon: .symbol("no.such.symbol"))), ("", Look(badges: [MenuBadge(text: "", symbol: "no.such.symbol")])),
+    ("", Look(icon: .symbol("gear"))), ("", Look(badges: [MenuBadge(text: "x")])), ("", Look(subtitle: "s")), ("", Look(subtitle: " ")),
+]
+print("acts=\(blank.map { tidy([.item($0, .quit, look: $1)]).count })")
+print("toggles=\(blank.map { tidy([.toggle($0, on: true, .quit, look: $1)]).count })")
+print("labels=\(blank.map { tidy([.item($0, nil, look: $1)]).count })")
+print("dropped=\(show(tidy([.item("a", nil), .separator, .item("", .quit), .separator, .submenu("s", [.item("", .quit)], origin: .once(1))])))")
 `
 
 func TestSeparatorsWithNothingBesideThemAreDropped(t *testing.T) {
@@ -431,6 +440,10 @@ func TestSeparatorsWithNothingBesideThemAreDropped(t *testing.T) {
 		"emptied=s,b",
 		"header=h,a,s(y)",
 		"badged=s{x}",
+		"acts=[0, 0, 0, 0, 1, 1, 1, 0]",
+		"toggles=[0, 0, 0, 0, 1, 1, 1, 0]",
+		"labels=[1, 1, 1, 1, 1, 1, 1, 1]",
+		"dropped=a,-,s",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {

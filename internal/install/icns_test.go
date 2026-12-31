@@ -102,3 +102,25 @@ var onePixelPNG = []byte{
 	0x18, 0xdd, 0x8d, 0xb0,
 	0x00, 0x00, 0x00, 0x00, 'I', 'E', 'N', 'D', 0xae, 0x42, 0x60, 0x82,
 }
+
+// Artwork can be exported again while its sizes are rendered, and they all have
+// to come from one of the two.
+func TestBuildICNSReadsTheArtworkOnce(t *testing.T) {
+	requireIconTools(t)
+	sips, err := exec.LookPath("sips")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "AppIcon.png")
+	writeTestPNG(t, src, 64)
+	bin := t.TempDir()
+	script := "#!/bin/sh\n: > '" + src + "'\nexec '" + sips + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "sips"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	if err := BuildICNS(t.Context(), src, filepath.Join(dir, "app.icns")); err != nil {
+		t.Errorf("BuildICNS: %v, want the artwork as it was at the start", err)
+	}
+}

@@ -37,7 +37,8 @@ enum Origin {
     }
 }
 
-/// Drops separators with nothing beside them: leading, trailing, and every one
+/// Drops the rows that would act and show nothing, which a poll can make of one
+/// whose label is all holes, and separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
 /// and which items a poll leaves out is not knowable where they are written —
 /// so guarding each separator by hand would mean repeating the conditions of
@@ -65,6 +66,11 @@ func tidy(_ nodes: [MenuNode]) -> [MenuNode] {
             let kept = tidy(items)
             out.append(kept.isEmpty ? .item(title, nil, look: look) : .submenu(title, kept, look: look, origin: origin))
             continue
+        }
+        switch node {
+        case .item(let title, _?, let look, _), .toggle(let title, _, _, let look, _):
+            if !look.shows(title) { continue }
+        default: break
         }
         out.append(node)
     }
@@ -266,7 +272,7 @@ extension MenuAction {
 /// Texts compared each by its bytes. Swift's == takes two spellings of one
 /// character for the same, but a command they are handed to does not, nor does a
 /// menubar.yaml's own ==.
-struct Spelled: Hashable {
+struct Spelled: Swift.Hashable {
     private let texts: [[UInt8]]
 
     init(_ texts: [String]) { self.texts = texts.map { Array($0.utf8) } }
@@ -352,7 +358,7 @@ struct Reuse {
 
     /// What a field or an action goes by: the item it was written as and, where that
     /// repeats, what it does. A closure does not say, so its labels stand in.
-    private struct Key: Hashable {
+    private struct Key: Swift.Hashable {
         let number: Int
         let does: Spelled?
         let isHidden: Bool
@@ -415,8 +421,8 @@ struct Reuse {
     }
 
     /// What all of the lists begin with.
-    private static func shared<Lists: Collection>(_ lists: Lists, by same: (Lists.Element.Element, Lists.Element.Element) -> Bool)
-        -> [Lists.Element.Element] where Lists.Element: Collection {
+    private static func shared<Lists: Swift.Collection>(_ lists: Lists, by same: (Lists.Element.Element, Lists.Element.Element) -> Bool)
+        -> [Lists.Element.Element] where Lists.Element: Swift.Collection {
         guard let first = lists.first else { return [] }
         var out = Array(first)
         for list in lists.dropFirst() {
@@ -449,7 +455,7 @@ struct Reuse {
 
     /// What two fields that do the same can also share: the menu they are in, the
     /// labels they are under and what they read as.
-    private struct Fit: Hashable {
+    private struct Fit: Swift.Hashable {
         var home: ObjectIdentifier?
         var rows: Spelled?
         var reads: Spelled?

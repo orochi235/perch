@@ -37,7 +37,7 @@ func (e *strandedError) Unwrap() error { return e.err }
 // there, and be undone with it. Canceling ctx ends the wait, and does nothing
 // once the first move has begun.
 func install(ctx context.Context, built string, out output) error {
-	unlock, err := files.LockDir(ctx, filepath.Dir(out.dir), func() {})
+	unlock, _, err := files.LockDir(ctx, filepath.Dir(out.dir), func() {})
 	if err != nil {
 		return err
 	}

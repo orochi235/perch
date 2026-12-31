@@ -52,8 +52,8 @@ var windowSwift []byte
 //go:embed runtime/window/Hotkey.swift
 var hotkeySwift []byte
 
-//go:embed runtime/window/WindowHotkey.swift
-var windowHotkeySwift []byte
+//go:embed runtime/window/LayoutHotkey.swift
+var layoutHotkeySwift []byte
 
 // Backend is the only backend perch ships.
 type Backend struct{}
@@ -73,8 +73,8 @@ func (*Backend) Emit(s *spec.Spec) ([]backend.File, error) {
 	if s.App.Hotkey.IsSet() {
 		fixed = append(fixed, backend.File{Name: "Hotkey.swift", Body: hotkeySwift})
 	}
-	if s.Window != nil && s.App.Hotkey.IsSet() {
-		fixed = append(fixed, backend.File{Name: "WindowHotkey.swift", Body: windowHotkeySwift})
+	if checksLayout(s) {
+		fixed = append(fixed, backend.File{Name: "LayoutHotkey.swift", Body: layoutHotkeySwift})
 	}
 	return emitFiles(s, fixed, render.Emit, emitMain)
 }

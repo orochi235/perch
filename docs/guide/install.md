@@ -41,6 +41,11 @@ out of the way first. Uninstalling does remove one like that if the LaunchAgent 
 what names it. If perch cannot tell whose the app is, because its `Info.plist`
 cannot be read, uninstalling removes nothing.
 
+An install that is killed can leave hidden files named `.perch-…` in both places.
+The next `perch install` or `perch uninstall` of the same app clears them away, and
+puts back an app that was only there. One named `.perch-kept-…` holds something an
+install could not put back, which it told you of, so that one stays.
+
 An installed widget runs its commands from the directory you ran `perch install`
 in, with the `PATH` you had there, so `run: [./bin/health]` finds the same script
 it does under `perch run`. That directory has to stay: launchd does not start the

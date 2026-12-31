@@ -590,7 +590,7 @@ func TestStoppingAWaitForAnotherInstallKeepsTheOldApp(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("install: %d\n%s", got, h.stderr())
 	}
-	unlock, err := install.LockAgents(t.Context(), filepath.Join(h.home, "Library", "LaunchAgents"), func() {})
+	unlock, err := install.LockAgents(t.Context(), filepath.Join(h.home, "Library", "LaunchAgents", "x.plist"), h.home, "x", func() {}, func(error) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -622,6 +622,27 @@ menu: [{text: Quit, quit: true}]
 	}
 	if strings.Contains(h.stdout(), "Local Network") {
 		t.Errorf("stdout = %q, want no note for a spec with no watches", h.stdout())
+	}
+}
+
+// A kill between two renames leaves the last build's files only in a staging
+// directory. A mistake in the spec since must not keep them there.
+func TestABuildThatFailsStillPutsBackWhatAKilledOneLeft(t *testing.T) {
+	h := newHarness(t, strings.Replace(exampleSpec, "fleet.data.jobs.size()}} running", "fleet.data.jbos.size()}} running", 1))
+	h.write("menubar/.perch-build-1/next.last/main.swift", "// last")
+	if got := h.run("build"); got != 1 || !strings.Contains(h.stderr(), "jbos") {
+		t.Errorf("status = %d, stderr = %q, want the spec's error", got, h.stderr())
+	}
+	if b, err := os.ReadFile(filepath.Join(h.dir, "menubar", "Generated", "main.swift")); err != nil || string(b) != "// last" {
+		t.Errorf("main.swift = %q, %v, want the last build's", b, err)
+	}
+
+	if err := os.RemoveAll(filepath.Join(h.dir, "menubar")); err != nil {
+		t.Fatal(err)
+	}
+	h.run("build")
+	if _, err := os.Lstat(filepath.Join(h.dir, "menubar")); err == nil {
+		t.Error("a build that failed made menubar/")
 	}
 }
 
@@ -932,7 +953,7 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 	if got := h.run("install"); got != 0 {
 		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
 	}
-	left, err := filepath.Glob(filepath.Join(apps, ".perch-build-*"))
+	left, err := filepath.Glob(filepath.Join(apps, ".perch-old-*"))
 	if err != nil || len(left) != 1 {
 		t.Fatalf("left beside the app: %v, %v; want the old one", left, err)
 	}
@@ -1185,7 +1206,7 @@ func TestUninstallFindsTheAppThroughAnotherPathToTheHome(t *testing.T) {
 
 // What the plist names goes to RemoveAll, and anyone can edit a plist.
 func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
-	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {
+	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto", "Applications/Archive.app"} {
 		h := newHarness(t, exampleSpec)
 		if got := h.run("install"); got != 0 {
 			t.Fatalf("install: %d\n%s", got, h.stderr())
@@ -1210,6 +1231,34 @@ func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(h.home, "Applications", "onto.app")); err == nil {
 			t.Errorf("%s: the app the spec names was left", bundle)
 		}
+	}
+}
+
+// The path in a plist can be spelled in another case and still start the app,
+// where the volume ignores case, so it records the app all the same.
+func TestAnAppSpelledInAnotherCaseInThePlistIsFound(t *testing.T) {
+	for _, cmd := range []string{"install", "uninstall"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			apps := filepath.Join(h.home, "Applications")
+			if _, err := os.Stat(filepath.Join(apps, "onto.APP")); err != nil {
+				t.Skip("this volume tells cases apart")
+			}
+			h.replace("Library/LaunchAgents/dev.onto.menubar.plist", "onto.app/", "onto.APP/")
+			h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+			if got := h.run(cmd); got != 0 {
+				t.Fatalf("%s: %d\n%s", cmd, got, h.stderr())
+			}
+			if want := "removed " + filepath.Join(apps, "onto.app"); !strings.Contains(h.stdout(), want) {
+				t.Errorf("stdout = %q, want %q", h.stdout(), want)
+			}
+			if _, err := os.Stat(filepath.Join(apps, "onto.app")); err == nil {
+				t.Error("the app under its earlier name was left")
+			}
+		})
 	}
 }
 
@@ -1275,6 +1324,38 @@ func TestWhatIsNoAppIsLeftAlone(t *testing.T) {
 	}
 	if body, err := os.ReadFile(kept); err != nil || string(body) != "mine" {
 		t.Errorf("the user's file holds %q, %v", body, err)
+	}
+}
+
+// The plist vouches for what is left of an app deleted only in part, which is a
+// directory. The app may have been moved since, and a file put at its path.
+func TestUninstallLeavesAFileWhereThePlistSaysTheAppIs(t *testing.T) {
+	for name, put := range map[string]func(path string) error{
+		"file":            func(path string) error { return os.WriteFile(path, []byte("mine"), 0o644) },
+		"link to nothing": func(path string) error { return os.Symlink("gone", path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			app := filepath.Join(h.home, "Applications", "onto.app")
+			if err := errors.Join(os.Rename(app, filepath.Join(h.home, "moved.app")), put(app)); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "move it out of the way") {
+				t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
+			}
+			if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left in place") {
+				t.Errorf("uninstall: status = %d, stdout = %q, want it to say what stays", got, h.stdout())
+			}
+			if _, err := os.Lstat(app); err != nil {
+				t.Errorf("it was removed: %v", err)
+			}
+			if left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil || len(left) != 0 {
+				t.Errorf("LaunchAgents holds %v, %v; want no plist", left, err)
+			}
+		})
 	}
 }
 

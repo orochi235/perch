@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/celswift"
@@ -52,16 +53,27 @@ func badgesFromExpr(src string, e *celswift.Env, name func(string) string) (stri
 	v := name("badge")
 	inner := e.WithEach(elem, v)
 	fields := make([]string, 0, 5)
-	for _, key := range []string{"text", "symbol", "fg", "bg", "at"} {
-		if key != "text" && elem.Kind == spec.TypeObject {
+	// The text can be a number, but the others are each a name, and no number
+	// written as text is one.
+	named := []spec.TypeKind{spec.TypeString, spec.TypeAny}
+	for _, f := range []struct {
+		key, must string
+		kinds     []spec.TypeKind
+	}{
+		{"text", "a string or a number", append([]spec.TypeKind{spec.TypeInt, spec.TypeDouble}, named...)},
+		{"symbol", "a string", named},
+		{"fg", "a string", named},
+		{"bg", "a string", named},
+		{"at", "a string", named},
+	} {
+		key := f.key
+		if elem.Kind == spec.TypeObject {
 			t := fieldType(elem, key)
-			if t == nil {
+			if t == nil && key != "text" { // which it needs, and reading it says so
 				continue
 			}
-			// The text can be a number, but the others are each a name, and no
-			// number or bool written as text is one.
-			if t.Kind != spec.TypeString && t.Kind != spec.TypeAny {
-				return "", fmt.Errorf("%q: each badge's %s must be a string, and the shape declares it %v", src, key, t.Kind)
+			if t != nil && !slices.Contains(f.kinds, t.Kind) {
+				return "", fmt.Errorf("%q: each badge's %s must be %s, and the shape declares it %v", src, key, f.must, t.Kind)
 			}
 		}
 		lowered, err := inner.LowerText("it." + key)

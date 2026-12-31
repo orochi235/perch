@@ -50,12 +50,23 @@ const lastCheck = 250 * time.Millisecond
 
 // Reload replaces a running agent. Bootstrapping while launchd still has the old
 // one fails with Input/output error, so this reports rather than bootstrapping
-// blind when launchd never says it is gone.
+// blind when launchd never says it is gone. How to start it again is asked while
+// it still runs, so that without an answer a running one is left alone.
 func Reload(lc Launchctl, label, plist string, w Wait) error {
+	disabled, unknown := lc.Disabled(label)
+	if unknown != nil {
+		// With nothing running there is nothing to lose, and most labels are enabled.
+		if loaded, err := lc.Loaded(label, w.For); loaded || err != nil {
+			return fmt.Errorf("the one already running was left alone: %w", errors.Join(unknown, err))
+		}
+	}
 	if _, err := letGo(lc, label, w); err != nil {
 		return fmt.Errorf("not bootstrapping into the gap: %w", err)
 	}
-	return bootstrap(lc, label, plist)
+	if err := bootstrap(lc, label, plist, disabled); err != nil {
+		return errors.Join(err, unknown) // which may be why launchd refused
+	}
+	return nil
 }
 
 // Unload stops an agent and reports whether launchd had it. An error means it
@@ -103,20 +114,11 @@ func letGo(lc Launchctl, label string, w Wait) (was bool, err error) {
 // bootstrap starts an agent, even one turned off at login. launchd refuses to
 // bootstrap a disabled label, so that one is enabled for the bootstrap and
 // disabled again after, which leaves it running.
-func bootstrap(lc Launchctl, label, plist string) error {
-	disabled, err := lc.Disabled(label)
-	if err != nil {
-		// The app is already stopped and most labels are enabled, so try; if
-		// launchd refuses, this may be why.
-		if failed := lc.Bootstrap(plist); failed != nil {
-			return errors.Join(failed, err)
-		}
-		return nil
-	}
+func bootstrap(lc Launchctl, label, plist string, disabled bool) error {
 	if !disabled {
 		return lc.Bootstrap(plist)
 	}
-	err = lc.Enable(label)
+	err := lc.Enable(label)
 	if err == nil {
 		err = lc.Bootstrap(plist)
 	}

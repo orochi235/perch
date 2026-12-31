@@ -1,19 +1,21 @@
-// Emitted only when menubar.yaml declares both a window: and an app.hotkey.
+// Emitted only when menubar.yaml declares an app.hotkey beside a window: or an
+// item with a key:.
 //
-// Keeps the hotkey off the main menu's own shortcuts on whatever keyboard layout
-// is in use.
+// Keeps the hotkey off the shortcuts of the app's own menus on whatever keyboard
+// layout is in use.
 
 import AppKit
 import Carbon.HIToolbox
 
-/// The hotkey of an app with a window. It is a key by its place on the keyboard,
-/// and a menu matches a shortcut by the character typed, so which of the main
-/// menu's shortcuts it would take depends on the layout. While it would take one,
-/// the app runs without it: cmd+y is Undo on a German keyboard.
-final class PerchWindowHotkey: NSObject {
-    /// One of the main menu's shortcuts.
+/// The hotkey of an app whose menus have shortcuts. It is a key by its place on
+/// the keyboard, and a menu matches a shortcut by the character typed, so which of
+/// them it would take depends on the layout. While it would take one, the app runs
+/// without it: cmd+y is Undo on a German keyboard.
+final class PerchLayoutHotkey: NSObject {
+    /// One shortcut of a menu, and what to call it in the log.
     struct Command {
         let title: String
+        let menu: String
         let key: String
         let modifiers: NSEvent.ModifierFlags
     }
@@ -30,8 +32,10 @@ final class PerchWindowHotkey: NSObject {
     private var logged: String?
 
     /// name is the hotkey as menubar.yaml writes it, and refused is what to log
-    /// when the system refuses it.
-    init(key: Int, modifiers: Int, name: String, refused: String, menu: NSMenu?,
+    /// when the system refuses it. menu is the main menu of an app with a window.
+    /// items are the shortcuts of the status item's menu, which is rebuilt at each
+    /// poll and may not show them all; each has its name in menubar.yaml.
+    init(key: Int, modifiers: Int, name: String, refused: String, menu: NSMenu? = nil, items: [(String, KeyCombo)] = [],
          layout: @escaping () -> TISInputSource? = { TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() },
          fire: @escaping () -> Void) {
         self.key = key
@@ -39,7 +43,9 @@ final class PerchWindowHotkey: NSObject {
         self.name = name
         self.refused = refused
         // Read once: AppKit adds items of its own to these menus later.
-        commands = menu.map(Self.commands) ?? []
+        commands = (menu.map(Self.commands) ?? []) + items.map { name, combo in
+            Command(title: name, menu: "the status item's menu", key: combo.key, modifiers: combo.modifiers)
+        }
         self.layout = layout
         self.fire = fire
         super.init()
@@ -56,10 +62,11 @@ final class PerchWindowHotkey: NSObject {
     /// Holds the hotkey or lets it go, as the layout in use now has it.
     @objc func follow() {
         let taken = layout().flatMap { Self.command(key: key, modifiers: modifiers, among: commands, layout: $0) }
+            .map { "\($0.title) in \($0.menu)" }
         if let taken {
             hotkey = nil
             if taken != logged {
-                NSLog("%@", "perch: on this keyboard layout the hotkey \(name) is \(taken) in the window's menu; running without it")
+                NSLog("%@", "perch: on this keyboard layout the hotkey \(name) is \(taken); running without it")
             }
         } else if hotkey == nil {
             hotkey = PerchHotkey(key: key, modifiers: modifiers, fire: fire)
@@ -73,12 +80,12 @@ final class PerchWindowHotkey: NSObject {
         menu.items.flatMap { item -> [Command] in
             if let sub = item.submenu { return commands(in: sub) }
             if item.keyEquivalent.isEmpty { return [] }
-            return [Command(title: item.title, key: item.keyEquivalent, modifiers: item.keyEquivalentModifierMask)]
+            return [Command(title: item.title, menu: "the window's menu", key: item.keyEquivalent, modifiers: item.keyEquivalentModifierMask)]
         }
     }
 
-    /// The title of the command that pressing the key would choose, if any.
-    static func command(key: Int, modifiers: Int, among commands: [Command], layout: TISInputSource) -> String? {
+    /// The command that pressing the key would choose, if any.
+    static func command(key: Int, modifiers: Int, among commands: [Command], layout: TISInputSource) -> Command? {
         let plain = character(key, 0, layout)
         // Some layouts type other characters while Command is held.
         let held = modifiers & cmdKey == 0 ? plain : character(key, cmdKey, layout) ?? plain
@@ -92,7 +99,7 @@ final class PerchWindowHotkey: NSObject {
             if command.modifiers.contains(.shift) { return shift && (command.key == held || command.key == shifted) }
             // A + is a shortcut without Shift, though typing it can take one.
             return command.key == (shift ? shifted : held)
-        }?.title
+        }
     }
 
     /// What the key types on a layout, or nil for nothing.

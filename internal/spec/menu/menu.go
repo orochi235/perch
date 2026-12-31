@@ -516,6 +516,9 @@ func parseSwiftAction(src, path string) (string, error) {
 	if !swiftPath.MatchString(src) {
 		return "", fmt.Errorf("%s.swift: %q is not <Type>.<method>; swift: names a static method in menubar/Sources/, e.g. Dash.showPreferences", path, src)
 	}
+	if strings.HasPrefix(src, "Swift.") {
+		return "", fmt.Errorf("%s.swift: %q needs a type named Swift, which hides Swift's own module from the Swift perch writes; give the type another name", path, src)
+	}
 	return src, nil
 }
 

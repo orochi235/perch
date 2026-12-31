@@ -58,6 +58,16 @@ func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: state 
 func reset() { try! FileManager.default.contentsOfDirectory(atPath: state).forEach { try! FileManager.default.removeItem(atPath: state + $0) } }
 func log() -> [String] { ((try? String(contentsOfFile: state + "log", encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
 
+let agents = Launchd.expand("~/Library/LaunchAgents")
+/// Takes the lock an install takes, on a descriptor of its own, or -1 while
+/// something else has it.
+func lockAgents() -> Int32 {
+    let dir = open(agents, O_RDONLY | O_CLOEXEC)
+    if flock(dir, LOCK_EX | LOCK_NB) == 0 { return dir }
+    close(dir)
+    return -1
+}
+
 var alerts: [String] = []
 Act.alert = { _, detail in alerts.append(detail) }
 
@@ -202,11 +212,32 @@ exit(0)
 `, ``},
 	{"a quit during Start", `
 let app = Watcher.run([CommandLine.arguments[0], "an app that quits during Start"])
-print("quit=\(app.ok) disabled=\(has("a.disabled"))")
+print("quit=\(app.ok) disabled=\(has("a.disabled")) locked=\(lockAgents() < 0)")
 for _ in 0..<500 where !has("a.disabled") { usleep(10_000) }
 print("then loaded=\(has("a.loaded")) disabled=\(has("a.disabled"))")
-`, `quit=true disabled=false
-then loaded=true disabled=true`},
+var freed = false
+for _ in 0..<500 where !freed { freed = lockAgents() >= 0; usleep(10_000) }
+print("freed=\(freed)")
+`, `quit=true disabled=false locked=true
+then loaded=true disabled=true
+freed=true`},
+	// An install takes the agent down and up again with the lock held, and what a
+	// menu does in between would undo part of it. With no directory to lock, as
+	// before anything is installed, there is no install either.
+	{"an install under way", `
+on("a.disabled")
+let install = lockAgents()
+begin("a", .start)
+Thread.sleep(forTimeInterval: 0.5)
+print("during=\(log().count)")
+close(install)
+print(settle(1), "loaded=\(has("a.loaded")) disabled=\(has("a.disabled"))")
+try! FileManager.default.removeItem(atPath: agents)
+begin("a", .stop)
+print(settle(1))
+`, `during=0
+a.start=true loaded=true disabled=true
+a.stop=true`},
 	// A quit stops a poll's lookup and leaves an action's, which would take one cut
 	// short for launchd not answering.
 	{"a lookup as the app ends", `
@@ -264,7 +295,11 @@ func TestAgentActionsWhenLaunchdMisbehaves(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, bin, c.name)
-			cmd.Env = append(os.Environ(), "PERCH_FAKE="+t.TempDir(), "PATH="+path+":"+os.Getenv("PATH"))
+			home := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(home, "Library", "LaunchAgents"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd.Env = append(os.Environ(), "PERCH_FAKE="+t.TempDir(), "CFFIXED_USER_HOME="+home, "PATH="+path+":"+os.Getenv("PATH"))
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("probe: %v\n%s", err, out)

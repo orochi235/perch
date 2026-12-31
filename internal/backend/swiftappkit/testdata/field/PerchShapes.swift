@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct PerchFleetData: Decodable, Equatable, Blank {
+struct PerchFleetData: Swift.Decodable, Swift.Equatable, Blank {
     var jobs: [PerchFleetDataJobs] = []
 
     init() {}
@@ -12,7 +12,7 @@ struct PerchFleetData: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "jobs"
     }
 
@@ -22,7 +22,7 @@ struct PerchFleetData: Decodable, Equatable, Blank {
     }
 }
 
-struct PerchFleetDataJobs: Decodable, Equatable, Blank {
+struct PerchFleetDataJobs: Swift.Decodable, Swift.Equatable, Blank {
     var id: String = ""
     var node: String = ""
 
@@ -34,7 +34,7 @@ struct PerchFleetDataJobs: Decodable, Equatable, Blank {
         return true
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, Swift.CodingKey {
         case key0 = "id"
         case key1 = "node"
     }

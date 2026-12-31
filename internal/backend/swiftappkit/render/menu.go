@@ -56,7 +56,8 @@ func (g *menuGen) hook(target string, query bool) string {
 // writeHooks writes each as a closure holding a call, the way the author would
 // write one: a reference to the method would drop its default arguments. Actions
 // run on the main thread, and saying so lets the method be a @MainActor one,
-// which a nonisolated closure may not call.
+// which a nonisolated closure may not call. A type in menubar/Sources/ may be
+// named MainActor too, so Swift's own is spelled in full.
 func (g *menuGen) writeHooks() {
 	if len(g.hooks) > 0 {
 		g.b.Line("")
@@ -69,9 +70,9 @@ func (g *menuGen) writeHooks() {
 			if typ == text {
 				text += "_"
 			}
-			g.b.Line("private let %s: (String) -> Void = { %s in MainActor.assumeIsolated { () -> Void in %s(%s) } }", h.name, text, target, text)
+			g.b.Line("private let %s: (String) -> Void = { %s in Swift.MainActor.assumeIsolated { () -> Void in %s(%s) } }", h.name, text, target, text)
 		} else {
-			g.b.Line("private let %s: () -> Void = { MainActor.assumeIsolated { () -> Void in %s() } }", h.name, target)
+			g.b.Line("private let %s: () -> Void = { Swift.MainActor.assumeIsolated { () -> Void in %s() } }", h.name, target)
 		}
 	}
 }

@@ -361,7 +361,7 @@ func TestAStoppedInstallLeavesAWholeSite(t *testing.T) {
 	built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 	putSite(t, built, "new")
 	putSite(t, out, "old")
-	unlock, err := files.LockDir(t.Context(), parent, func() {})
+	unlock, _, err := files.LockDir(t.Context(), parent, func() {})
 	if err != nil {
 		t.Fatal(err)
 	}

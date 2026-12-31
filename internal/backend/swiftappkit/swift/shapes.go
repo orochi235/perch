@@ -206,7 +206,9 @@ func (n Names) swiftZero(t *spec.Type) string {
 	return n.fixed("JSONValue") + ".null"
 }
 
-// EmitShapes writes one Decodable struct per object in every declared shape.
+// EmitShapes writes one Decodable struct per object in every declared shape. The
+// module is shared with menubar/Sources/, where a type may have the name of any
+// protocol of Swift's, so each is written with its module, as in the runtime.
 // Each field falls back to its zero value, so a command that prints a partial
 // document still opens a menu.
 func EmitShapes(s *spec.Spec, n Names) string {
@@ -241,7 +243,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 		return
 	}
 
-	b.Line("struct %s: Decodable, Equatable, Blank {", n.shape[t])
+	b.Line("struct %s: Swift.Decodable, Swift.Equatable, Blank {", n.shape[t])
 	b.In()
 	for _, f := range t.Fields {
 		b.Line("var %s: %s = %s", Decl(f.Name), n.swiftType(f.Type), n.swiftZero(f.Type))
@@ -264,7 +266,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	// Swift refuses a raw type on an enum with no cases. The container is still
 	// asked for, since that is what refuses a value that is not an object.
 	if len(t.Fields) == 0 {
-		b.Line("private enum CodingKeys: CodingKey {}")
+		b.Line("private enum CodingKeys: Swift.CodingKey {}")
 		b.Line("")
 		b.Line("init(from decoder: Swift.Decoder) throws {")
 		b.In()
@@ -277,7 +279,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 		return
 	}
 	keys := keysName(t)
-	b.Line("private enum %s: String, CodingKey {", keys)
+	b.Line("private enum %s: String, Swift.CodingKey {", keys)
 	b.In()
 	// The cases are perch's names, not the fields': the enum has members of its
 	// own, and a field named rawValue or hashValue would clash with one.

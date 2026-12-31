@@ -11,7 +11,7 @@ import Foundation
 
 /// The value an undeclared watch binds. A watch with a `shape:` decodes into a
 /// generated struct instead and never touches this.
-enum JSONValue: Equatable, Blank {
+enum JSONValue: Swift.Equatable, Blank {
     case null
     case bool(Bool)
     case int(Int)
@@ -21,7 +21,7 @@ enum JSONValue: Equatable, Blank {
     case object([String: JSONValue])
 }
 
-extension JSONValue: Decodable {
+extension JSONValue: Swift.Decodable {
     init(from decoder: Swift.Decoder) throws {
         if let c = try? decoder.singleValueContainer() {
             if c.decodeNil() {
@@ -64,7 +64,7 @@ extension JSONValue: Decodable {
 
 /// What reading past the end of a declared list gives instead of trapping: the
 /// element type's zero value, the same thing a missing field decodes to.
-protocol Blank: Equatable {
+protocol Blank: Swift.Equatable {
     init()
     /// Whether two values are equal as CEL has it, which == is not for a String.
     static func same(_ a: Self, _ b: Self) -> Bool
@@ -350,6 +350,47 @@ enum Launchd {
     /// launchctl is handed argv directly, with no shell to expand a tilde.
     static func expand(_ path: String) -> String { (path as NSString).expandingTildeInPath }
 
+    /// Runs body while no install, uninstall or other widget changes an agent, and
+    /// hands it the descriptor that holds the lock. perch locks this directory in
+    /// install.LockAgents, whatever plist it is at work on, from its first look to
+    /// its last change. Without the directory, or on a volume with no locks, body
+    /// goes ahead with nil. It can wait for a whole install, so never on the main
+    /// thread.
+    static func locked<T>(_ body: (Int32?) -> T) -> T {
+        var dir: Int32?
+        agentsLock.mutate {
+            if $0.users == 0 { $0.dir = lockAgents() }
+            $0.users += 1
+            dir = $0.dir
+        }
+        defer {
+            agentsLock.mutate {
+                $0.users -= 1
+                // Closed and not unlocked, since a child may still need it.
+                if $0.users == 0, let held = $0.dir {
+                    close(held)
+                    $0.dir = nil
+                }
+            }
+        }
+        return body(dir)
+    }
+
+    /// One lock for all the app's own changes, which keep out of each other's way by
+    /// label, so that a slow agent does not hold up another.
+    private static let agentsLock = Box<(users: Int, dir: Int32?)>((0, nil))
+
+    private static func lockAgents() -> Int32? {
+        let dir = Darwin.open(expand("~/Library/LaunchAgents"), O_RDONLY | O_CLOEXEC)
+        guard dir >= 0 else { return nil }
+        while flock(dir, LOCK_EX) != 0 {
+            if errno == EINTR { continue }
+            close(dir)
+            return nil
+        }
+        return dir
+    }
+
     /// What launchctl print exits with for a label launchd does not have. Any
     /// other failure is launchctl's own, and says nothing of the label.
     private static let noSuchService = 113
@@ -485,10 +526,12 @@ enum Watcher {
     /// it to its timeout. stopWithApp stops it as the app ends, and one that would
     /// start after that does not. An action's goes on without the app, so its output
     /// goes to files: a pipe the app left would end it at the next thing it printed.
+    /// The lock it is handed the descriptor of goes on with it.
     ///
     /// perch shape runs a command the same way to sample it, in Go: a change here
     /// goes in cmd/perch/sample.go too.
-    static func run(_ argv: [String], settings count: Int? = nil, timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
+    static func run(_ argv: [String], settings count: Int? = nil, timeout: TimeInterval? = nil, endsWithApp: Bool = false,
+                    holding lock: Int32? = nil) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
         // it was given and could do the wrong thing with it.
@@ -514,6 +557,7 @@ enum Watcher {
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_adddup2(&actions, streams[0].write, 1)
         posix_spawn_file_actions_adddup2(&actions, streams[1].write, 2)
+        if let lock { posix_spawn_file_actions_addinherit_np(&actions, lock) }
 
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
@@ -779,7 +823,7 @@ enum Watcher {
 
     /// A process known by its pid and when it started, since the pid alone may be
     /// another process's by the time it is signaled.
-    private struct Started: Hashable {
+    private struct Started: Swift.Hashable {
         let pid: pid_t
         private let seconds: UInt64
         private let microseconds: UInt64
@@ -966,7 +1010,7 @@ enum Watcher {
             dataTask.cancel()
         }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Swift.Error?) {
             if !isOver { finish(task.response, body, error == nil) }
         }
     }

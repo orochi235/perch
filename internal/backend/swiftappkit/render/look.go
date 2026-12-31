@@ -49,7 +49,7 @@ func itemLook(it spec.Item, e *celswift.Env, name func(string) string) (string, 
 		parts = append(parts, f.key+": "+lowered)
 	}
 	if l.Key.IsSet() {
-		parts = append(parts, "key: "+keyCombo(l.Key))
+		parts = append(parts, "key: "+KeyCombo(l.Key))
 	}
 	if l.NoGutter {
 		parts = append(parts, "gutter: false")
@@ -95,7 +95,8 @@ var menuKeys = map[string]string{
 	"delete": `"\u{8}"`, "forwarddelete": `"\u{7f}"`,
 }
 
-func keyCombo(h spec.Hotkey) string {
+// KeyCombo is an item's key: as the runtime's KeyCombo, in Swift.
+func KeyCombo(h spec.Hotkey) string {
 	key, ok := menuKeys[h.Key]
 	if !ok {
 		key = celswift.SwiftString(h.Key)

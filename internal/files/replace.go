@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Replace puts next at path in one step, so that path is never missing, whenever
@@ -37,6 +38,23 @@ func Replace(next, path string, exchange func(a, b string) error) (old string, e
 // AsideSuffix is added to next's name for what Replace sets aside beside it on a
 // volume that cannot exchange, with a number after it from the second round on.
 const AsideSuffix = ".last"
+
+// AsideOf is the name next had for a name that Replace set something aside
+// under, and the round it was. round is 0 for any other name.
+func AsideOf(name string) (next string, round int) {
+	i := strings.LastIndex(name, AsideSuffix)
+	if i < 0 {
+		return "", 0
+	}
+	next, number := name[:i], name[i+len(AsideSuffix):]
+	if number == "" {
+		return next, 1
+	}
+	if round, err := strconv.Atoi(number); err == nil && round > 1 && strconv.Itoa(round) == number {
+		return next, round
+	}
+	return "", 0
+}
 
 // replaceInTwo is Replace for a volume that cannot exchange: path is missing
 // for the moment between two renames. Someone else may put a directory there in

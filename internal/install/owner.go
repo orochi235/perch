@@ -1,6 +1,7 @@
 package install
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,12 +10,17 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/proc"
 )
 
-// ErrUnidentified is something at an app's path that does not say which app it
-// is: a bundle partly copied or partly deleted, or no bundle at all.
+// ErrUnidentified is a directory at an app's path that does not say which app it
+// is, as a bundle partly copied or partly deleted does not.
 var ErrUnidentified = errors.New("it has no Contents/Info.plist to say which app it is")
+
+// errNoBundle is something at an app's path that is no directory and leads to no
+// app, so it is not what is left of one either.
+var errNoBundle = errors.New("it is not a directory")
 
 // Claim is what an app has to a path in ~/Applications.
 type Claim int
@@ -36,18 +42,26 @@ func CheckOwner(bundle, id string) (Claim, error) { return checkOwnerAt(bundle, 
 // checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
 // still called bundle in what it reports.
 func checkOwnerAt(at, bundle, id string) (Claim, error) {
-	if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+	item, err := os.Lstat(at)
+	if errors.Is(err, fs.ErrNotExist) {
 		return Absent, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return Unknown, err
 	}
 	info := filepath.Join(at, "Contents", "Info.plist")
-	if _, err := os.Stat(info); errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
-		return Foreign, fmt.Errorf("%s is not an app perch installed: %w", bundle, ErrUnidentified)
-	} else if err != nil {
+	p, err := readPlist(info)
+	if isAbsent(err) {
+		why := ErrUnidentified
+		if !item.IsDir() {
+			why = errNoBundle
+		}
+		return Foreign, fmt.Errorf("%s is not an app perch installed: %w", bundle, why)
+	}
+	if err != nil {
 		return Unknown, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
 	}
-	is, err := plistValue(info, "CFBundleIdentifier")
+	is, err := p.value("CFBundleIdentifier")
 	if err != nil {
 		return Unknown, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
 	}
@@ -57,13 +71,27 @@ func checkOwnerAt(at, bundle, id string) (Claim, error) {
 	return Ours, nil
 }
 
-// plistValue reads a string out of a plist. It asks plutil rather than an XML
+// isAbsent reports whether err is there being nothing at a path.
+func isAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// plist is a property list file, read but not parsed.
+type plist []byte
+
+// readPlist reads what may not be perch's own file, so an error is always an
+// *fs.PathError: the file was not read. A damaged one fails in value instead.
+func readPlist(path string) (plist, error) { return files.ReadRegular(path) }
+
+// value reads a string out of a plist. It asks plutil rather than an XML
 // parser: another app's plist may be binary.
-func plistValue(path, key string) (string, error) {
-	out, err := proc.Grouped("plutil", "-extract", key, "raw", path).CombinedOutput()
+func (p plist) value(key string) (string, error) {
+	c := proc.Grouped("plutil", "-extract", key, "raw", "-")
+	c.Stdin = bytes.NewReader(p)
+	out, err := c.CombinedOutput()
 	value := strings.TrimSuffix(string(out), "\n")
 	if err != nil {
-		return "", fmt.Errorf("%w: %s", err, value)
+		return "", fmt.Errorf("%w: %s", err, strings.TrimPrefix(value, "<stdin>: "))
 	}
 	return value, nil
 }
