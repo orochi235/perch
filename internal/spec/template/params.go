@@ -82,7 +82,8 @@ var plainNull = map[string]bool{"": true, "~": true, "null": true, "Null": true,
 
 // substitute fills ${name} into every string value of a parsed template, so a
 // value holding ": " or a newline stays one string and cannot change the file's
-// structure. Keys are left alone: they are names the template declares.
+// structure. Keys are left alone: they are names the template declares, but for
+// those of a post: body, which are data. fillBodyKeys does them.
 func substitute(n *yaml.Node, values map[string]string, where string) error {
 	if n == nil || n.Kind == 0 {
 		return nil
@@ -113,6 +114,77 @@ func substitute(n *yaml.Node, values map[string]string, where string) error {
 			if err := substitute(c, values, where); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// fillBodyKeys fills ${name} into the keys of every post: body in a template's
+// menu:, at any depth.
+func fillBodyKeys(menu *yaml.Node, values map[string]string, where string) error {
+	if menu.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 1; i < len(menu.Content); i += 2 {
+		if err := fillItemBodyKeys(menu.Content[i], values, where); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func fillItemBodyKeys(items *yaml.Node, values map[string]string, where string) error {
+	if items.Kind != yaml.SequenceNode {
+		return nil
+	}
+	for _, it := range items.Content {
+		if err := fillItemBodyKeys(valueOf(it, "menu"), values, where); err != nil {
+			return err
+		}
+		if err := fillKeys(valueOf(valueOf(it, "post"), "body"), values, where); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// valueOf is the value of key in n, or a zero node when n has none.
+func valueOf(n *yaml.Node, key string) *yaml.Node {
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == key {
+				return n.Content[i+1]
+			}
+		}
+	}
+	return &yaml.Node{}
+}
+
+// fillKeys fills every key in n. One stays the string it was, whatever fills it:
+// its tag is kept, so a "true" or a "<<" is quoted when the node is encoded.
+func fillKeys(n *yaml.Node, values map[string]string, where string) error {
+	if n.Kind != yaml.MappingNode {
+		for _, c := range n.Content {
+			if err := fillKeys(c, values, where); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	seen := map[string]bool{}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if k := n.Content[i]; k.Kind == yaml.ScalarNode {
+			var err error
+			if k.Value, err = expand(k.Value, values, where); err != nil {
+				return err
+			}
+			if seen[k.Value] {
+				return fmt.Errorf("%s: two keys of one mapping in a post: body are both %q once their parameters are filled", where, k.Value)
+			}
+			seen[k.Value] = true
+		}
+		if err := fillKeys(n.Content[i+1], values, where); err != nil {
+			return err
 		}
 	}
 	return nil

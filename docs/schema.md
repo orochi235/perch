@@ -411,8 +411,10 @@ the value stays one string even if it holds `: `. `$${` writes a literal `${`,
 and any other `$` is left alone, so shell text like `$HOME` passes through; a
 `${` that is not closed or does not name a parameter is a build error. Inside
 `[ ]` or `{ }`, quote it: `{http: "${url}"}`. A quoted value stays a string, so
-write a number or boolean parameter in block style. `{{ }}` holes are left for the app
-to fill.
+write a number or boolean parameter in block style. It is replaced in values, and
+in the keys of a `post:` action's `body`, where it always gives a string; every
+other key is a name the file is read by, and is left as written. `{{ }}` holes are
+left for the app to fill.
 
 Inside a template, expressions name only `self`, the use itself —
 `self.health.ok`, `self.down` — never the file's own watches or states.

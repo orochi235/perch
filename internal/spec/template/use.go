@@ -139,6 +139,9 @@ func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 			return Use{}, err
 		}
 	}
+	if err := fillBodyKeys(&raw.Menu, values, where); err != nil {
+		return Use{}, err
+	}
 
 	if u.Watches, err = watch.Parse(&raw.Watch); err != nil {
 		return Use{}, fmt.Errorf("%s: %w", where, err)

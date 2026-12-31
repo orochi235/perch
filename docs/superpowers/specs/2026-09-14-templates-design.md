@@ -92,8 +92,9 @@ CI.
 ## Parameters
 
 `${name}` is filled in after the template is parsed as YAML, on each string
-value, so a value holding `: ` or a newline stays one string and cannot change
-the file's structure. Substitution fills only `${name}`: `$${` writes a literal
+value and on each key of a `post:` action's `body:`, which is data, so a value
+holding `: ` or a newline stays one string and cannot change the file's structure.
+Every other key is left as written. Substitution fills only `${name}`: `$${` writes a literal
 `${`, and any other `$` is left alone, so shell text like `$HOME` or `$$` passes
 through. A malformed `${` (unclosed, empty, or not a name) is a build error.
 
