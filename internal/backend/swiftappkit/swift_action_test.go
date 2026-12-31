@@ -17,9 +17,9 @@ menu:
   - {text: Quit, quit: true}
 `
 
-func TestSwiftActionLowersToAMethodReference(t *testing.T) {
+func TestSwiftActionLowersToACall(t *testing.T) {
 	files := emit(t, swiftActionDoc)
-	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = Dash.showPreferences\n"} {
+	for _, want := range []string{".swift(hook1)", "private let hook1: () -> Void = { MainActor.assumeIsolated { () -> Void in Dash.showPreferences() } }\n"} {
 		if !strings.Contains(files["PerchRender.swift"], want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, files["PerchRender.swift"])
 		}
@@ -47,7 +47,7 @@ menu:
 
 func TestSwiftActionInAFieldTakesTheText(t *testing.T) {
 	r := emit(t, swiftFieldDoc)["PerchRender.swift"]
-	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { Dash.find($0) }\n"} {
+	for _, want := range []string{".swift({ hook1(query1) })", "private let hook1: (String) -> Void = { text in MainActor.assumeIsolated { () -> Void in Dash.find(text) } }\n"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("Render.swift lacks %q:\n%s", want, r)
 		}
@@ -132,6 +132,40 @@ enum results { static func save() {} }
 enum sub1 { static func show() {} }
 enum hook1 { static func run() {} }
 enum query2 { static func find(_ text: String) {} }
+`)
+}
+
+// Any static method that Type.method() calls will do: one with more parameters,
+// each with a default, one on the main actor, one that returns a value nobody
+// has to use, and one whose names Swift takes only in backticks.
+func TestSwiftActionTakesAnyMethodACallReaches(t *testing.T) {
+	compileWithHand(t, `
+app:
+  name: w
+  id: dev.example.w
+  icon: gear
+  interval: 5s
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: Dash.refresh}, {text: Repeat, swift: default.repeat}]}]
+menu:
+  - {text: Refresh, swift: Dash.refresh}
+  - {text: Repeat, swift: default.repeat}
+  - {text: Show, swift: Dash.show}
+  - {text: Count, swift: Dash.count}
+  - {field: Find, swift: Dash.find}
+  - {field: In, swift: default.in}
+  - {field: Text, swift: text.find}
+`, `
+enum Dash {
+    static func refresh(force: Bool = false) {}
+    @MainActor static func show() {}
+    @discardableResult static func count() -> Int { 1 }
+    @MainActor static func find(_ query: String, exact: Bool = false) {}
+}
+enum `+"`default`"+` {
+    static func `+"`repeat`"+`() {}
+    static func `+"`in`"+`(_ query: String) {}
+}
+enum text { static func find(_ query: String) {} }
 `)
 }
 
