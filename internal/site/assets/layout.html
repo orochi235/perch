@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{{.Root}}site.css">
 </head>
 <body>
+<a class="skip" href="#article">Skip to the article</a>
 <header class="top">
   <a class="brand" href="{{.Root}}"><span class="dot"></span>perch</a>
   <nav class="top-nav" aria-label="Site">
@@ -42,7 +43,7 @@
     {{end}}
   </aside>
 
-  <main>
+  <main id="article">
     <p class="crumb">{{plain .Section}} / {{plain .Title}}</p>
     {{.Content}}
     <nav class="pager" aria-label="Previous and next pages">

@@ -58,6 +58,19 @@ a:hover { text-decoration: underline; }
 main :is(p, li, td, blockquote) a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 main :is(p, li, td, blockquote) a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
 
+/* First in the page, for the keyboard: the way past the header and the sidebar. */
+.skip {
+  position: fixed;
+  top: 10px;
+  left: -9999px;
+  z-index: 20;
+  padding: 6px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.skip:focus { left: 10px; }
+
 /* Header */
 
 .top {
