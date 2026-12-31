@@ -55,8 +55,21 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 /* A link in running text needs more than its color to be found. */
-main :is(p, li, td, blockquote) a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
-main :is(p, li, td, blockquote) a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
+main p a, main li a, main td a, main blockquote a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+main p a:hover, main li a:hover, main td a:hover, main blockquote a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
+
+/* First in the page, for the keyboard: the way past the header and the sidebar. */
+.skip {
+  position: fixed;
+  top: 10px;
+  left: -9999px;
+  z-index: 20;
+  padding: 6px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.skip:focus { left: 10px; }
 
 /* Header */
 
@@ -349,7 +362,6 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   border-radius: 0 6px 6px 6px;
   box-shadow: var(--shadow);
   font-size: 13px;
-  font-weight: 400; /* a submenu sits inside its row, whose weight is the label's alone */
 }
 
 .menu.gutter { --gutter: 12px; }
@@ -365,7 +377,10 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
    subtitle is under the title, and a submenu drawn in line under it all. An icon
    moves its own row's title alone: AppKit keeps no column for icons. */
 .row {
+  /* Set on every row, so one in a submenu takes none from the one it opens from. */
   --indent: 0px;
+  --size: 13px;
+  --weight: 400;
   display: grid;
   grid-template-columns: calc(var(--gutter) + var(--indent)) auto minmax(0, 1fr) auto auto;
   align-items: baseline;
@@ -375,9 +390,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   white-space: pre-wrap; /* spaces are the text's own, as in the app */
 }
 .row.label { color: var(--ink-faint); }
-.row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
+.row.header { --size: 11px; --weight: 700; color: var(--ink-faint); padding-top: 6px; }
 .row > * { grid-row: 1; }
-.row > .title { grid-column: 3; }
+.row > .title { grid-column: 3; font-size: var(--size); font-weight: var(--weight); }
 .row > .subtitle { grid-area: 2 / 3; font-size: 0.85em; color: var(--ink-faint); }
 .row > .key { grid-column: 4; margin-left: 16px; white-space: nowrap; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .row.field .input { grid-column: 2 / -1; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
@@ -387,29 +402,37 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 /* Seen only where forced colors have replaced the fill. */
 .row.sub:focus { outline: 2px solid transparent; outline-offset: -2px; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
-.sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
+.row.action:hover > .key, .row.action:hover > .subtitle, .row.action:hover > .title > .run, .row.action:hover > .title > .pill.outline,
+.row.sub:hover > .key, .row.sub:hover > .subtitle, .row.sub:hover > .title > .run, .row.sub:hover > .title > .pill.outline,
+.row.sub:focus > .key, .row.sub:focus > .subtitle, .row.sub:focus > .title > .run, .row.sub:focus > .title > .pill.outline { color: inherit; }
+/* A border, since forced colors replace a fill with the page's own. */
+.sep { margin: 5px 10px; border-top: 1px solid var(--menu-line); }
 .chev { grid-column: 5; margin: 0 -2px 0 8px; }
 /* Centered on the title's first line, which is 1.6em high. */
-.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
-.row > .icon:is(.art, .patch) { --half: 8px; }
+.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8 * var(--size) - var(--half)) 6px 0 0; }
+.row > .icon.art, .row > .icon.patch { --half: 8px; }
 .row > .check { grid-column: 1; margin-left: -3px; }
 
 /* The preview sits at the page's right edge, so a submenu opens to the left, as
-   macOS opens one with no room on its right. */
-.row > .submenu { grid-area: 3 / 1 / auto / -1; }
+   macOS opens one with no room on its right. It is placed from its whole row, not
+   an area of the row's grid, and is no shorter than the row, so that a pointer
+   going straight left from anywhere on the title lands in it. */
+.row > .submenu { grid-area: auto; }
 .submenu {
   display: none;
   position: absolute;
   right: calc(100% - 8px);
   top: -6px;
+  min-height: calc(100% + 12px);
   min-width: 150px;
   z-index: 5;
 }
 
-/* .is-closed is a submenu Escape closed, until the next hover or focus. */
-.row.sub:not(.is-closed):is(:hover, :focus-within) > .submenu { display: block; }
+/* The script picks the one row whose submenu is open. Without it each row under the
+   pointer or with the focus opens its own. */
+.row.sub.is-open > .submenu,
+:root:not(.one-submenu) .row.sub:hover > .submenu,
+:root:not(.one-submenu) .row.sub:focus-within > .submenu { display: block; }
 
 figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-align: center; }
 
@@ -437,8 +460,8 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 @media (max-width: 940px) {
   .shell { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 16px 56px; }
   /* The script moves it there in the document too. Without one it stays above. */
-  .js .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
-  :root:not(.js) .sidebar { border-bottom: 1px solid var(--line); }
+  .sidebar-moves .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
+  :root:not(.sidebar-moves) .sidebar { border-bottom: 1px solid var(--line); }
   .preview { grid-template-columns: minmax(0, 1fr); }
   .built { position: static; }
   .top { gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
@@ -447,7 +470,8 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 
 /* A submenu is drawn in line where it has no room, or nothing can hover to open it. */
 @media (max-width: 940px), (hover: none) {
-  .submenu { position: static; display: block; margin: 4px 0 0 14px; }
+  .submenu { position: static; display: block; min-height: 0; margin: 4px 0 0 14px; }
+  .row > .submenu { grid-area: 3 / 1 / auto / -1; }
 }
 
 /* The header's links wrap below its name. */

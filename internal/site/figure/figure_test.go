@@ -126,6 +126,16 @@ func TestAMenuKeepsACheckmarkColumnUnlessItsGutterIsOff(t *testing.T) {
 	}
 }
 
+// The app sets a size and weight on the title alone, so the row only hands them to
+// what the stylesheet draws by them.
+func TestARowHandsItsTitleItsLook(t *testing.T) {
+	on := true
+	got := nodeHTML(Art{}, preview.Node{Title: "Big", On: &on, Size: 32, Weight: "bold", Indent: 1})
+	if want := `<div class="row label" style="--size: 32px; --weight: 700; --indent: 10px">`; !strings.HasPrefix(got, want) {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestStateButtonsSayWhichIsShown(t *testing.T) {
 	got := HTML(Art{}, "", []preview.Frame{{State: "up"}, {State: "down"}})
 	for _, want := range []string{`aria-pressed="true" data-frame="0">up<`, `aria-pressed="false" data-frame="1">down<`} {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,8 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
+	"github.com/orochi235/perch/v2/internal/schema"
 )
 
 const exampleSpec = `
@@ -417,6 +420,42 @@ func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
 				t.Error("the second build's Generated/ still holds the first's PerchShapes.swift")
 			}
 		})
+	}
+}
+
+// What a build writes is the project as it is when its turn comes, or one that
+// read an older spec and waited would put that back over a newer build's Swift.
+func TestABuildThatWaitedReadsTheProjectAgain(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	menubar := filepath.Join(h.dir, "menubar")
+	if err := os.Mkdir(menubar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, _, err := files.LockDir(t.Context(), menubar, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	said := &signals{want: "waiting for another build", seen: make(chan struct{})}
+	status := make(chan int, 1)
+	go func() { status <- run([]string{"build", "-C", h.dir}, &env{out: said, err: said}) }()
+	<-said.seen
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "}} running", "}} under way", 1))
+	unlock()
+	if got := <-status; got != 0 {
+		t.Fatalf("status = %d\n%s", got, said.said.String())
+	}
+	var all strings.Builder
+	written, _ := filepath.Glob(filepath.Join(menubar, "Generated", "*.swift"))
+	for _, path := range written {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.Write(body)
+	}
+	if !strings.Contains(all.String(), " under way") || strings.Contains(all.String(), `}} running`) {
+		t.Error("the Swift is the older spec's")
 	}
 }
 
@@ -1151,6 +1190,35 @@ func TestInstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
 	}
 }
 
+// The plist is the only record of where the app is, so an install that cannot read
+// it leaves both as they are.
+func TestInstallKeepsAPlistItCannotRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	if err := os.Chmod(plist, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "cannot tell whose LaunchAgent") {
+		t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	if err := os.Chmod(plist, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("retry: %d\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(filepath.Join(h.home, "Applications")); err != nil || len(left) != 1 || left[0].Name() != "renamed.app" {
+		t.Errorf("~/Applications holds %v, %v; want only the renamed app", left, err)
+	}
+}
+
 // launchd runs a plist's Program where it has one, and argv[0] is then only what
 // the app is told it is called.
 func TestUninstallFindsTheAppByTheProgramLaunchdRuns(t *testing.T) {
@@ -1327,12 +1395,13 @@ func TestWhatIsNoAppIsLeftAlone(t *testing.T) {
 	}
 }
 
-// The plist vouches for what is left of an app deleted only in part, which is a
-// directory. The app may have been moved since, and a file put at its path.
-func TestUninstallLeavesAFileWhereThePlistSaysTheAppIs(t *testing.T) {
+// What a partly deleted app leaves is a directory, so the plist naming this path
+// does not make a file or a link there the app's.
+func TestWhatTookARecordedAppsPlaceIsLeftAlone(t *testing.T) {
 	for name, put := range map[string]func(path string) error{
-		"file":            func(path string) error { return os.WriteFile(path, []byte("mine"), 0o644) },
-		"link to nothing": func(path string) error { return os.Symlink("gone", path) },
+		"a file":                     func(path string) error { return os.WriteFile(path, []byte("mine"), 0o644) },
+		"a link that leads nowhere":  func(path string) error { return os.Symlink("nowhere", path) },
+		"a link to another's folder": func(path string) error { return os.Symlink(t.TempDir(), path) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, exampleSpec)
@@ -1346,14 +1415,18 @@ func TestUninstallLeavesAFileWhereThePlistSaysTheAppIs(t *testing.T) {
 			if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "move it out of the way") {
 				t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
 			}
+			h.booted = nil
 			if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left in place") {
-				t.Errorf("uninstall: status = %d, stdout = %q, want it to say what stays", got, h.stdout())
+				t.Errorf("uninstall: status = %d, stdout = %q, stderr = %q, want it to say what stays", got, h.stdout(), h.stderr())
 			}
 			if _, err := os.Lstat(app); err != nil {
 				t.Errorf("it was removed: %v", err)
 			}
+			if len(h.booted) != 1 {
+				t.Errorf("launchctl calls = %v, want the agent unloaded", h.booted)
+			}
 			if left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil || len(left) != 0 {
-				t.Errorf("LaunchAgents holds %v, %v; want no plist", left, err)
+				t.Errorf("LaunchAgents holds %v, %v; want nothing", left, err)
 			}
 		})
 	}
@@ -1550,6 +1623,47 @@ func TestSchemaWritesToStdoutOrAFile(t *testing.T) {
 	}
 	if len(body) == 0 || h.stdout() != "" {
 		t.Errorf("with -o the schema still went to stdout: %.60q", h.stdout())
+	}
+}
+
+// An editor reads the schema that is there, so it is replaced whole and never
+// emptied to be filled again. A reader that opened the old one still has all of it.
+func TestSchemaReplacesAFileWhole(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		h := newHarness(t, "")
+		path := "menubar.schema.json"
+		if linked {
+			path = "shared/mine.json"
+		}
+		h.write(path, "old")
+		if linked {
+			if err := os.Symlink(path, filepath.Join(h.dir, "menubar.schema.json")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		old, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer old.Close()
+		if got := h.run("schema", "-o", "menubar.schema.json"); got != 0 {
+			t.Fatalf("linked %v: status = %d\n%s", linked, got, h.stderr())
+		}
+		if was, err := io.ReadAll(old); err != nil || string(was) != "old" {
+			t.Errorf("linked %v: the old file was written over: %.60q, %v", linked, was, err)
+		}
+		if body, err := os.ReadFile(path); err != nil || string(body) != schema.JSON() {
+			t.Errorf("linked %v: the file holds %.60q, %v", linked, body, err)
+		}
+		if info, err := os.Stat(path); err != nil || info.Mode() != 0o600 {
+			t.Errorf("linked %v: %v, %v; want its mode kept", linked, info.Mode(), err)
+		}
+		if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".perch-*")); len(left) != 0 {
+			t.Errorf("linked %v: left %v", linked, left)
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ package proc
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os/exec"
 	"syscall"
 	"time"
@@ -43,36 +44,79 @@ func CombinedOutput(ctx context.Context, c *exec.Cmd) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// Wait is Run for a command already started.
+// drainGrace is how long what a finished command started has to let go of its
+// output, again as in Watcher.run.
+const drainGrace = time.Second
+
+// Wait is Run for a command already started. It times, stops and drains a
+// command as Watcher.run in internal/backend/swiftappkit/runtime/Runtime.swift
+// does, and a change there goes here too:
+//
+// A command is late by when it ended, not by when that was seen, so one that beat
+// ctx's deadline has its own result however busy the machine. A cancellation that
+// is no deadline has no such time to compare, and always wins.
+//
+// A stop reaches the command's process group, and each descendant that left it.
+// One that left and whose parent had exited before the stop belongs to launchd,
+// with nothing to say this command started it, so it is left running.
+//
+// Output that c copies, as into a bytes.Buffer, is taken for drainGrace after the
+// command ends, and a daemon that still holds it then is no error.
 func Wait(ctx context.Context, c *exec.Cmd) error {
-	exited := make(chan error, 1)
-	go func() { exited <- c.Wait() }()
+	pid := c.Process.Pid
+	c.WaitDelay = drainGrace
+	reap := func() error {
+		if err := c.Wait(); !errors.Is(err, exec.ErrWaitDelay) {
+			return err
+		}
+		return nil
+	}
+	exited := make(chan time.Time, 1)
+	go func() { exited <- awaitExit(pid) }()
+	var end time.Time
+	ended := true
 	select {
-	case err := <-exited:
-		return err
+	case end = <-exited:
 	case <-ctx.Done():
+		end, ended = exitOf(pid)
+	}
+	if deadline, ok := ctx.Deadline(); ok && ended && !end.Before(deadline) {
+		<-ctx.Done() // it is due, if it has not come
+	}
+	late := ctx.Err() != nil
+	if ended && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		deadline, _ := ctx.Deadline()
+		late = !end.Before(deadline)
+	}
+	if !late {
+		return reap()
 	}
 
-	f := familyOf(c.Process.Pid)
+	// Made before the command is reaped, while its pid is no other process's.
+	f := familyOf(pid)
 	f.signal(syscall.SIGTERM)
+	reaped := make(chan struct{})
+	go func() {
+		defer close(reaped)
+		_ = reap()
+	}()
 	grace := time.After(stopGrace)
 	poll := time.NewTicker(20 * time.Millisecond)
 	defer poll.Stop()
-	for reaped := false; ; {
+	for {
 		select {
-		case <-exited:
-			reaped = true
 		case <-poll.C:
-			if !reaped {
+			select {
+			case <-reaped:
+				if f.ended() {
+					return context.Cause(ctx)
+				}
+			default:
 				f.look()
-			} else if f.ended() {
-				return context.Cause(ctx)
 			}
 		case <-grace:
 			f.signal(syscall.SIGKILL)
-			if !reaped {
-				<-exited
-			}
+			<-reaped
 			return context.Cause(ctx)
 		}
 	}

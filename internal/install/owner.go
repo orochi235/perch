@@ -36,7 +36,7 @@ const (
 // app.name, which two apps can share and anything else can have, so install
 // replaces one and uninstall removes one only when it is Ours. The error says
 // why it is Foreign or Unknown, and is nil for the others. Foreign is
-// ErrUnidentified where nothing says which app it is.
+// ErrUnidentified where it may be what is left of any app, this one included.
 func CheckOwner(bundle, id string) (Claim, error) { return checkOwnerAt(bundle, bundle, id) }
 
 // checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is

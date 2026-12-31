@@ -1185,3 +1185,17 @@ func TestTwoAssetsOfOneNameAreRefused(t *testing.T) {
 	}
 	wantFile(t, filepath.Join(iconsDir(out), "Logo.png"), "one")
 }
+
+// Safari 13 drops a whole rule over a selector it does not know, and these are
+// newer than it.
+func TestTheStylesheetUsesNoSelectorSafari13Lacks(t *testing.T) {
+	css, err := assets.ReadFile("assets/site.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, selector := range []string{":is(", ":where(", ":has(", ":focus-visible"} {
+		if strings.Contains(string(css), selector) {
+			t.Errorf("site.css uses %s", selector)
+		}
+	}
+}

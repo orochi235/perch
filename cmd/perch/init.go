@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,6 +76,21 @@ func runInit(args []string, e *env) error {
 		*id = defaultID(*name)
 	}
 
+	body := fmt.Sprintf(starter, schemaFile, yamlScalar(*name), yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
+	if _, err := spec.Parse([]byte(body)); err != nil {
+		return fmt.Errorf("%w; pick another with -name or -id", err)
+	}
+
+	s := catchStops() // so that Ctrl-C leaves no staged file behind
+	defer s.release()
+	// Held from the first look to the last write, so that inits take turns.
+	unlock, _, err := files.LockDir(s.ctx, root, func() {
+		fmt.Fprintln(e.out, "waiting for another perch init here…")
+	})
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	specPath := filepath.Join(root, project.SpecFile)
 	// Lstat, because a link that leads nowhere is still in the way.
 	if _, err := os.Lstat(specPath); err == nil {
@@ -88,17 +104,17 @@ func runInit(args []string, e *env) error {
 		return err
 	}
 
-	body := fmt.Sprintf(starter, schemaFile, yamlScalar(*name), yamlScalar(*name), yamlScalar(*id), yamlScalar(literalText(*name)))
-	if _, err := spec.Parse([]byte(body)); err != nil {
-		return fmt.Errorf("%w; pick another with -name or -id", err)
-	}
-	s := catchStops() // so that Ctrl-C leaves no staged file behind
-	defer s.release()
 	// The spec goes last: init refuses a directory that has one, so a failure
 	// after it was written could not be retried.
 	if !kept {
-		err := writeNew(schemaPath, []byte(schema.JSON()))
-		kept = errors.Is(err, os.ErrExist) // another init's, just now
+		err := writeNew(schemaPath, []byte(schema.JSON()), e.out)
+		if errors.Is(err, os.ErrExist) {
+			// Another program's, just now, and no more sure to be a schema.
+			var here error
+			if kept, here = hasSchema(schemaPath); here != nil {
+				return here
+			}
+		}
 		if err != nil && !kept {
 			return err
 		}
@@ -106,7 +122,7 @@ func runInit(args []string, e *env) error {
 	if stop := s.caught(); stop != nil {
 		return stop
 	}
-	if err := writeNew(specPath, []byte(body)); errors.Is(err, os.ErrExist) {
+	if err := writeNew(specPath, []byte(body), e.out); errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("%s already exists", specPath)
 	} else if err != nil {
 		return err
@@ -122,8 +138,8 @@ func runInit(args []string, e *env) error {
 }
 
 // hasSchema reports whether a schema is already at path, directly or through a
-// link. Anything else there is an error: an editor could not read it, and init
-// does not write over it.
+// link. Anything else there is an error, a file this user cannot read included: an
+// editor could not read it, and init does not write over it.
 func hasSchema(path string) (bool, error) {
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -140,39 +156,65 @@ func hasSchema(path string) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, fmt.Errorf("%s is in the way: not a file", path)
 	}
-	return true, nil
+	// Only now, since opening a pipe would block.
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	return true, f.Close()
 }
 
 // writeNew writes a file that must not be there yet. It appears at path only
-// once it is whole, so that neither another init nor a retry after this one is
-// cut short finds part of it, and a failure leaves none behind. A volume that
-// cannot rename that way gets the file made at path and then filled.
-func writeNew(path string, body []byte) error {
+// once it is whole, so that neither another program nor a retry after this one is
+// cut short finds part of it, and a failure leaves none behind. It is staged
+// beside path and then moved there, on a volume that cannot move without
+// replacing by a second link to it, and on one with no links either by a plain
+// rename once nothing is seen at path. There the directory's lock is what keeps
+// another init from coming between the look and the rename: a program that is not
+// perch could still lose a file it made in that instant, as could another init on
+// a volume that has no locks. A staged copy that could not be deleted once the
+// file is in place is only reported, to out.
+func writeNew(path string, body []byte, out io.Writer) error {
 	staged, err := files.Stage(filepath.Dir(path), ".perch-init-", body)
 	if err != nil {
 		return err
 	}
 	err = moveNew(staged, path)
-	if err == nil {
-		return nil
+	if errors.Is(err, errors.ErrUnsupported) {
+		err = linkNew(staged, path)
+		if err == nil {
+			if err := os.Remove(staged); err != nil {
+				fmt.Fprintf(out, "  a spare copy of %s is still at %s: %v\n", filepath.Base(path), staged, err)
+			}
+			return nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			err = renameNew(staged, path)
+		}
 	}
-	gone := os.Remove(staged)
-	if !errors.Is(err, errors.ErrUnsupported) {
-		return errors.Join(err, gone)
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return err
-	}
-	_, err = f.Write(body)
-	if err := errors.Join(err, f.Close()); err != nil {
-		return errors.Join(err, os.Remove(path))
+		return errors.Join(err, os.Remove(staged))
 	}
 	return nil
 }
 
-// moveNew is files.MoveNew, for a test to look on or take away.
-var moveNew = files.MoveNew
+// renameNew renames staged to path if nothing is there. It looks first, since a
+// rename replaces.
+func renameNew(staged, path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return &os.PathError{Op: "create", Path: path, Err: os.ErrExist}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return os.Rename(staged, path)
+}
+
+// moveNew is files.MoveNew and linkNew is os.Link, for a test to look on or take
+// away.
+var (
+	moveNew = files.MoveNew
+	linkNew = os.Link
+)
 
 // literalText writes s as a text: template that renders it unchanged: a {{ in it
 // would otherwise open an expression.

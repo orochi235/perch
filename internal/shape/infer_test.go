@@ -1,8 +1,10 @@
 package shape
 
 import (
+	"encoding/binary"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/orochi235/perch/v2/internal/spec"
 	"gopkg.in/yaml.v3"
@@ -186,6 +188,37 @@ func TestInferReadsTheTextTheAppReads(t *testing.T) {
 		}
 		if !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: got %v, want it to mention %s", c.doc, err, c.want)
+		}
+	}
+}
+
+// The app reads such a body by the charset its response names, and a saved one has
+// only the mark to say it.
+func TestInferReadsUTF16WithAByteOrderMark(t *testing.T) {
+	encode := func(order binary.AppendByteOrder, units ...uint16) []byte {
+		out := order.AppendUint16(nil, 0xfeff)
+		for _, u := range units {
+			out = order.AppendUint16(out, u)
+		}
+		return out
+	}
+	doc := `{"é😀": 1, "b": ["x😀"]}`
+	want, err := Infer([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range []binary.AppendByteOrder{binary.LittleEndian, binary.BigEndian} {
+		body := encode(order, utf16.Encode([]rune(doc))...)
+		if got, err := Infer(body); err != nil || got != want {
+			t.Errorf("%v: got %q, %v, want %q", order, got, err, want)
+		}
+		if _, err := Infer(body[:len(body)-1]); err == nil || !strings.Contains(err.Error(), "ends halfway") {
+			t.Errorf("%v: cut short: %v", order, err)
+		}
+		for _, units := range [][]uint16{{'"', 0xd83d, '"'}, {'"', 0xde00, '"'}, {'"', 0xd83d}} {
+			if _, err := InferAll([][]byte{[]byte(`"x"`), encode(order, units...)}); err == nil || !strings.HasPrefix(err.Error(), "sample 2: ") || !strings.Contains(err.Error(), "half of a surrogate pair") {
+				t.Errorf("%v: %x: %v", order, units, err)
+			}
 		}
 	}
 }

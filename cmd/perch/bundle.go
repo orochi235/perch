@@ -62,14 +62,14 @@ func publishApp(built *install.Staged, e *env) error {
 }
 
 // findAppIcon is the path of the Dock tile artwork, or "" when the project has
-// none. Artwork that is there and cannot be reached, a broken link included, is
-// an error: the app would otherwise build with a generic tile.
+// none. Artwork that is there and cannot be used, a broken link or a pipe say, is
+// an error: the app would otherwise build with a generic tile, or never.
 func findAppIcon(p *project.Project) (string, error) {
 	path := p.AppIconPath()
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
-	if _, err := os.Stat(path); err != nil {
+	if err := project.CheckArtwork(path); err != nil {
 		return "", fmt.Errorf("app icon: %w", err)
 	}
 	return path, nil

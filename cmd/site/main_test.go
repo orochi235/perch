@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,15 +27,30 @@ func TestServingOnAPortTheSystemPicksPrintsAnAddressThatAnswers(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "page.txt"), []byte("perch"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// lo0's own link-local address is one whose URL needs its zone escaped.
-	for _, addr := range []string{"127.0.0.1:0", "[fe80::1%lo0]:0"} {
-		r, w := io.Pipe()
-		go func() { w.CloseWithError(serveDir(dir, "_site", addr, w)) }()
-		line, err := bufio.NewReader(r).ReadString('\n')
+	// lo0's own link-local address is one whose URL needs its zone escaped, and one
+	// that stands for every interface is no address to open.
+	for addr, host := range map[string]string{"127.0.0.1:0": "http://127.0.0.1:", "[fe80::1%lo0]:0": "http://[fe80::1%25lo0]:", "[::]:0": "http://localhost:", ":0": "http://localhost:", "0.0.0.0:0": "http://localhost:"} {
+		l, err := net.Listen("tcp", addr)
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer l.Close()
+		r, w := io.Pipe()
+		go func() { w.CloseWithError(serveDir(dir, "_site", l, w)) }()
+		out := bufio.NewReader(r)
+		line, err := out.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if host == "http://localhost:" {
+			if note, err := out.ReadString('\n'); err != nil || !strings.Contains(note, "every interface") {
+				t.Errorf("%s: said %q, %v; want it to say it listens on every interface", addr, note, err)
+			}
+		}
 		_, url, _ := strings.Cut(strings.TrimSpace(line), " on ")
+		if !strings.HasPrefix(url, host) {
+			t.Errorf("%s: serving on %s, want %s", addr, url, host)
+		}
 		resp, err := http.Get(url + "/page.txt")
 		if err != nil {
 			t.Fatalf("%q: %v", line, err)
@@ -62,5 +78,26 @@ func TestAStoppedBuildSaysNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Errorf("%s: %v, want nothing built", out, err)
+	}
+}
+
+// A build takes a while and replaces the site already there.
+func TestAnAddressInUseFailsBeforeTheBuild(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	out := t.TempDir()
+	old := filepath.Join(out, "index.html")
+	if err := os.WriteFile(old, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	if got := run([]string{"-C", "../..", "-o", out, "-serve", l.Addr().String()}, &stdout, &stderr); got != 1 || !strings.Contains(stderr.String(), "address already in use") {
+		t.Errorf("status = %d, stderr = %q, want the address refused", got, stderr.String())
+	}
+	if body, err := os.ReadFile(old); err != nil || string(body) != "old" || stdout.String() != "" {
+		t.Errorf("the old site holds %q, %v, and it said %q; want nothing built", body, err, stdout.String())
 	}
 }

@@ -204,6 +204,17 @@ func foldCase(name string) string {
 	}, name)
 }
 
+// CheckArtwork refuses a file that is there but is neither a regular file nor a
+// link to one, before anything opens it: a pipe would block until something wrote
+// to it.
+func CheckArtwork(file string) error {
+	err := files.CheckRegular(file)
+	if errors.Is(err, files.ErrNotRegular) {
+		return fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
+	}
+	return err
+}
+
 // ReadRegular is files.ReadRegular, with an error that says which file is to blame.
 func ReadRegular(file string) ([]byte, error) {
 	body, err := files.ReadRegular(file)

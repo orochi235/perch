@@ -5,6 +5,7 @@ package shape
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,12 +94,22 @@ type observed struct {
 }
 
 type observedField struct {
-	name string
-	seen *observed
+	name   string
+	sample int // the first to have it, counted from 0
+	seen   *observed
 }
 
 // sampleOrder says which sample a number in an error means.
 const sampleOrder = "samples count every --from, then every --sample"
+
+// inSample is an error about sample i, counted from 0, which it names where there
+// are others.
+func inSample(i int, docs [][]byte, err error) error {
+	if len(docs) == 1 {
+		return err
+	}
+	return fmt.Errorf("sample %d: %w; %s", i+1, err, sampleOrder)
+}
 
 func inferType(docs [][]byte) (*spec.Type, error) {
 	if len(docs) == 0 {
@@ -107,12 +118,9 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 	var t *observed
 	var first string
 	for i, doc := range docs {
-		one, err := parseDocument(doc)
+		one, err := parseDocument(doc, i)
 		if err != nil {
-			if len(docs) > 1 {
-				err = fmt.Errorf("sample %d: %w; %s", i+1, err, sampleOrder)
-			}
-			return nil, err
+			return nil, inSample(i, docs, err)
 		}
 		// Below the root a disagreement widens to any. At the root that would
 		// throw away every other sample's fields, so say which sample differs.
@@ -128,7 +136,22 @@ func inferType(docs [][]byte) (*spec.Type, error) {
 	if t.kind == spec.TypeAny {
 		return nil, fmt.Errorf("a sample that is only null says nothing about the shape")
 	}
-	return settle(t)
+	settled, err := settle(t)
+	var long *longKey
+	if errors.As(err, &long) {
+		err = inSample(long.sample, docs, err)
+	}
+	return settled, err
+}
+
+// longKey is a key too long to print, and the sample it was first seen in.
+type longKey struct {
+	key    string
+	sample int
+}
+
+func (l *longKey) Error() string {
+	return fmt.Sprintf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(l.key, 32))
 }
 
 // rootName says what a whole sample was. Int and double share a name because
@@ -173,7 +196,7 @@ func settle(o *observed) (*spec.Type, error) {
 			// at 1024 characters, quotes and escapes included. Rendering a longer
 			// key emits a block that does not parse back.
 			if key := yamlKey(f.name); utf8.RuneCountInString(key) > 1024 {
-				return nil, fmt.Errorf("key %s… is too long for a shape field; YAML keys stop at 1024 characters", clip(key, 32))
+				return nil, &longKey{key, f.sample}
 			}
 			ft, err := settle(f.seen)
 			if err != nil {
@@ -217,7 +240,15 @@ func render(t *spec.Type) string {
 // decoder refuses and Go's quietly repairs: bytes that are not UTF-8, and \u
 // escapes naming half a surrogate pair. It drops one leading byte order mark,
 // which Go refuses and the app skips.
+//
+// A UTF-16 mark stands in for the charset an http watch reads in the response's
+// headers, which a saved body has lost. Without one, text that is not UTF-8 stays
+// refused: nothing in it says what it is.
 func readable(doc []byte) ([]byte, error) {
+	doc, err := fromUTF16(doc)
+	if err != nil {
+		return nil, err
+	}
 	for i := 0; i < len(doc); {
 		r, size := utf8.DecodeRune(doc[i:])
 		if r == utf8.RuneError && size == 1 {
@@ -247,6 +278,41 @@ func readable(doc []byte) ([]byte, error) {
 	return doc, nil
 }
 
+// fromUTF16 is a document that starts with a UTF-16 byte order mark, as UTF-8 and
+// without the mark. It returns any other as it is.
+func fromUTF16(doc []byte) ([]byte, error) {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(doc, []byte{0xff, 0xfe}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(doc, []byte{0xfe, 0xff}):
+		order = binary.BigEndian
+	default:
+		return doc, nil
+	}
+	if len(doc)%2 != 0 {
+		return nil, fmt.Errorf("the sample is UTF-16 by its byte order mark, but ends halfway through a character: it is %d bytes long", len(doc))
+	}
+	out := make([]byte, 0, len(doc))
+	for i := 2; i < len(doc); i += 2 {
+		r := rune(order.Uint16(doc[i:]))
+		if utf16.IsSurrogate(r) {
+			low := rune(0)
+			if i+2 < len(doc) {
+				low = rune(order.Uint16(doc[i+2:]))
+			}
+			pair := utf16.DecodeRune(r, low)
+			if pair == utf8.RuneError {
+				return nil, fmt.Errorf("the sample is not UTF-16, though it has the byte order mark: 0x%04x at offset %d is half of a surrogate pair", r, i)
+			}
+			r = pair
+			i += 2
+		}
+		out = utf8.AppendRune(out, r)
+	}
+	return out, nil
+}
+
 // unicodeEscape reads the \uXXXX that b starts with.
 func unicodeEscape(b []byte) (rune, bool) {
 	if len(b) < 6 || b[0] != '\\' || b[1] != 'u' {
@@ -256,14 +322,15 @@ func unicodeEscape(b []byte) (rune, bool) {
 	return rune(v), err == nil
 }
 
-func parseDocument(doc []byte) (*observed, error) {
+// parseDocument reads sample i.
+func parseDocument(doc []byte, i int) (*observed, error) {
 	doc, err := readable(doc)
 	if err != nil {
 		return nil, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
-	t, err := parse(dec, 0)
+	t, err := parse(dec, i, 0)
 	if endsEarly(err) {
 		if len(bytes.Trim(doc, " \t\r\n")) == 0 {
 			return nil, fmt.Errorf("the sample is empty")
@@ -298,8 +365,8 @@ func endsEarly(err error) bool {
 // has no limit of its own.
 const maxDepth = 512
 
-// parse reads one value, which depth lists and objects enclose.
-func parse(dec *json.Decoder, depth int) (*observed, error) {
+// parse reads one value of a sample, which depth lists and objects enclose.
+func parse(dec *json.Decoder, sample, depth int) (*observed, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -311,9 +378,9 @@ func parse(dec *json.Decoder, depth int) (*observed, error) {
 		}
 		switch v {
 		case '{':
-			return parseObject(dec, depth+1)
+			return parseObject(dec, sample, depth+1)
 		case '[':
-			return parseArray(dec, depth+1)
+			return parseArray(dec, sample, depth+1)
 		}
 		return nil, fmt.Errorf("unexpected %v", v)
 	case string:
@@ -377,7 +444,7 @@ func doubleHolds(n int64) bool {
 }
 
 // parseObject reads the fields of an object that is itself depth deep.
-func parseObject(dec *json.Decoder, depth int) (*observed, error) {
+func parseObject(dec *json.Decoder, sample, depth int) (*observed, error) {
 	t := &observed{kind: spec.TypeObject}
 	seen := map[string]bool{}
 	for dec.More() {
@@ -389,7 +456,7 @@ func parseObject(dec *json.Decoder, depth int) (*observed, error) {
 		if !ok {
 			return nil, fmt.Errorf("object key is not a string")
 		}
-		ft, err := parse(dec, depth)
+		ft, err := parse(dec, sample, depth)
 		if err != nil {
 			return nil, err
 		}
@@ -399,7 +466,7 @@ func parseObject(dec *json.Decoder, depth int) (*observed, error) {
 			continue
 		}
 		seen[name] = true
-		t.fields = append(t.fields, observedField{name: name, seen: ft})
+		t.fields = append(t.fields, observedField{name: name, sample: sample, seen: ft})
 	}
 	_, err := dec.Token() // closing }
 	return t, err
@@ -407,10 +474,10 @@ func parseObject(dec *json.Decoder, depth int) (*observed, error) {
 
 // parseArray leaves elem nil for an empty list, which says nothing about its
 // elements; settle fills in what is still nil once every sample is merged.
-func parseArray(dec *json.Decoder, depth int) (*observed, error) {
+func parseArray(dec *json.Decoder, sample, depth int) (*observed, error) {
 	var elem *observed
 	for dec.More() {
-		et, err := parse(dec, depth)
+		et, err := parse(dec, sample, depth)
 		if err != nil {
 			return nil, err
 		}

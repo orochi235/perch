@@ -14,6 +14,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/project"
@@ -47,11 +48,11 @@ type env struct {
 	write    func(*project.Project, []backend.File) error // nil replaces menubar/Generated/
 }
 
-func (e *env) writeGenerated(p *project.Project, files []backend.File) error {
+func (e *env) writeGenerated(p *project.Project, generated []backend.File) error {
 	if e.write != nil {
-		return e.write(p, files)
+		return e.write(p, generated)
 	}
-	return p.WriteGenerated(files)
+	return p.WriteGenerated(generated)
 }
 
 func (e *env) launchctl() install.Launchctl {
@@ -210,6 +211,19 @@ func enter(dir string) (string, error) {
 	return root, os.Setenv("PWD", root)
 }
 
+// lower loads the project and is the Swift for it.
+func lower(dir string) (*project.Project, []backend.File, error) {
+	p, err := project.Load(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	generated, err := swiftappkit.New().Emit(p.Spec)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+	}
+	return p, generated, nil
+}
+
 // emit loads the project and rewrites menubar/Generated/. No other build of the
 // project touches that until unlock is called, which a command that compiles it
 // does once it has. Stops are caught from before the first file is written, so
@@ -221,13 +235,9 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 	if err := recoverGenerated(dir, waiting, leftover); err != nil {
 		return nil, nil, nil, err
 	}
-	p, err = project.Load(dir)
+	p, _, err = lower(dir)
 	if err != nil {
 		return nil, nil, nil, err
-	}
-	files, err := swiftappkit.New().Emit(p.Spec)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	s = catchStops()
 	unlock, err = p.Lock(s.ctx, waiting, leftover)
@@ -235,7 +245,14 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		s.release()
 		return nil, nil, nil, err
 	}
-	err = e.writeGenerated(p, files)
+	// Read again now that no other build can write: one that began later, with a
+	// newer spec, may have been here first, and this must not put the older one
+	// back. The first reading is so that a project that cannot be built neither
+	// waits nor gets a menubar/.
+	p, generated, err := lower(dir)
+	if err == nil {
+		err = e.writeGenerated(p, generated)
+	}
 	var left *project.Leftover
 	if errors.As(err, &left) {
 		leftover(left)
@@ -249,7 +266,7 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		s.release()
 		return nil, nil, nil, err
 	}
-	for _, f := range files {
+	for _, f := range generated {
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
 	return p, unlock, s, nil
@@ -370,8 +387,13 @@ func runInstall(args []string, e *env) error {
 	}
 	defer done()
 	// Read before the new plist takes the place of the only record of it. One
-	// that names no app of perch's has nothing here to remove.
-	was, _ := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	// that names no app of perch's has nothing here to remove; one that cannot be
+	// read may name an app nothing would then find.
+	was, err := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	var unread *os.PathError
+	if errors.As(err, &unread) {
+		return fmt.Errorf("nothing was installed: %w", err)
+	}
 	if err := publishApp(built, e); err != nil {
 		return err
 	}
@@ -384,14 +406,11 @@ func runInstall(args []string, e *env) error {
 	if was != "" {
 		removeRenamed(was, bundle, app.ID, e)
 	}
-	// A stop too late to keep the old app still leaves the new one and its
-	// plist agreeing.
-	if stop := s.caught(); stop != nil {
-		return stop
-	}
 
-	// Between the bootout and the end of the bootstrap the agent is stopped, or
-	// on at login when it was off, so a stop from here waits for Reload.
+	// Once the new app is in place a stop waits for Reload: until then launchd
+	// runs the replaced one, which may be deleted by now, and between the bootout
+	// and the end of the bootstrap the agent is stopped, or on at login when it was
+	// off.
 	fmt.Fprintln(e.out, "loading…")
 	if err := install.Reload(e.launchctl(), app.ID, plistPath, e.waiter()); err != nil {
 		return err
@@ -564,7 +583,7 @@ func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 func runShape(args []string, e *env) error {
 	fs, dir := flagsAnywhere("shape")
 	var from, samples repeated
-	fs.Var(&from, "from", "command to run once, as a run watch would: its argv, with any NAME=value ahead of it set as a variable. Quotes and backslashes group words, but no shell runs and nothing is expanded. One still going after a minute, or printing over 4 MiB, fails; repeatable")
+	fs.Var(&from, "from", "command to run once, as a run watch would: its argv, with any NAME=value ahead of it set as a variable. Quotes and backslashes group words, but no shell runs and nothing is expanded. One still going after a minute, or printing over 4 MiB to stdout, fails; repeatable")
 	fs.Var(&samples, "sample", "JSON file to read instead of running a command; repeatable")
 	if err := parse(fs, args, e); err != nil {
 		return err
@@ -637,5 +656,50 @@ func runSchema(args []string, e *env) error {
 		_, err := io.WriteString(e.out, body)
 		return err
 	}
-	return os.WriteFile(*out, []byte(body), 0o644)
+	s := catchStops() // so that Ctrl-C leaves no staged file behind
+	defer s.release()
+	if err := rewrite(*out, []byte(body)); err != nil {
+		return err
+	}
+	return s.caught()
+}
+
+// rewrite is os.WriteFile for a file someone is using: one already at path is
+// whole there, old or new, whatever stops the write. The new one takes its place
+// and its mode, at the end of any links to it. What is no file in a directory, a
+// pipe or /dev/stdout, has nothing to lose and is written as it is.
+func rewrite(path string, body []byte) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return os.WriteFile(path, body, 0o644)
+	}
+	if err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	// Redirected to a file, /dev/stdout reads as that file.
+	if !info.Mode().IsRegular() || strings.HasPrefix(real, "/dev/") {
+		return os.WriteFile(path, body, 0o644)
+	}
+	// A rename asks nothing of the file it replaces, which may be read-only.
+	f, err := os.OpenFile(real, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	_ = f.Close()
+	staged, err := files.Stage(filepath.Dir(real), ".perch-schema-", body)
+	if err != nil {
+		return err
+	}
+	err = os.Chmod(staged, info.Mode().Perm())
+	if err == nil {
+		err = os.Rename(staged, real)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(staged))
+	}
+	return nil
 }

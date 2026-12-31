@@ -179,6 +179,36 @@ func TestInferNamesTheSampleItCannotRead(t *testing.T) {
 	}
 }
 
+// A key is refused only once every sample is merged, and still has to be traced
+// to the first of them that has it.
+func TestInferNamesTheSampleWithAKeyTooLong(t *testing.T) {
+	long := `{"` + strings.Repeat("k", 1100) + `": 1}`
+	for name, c := range map[string]struct {
+		docs []string
+		want string
+	}{
+		"the second":              {[]string{`{"a": 1}`, long}, "sample 2: key "},
+		"the first":               {[]string{long, `{"a": 1}`}, "sample 1: key "},
+		"both":                    {[]string{long, long}, "sample 1: key "},
+		"in an object they share": {[]string{`{"a": {"b": 1}}`, `{"a": ` + long + `}`}, "sample 2: key "},
+		"in a list":               {[]string{`{"a": []}`, `{"a": [{"b": 1}, ` + long + `]}`}, "sample 2: key "},
+		"alone":                   {[]string{long}, "key "},
+	} {
+		var docs [][]byte
+		for _, d := range c.docs {
+			docs = append(docs, []byte(d))
+		}
+		_, err := InferAll(docs)
+		if err == nil || !strings.HasPrefix(err.Error(), c.want) || strings.Contains(err.Error(), sampleOrder) != (len(docs) > 1) {
+			t.Errorf("%s: %v, want %s", name, err, c.want)
+		}
+	}
+	// One that is not printed is no trouble.
+	if got, err := InferAll([][]byte{[]byte(`{"a": null}`), []byte(`{"a": ` + long + `}`)}); err != nil || got != "a: any\n" {
+		t.Errorf("under a position that is any: %q, %v", got, err)
+	}
+}
+
 // shape: any says no more than leaving the shape out, so samples that are all
 // null have nothing to declare.
 func TestInferRejectsSamplesThatAreOnlyNull(t *testing.T) {

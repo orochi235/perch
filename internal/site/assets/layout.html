@@ -4,10 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{plain .Title}} · perch</title>
-<script>document.documentElement.classList.add("js")</script>
+<script>
+// The state tabs on a preview. The class hides every state but the one chosen, so
+// what chooses is installed first, in this same script: where this is blocked or
+// fails, the page shows every state, named.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".state");
+  if (!button) return;
+  const preview = button.closest(".preview");
+  for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+  for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
+});
+document.documentElement.classList.add("js");
+</script>
 <link rel="stylesheet" href="{{.Root}}site.css">
 </head>
 <body>
+<a class="skip" href="#article">Skip to the article</a>
 <header class="top">
   <a class="brand" href="{{.Root}}"><span class="dot"></span>perch</a>
   <nav class="top-nav" aria-label="Site">
@@ -42,7 +55,7 @@
     {{end}}
   </aside>
 
-  <main>
+  <main id="article">
     <p class="crumb">{{plain .Section}} / {{plain .Title}}</p>
     {{.Content}}
     <nav class="pager" aria-label="Previous and next pages">
@@ -52,30 +65,11 @@
   </main>
 </div>
 
-<footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
-
-<script>
-// The state tabs on a preview. They come first, in a script of their own, so
-// nothing else that fails can leave the other states hidden with dead tabs. If
-// these fail, the page goes back to showing every state, named.
-try {
-  for (const preview of document.querySelectorAll(".preview")) {
-    preview.addEventListener("click", (event) => {
-      const button = event.target.closest(".state");
-      if (!button) return;
-      for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
-      for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
-    });
-  }
-} catch (err) {
-  document.documentElement.classList.remove("js");
-  throw err;
-}
-</script>
-
 <script>
 // Below this width site.css shows the sidebar under the article, so it moves
-// there in the document too, or Tab would reach it first.
+// there in the document too, or Tab would reach it first. The class has site.css do
+// its part only once this can. It runs ahead of the footer, so that the sidebar is
+// not seen above the article for long.
 const narrow = matchMedia("(max-width: 940px)");
 let seen = false; // whether the focused sidebar link was on screen when last drawn
 const placeSidebar = () => {
@@ -91,37 +85,110 @@ const placeSidebar = () => {
 // By the time the width has crossed, site.css has already moved the sidebar, so
 // where the link was has to be known beforehand.
 if (window.IntersectionObserver) {
-  const watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; });
-  document.querySelector(".sidebar").addEventListener("focusin", (event) => {
-    watch.disconnect();
-    watch.observe(event.target);
-  });
+  const top = document.querySelector(".top");
+  let watch, link;
+  // What the sticky header covers is not on screen. An observer keeps the margin it
+  // was made with, so a header of another height needs another one.
+  const look = () => {
+    if (watch) watch.disconnect();
+    watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; },
+      { rootMargin: -Math.ceil(top.getBoundingClientRect().height) + "px 0px 0px" });
+    watch.observe(link);
+  };
+  const sidebar = document.querySelector(".sidebar");
+  sidebar.addEventListener("focusin", (event) => { link = event.target; look(); });
+  // Neither comes before a crossing has been dealt with, nor answers at once, so
+  // the crossing goes by where the link was.
+  const resized = () => { if (sidebar.contains(document.activeElement)) look(); };
+  if (window.ResizeObserver) new ResizeObserver(resized).observe(top, { box: "border-box" });
+  else addEventListener("resize", resized);
 }
 if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
 else narrow.addListener(placeSidebar); // Safari 13
+document.documentElement.classList.add("sidebar-moves");
 placeSidebar();
 </script>
 
+<footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
+
 <script>
-// Escape closes a preview's open submenu: the one with the focus before one
-// under the pointer, and the innermost of either first. Hovering or focusing
-// its row afresh opens it again.
-const subs = [...document.querySelectorAll(".row.sub")];
-for (const row of subs) {
-  const reopen = () => row.classList.remove("is-closed");
-  row.addEventListener("mouseenter", reopen);
-  row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
+// One submenu is open in a preview at a time, with those it is in, as in a menu:
+// that of the row the pointer or the focus came to last. When either leaves, the
+// other's row has its turn, unless Escape closed it. Escape closes the innermost
+// one and leaves the focus on its row, where Enter or Space opens it again.
+{
+  const rowAt = (el) => el && el.closest && el.closest(".row.sub");
+  const outside = (row) => rowAt(row.parentElement);
+  const closed = new Set(); // rows Escape closed that nothing has come to since
+  let hovered = null, focused = null, open = null;
+  const show = (row) => {
+    while (row && closed.has(row)) row = outside(row);
+    for (let el = open; el; el = outside(el)) el.classList.remove("is-open");
+    open = row;
+    for (let el = open; el; el = outside(el)) el.classList.add("is-open");
+  };
+  const enter = (row) => { closed.delete(row); show(row); };
+  const hover = (row) => {
+    if (row === hovered) return;
+    hovered = row;
+    if (row) enter(row);
+    else show(focused);
+  };
+  document.addEventListener("mouseover", (event) => hover(rowAt(event.target)));
+  document.documentElement.addEventListener("mouseleave", () => hover(null));
+  document.addEventListener("focusin", (event) => {
+    focused = rowAt(event.target);
+    if (focused) enter(focused);
+  });
+  document.addEventListener("focusout", (event) => {
+    if (rowAt(event.relatedTarget)) return; // which focusin is about to say
+    focused = null;
+    show(hovered);
+  });
+  const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
+  document.addEventListener("keydown", (event) => {
+    if (inline.matches) return;
+    if (event.key === "Escape" && open) {
+      const row = open;
+      if (row !== document.activeElement && row.contains(document.activeElement)) row.focus({ preventScroll: true });
+      closed.add(row);
+      show(row);
+    } else if ((event.key === "Enter" || event.key === " ") && event.target === focused) {
+      event.preventDefault(); // Space would scroll
+      enter(focused);
+    }
+  });
+  document.documentElement.classList.add("one-submenu");
 }
-const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || inline.matches) return;
-  const open = subs.filter((el) => !el.closest(".is-closed"));
-  const innermost = (state) => open.filter((el) => el.matches(state)).pop();
-  const row = innermost(":focus-within") || innermost(":hover");
-  if (!row) return;
-  if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
-  row.classList.add("is-closed");
-});
+</script>
+
+<script>
+// The arrow keys scroll what has the focus, and Safari gives none to a box for
+// scrolling alone. Only one that is too wide for its place takes it, or Tab would
+// stop at every sample on the page.
+{
+  const boxes = [...document.querySelectorAll("main pre, main .table")];
+  const check = () => {
+    const wide = boxes.map((box) => box.scrollWidth > box.clientWidth);
+    boxes.forEach((box, i) => {
+      if (wide[i] === box.hasAttribute("tabindex") || box === document.activeElement) return;
+      if (wide[i]) {
+        box.tabIndex = 0;
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", box.matches("pre") ? "Code, scrolls sideways" : "Table, scrolls sideways");
+      } else {
+        for (const name of ["tabindex", "role", "aria-label"]) box.removeAttribute(name);
+      }
+    });
+  };
+  check();
+  // One that came to fit while it had the focus kept it until now.
+  document.addEventListener("focusout", (event) => { if (boxes.includes(event.target)) check(); });
+  if (window.ResizeObserver) {
+    const watch = new ResizeObserver(check);
+    for (const box of boxes) watch.observe(box);
+  } else addEventListener("resize", check);
+}
 </script>
 </body>
 </html>
