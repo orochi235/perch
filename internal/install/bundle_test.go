@@ -222,6 +222,18 @@ func TestBuildBundleCopiesIconsAndSkipsDirectories(t *testing.T) {
 	}
 }
 
+// Logo.png and logo.png are two files on one volume and may be one on the
+// app's. Writing the second over the first would show the wrong artwork.
+func TestAnIconIsNotWrittenOverAnother(t *testing.T) {
+	path := filepath.Join(iconsDir(t), "o-0.png")
+	if err := writeIcon(path, []byte("OTHER")); err == nil || !strings.Contains(err.Error(), "o-0.png") {
+		t.Errorf("writeIcon = %v, want it to name the file", err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "PNG" {
+		t.Errorf("the first icon is now %q, %v", b, err)
+	}
+}
+
 func iconsDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

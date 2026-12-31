@@ -226,9 +226,23 @@ func copyIcons(src, dest string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dest, filepath.Base(m)), body, 0o644); err != nil {
+		if err := writeIcon(filepath.Join(dest, filepath.Base(m)), body); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeIcon writes one icon into a directory that holds only the others, so a
+// file already at path is one whose name this volume takes for the same.
+func writeIcon(path string, body []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("cannot bundle the icon %s: another icon's name differs from it only in case, and they are one file on the volume of the app; rename one", filepath.Base(path))
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(body)
+	return errors.Join(err, f.Close())
 }
