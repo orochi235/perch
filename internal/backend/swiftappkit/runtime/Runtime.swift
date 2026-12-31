@@ -786,23 +786,47 @@ enum Watcher {
         }
     }
 
+    /// Takes in a response's body as it arrives, up to outputCap: one past that is
+    /// given up on, since a part of a page is no answer. Each request has its own.
+    private final class Receiver: NSObject, URLSessionDataDelegate {
+        private let finish: (URLResponse?, Data, _ whole: Bool) -> Void
+        private var body = Data()
+        private var isOver = false
+
+        init(_ finish: @escaping (URLResponse?, Data, _ whole: Bool) -> Void) { self.finish = finish }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard !isOver else { return }
+            if body.count + data.count <= outputCap { return body.append(data) }
+            isOver = true
+            body = Data()
+            dataTask.cancel()
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            finish(task.response, body, error == nil && !isOver)
+        }
+    }
+
     static func http(_ urlString: String, timeout: TimeInterval = 10) -> HTTPOutcome {
         guard let url = URL(string: urlString) else { return HTTPOutcome() }
         // Boxed because the wait below can time out while the request is still
-        // in flight, leaving the handler to write after this call has returned.
+        // in flight, leaving the receiver to write after this call has returned.
         let box = Box(HTTPOutcome())
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
         // A poll asks what the page says now, however long it lets a copy be kept.
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request)
+        // With a completion handler the session would hold the whole body.
+        task.delegate = Receiver { response, body, whole in
             box.mutate { outcome in
                 if let http = response as? HTTPURLResponse {
                     outcome.status = http.statusCode
-                    outcome.ok = error == nil && (200..<300).contains(http.statusCode)
+                    outcome.ok = whole && (200..<300).contains(http.statusCode)
                 }
-                if let data { outcome.out = text(data, charset: response?.textEncodingName) }
+                outcome.out = text(body, charset: response?.textEncodingName)
             }
             done.signal()
         }

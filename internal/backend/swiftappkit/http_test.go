@@ -1,6 +1,7 @@
 package swiftappkit
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -67,6 +68,12 @@ print("bad ok=\(bad.ok) status=\(bad.status) out=\(bad.out)")
 // A 200 whose body never finished arriving is not a working endpoint.
 let broken = Watcher.http(base + "/broken")
 print("broken ok=\(broken.ok) status=\(broken.status)")
+
+// A body is held in memory up to a bound, and one with no end is ended at it.
+let full = Watcher.http(base + "/sized?bytes=\(4 << 20)")
+print("full ok=\(full.ok) bytes=\(full.out.utf8.count)")
+let endless = Watcher.http(base + "/endless", timeout: 9)
+print("endless ok=\(endless.ok) status=\(endless.status) bytes=\(endless.out.utf8.count)")
 
 print("empty=\(Watcher.http("").ok)|\(Watcher.http("").status)")
 
@@ -150,6 +157,15 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 	mux.HandleFunc("/broken", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "100000")
 		_, _ = w.Write(make([]byte, 50000))
+	})
+	mux.HandleFunc("/sized", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.FormValue("bytes"))
+		_, _ = w.Write(bytes.Repeat([]byte("x"), n))
+	})
+	mux.HandleFunc("/endless", func(w http.ResponseWriter, r *http.Request) {
+		for block := bytes.Repeat([]byte("x"), 1<<16); r.Context().Err() == nil; {
+			_, _ = w.Write(block)
+		}
 	})
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -238,6 +254,8 @@ func TestRuntimeHTTPAndPost(t *testing.T) {
 		`ok ok=true status=200 out={"jobs":[]}`,
 		"bad ok=false status=500 out=boom",
 		"broken ok=false status=200",
+		"full ok=true bytes=4194304",
+		"endless ok=false status=200 bytes=0",
 		"empty=false|0",
 		"refused ok=false status=0",
 		"slow ok=false status=0 under9=true",
