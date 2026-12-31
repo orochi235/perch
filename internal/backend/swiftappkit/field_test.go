@@ -689,11 +689,11 @@ menu: [{field: Find, post: {url: "http://localhost/", body: {limit: 10, "{{query
 
 const readsDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
-watch: {w: {run: [x], json: true, shape: {rows: [{name: string, site: string, any: any}]}}}
+watch: {w: {run: [x], json: true, shape: {rows: [{name: string, site: string, any: any, local: bool, path: string}]}}}
 menu:
   - each: w.data.rows
     field: "{{it.name}}"
-    run: [search, "{{query == 'query' ? 'all' : it.site}}", "{{it.any[query]}}", "{{query}}"]
+    run: [search, "{{query == 'query' ? 'all' : it.site}}", "{{it.any[query]}}", "{{it.local ? it.path : query}}", "{{query}}"]
 `
 
 const readsProbe = `
@@ -718,6 +718,10 @@ poll("another site", rows(a), rows(b))
 poll("swapped", rows(a, b), rows(b, a))
 poll("renamed", rows(a), rows(#"{"name":"m","site":"A","any":{"l":[2,"x"],"k":1}}"#))
 poll("other data", rows(a), rows(#"{"name":"n","site":"A","any":{"k":2,"l":[2,"x"]}}"#))
+func at(_ local: Bool, _ path: String) -> [MenuNode] { rows(#"{"name":"n","site":"A","any":{},"local":\#(local),"path":"\#(path)"}"#) }
+poll("a path no text reaches", at(false, "p"), at(false, "q"))
+poll("a path in use", at(true, "p"), at(true, "q"))
+poll("now local", at(false, "p"), at(true, "p"))
 `
 
 // An action can use the typed text in a choice, so what it does with one text does
@@ -727,6 +731,9 @@ func TestTypedTextStaysWhereEveryTextWouldDoTheSame(t *testing.T) {
 swapped ["text1", "text0"]
 renamed ["text0"]
 other data [""]
+a path no text reaches ["text0"]
+a path in use [""]
+now local [""]
 `
 	if got := runEmitted(t, readsDoc, readsProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
