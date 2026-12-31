@@ -10,43 +10,45 @@ import (
 // before one of $ ` " \, and a bare backslash keeps the character after it.
 // Outside single quotes a backslash before a newline continues the line, and
 // both are dropped. Nothing is expanded, and |, > and the like are ordinary
-// characters.
+// characters. It goes by bytes, since an argument need not be UTF-8 and every
+// character that means something here is one byte.
 func splitArgv(line string) ([]string, error) {
 	var argv []string
 	var arg strings.Builder
-	var quote rune   // the open quote, or 0
+	var quote byte   // the open quote, or 0
 	inArg := false   // an argument has begun, though "" may leave it empty
 	escaped := false // the last character was a backslash that may keep this one
-	for _, r := range line {
+	for i := range len(line) {
+		b := line[i]
 		switch {
 		case escaped:
 			escaped = false
-			if r == '\n' {
+			if b == '\n' {
 				continue // begins no argument, so not inArg
 			}
 			inArg = true
-			if quote == '"' && !strings.ContainsRune("$`\"\\", r) {
+			if quote == '"' && strings.IndexByte("$`\"\\", b) < 0 {
 				arg.WriteByte('\\')
 			}
-			arg.WriteRune(r)
-		case r == '\\' && quote != '\'':
+			arg.WriteByte(b)
+		case b == '\\' && quote != '\'':
 			escaped = true
 		case quote != 0:
-			if r == quote {
+			if b == quote {
 				quote = 0
 			} else {
-				arg.WriteRune(r)
+				arg.WriteByte(b)
 			}
-		case r == '\'' || r == '"':
-			quote, inArg = r, true
-		case strings.ContainsRune(" \t\n", r):
+		case b == '\'' || b == '"':
+			quote, inArg = b, true
+		case strings.IndexByte(" \t\n", b) >= 0:
 			if inArg {
 				argv = append(argv, arg.String())
 				arg.Reset()
 				inArg = false
 			}
 		default:
-			arg.WriteRune(r)
+			arg.WriteByte(b)
 			inArg = true
 		}
 	}
