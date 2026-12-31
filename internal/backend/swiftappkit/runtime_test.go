@@ -218,7 +218,7 @@ func outcome(_ action: MenuAction) -> String {
     RunLoop.main.run(until: Date().addingTimeInterval(0.1))
     return results.map(String.init).joined(separator: ",")
 }
-print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
+print("done run=\(outcome(.run(["true"]))) fail=\(outcome(.run(["false"]))) open=\(outcome(.open("/no/such/perch/path"))) nowhere=\(outcome(.open(""))) badurl=\(outcome(.post(url: "", body: "{}"))) alerts=\(alerted.count)")
 `
 
 func TestRuntimeBehavior(t *testing.T) {
@@ -302,7 +302,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		"contains whole=false|false|true",
 		"item title=Go fired=1",
 		"run repolled=true",
-		"done run=true fail=false open=false badurl=false alerts=3",
+		"done run=true fail=false open=false nowhere=false badurl=false alerts=4",
 	}
 	got := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(got) != len(want) {

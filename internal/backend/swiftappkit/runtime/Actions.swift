@@ -34,7 +34,21 @@ enum Act {
         }
     }
 
+    /// Why an action is not attempted, or nil for one that is. Asked as it is
+    /// chosen, since a hole can supply what is wrong with it, and by a preview.
+    static func refusal(_ action: MenuAction) -> String? {
+        switch action {
+        // As a path, it would be the directory the app runs in.
+        case .open(""): return "The target is empty."
+        default: return nil
+        }
+    }
+
     static func open(_ target: String, then done: @escaping Done) {
+        if let why = refusal(.open(target)) {
+            alert("Opening \"\(target)\"", why)
+            return done(false)
+        }
         let url: URL
         if let parsed = URL(string: target), parsed.scheme != nil {
             url = parsed
