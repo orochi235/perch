@@ -394,16 +394,35 @@ enum Launchd {
     /// The last answer each polled label got.
     fileprivate static let jobs = Box<[String: Job]>([:])
 
-    /// The last answer launchd gave for each label asked about.
+    /// One lock per polled label. Two watches can name one job, and polls of it that
+    /// overlapped could keep the older of two answers.
+    private static let turns = Box<[String: NSLock]>([:])
+
+    /// Runs body, which asks launchd of a label and keeps what it said, once any
+    /// other poll of that label is done.
+    fileprivate static func inTurn<T>(_ label: String, _ body: () -> T) -> T {
+        let turn = turns.mutate { turns in
+            let turn = turns[label] ?? NSLock()
+            turns[label] = turn
+            return turn
+        }
+        turn.lock()
+        defer { turn.unlock() }
+        return body()
+    }
+
+    /// The last answer each polled label got as to whether it is disabled.
     private static let answers = Box<[String: Bool]>([:])
 
     /// Whether launchd's disabled database holds the label off, which is what
     /// keeps it from loading at login. A lookup that fails says nothing new, so
     /// the last answer stands, and a label never answered for is enabled. One
-    /// enabled only while it is bootstrapped is still off.
-    static func disabled(_ label: String) -> Bool {
+    /// enabled only while it is bootstrapped is still off. For a poll, in its turn.
+    fileprivate static func disabled(_ label: String) -> Bool {
         if isLent(loans.current[label]) { return true }
-        return lookUpDisabled(label, endsWithApp: true) ?? answers.current[label] ?? false
+        guard let answer = lookUpDisabled(label, endsWithApp: true) else { return answers.current[label] ?? false }
+        answers.mutate { $0[label] = answer }
+        return answer
     }
 
     /// How many times each disabled label has been enabled for a bootstrap or
@@ -439,7 +458,6 @@ enum Launchd {
             disabled = value == "disabled" || value == "true"
             break
         }
-        answers.mutate { $0[label] = disabled }
         return disabled
     }
 }
@@ -947,6 +965,10 @@ enum Watcher {
     /// still loaded. A lookup that fails says nothing new, so what the last one
     /// found stands.
     static func launchAgent(label: String, plist: String) -> LaunchAgentOutcome {
+        Launchd.inTurn(label) { askLaunchd(label: label, plist: plist) }
+    }
+
+    private static func askLaunchd(label: String, plist: String) -> LaunchAgentOutcome {
         var o = LaunchAgentOutcome()
         o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
@@ -957,7 +979,6 @@ enum Watcher {
             Launchd.jobs.mutate { $0[label] = job }
         case .notLoaded:
             Launchd.jobs.mutate { $0[label] = job }
-        // Not kept again: another watch's lookup may have had an answer since.
         case .noAnswer: job = Launchd.jobs.current[label] ?? job
         }
         o.loaded = job.loaded

@@ -22,6 +22,7 @@ case $1 in
 print-disabled)
 	[ -e fail-lookup ] && exit 1
 	for f in *.disabled; do [ -e "$f" ] && echo "		\"${f%.disabled}\" => disabled"; done
+	mv stall-lookup stalled 2>/dev/null && sleep 1
 	[ -e slow-lookup ] && sleep 0.6
 	exit 0 ;;
 print)
@@ -29,6 +30,7 @@ print)
 	[ -e hung-print ] && sleep 5
 	[ -e fail-print ] && { echo "print refused" >&2; exit 1; }
 	[ -e "$label.loaded" ] || exit 113
+	mv stall-print stalled 2>/dev/null && sleep 1
 	printf '\tstate = running\n\tpid = 42\n' ;;
 enable) rm -f "$label.disabled" ;;
 disable)
@@ -139,6 +141,28 @@ begin("a", .restart)
 print(settle(1), "loaded=\(has("a.loaded"))")
 `, `a.restart=false ["bootout refused\n"]
 a.restart=true loaded=true`},
+	// Two watches can name one job, for two places its plist may be. The one that
+	// asked first may hear last, and what launchd said since is what stands.
+	{"two watches on one label", `
+func poll() -> LaunchAgentOutcome { Watcher.launchAgent(label: "a", plist: "") }
+func overlap(_ stall: String, change: String, then fail: String) -> LaunchAgentOutcome {
+    on(stall)
+    let group = DispatchGroup()
+    DispatchQueue.global().async(group: group) { _ = poll() }
+    while !has("stalled") { usleep(5_000) }
+    try! FileManager.default.removeItem(atPath: state + change)
+    DispatchQueue.global().async(group: group) { _ = poll() }
+    group.wait()
+    on(fail)
+    defer { reset() }
+    return poll()
+}
+on("a.loaded")
+print("loaded=\(overlap("stall-print", change: "a.loaded", then: "fail-print").loaded)")
+on("a.disabled")
+print("enabled=\(overlap("stall-lookup", change: "a.disabled", then: "fail-lookup").enabled)")
+`, `loaded=false
+enabled=true`},
 	// Only launchd saying it has no such label lets Restart bootstrap: any other
 	// failed look may be about a job still holding it.
 	{"a look that failed is not a job gone", `
