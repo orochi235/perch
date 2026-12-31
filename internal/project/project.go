@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
@@ -194,7 +195,11 @@ func readPNG(file string) ([]byte, error) {
 // under way. It locks menubar/ itself, which leaves no lock file to be
 // committed, and goes without on a volume that has no locks. unlock may be
 // called twice.
-func (p *Project) Lock(waiting func()) (unlock func(), err error) {
+//
+// With the lock, it also puts right what a killed build left, and calls leftover
+// with whatever of that could not be deleted. Without one, what it finds may be
+// another build's, still under way, so what a kill leaves there stays.
+func (p *Project) Lock(waiting func(), leftover func(*Leftover)) (unlock func(), err error) {
 	menubar, err := p.makeMenubar()
 	if err != nil {
 		return nil, err
@@ -203,11 +208,79 @@ func (p *Project) Lock(waiting func()) (unlock func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := files.Lock(f, waiting); err != nil && !errors.Is(err, errors.ErrUnsupported) {
-		_ = f.Close()
-		return nil, fmt.Errorf("locking %s: %w", menubar, err)
+	unlock = func() { _ = f.Close() }
+	err = lock(f, waiting)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return unlock, nil
 	}
-	return func() { _ = f.Close() }, nil
+	if err != nil {
+		err = fmt.Errorf("locking %s: %w", menubar, err)
+	} else {
+		err = p.recoverKilled(menubar, leftover)
+	}
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+// lock is files.Lock, for a test to take away.
+var lock = files.Lock
+
+// recoverKilled deletes the staging directories killed builds left in menubar/.
+// A kill during publishInTwo leaves the only copy of Generated in one, which is
+// put back first; if that fails, nothing is deleted.
+func (p *Project) recoverKilled(menubar string, leftover func(*Leftover)) error {
+	entries, err := os.ReadDir(menubar)
+	if err != nil {
+		return err
+	}
+	var staged []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), stagingPrefix) {
+			staged = append(staged, filepath.Join(menubar, e.Name()))
+		}
+	}
+	if len(staged) == 0 {
+		return nil
+	}
+	dir := p.GeneratedDir()
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		if last := newestLast(staged); last != "" {
+			if err := os.Rename(last, dir); err != nil {
+				return fmt.Errorf("a build was killed, and the only copy of %s is in %s, which could not be put back: %w", dir, last, err)
+			}
+		}
+	} else if err != nil {
+		return err
+	}
+	for _, tmp := range staged {
+		if err := os.RemoveAll(tmp); err != nil {
+			leftover(&Leftover{Path: tmp, Err: err})
+		}
+	}
+	return nil
+}
+
+// newestLast is the most recently written tree that publishInTwo set aside in
+// the staging directories, or "" when there is none.
+func newestLast(staged []string) string {
+	var newest string
+	var at time.Time
+	for _, tmp := range staged {
+		// Every round's, though a volume with locks has only the first.
+		entries, _ := os.ReadDir(tmp) // one that cannot be read has none to give
+		for _, e := range entries {
+			if !strings.HasPrefix(e.Name(), nextName+lastSuffix) {
+				continue
+			}
+			if info, err := e.Info(); err == nil && (newest == "" || info.ModTime().After(at)) {
+				newest, at = filepath.Join(tmp, e.Name()), info.ModTime()
+			}
+		}
+	}
+	return newest
 }
 
 // makeMenubar is menubar/, made if it is not there, and refused if it is a link.
@@ -245,7 +318,7 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 		return err
 	}
 	// Beside dir, so that moving between the two is a rename on one volume.
-	tmp, err := os.MkdirTemp(menubar, ".perch-build-")
+	tmp, err := os.MkdirTemp(menubar, stagingPrefix)
 	if err != nil {
 		return err
 	}
@@ -262,7 +335,7 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	}()
 
 	// MkdirTemp's own directory is private to this user; the one kept is not.
-	next := filepath.Join(tmp, "next")
+	next := filepath.Join(tmp, nextName)
 	if err := os.Mkdir(next, 0o755); err != nil {
 		return err
 	}
@@ -328,8 +401,13 @@ func publishInTwo(next, dir string) error {
 	}
 }
 
-// lastSuffix is added to a new build's directory to name what it replaces.
-const lastSuffix = ".last"
+// A build is staged in menubar/<stagingPrefix>…/<nextName>, and what it replaces
+// is set aside beside that, with lastSuffix added.
+const (
+	stagingPrefix = ".perch-build-"
+	nextName      = "next"
+	lastSuffix    = ".last"
+)
 
 // strandedError is a publish that left the last build's files where they are
 // the only copy.

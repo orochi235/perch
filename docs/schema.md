@@ -797,7 +797,9 @@ takes no two files of one name, so give yours in `Sources/` any other.
 Generated Swift is committed, so the repo builds without perch installed.
 
 Builds of one project take turns: one started while another is still compiling
-says so and waits for it.
+says so and waits for it. Ctrl-C while `Generated/` is being replaced takes
+effect once it has been, and what a build killed outright leaves in `menubar/`,
+in a directory named `.perch-build-…`, the next one clears away.
 
 ### Hooking the app from `Sources/`
 

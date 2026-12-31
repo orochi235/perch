@@ -171,6 +171,75 @@ func TestWriteGeneratedNeverLeavesTheDirectoryMissing(t *testing.T) {
 	}
 }
 
+// A kill between the two renames leaves the last build's files only in the
+// staging directory. The next build puts them back before anything can fail, and
+// takes away what any killed build left.
+func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
+	menubar := func(p *Project) string { return filepath.Dir(p.GeneratedDir()) }
+	put := func(t *testing.T, p *Project, dir, body string, age time.Duration) {
+		t.Helper()
+		dir = filepath.Join(menubar(p), dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "main.swift"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	locked := func(t *testing.T, p *Project) {
+		t.Helper()
+		unlock, err := p.Lock(func() {}, func(l *Leftover) { t.Errorf("leftover: %v", l) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(unlock)
+	}
+	holds := func(t *testing.T, p *Project, want string) {
+		t.Helper()
+		if b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), "main.swift")); err != nil || string(b) != want {
+			t.Errorf("main.swift = %q, %v, want %q", b, err, want)
+		}
+		if beside, err := os.ReadDir(menubar(p)); err != nil || len(beside) != 1 {
+			t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
+		}
+	}
+
+	t.Run("Generated missing", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "older", time.Hour)
+		put(t, p, ".perch-build-2/next.last", "last", time.Minute)
+		put(t, p, ".perch-build-2/next", "new", 0)
+		put(t, p, ".perch-build-3/next.last", "oldest", 2*time.Hour)
+		locked(t, p)
+		if err := p.WriteGenerated([]backend.File{{Name: "gone/main.swift"}}); err == nil {
+			t.Fatal("want the failed write reported")
+		}
+		holds(t, p, "last")
+	})
+	t.Run("Generated in place", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, "Generated", "current", time.Hour)
+		put(t, p, ".perch-build-1/next.last", "last", 0)
+		locked(t, p)
+		holds(t, p, "current")
+	})
+	// What is there may be a build under way, which nothing keeps out.
+	t.Run("no locks", func(t *testing.T) {
+		lock = func(*os.File, func()) error { return errors.ErrUnsupported }
+		t.Cleanup(func() { lock = files.Lock })
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "theirs", 0)
+		locked(t, p)
+		if b, err := os.ReadFile(filepath.Join(menubar(p), ".perch-build-1", "next.last", "main.swift")); err != nil || string(b) != "theirs" {
+			t.Errorf("the other build's file = %q, %v, want it left alone", b, err)
+		}
+	})
+}
+
 // Generated/ may be a link: a build takes its place and leaves what it led to.
 func TestWriteGeneratedReplacesALinkAndNotItsTarget(t *testing.T) {
 	main := []backend.File{{Name: "main.swift", Body: []byte("x")}}
