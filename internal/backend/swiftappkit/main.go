@@ -6,6 +6,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // emitMain writes main.swift: the app itself. It polls, hands what came back to
@@ -171,7 +172,7 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 func watchCall(w spec.Watch, n swift.Names) string {
 	switch w.Kind {
 	case spec.WatchHTTP:
-		return fmt.Sprintf("%s(Watcher.http(%s))", n.ResultType(w), celswift.SwiftString(w.HTTP))
+		return fmt.Sprintf("%s(Watcher.http(%s))", n.ResultType(w), celswift.SwiftString(node.StrictHTTPURL(w.HTTP)))
 	case spec.WatchExists:
 		return fmt.Sprintf("%s(exists: Watcher.exists(%s))", n.ResultType(w), celswift.SwiftString(w.Exists))
 	case spec.WatchLaunchAgent:

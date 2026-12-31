@@ -6,6 +6,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // emitWindowMembers writes the stored properties Controller needs for a window.
@@ -23,7 +24,7 @@ func emitWindowMembers(b *swift.Buf, s *spec.Spec) {
 	}
 	b.Line("private let window = PerchWebWindow(")
 	b.In()
-	b.Line("url: %s,", celswift.SwiftString(w.URL))
+	b.Line("url: %s,", celswift.SwiftString(node.StrictHTTPURL(w.URL)))
 	b.Line("title: %s,", celswift.SwiftString(w.Title))
 	b.Line("width: %d, height: %d,", w.Width, w.Height)
 	b.Line("zoom: %s,", zoom)

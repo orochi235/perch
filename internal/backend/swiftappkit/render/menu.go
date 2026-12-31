@@ -7,6 +7,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // menuGen hands out unique local names so nested submenus and each: loops do
@@ -345,7 +346,11 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 		return ".window(." + string(a.Window) + ")", nil
 
 	case spec.ActionPost:
-		url, err := e.LowerTemplate(a.PostURL)
+		target := a.PostURL
+		if !node.HasHole(target) {
+			target = node.StrictHTTPURL(target)
+		}
+		url, err := e.LowerTemplate(target)
 		if err != nil {
 			return "", fmt.Errorf("%s.post.url: %w", path, err)
 		}

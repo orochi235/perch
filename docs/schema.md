@@ -180,6 +180,12 @@ A watch is polled before there are results to read, so `{{ }}` in its `run`,
 `http`, `exists` or `plist` is not a hole. It is passed as written, which lets
 `[docker, ps, --format, "{{json .}}"]` reach `docker` whole.
 
+An `http` URL is written as you would in a browser: perch percent-encodes what a
+URL cannot hold, such as a space or a brace, and leaves an escape already there
+alone. A host outside ASCII becomes its punycode, and one no URL can name is
+refused. A window's `url` and a `post:` with no holes in its `url` are read the
+same way.
+
 What a watch binds depends on its kind:
 
 | Kind | Binds |
