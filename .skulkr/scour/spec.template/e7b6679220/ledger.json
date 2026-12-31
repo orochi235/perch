@@ -96,6 +96,90 @@
    "at": "2026-12-23T14:16:05.289Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3488755,
+   "minutes": 2.04025,
+   "at": "2026-12-31T00:47:26.077Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3148341,
+   "minutes": 1.7747,
+   "at": "2026-12-31T00:49:13.313Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3313287,
+   "minutes": 1.7698,
+   "at": "2026-12-31T00:51:01.221Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3442044,
+   "minutes": 1.9307166666666669,
+   "at": "2026-12-31T01:15:05.849Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3396824,
+   "minutes": 2.0599166666666666,
+   "at": "2026-12-31T01:17:11.926Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.37287810000000005,
+   "minutes": 2.3745833333333333,
+   "at": "2026-12-31T01:19:37.313Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.30548349999999996,
+   "minutes": 1.8708500000000001,
+   "at": "2026-12-31T01:21:34.467Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -356,12 +440,14 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5
+    5,
+    10
    ],
    "sources": {
     "codex": [
      4,
-     5
+     5,
+     10
     ]
    }
   },
@@ -509,16 +595,187 @@
      8
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "Template discovery advertises shipped names that lookup cannot load",
+   "where": "internal/spec/template/source.go:76 (repoTemplates.Names)",
+   "severity": "low",
+   "scenario": "Move the templates directory to an external shared folder and leave a symlink at menubar/templates. The project's TemplateSource still advertises service in Names(), but Template(\"service\") fails the directory check before it can select the shipped template. The same mismatch occurs with a broken templates-directory symlink. Names() promises only names that lookup can use and should omit service while lookup refuses it.",
+   "fix": [
+    "internal/spec/template_source_test.go",
+    "internal/spec/template/source.go"
+   ],
+   "size": "function",
+   "cause": "discovery falls back to shipped names after a directory error",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A parameter in a POST body key is sent as a literal placeholder",
+   "where": "internal/spec/template/params.go:105 (substitute)",
+   "severity": "medium",
+   "scenario": "A template declares `key: project` in `params:` and uses `body: {\"${key}\": \"perch\"}` in a menu item's `post:` action → activating the item sends `{\"${key}\":\"perch\"}` where the template substitution rule calls for `{\"project\":\"perch\"}`. An undeclared parameter in the same position also passes the build. The mapping walk only visits values, and the POST parser serializes the key as written before Swift lowers any CEL holes.",
+   "size": "function",
+   "cause": "data keys are skipped with structural keys",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     14
+    ]
+   },
+   "fix": [
+    "docs/schema.md"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Unknown-template errors leave a blank list of suggestions when every template name is unavailable",
+   "where": "internal/spec/template/use.go:84 (expandUse)",
+   "severity": "low",
+   "scenario": "A repo has only `menubar/templates/Service.yaml`, which collides with the shipped `service`, and the author writes `use: {daemon: {servcie: {}}}`. Lookup finds no `servcie` and the source correctly returns no usable names, so the error ends with “the templates are ”. It should say there are no usable templates.",
+   "fix": [
+    "internal/spec/template/use.go"
+   ],
+   "size": "line",
+   "cause": "the diagnostic assumes a nonempty name list",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "An unfilled default outlet removes a conditional section header",
+   "where": "internal/spec/template/outlets.go:194 (expandMenuOutlets)",
+   "severity": "medium",
+   "scenario": "Declare a disk watch and a menu row with `text: Backup`, `header: disk.ok`, and `menu: [outlet]`, with no use filling that outlet. Even when the disk is mounted, expansion removes the entire row before Swift sees it. The documented header behavior keeps the label and drops its submenu when the header condition holds, which is also what the runtime does if the outlet is filled.",
+   "size": "function",
+   "cause": "outlet pruning discards the host row before its header condition can run",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Two uses of one template can expand different revisions in a single build",
+   "where": "internal/spec/template/use.go:65 (ParseUses)",
+   "severity": "low",
+   "scenario": "Configure `daemon` and `client` to use the same local template. Save a change to its menu layout after the build reads it for `daemon` and before it reads it for `client`. The build can succeed with the old layout for one use and the new layout for the other, despite both naming the same template. Both expansions should start from the same template contents.",
+   "size": "function",
+   "cause": "each use reloads the template independently within one parse",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A separator keeps an otherwise unfilled outlet submenu visible",
+   "where": "internal/spec/template/outlets.go:192 (expandMenuOutlets)",
+   "severity": "low",
+   "scenario": "With no uses, `menu: [{text: More, menu: [outlet, separator]}]` keeps a disabled More row, while removing the separator removes More altogether. The separator has nothing beside it and runtime tidy discards it. The resulting submenu should be omitted like the same unfilled outlet submenu without a separator.",
+   "size": "function",
+   "cause": "raw child count includes discarded separators",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Missing-template suggestions include template files the build cannot read",
+   "where": "internal/spec/template/source.go:82 (repoTemplates.Names)",
+   "severity": "low",
+   "scenario": "A checkout has a readable menubar/templates directory and a regular health.yaml with no read permission for the build user. A typo such as `use: {worker: {heath: {}}}` suggests health because Stat can classify the file. Correcting the typo fails at ReadFile with permission denied. The list documented as usable should omit that entry.",
+   "size": "function",
+   "cause": "file classification checks type without checking readability",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
   }
  ],
  "lines": 798,
- "reviewAt": "e65bf95fecd3d36536c431722eead7b64cb029ee",
+ "reviewAt": "7f3ae7472ef541e57ff4b784b6d127a092cf9f7d",
  "fixMoves": [
   {
    "run": 30,
    "after": 3,
    "from": "e7b66792201c08c3a03d56aec086a12d4780b768",
    "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
+   "changed": true
+  },
+  {
+   "run": 68,
+   "after": 8,
+   "from": "e65bf95fecd3d36536c431722eead7b64cb029ee",
+   "to": "b542508509f417d7988bdab65c5213332ef90cec",
    "changed": true
   }
  ],
@@ -528,6 +785,29 @@
    "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "to": "e65bf95fecd3d36536c431722eead7b64cb029ee",
    "kept": 1
+  },
+  {
+   "after": 8,
+   "from": "b542508509f417d7988bdab65c5213332ef90cec",
+   "to": "2da7b9e451c58a67a01d88288132b5f20b6b7758",
+   "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "2da7b9e451c58a67a01d88288132b5f20b6b7758",
+   "to": "7f3ae7472ef541e57ff4b784b6d127a092cf9f7d",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D13",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "b542508509f417d7988bdab65c5213332ef90cec",
+   "to": "b542508509f417d7988bdab65c5213332ef90cec",
+   "changed": false
   }
  ]
 }

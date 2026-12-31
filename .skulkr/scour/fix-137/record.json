@@ -1,0 +1,623 @@
+{
+ "run": 137,
+ "areas": [
+  {
+   "area": "spec.node.part1",
+   "ledgerCommit": "4e19bbe7b807ecd20b9a237e458c3ea76da2e0a0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/validate.go",
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/validate.go",
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/celswift/template.go",
+        "internal/spec/validate.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go",
+        "internal/celswift/template.go"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/argv.go"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "- [D8] `run: ['{{MODE=prod}}']` on a watch builds with no command (scour): fixed 15e7f48",
+       "sha": "15e7f48"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "- [D14] literal braces in a watch's argv are read as CEL holes (scour): fixed 15e7f48",
+       "sha": "15e7f48"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "- [D10] a templated absolute command with a `=` is refused as a setting (scour): fixed 073b808. An element that starts with a non-literal hole, such as `{{w.dir}}=x`, is now accepted, as ruled.",
+       "sha": "073b808"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "- [D9] `run: ['{{\"\"}}']` builds with an empty command (scour): fixed 073b808. An `open:` that is a blank literal hole is refused by the same rule.",
+       "sha": "073b808"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "- [D11] a NUL inside a CEL string literal passes the argv check (scour): fixed 073b808. This covers `open:` and post URLs too.",
+       "sha": "073b808"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "- [D13] `=C` ahead of a command names no variable (scour): fixed 956717c. `Watcher.run` refuses it too.",
+       "sha": "956717c"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "- [D12] `//` in an escaped CEL field name is read as a comment (scour): fixed a5424d4",
+       "sha": "a5424d4"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1971782516129033,
+     "minutes": 7.2737188172043
+    }
+   ]
+  },
+  {
+   "area": "spec",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "- [D27] an item's `key:` can equal `app.hotkey` (scour): fixed f391e82. It is a cherry-pick of 237c894, which was not on main. I added the `Defect: spec D27` trailer beside its own `swift D27`.",
+       "sha": "f391e82"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.17102546451612904,
+     "minutes": 1.039102688172043
+    }
+   ]
+  },
+  {
+   "area": "spec.look",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md",
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/string.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "- [D34] a badge of only line breaks leaves an empty row (scour): fixed fb1f853",
+       "sha": "fb1f853"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "- [D36] the reference says any other `at:` is `end` (scour): fixed 28af435 (docs only)",
+       "sha": "28af435"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "- [D32] a `!!binary` blank icon name passes the blank check (scour): fixed 58de4b5",
+       "sha": "58de4b5"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5130763935483872,
+     "minutes": 3.1173080645161293
+    }
+   ]
+  },
+  {
+   "area": "spec.node.part2",
+   "ledgerCommit": "4e19bbe7b807ecd20b9a237e458c3ea76da2e0a0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/celswift/template.go",
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "internal/schema/schema.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/menu/menu.go",
+        "internal/spec/menu/look.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/string.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] a literal hole supplying the slashes hides a bad port (scour): fixed 073b808",
+       "sha": "073b808"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] a literal port of 70000 in a hole passes (scour): fixed 073b808",
+       "sha": "073b808"
+      },
+      {
+       "id": "D19",
+       "verdict": "not a defect",
+       "line": "- [D19] a whole bracketed IPv6 address cannot come from a hole (scour): not a defect (no longer applies). 0c6aed3, already in the base, checks the brackets apart from the port, and the agreement tests cover `http://[{{…}}]:8080/`.",
+       "sha": null
+      },
+      {
+       "id": "D22",
+       "verdict": "not a defect",
+       "line": "- [D22] a hole cannot supply the port after an IPv6 host (scour): not a defect (no longer applies). 0c6aed3 accepts a hole right after `]`, and the agreement tests cover it.",
+       "sha": null
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] a path suffix is mistaken for a port when a hole supplies the slash (scour): fixed 901e1f7, with the literal `{{\"/items\"}}` read by 073b808.",
+       "sha": "901e1f7"
+      },
+      {
+       "id": "D24",
+       "verdict": "not a defect",
+       "line": "- [D24] a null menu label passes as an empty string (scour): not a defect (no longer applies). 1c57c4b, already in the base, makes `node.String` refuse a written null, with agreement cases for null and `''`.",
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] `!!binary` puts invalid UTF-8 in a menu label (scour): fixed 58de4b5. `run:` elements are covered too.",
+       "sha": "58de4b5"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] the reference omits unquoted numbers and booleans in `run:` (scour): fixed ede51c4 (docs only)",
+       "sha": "ede51c4"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3682037161290324,
+     "minutes": 8.312821505376345
+    }
+   ]
+  },
+  {
+   "area": "spec.template",
+   "ledgerCommit": "e7b66792201c08c3a03d56aec086a12d4780b768",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/outlets.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/outlets.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": true,
+       "files": [
+        "internal/spec/template_source_test.go",
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/source.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/use.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/template/use.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] a separator keeps an unfilled submenu visible (scour): fixed 992586b",
+       "sha": "992586b"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] an unfilled outlet removes a conditional header (scour): fixed 992586b. The ruling also asked for a test of a separator's misspelled `when:`, but a bare `separator` takes no `when:`, so there is none.",
+       "sha": "992586b"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] `Names` lists shipped templates that lookup refuses (scour): fixed 4831941",
+       "sha": "4831941"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] `Names` lists a template that cannot be read (scour): fixed 4831941. It now reads each repo template, but only to word the unknown-template error.",
+       "sha": "4831941"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] two uses of one template can get two revisions (scour): fixed 140805f",
+       "sha": "140805f"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] the unknown-template error ends in a blank list (scour): fixed 0eb3013",
+       "sha": "0eb3013"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] `${name}` in a post body key is sent as written (scour): fixed bdac6c0. Quit buttons need nothing, since a template cannot hold `app:`.",
+       "sha": "bdac6c0"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1971782516129033,
+     "minutes": 7.2737188172043
+    }
+   ]
+  },
+  {
+   "area": "spec.watch",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/spec/watch/shape.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": true,
+       "files": [
+        "internal/spec/node/argv.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/string.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] `!!null int` is accepted as a shape type (scour): fixed a49d08c",
+       "sha": "a49d08c"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] a watch's literal braces are stripped before its command is found (scour): fixed 15e7f48",
+       "sha": "15e7f48"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] a `!!binary` blank path passes the required-value check (scour): fixed 58de4b5. The rulings conflict: this one wanted a non-blank `!!binary` path to keep building, while look D32 and part2 D20 refuse every `!!binary` string. I followed those two, so a non-blank one is now an error.",
+       "sha": "58de4b5"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5130763935483872,
+     "minutes": 3.1173080645161293
+    }
+   ]
+  },
+  {
+   "area": "files",
+   "ledgerCommit": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+     "defects": [
+      {
+       "id": "D5",
+       "recurrent": true,
+       "files": [
+        "internal/files/files.go"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "internal/files/outside.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "- [D5] a named pipe among the icons can hang the build (scour): fixed 1396500.",
+       "sha": "1396500"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "- [D6] a missing `templates/` hides a `menubar` link out of the project (scour): fixed ae95805",
+       "sha": "ae95805"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour137-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3420509290322581,
+     "minutes": 2.078205376344086
+    }
+   ]
+  }
+ ],
+ "commit": "f221c893dc1a1f12f4a3db509026332c67636a2b",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T03:54:36.535Z",
+ "landing": "left out: scour137-group-b1 is not in main; red: batch/2026-12-31-scour137 and its branches kept; worktree /Users/mike/src/perch/.worktrees/batch-2026-12-31-scour137; logs in /Users/mike/.local/state/skulkr/perch/scour/fix-137",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 39
+   },
+   "costUsd": 1.0458956,
+   "at": "2026-12-31T05:17:37.033Z"
+  },
+  {
+   "attempt": 2,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 40
+   },
+   "costUsd": 0.6949926,
+   "at": "2026-12-31T06:18:48.947Z"
+  }
+ ]
+}

@@ -2,7 +2,11 @@
  "area": "files",
  "commit": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
  "files": [
+  "internal/files/exchange_darwin.go",
+  "internal/files/exchange_other.go",
   "internal/files/files.go",
+  "internal/files/lock_darwin.go",
+  "internal/files/lock_other.go",
   "internal/files/outside.go"
  ],
  "occasions": [
@@ -37,6 +41,66 @@
    "at": "2026-12-23T13:56:30.073Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.18740759999999998,
+   "minutes": 1.0128166666666667,
+   "at": "2026-12-31T00:18:55.371Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.20075579999999998,
+   "minutes": 1.1293666666666666,
+   "at": "2026-12-31T00:20:04.839Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.1682158,
+   "minutes": 0.9676166666666667,
+   "at": "2026-12-31T00:21:04.373Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.1486873,
+   "minutes": 0.6732333333333334,
+   "at": "2026-12-31T01:07:41.701Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.1801647,
+   "minutes": 0.8984333333333334,
+   "at": "2026-12-31T01:08:37.498Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -136,7 +200,125 @@
      3
     ]
    }
+  },
+  {
+   "id": "D5",
+   "claim": "A named pipe in the Icons directory can hang perch build",
+   "where": "internal/files/files.go:32 (WithExt)",
+   "severity": "medium",
+   "scenario": "A project has an unused named pipe called `menubar/Icons/preview.png`, for example a local image pipeline endpoint. WithExt includes it because it is neither a directory nor a suffix mismatch. Project.Load then calls CheckIcons, whose readability check opens the pipe and waits indefinitely if no writer is connected. The build should reject the entry as unsuitable for bundling.",
+   "size": "function",
+   "cause": "extension filtering admits special files into the bundle input list",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "internal/files/files.go"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "A missing templates directory masks a link that leads outside the project, so the outside link is not reported",
+   "where": "internal/files/outside.go:14 (Outside)",
+   "severity": "low",
+   "scenario": "A site's project has `menubar` linked to a shared directory outside the project. A recipe using the shipped `service` template passes the site's buildable check while the shared directory has no `templates/` child. Lstat returns ENOENT, and checkAbsent accepts the existing parent without checking where it leads. Creating an empty `templates/` directory in that same shared directory makes the recipe fail with an outside-project error. The template source should refuse the external link in both states so an unrelated change in the shared directory cannot flip the result.",
+   "size": "function",
+   "cause": "the missing-path shortcut skips containment of the existing ancestor",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Rebuilds fail on macOS volumes that do not support atomic exchange",
+   "where": "internal/files/exchange_darwin.go:13 (Exchange)",
+   "severity": "medium",
+   "scenario": "Build a project on a macOS-mounted volume that supports ordinary renames but returns ENOTSUP for RENAME_SWAP. With Generated already present, project.publish receives a LinkError wrapping the raw errno and returns it. The same error stops site.swap when replacing an existing built site. Both callers expect errors.ErrUnsupported to trigger their rename fallback.",
+   "fix": [
+    "internal/files/exchange_darwin.go"
+   ],
+   "size": "function",
+   "cause": "unsupported swap errno is left unclassified",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Builds fail when a volume refuses flock with an unsupported-operation error",
+   "where": "internal/files/lock_darwin.go:18 (Lock)",
+   "severity": "medium",
+   "scenario": "Build on a mounted macOS volume that returns EOPNOTSUPP for flock on the menubar directory. Lock returns that raw errno because it only translates ENOLCK. Project.Lock therefore aborts a build that is supposed to proceed without a lock on a volume that lacks locking support.",
+   "fix": [
+    "internal/files/lock_darwin.go"
+   ],
+   "size": "line",
+   "cause": "incomplete classification of unsupported locking errors",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
- "lines": 67
+ "lines": 67,
+ "reviewAt": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+ "fixMoves": [
+  {
+   "run": 81,
+   "after": 3,
+   "from": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "to": "5c45f1be28a99a9247d3a9f672e3c7cda24795b8",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "5c45f1be28a99a9247d3a9f672e3c7cda24795b8",
+   "to": "e62bf6c74ffd3f4f2ae81eb7a46a3c67b89e8053",
+   "kept": 1
+  },
+  {
+   "after": 6,
+   "from": "e62bf6c74ffd3f4f2ae81eb7a46a3c67b89e8053",
+   "to": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+   "kept": 1
+  }
+ ]
 }

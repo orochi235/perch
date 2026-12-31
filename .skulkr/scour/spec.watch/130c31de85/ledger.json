@@ -82,6 +82,66 @@
    "at": "2026-12-23T14:08:59.240Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.239373,
+   "minutes": 1.18315,
+   "at": "2026-12-31T00:43:47.189Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.235448,
+   "minutes": 1.1416,
+   "at": "2026-12-31T00:44:56.166Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.287837,
+   "minutes": 1.4457166666666668,
+   "at": "2026-12-31T00:46:23.502Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2919859,
+   "minutes": 1.5855000000000001,
+   "at": "2026-12-31T01:14:58.973Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.30789540000000004,
+   "minutes": 1.9053499999999999,
+   "at": "2026-12-31T01:16:57.352Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -507,16 +567,122 @@
      7
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "Run watch validation strips literal braces before identifying the command, so it checks a different command name than the one that runs",
+   "where": "internal/spec/watch/validate.go:50 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "A run watch with `run: ['FILTER={{name=value}}']` passes build validation as if its command were named `FILTER={{name=value}}`. The generated Swift passes the string unchanged, and Watcher.run consumes it as an environment assignment and finds no command. The build should reject the missing command. Similarly, `run: ['{{name=value}}', '']` bypasses the check for an empty command.",
+   "fix": [
+    "internal/spec/node/argv.go"
+   ],
+   "size": "function",
+   "cause": "watch argv uses the interpolation-aware command check for actions",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An HTTP watch accepts an unbracketed host with two ports",
+   "where": "internal/spec/watch/validate.go:55 (Watch.Validate)",
+   "severity": "medium",
+   "scenario": "A user appends a port to a local service URL that already has one and writes `http://localhost:8080:9090/health`. Go's URL parser takes the last colon as the port separator, so the build sees a nonempty hostname and a valid port of 9090. The emitted Watcher.http receives the malformed URL verbatim and cannot poll the service. The build should reject the malformed authority.",
+   "fix": [
+    "internal/spec/node/url.go"
+   ],
+   "size": "function",
+   "cause": "port validation checks only the last colon suffix",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A shape scalar tagged as null is accepted as a declared type",
+   "where": "internal/spec/watch/shape.go:66 (parseType)",
+   "severity": "low",
+   "scenario": "With `json: true`, write `shape: {count: !!null int}`. The scalar is explicitly tagged as YAML null, but parseType looks up its raw text `int` and creates an integer field. CEL then typechecks `w.data.count` and the emitter generates an Int property. The build should reject the null field declaration.",
+   "size": "line",
+   "cause": "scalar tag ignored",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "An encoded blank path bypasses the required watch value check",
+   "where": "internal/spec/watch/watch.go:159 (text)",
+   "severity": "low",
+   "scenario": "`watch: {ready: {exists: !!binary IA==}}` passes the blank check on the base64 text. The YAML decoder returns a single space, which passes the NUL-only path validation and is emitted as the path to test. The same path written as `exists: \" \"` is rejected at build time. An explicitly supplied `plist:` has the same discrepancy.",
+   "fix": [
+    "internal/spec/node/string.go"
+   ],
+   "size": "function",
+   "cause": "blank check runs on the YAML spelling before string decoding",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "lines": 350,
- "reviewAt": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+ "reviewAt": "7f3ae7472ef541e57ff4b784b6d127a092cf9f7d",
  "fixMoves": [
   {
    "run": 32,
    "after": 3,
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "80882698b3f741302727baa08e6af3386db7c490",
+   "changed": true
+  },
+  {
+   "run": 72,
+   "after": 7,
+   "from": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "to": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
    "changed": true
   }
  ],
@@ -525,6 +691,18 @@
    "after": 3,
    "from": "80882698b3f741302727baa08e6af3386db7c490",
    "to": "30c70cbc62508d3683f4c830d1f971f5beb84b2b",
+   "kept": 1
+  },
+  {
+   "after": 7,
+   "from": "03f2db22ebbde50e0942fd0efbba554ef49c8961",
+   "to": "34570d18a8d92aa70c6a1bfb0f0f5e6213032e90",
+   "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "34570d18a8d92aa70c6a1bfb0f0f5e6213032e90",
+   "to": "7f3ae7472ef541e57ff4b784b6d127a092cf9f7d",
    "kept": 1
   }
  ]

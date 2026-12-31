@@ -105,6 +105,90 @@
    "at": "2026-12-23T14:17:46.401Z",
    "matcher": "claude-opus-5-6",
    "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.2969317,
+   "minutes": 1.4357666666666666,
+   "at": "2026-12-31T00:47:49.487Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3503406,
+   "minutes": 1.4567166666666667,
+   "at": "2026-12-31T00:49:17.854Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.34039790000000003,
+   "minutes": 1.4783,
+   "at": "2026-12-31T00:50:47.100Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3217198,
+   "minutes": 1.5170833333333333,
+   "at": "2026-12-31T00:52:19.291Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3029691,
+   "minutes": 1.3810666666666667,
+   "at": "2026-12-31T01:12:27.407Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3465043,
+   "minutes": 1.8688500000000001,
+   "at": "2026-12-31T01:14:21.724Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3187025,
+   "minutes": 1.7767833333333334,
+   "at": "2026-12-31T01:16:11.071Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -836,10 +920,154 @@
      8
     ]
    }
+  },
+  {
+   "id": "D31",
+   "claim": "A literal plain badge accepts an explicitly empty background instead of rejecting it",
+   "where": "internal/spec/look/badge.go:114 (parseBadge)",
+   "severity": "low",
+   "scenario": "Add `badges: [{text: Ready, plain: true, bg: \"\"}]` to a menu item. The parser accepts it because the decoded background is empty. The Swift emitter carries that background into the badge and the plain rendering path ignores it. The schema reference says plain badges take no `bg` and reserves the exception for a condition in a hole, so this spec should fail at build time.",
+   "fix": [
+    "internal/schema/schema.go",
+    "internal/schema/schema_test.go"
+   ],
+   "size": "line",
+   "cause": "background value checked in place of key presence",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A binary-tagged whitespace icon name bypasses the required icon-name check",
+   "where": "internal/spec/look/icon.go:111 (parseIconName)",
+   "severity": "low",
+   "scenario": "Set `app.icon: !!binary IA==` in an otherwise valid app. The blank check sees the nonempty base64 spelling, then yaml.v3 decodes it into a single space through `node.String`. The app's required-icon check sees a nonempty symbol, and the Swift emitter writes `MenuIcon.symbol(\" \")`, so the status item has no image. The equivalent `icon: \" \"` is refused at build time. The menu symbol mapping has the same pre-decode blank check.",
+   "fix": [
+    "internal/spec/node/string.go"
+   ],
+   "size": "function",
+   "cause": "blank check runs before scalar decoding",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Search fields silently accept and discard an explicit empty badge list",
+   "where": "internal/spec/look/badge.go:21 (Badges.IsZero)",
+   "severity": "low",
+   "scenario": "A search row written as `{field: Search, run: [search, '{{query}}'], badges: []}` builds and drops the badge option. The schema says a field takes no badges, so an explicit empty list should be refused just as a nonempty list is.",
+   "fix": [
+    "internal/spec/menu/menu.go",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "An empty badge list and an omitted key share the same zero check",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A literal newline can satisfy the badge content check and leave an empty menu row",
+   "where": "internal/spec/look/badge.go:102 (parseBadge)",
+   "severity": "low",
+   "scenario": "A badge-only row written as `{badges: [{text: \"\\n\"}]}` passes the parser's content check. The emitter preserves the newline, and Swift's `Badges.shown` removes it and drops the badge, leaving the row without a title. The parser already refuses a literal empty badge without a symbol and should apply that check to literal text that will be empty after line folding too.",
+   "size": "line",
+   "cause": "The static content check runs on the text before line folding",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "internal/schema/schema.go"
+   ]
+  },
+  {
+   "id": "D35",
+   "claim": "Unquoted YAML dates bypass the look fields' string checks",
+   "where": "internal/spec/look/icon.go:64 (text)",
+   "severity": "low",
+   "scenario": "Write a menu badge as `{text: 2026-12-30}` to label a deadline. YAML tags the unquoted date as a timestamp, but the badge's text reader passes it to node.String, which rejects numeric and boolean tags and lets yaml.v3 decode the timestamp into a Go string. Swift receives and draws the date. The schema requires a string and the build should ask for quotes, as it does for an unquoted numeric label.",
+   "fix": [
+    "internal/spec/node/string.go"
+   ],
+   "size": "function",
+   "cause": "string decoder accepts the timestamp scalar tag",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A literal badge position outside start and end fails instead of defaulting to end",
+   "where": "internal/spec/look/badge.go:124 (parseBadge)",
+   "severity": "low",
+   "scenario": "A list badge such as `{text: Ready, at: middle}` fails the build. The badge reference says an `at` that gives neither `start` nor `end` is `end`. With `at: \"{{'middle'}}\"` the same value reaches MenuBadge and goes after the label. If the fallback is meant only for resolved holes, the reference needs to say so explicitly.",
+   "fix": [
+    "docs/schema.md",
+    "internal/schema/schema.go"
+   ],
+   "size": "line",
+   "cause": "the parser's literal position check has a narrower contract than the reference",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "lines": 508,
- "reviewAt": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
+ "reviewAt": "c8a1254d104df6d56b322749fe97314b643fc0b8",
  "fixMoves": [
   {
    "run": 13,
@@ -854,6 +1082,13 @@
    "from": "d2c42edb11c6d87e8b5593a071122d821252f334",
    "to": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "changed": true
+  },
+  {
+   "run": 70,
+   "after": 9,
+   "from": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
+   "to": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -862,6 +1097,47 @@
    "from": "eb774bdff8a75b0af1a0cbda8badcd26aab23e90",
    "to": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
    "kept": 1
+  },
+  {
+   "after": 9,
+   "from": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "to": "2da7b9e451c58a67a01d88288132b5f20b6b7758",
+   "kept": 1
+  },
+  {
+   "after": 13,
+   "from": "2da7b9e451c58a67a01d88288132b5f20b6b7758",
+   "to": "c8a1254d104df6d56b322749fe97314b643fc0b8",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "to": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 9,
+   "from": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "to": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "changed": false
+  },
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 9,
+   "from": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "to": "57f1c5b1bef558600cf4e1703d1d3eb1470c7db0",
+   "changed": false
   }
  ]
 }
