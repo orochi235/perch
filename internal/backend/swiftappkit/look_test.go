@@ -100,8 +100,8 @@ func post(_ url: String, _ keys: [String]) -> MenuAction { .post(url: url, body:
 print(refused(.item("a", post("http://x/", ["name", "name"]))))
 print(refused(.item("a", post("x", ["name"]))))
 print(refused(.item("a", post("http://x/", ["name", "query"]))))
-print(refused(.field("a", { post("http://x/", ["query", $0]) }, origin: .once(1))))
-print(refused(.field("a", { post("/" + $0, []) }, origin: .once(1))))
+print(refused(.field("a", { post("http://x/", ["query", $0]) }, reads: [], origin: .once(1))))
+print(refused(.field("a", { post("/" + $0, []) }, reads: [], origin: .once(1))))
 `
 
 // What the app would alert about instead of doing, a page says too, from the same

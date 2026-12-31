@@ -126,7 +126,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         out = ["title": title, "items": items.map { encoded($0) }]
         if !l.gutter { out["gutter"] = false }
         look = l
-    case .field(let placeholder, let make, _):
+    case .field(let placeholder, let make, _, _):
         // Refused only where other text would be too: what is typed can be the reason.
         let action = make("query")
         return ["field": placeholder, "action": Act.refusal(make("http://localhost")) == nil ? verb(action) : encoded(action)]

@@ -284,11 +284,16 @@ func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string)
 		return fmt.Errorf("%s.field: %w", path, err)
 	}
 	q := g.name("query")
-	action, err := g.action(it.Action, e.WithQuery(q), path, it.Scope)
+	inner := e.WithQuery(q)
+	action, err := g.action(it.Action, inner, path, it.Scope)
 	if err != nil {
 		return err
 	}
-	g.b.Line("%s.append(.field(%s, { %s in %s }, origin: %s))", into, placeholder, q, action, g.origin())
+	reads := "nil"
+	if it.Action.Kind != spec.ActionSwift {
+		reads = "[" + strings.Join(inner.Reads(), ", ") + "]"
+	}
+	g.b.Line("%s.append(.field(%s, { %s in %s }, reads: %s, origin: %s))", into, placeholder, q, action, reads, g.origin())
 	return nil
 }
 

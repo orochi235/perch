@@ -156,11 +156,14 @@ func (e *Env) lowerTemplate(src string, wrap func(expr, before, lowered string) 
 // the inside of the literal up to it.
 func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, before, lowered string) string) (string, error) {
 	var b strings.Builder
+	var fixed run
 	rest := src
 	for {
 		before, after, found := strings.Cut(rest, "{{")
 		b.WriteString(escapeInterpolated(lit(before)))
+		fixed.text += escapeInterpolated(before)
 		if !found {
+			e.read(fixed)
 			break
 		}
 		end := node.HoleEnd(after)
@@ -176,6 +179,9 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 			return "", err
 		}
 		b.WriteString(`\(` + wrap(expr, b.String(), lowered) + `)`)
+		if err := e.readHole(&fixed, expr, lowered); err != nil {
+			return "", err
+		}
 		rest = tail
 	}
 	return b.String(), nil

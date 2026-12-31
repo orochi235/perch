@@ -269,6 +269,24 @@ extension JSONValue {
     }
 }
 
+extension JSONValue: CustomDebugStringConvertible {
+    /// The value as text that only an equal one has, its keys in an order of their
+    /// own: a Dictionary gives equal ones in different orders.
+    var debugDescription: String {
+        switch self {
+        case .null: return "null"
+        case .bool(let b): return String(b)
+        case .int(let i): return String(i)
+        case .double(let d): return String(d)
+        case .string(let s): return String(reflecting: s)
+        case .array(let a): return String(reflecting: a)
+        case .object(let o):
+            let members = o.sorted { $0.key.order($1.key) < 0 }.map { String(reflecting: $0.key) + ": " + String(reflecting: $0.value) }
+            return "{" + members.joined(separator: ", ") + "}"
+        }
+    }
+}
+
 // MARK: - Boxes
 
 /// A value one thread fills in and another reads. Used where a completion

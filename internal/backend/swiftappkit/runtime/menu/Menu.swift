@@ -11,7 +11,10 @@ enum MenuNode {
     case item(String, MenuAction?, look: Look = Look())
     case toggle(String, on: Bool, MenuAction, look: Look = Look())
     case submenu(String, [MenuNode], look: Look = Look(), origin: Origin)
-    case field(String, (String) -> MenuAction, origin: Origin)
+    /// reads is every value the action takes from a poll, as it stands beside the
+    /// typed text: two rows of one item do the same with any text where it is equal.
+    /// Nil for a closure, which does not say.
+    case field(String, (String) -> MenuAction, reads: [String]?, origin: Origin)
 }
 
 /// The item of menubar.yaml a node was drawn from, by a number of its own. An
@@ -33,21 +36,6 @@ enum Origin {
     }
 }
 
-extension MenuAction {
-    /// The action as text, equal for two that do the same. What a closure does
-    /// cannot be read, so all of them look alike.
-    var parts: [String] {
-        switch self {
-        case .run(let argv): return ["run"] + argv
-        case .open(let target): return ["open", target]
-        case .post(let url, let body, _): return ["post", url, body]
-        case .agent(let label, let plist, let verb): return ["agent", label, plist, verb.rawValue]
-        case .swift: return ["swift"]
-        case .window(let verb): return ["window", String(describing: verb)]
-        case .quit: return ["quit"]
-        }
-    }
-}
 
 /// Drops separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
@@ -162,8 +150,8 @@ enum Draw {
             sub.delegate = OpeningFocus.shared
             fill(sub, with: items, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
             item.submenu = sub
-        case .field(let placeholder, let make, let origin):
-            item = FieldItem(placeholder: placeholder, origin: origin, make: make, repoll: repoll)
+        case .field(let placeholder, let make, let reads, let origin):
+            item = FieldItem(placeholder: placeholder, origin: origin, make: make, reads: reads, repoll: repoll)
             item.isEnabled = true
         }
         return item
@@ -177,9 +165,9 @@ enum Draw {
         let kept = Reuse.pair(nodes, with: menu.items)
         let items = nodes.enumerated().map { i, node -> NSMenuItem in
             guard let old = kept[i] else { return item(node, shortcuts: shortcuts, repoll: repoll) }
-            if let field = old as? FieldItem, case .field(let placeholder, let make, let origin) = node {
+            if let field = old as? FieldItem, case .field(let placeholder, let make, let reads, let origin) = node {
                 // The new action may hold values from this poll.
-                field.update(placeholder: placeholder, origin: origin, make: make, repoll: repoll)
+                field.update(placeholder: placeholder, origin: origin, make: make, reads: reads, repoll: repoll)
             } else if let old = old as? SubmenuItem, let sub = old.submenu,
                       case .submenu(let title, let inner, let look, let origin) = node {
                 old.title = title
@@ -252,8 +240,8 @@ enum Reuse {
         var submenus: [Int: [Submenu]] = [:]
         for (i, node) in nodes.enumerated() {
             switch node {
-            case .field(let placeholder, let make, let origin):
-                fields[origin.number, default: []].append(Field(row: i, placeholder: placeholder, make: make, origin: origin))
+            case .field(let placeholder, _, let reads, let origin):
+                fields[origin.number, default: []].append(Field(row: i, placeholder: placeholder, reads: reads, origin: origin))
             case .submenu(let title, let inner, _, let origin):
                 submenus[origin.number, default: []].append(Submenu(row: i, title: title, nodes: inner, origin: origin))
             default:
@@ -275,16 +263,8 @@ enum Reuse {
     private struct Field<Row> {
         let row: Row
         let placeholder: String
-        /// What the field would do with some text, which is the same text for all.
-        let action: [String]
+        let reads: [String]?
         let origin: Origin
-
-        init(row: Row, placeholder: String, make: (String) -> MenuAction, origin: Origin) {
-            self.row = row
-            self.placeholder = placeholder
-            self.origin = origin
-            action = Reuse.action(make)
-        }
     }
 
     private struct Submenu {
@@ -294,9 +274,6 @@ enum Reuse {
         let origin: Origin
     }
 
-    private static func action(_ make: (String) -> MenuAction) -> [String] { make("query").parts }
-
-    private static let closure = MenuAction.swift({}).parts
 
     /// Pairs those with the same key, in order, where there are as many now as
     /// before: once one came or went, nothing says which it was.
@@ -316,19 +293,20 @@ enum Reuse {
     /// are the same under the same labels.
     private static func pairFields(_ new: [Field<Int>], with old: [FieldItem], into kept: inout [Int: NSMenuItem]) {
         var new = new
-        var old = old.map { Field(row: $0, placeholder: $0.title, make: $0.make, origin: $0.origin) }
-        let hidden = level(new.filter { $0.action == closure }, by: { $0.origin.rows },
-                           with: old.filter { $0.action == closure }, by: { $0.origin.rows })
+        var old = old.map { Field(row: $0, placeholder: $0.title, reads: $0.reads, origin: $0.origin) }
+        let hidden = level(new.filter { $0.reads == nil }, by: { $0.origin.rows },
+                           with: old.filter { $0.reads == nil }, by: { $0.origin.rows })
         for (field, match) in hidden { kept[field.row] = match.row }
-        new.removeAll { $0.action == closure }
-        old.removeAll { $0.action == closure }
+        new.removeAll { $0.reads == nil }
+        old.removeAll { $0.reads == nil }
 
         var used: Set<ObjectIdentifier> = []
         for reading in [true, false] {
             // Reversed, so that popLast hands them out from the top.
-            var left = Dictionary(grouping: old.reversed()) { $0.action + (reading ? [$0.placeholder] : []) }
+            func key<Row>(_ field: Field<Row>) -> [String] { (field.reads ?? []) + (reading ? [field.placeholder] : []) }
+            var left = Dictionary(grouping: old.reversed(), by: key)
             new.removeAll { field in
-                guard let match = left[field.action + (reading ? [field.placeholder] : [])]?.popLast() else { return false }
+                guard let match = left[key(field)]?.popLast() else { return false }
                 kept[field.row] = match.row
                 used.insert(ObjectIdentifier(match.row))
                 return true
@@ -365,21 +343,21 @@ enum Reuse {
     /// A field inside a submenu: which one it is, and what it does.
     private struct Held: Hashable {
         let number: Int
-        let action: [String]
+        let reads: [String]?
         /// The labels it is under, where the action does not say what it does.
         let rows: [String]
 
-        init(_ origin: Origin, _ make: (String) -> MenuAction) {
+        init(_ origin: Origin, _ reads: [String]?) {
             number = origin.number
-            action = Reuse.action(make)
-            rows = action == Reuse.closure ? origin.rows : []
+            self.reads = reads
+            rows = reads == nil ? origin.rows : []
         }
     }
 
     private static func held(in menu: NSMenu?) -> Set<Held> {
         var out: Set<Held> = []
         for item in menu?.items ?? [] {
-            if let field = item as? FieldItem { out.insert(Held(field.origin, field.make)) }
+            if let field = item as? FieldItem { out.insert(Held(field.origin, field.reads)) }
             if let sub = item.submenu { out.formUnion(held(in: sub)) }
         }
         return out
@@ -388,7 +366,7 @@ enum Reuse {
     private static func held(in nodes: [MenuNode]) -> Set<Held> {
         var out: Set<Held> = []
         for node in nodes {
-            if case .field(_, let make, let origin) = node { out.insert(Held(origin, make)) }
+            if case .field(_, _, let reads, let origin) = node { out.insert(Held(origin, reads)) }
             if case .submenu(_, let inner, _, _) = node { out.formUnion(held(in: inner)) }
         }
         return out

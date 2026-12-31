@@ -12,7 +12,7 @@ const fieldProbe = `
 import AppKit
 
 var got: [String] = []
-let item = FieldItem(placeholder: "Search", origin: .once(1), make: { q in .swift({ got.append(q) }) }, repoll: {})
+let item = FieldItem(placeholder: "Search", origin: .once(1), make: { q in .swift({ got.append(q) }) }, reads: nil, repoll: {})
 print("placeholder=\(item.field.placeholderString ?? "")")
 for text in ["", "   ", "a&b c"] {
     item.field.stringValue = text
@@ -24,7 +24,7 @@ for base in ["https://x/", "~/Docs/", "/a:b/", ""] { print("after \(base)=\(Act.
 print("json=\(Act.jsonEscaped("say \"hi\" \\ é\n\u{1}"))")
 
 let menu = NSMenu()
-Draw.menu([.field("Find", { q in .open("x:" + q) }, origin: .once(1))], into: menu, repoll: {})
+Draw.menu([.field("Find", { q in .open("x:" + q) }, reads: [], origin: .once(1))], into: menu, repoll: {})
 print("drawn=\(menu.items.first is FieldItem)")
 `
 
@@ -53,12 +53,12 @@ import AppKit
 var ran: [String] = []
 func nodes(_ poll: Int) -> [MenuNode] {
     let find = { (name: String, n: Int) in
-        MenuNode.field("Find", { q in .swift({ ran.append("\(name)\(poll):\(q)") }) }, origin: .once(n))
+        MenuNode.field("Find", { q in .swift({ ran.append("\(name)\(poll):\(q)") }) }, reads: nil, origin: .once(n))
     }
-    var out: [MenuNode] = [.item("poll \(poll)", nil), .field("Search", { q in .swift({ ran.append("top\(poll):\(q)") }) }, origin: .once(1))]
+    var out: [MenuNode] = [.item("poll \(poll)", nil), .field("Search", { q in .swift({ ran.append("top\(poll):\(q)") }) }, reads: nil, origin: .once(1))]
     if poll == 1 { out.append(.submenu("web", [find("web", 3)], origin: .once(2))) }
     out.append(.submenu("docs", [.item("row \(poll)", nil), find("docs", 5)], origin: .once(4)))
-    out.append(.submenu("Jobs (\(poll))", [.field("Grep", { q in .swift({ ran.append("jobs\(poll):\(q)") }) }, origin: .once(7))], origin: .once(6)))
+    out.append(.submenu("Jobs (\(poll))", [.field("Grep", { q in .swift({ ran.append("jobs\(poll):\(q)") }) }, reads: nil, origin: .once(7))], origin: .once(6)))
     out.append(.item("last \(poll)", nil))
     if poll == 2 { out.insert(.separator, at: 1) }
     return out
@@ -86,7 +86,7 @@ Draw.menu(nodes(2), into: menu, repoll: {})
 print("reopened=[\((item("Search", menu) as! FieldItem).field.stringValue)]")
 
 func claims() -> String { menu.items.map { "\($0.title):\(($0 as! FieldItem).takesFocus)" }.joined(separator: " ") }
-func named(_ names: [String]) -> [MenuNode] { names.map { .field($0, { _ in .swift({}) }, origin: .once(Int($0.utf8.first!))) } }
+func named(_ names: [String]) -> [MenuNode] { names.map { .field($0, { _ in .swift({}) }, reads: nil, origin: .once(Int($0.utf8.first!))) } }
 Draw.menu(named(["a", "b"]), into: menu, repoll: {})
 Draw.refresh(named(["new", "a", "b"]), into: menu, repoll: {})
 print(claims())
@@ -115,7 +115,7 @@ const identityProbe = `
 import AppKit
 
 func find(_ placeholder: String, _ origin: Origin, then name: String) -> MenuNode {
-    .field(placeholder, { q in .swift({ print("  \(name) ran \(q)") }) }, origin: origin)
+    .field(placeholder, { q in .swift({ print("  \(name) ran \(q)") }) }, reads: nil, origin: origin)
 }
 func all(_ menu: NSMenu) -> [FieldItem] {
     menu.items.flatMap { ($0 as? FieldItem).map { [$0] } ?? $0.submenu.map(all) ?? [] }
@@ -192,7 +192,7 @@ menu:
     text: "{{it.name}}"
     menu: [{text: "Files ({{w.data.n}})", menu: [{field: "Search {{w.data.n}}", run: [x, "{{query}}"]}]}]
 `)["PerchRender.swift"]
-	if want := `}, origin: .each(3, rows: ["\(it1.name)"]))`; !strings.Contains(r, want) {
+	if want := `}, reads: [], origin: .each(3, rows: ["\(it1.name)"]))`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 }
@@ -244,14 +244,14 @@ func poll(_ nodes: [MenuNode]) { Draw.refresh(nodes, into: menu, repoll: {}) }
 func fields(_ menu: NSMenu) -> [FieldItem] {
     menu.items.flatMap { ($0 as? FieldItem).map { [$0] } ?? $0.submenu.map(fields) ?? [] }
 }
-func type() { for f in fields(menu) { f.field.stringValue = f.make("").parts.last! } }
+func type() { for f in fields(menu) { f.field.stringValue = f.reads!.last! } }
 func texts() -> String {
     menu.items.map { item in
         let held = (item as? FieldItem).map { [$0] } ?? item.submenu.map(fields) ?? []
         return "\(item.title)[\(held.map(\.field.stringValue).joined(separator: ","))]"
     }.joined(separator: " ")
 }
-func find(_ name: String, _ origin: Origin, _ does: String) -> MenuNode { .field(name, { q in .run(["find", q, does]) }, origin: origin) }
+func find(_ name: String, _ origin: Origin, _ does: String) -> MenuNode { .field(name, { q in .run(["find", q, does]) }, reads: [does], origin: origin) }
 func rows(_ ids: [String]) -> [MenuNode] { ids.map { find("Filter", .each(1, rows: ["Filter"]), $0) } }
 func jobs(_ named: [(String, String)]) -> [MenuNode] {
     named.map { .submenu($0.0, [find("Filter", .each(2, rows: [$0.0]), $0.1)], origin: .each(1, rows: [$0.0])) }
@@ -352,10 +352,10 @@ let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLeng
 status.button?.title = "probe"
 let menu = NSMenu()
 Draw.menu([
-    .field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) }, origin: .once(1)),
+    .field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) }, reads: nil, origin: .once(1)),
     .item("A label long enough to make the menu much wider than a search field", nil),
-    .field("Second", { _ in .swift({}) }, origin: .once(2)),
-    .submenu("More", [.field("Inner", { _ in .swift({}) }, origin: .once(4)), .field("Inner second", { _ in .swift({}) }, origin: .once(5))], origin: .once(3)),
+    .field("Second", { _ in .swift({}) }, reads: nil, origin: .once(2)),
+    .submenu("More", [.field("Inner", { _ in .swift({}) }, reads: nil, origin: .once(4)), .field("Inner second", { _ in .swift({}) }, reads: nil, origin: .once(5))], origin: .once(3)),
 ], into: menu, repoll: {})
 status.menu = menu
 
@@ -400,7 +400,7 @@ app.setActivationPolicy(.accessory)
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 status.button?.title = "probe"
 let menu = NSMenu()
-func field(_ name: String, _ n: Int) -> MenuNode { .field(name, { _ in .swift({}) }, origin: .once(n)) }
+func field(_ name: String, _ n: Int) -> MenuNode { .field(name, { _ in .swift({}) }, reads: nil, origin: .once(n)) }
 func more(_ inner: [MenuNode]) -> [MenuNode] { [.submenu("More", inner, origin: .once(1))] }
 Draw.menu(more([field("Old", 2)]), into: menu, repoll: {})
 status.menu = menu
@@ -465,8 +465,8 @@ menu:
 func TestFieldLowersToAClosureOverTheText(t *testing.T) {
 	r := emit(t, fieldDoc)["PerchRender.swift"]
 	for _, want := range []string{
-		`.field("Search GitHub", { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") }, origin: .once(1))`,
-		`.field("Find job", { query2 in .run(["onto", "find", "\(query2)"]) }, origin: .once(2))`,
+		`.field("Search GitHub", { query1 in .open("https://github.com/search?q=\(Act.urlQuery(query1))") }, reads: [], origin: .once(1))`,
+		`.field("Find job", { query2 in .run(["onto", "find", "\(query2)"]) }, reads: [], origin: .once(2))`,
 		`.field("Grep \(`,
 	} {
 		if !strings.Contains(r, want) {
@@ -480,7 +480,7 @@ func TestAFieldWithNoPlaceholderIsStillAField(t *testing.T) {
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
 menu: [{field: "", run: [onto, find, "{{query}}"]}]
 `)["PerchRender.swift"]
-	if want := `.field("", { query1 in .run(["onto", "find", "\(query1)"]) }, origin: .once(1))`; !strings.Contains(r, want) {
+	if want := `.field("", { query1 in .run(["onto", "find", "\(query1)"]) }, reads: [], origin: .once(1))`; !strings.Contains(r, want) {
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 }
@@ -495,4 +495,48 @@ menu: [{field: Find, post: {url: "http://localhost/", body: {limit: 10, "{{query
 		t.Errorf("Render.swift lacks %s\n%s", want, r)
 	}
 	compileWithHand(t, doc, "")
+}
+
+const readsDoc = `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+watch: {w: {run: [x], json: true, shape: {rows: [{name: string, site: string, any: any}]}}}
+menu:
+  - each: w.data.rows
+    field: "{{it.name}}"
+    run: [search, "{{query == 'query' ? 'all' : it.site}}", "{{it.any[query]}}", "{{query}}"]
+`
+
+const readsProbe = `
+import AppKit
+
+let menu = NSMenu()
+func rows(_ rows: String...) -> [MenuNode] {
+    var results = Results()
+    results.w = WResult(RunOutcome(ok: true, code: 0, out: "{\"rows\":[" + rows.joined(separator: ",") + "]}", err: ""))
+    return renderMenu(results)
+}
+func poll(_ what: String, _ before: [MenuNode], _ after: [MenuNode]) {
+    Draw.menu(before, into: menu, repoll: {})
+    for (i, item) in menu.items.enumerated() { (item as! FieldItem).field.stringValue = "text\(i)" }
+    Draw.refresh(after, into: menu, repoll: {})
+    print(what, menu.items.map { ($0 as! FieldItem).field.stringValue })
+}
+let a = #"{"name":"n","site":"A","any":{"k":1,"l":[2,"x"]}}"#, b = #"{"name":"n","site":"B","any":{"k":1,"l":[2,"x"]}}"#
+poll("another site", rows(a), rows(b))
+poll("swapped", rows(a, b), rows(b, a))
+poll("renamed", rows(a), rows(#"{"name":"m","site":"A","any":{"l":[2,"x"],"k":1}}"#))
+poll("other data", rows(a), rows(#"{"name":"n","site":"A","any":{"k":2,"l":[2,"x"]}}"#))
+`
+
+// An action can use the typed text in a choice, so what it does with one text does
+// not say what it does with another.
+func TestTypedTextStaysWhereEveryTextWouldDoTheSame(t *testing.T) {
+	want := `another site [""]
+swapped ["text1", "text0"]
+renamed ["text0"]
+other data [""]
+`
+	if got := runEmitted(t, readsDoc, readsProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
 }
