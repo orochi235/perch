@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/preview"
 )
 
 // root is the repo, since the site is built out of its docs/ rather than out of
@@ -24,7 +26,7 @@ func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, out := range []string{repo, filepath.Join(repo, "docs"), filepath.Join(repo, "docs", "guide")} {
-		if err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		if _, err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
 			t.Errorf("Build into %s: err = %v, want it refused", out, err)
 		}
 	}
@@ -49,7 +51,7 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.publish(checkout, out); err == nil || !strings.Contains(err.Error(), "#gone") {
+	if err := s.publish(checkout, output{out, out}); err == nil || !strings.Contains(err.Error(), "#gone") {
 		t.Errorf("publish = %v, want the broken link named", err)
 	}
 	if body, err := os.ReadFile(front); err != nil || string(body) != "good" {
@@ -57,6 +59,126 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(parent); len(left) != 1 {
 		t.Errorf("the failed build is left beside out: %v", left)
+	}
+}
+
+// linkedPreviews is a parent holding releases/current, a link to previews/today
+// elsewhere in it, as a deploy leaves them.
+func linkedPreviews(t *testing.T) string {
+	t.Helper()
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"releases", "previews/today"} {
+		if err := os.MkdirAll(filepath.Join(parent, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("../previews/today", filepath.Join(parent, "releases", "current")); err != nil {
+		t.Fatal(err)
+	}
+	return parent
+}
+
+func TestResolveOutputFindsTheDirectoryTheSystemWould(t *testing.T) {
+	parent := linkedPreviews(t)
+	t.Chdir(filepath.Join(parent, "releases", "current"))
+	t.Setenv("PWD", filepath.Join(parent, "releases", "current")) // as a shell leaves it
+	for said, want := range map[string]string{
+		filepath.Join(parent, "releases") + "/current/../_site": "previews/_site",
+		"../../releases/current":                                "releases/current", // the link is what is replaced
+		".":                                                     "previews/today",
+		"..":                                                    "previews",
+		"../_site/":                                             "previews/_site",
+		"new/deep/../_site":                                     "previews/today/new/_site",
+	} {
+		got, err := resolveOutput(said)
+		if err != nil || got.dir != filepath.Join(parent, want) || got.said != said {
+			t.Errorf("%s: resolved to %+v, %v; want %s", said, got, err, want)
+		}
+	}
+}
+
+// A build checks, replaces and serves one directory, the one the system finds
+// at -o, whatever links the path goes through.
+func TestTheOutputPathIsResolvedAsTheSystemDoes(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"here", "far/child"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "far/child"), filepath.Join(root, "here/link")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(root, "here"))
+	for out, want := range map[string]string{
+		"_site":                    "here/_site",
+		"_site/":                   "here/_site",
+		"link/../preview":          "far/preview",
+		root + "/here/link/../new": "far/new",
+		"link/../no/such/preview":  "far/no/such/preview",
+		"link":                     "here/link",
+		"link/":                    "here/link",
+		"link/.":                   "far/child",
+		"link/..":                  "far",
+		".":                        "here",
+		"..":                       "",
+	} {
+		if got, err := resolveOutput(out); err != nil || got.dir != filepath.Join(root, want) {
+			t.Errorf("resolveOutput(%q) = %q, %v; want %q", out, got.dir, err, filepath.Join(root, want))
+		}
+	}
+}
+
+func TestPublishReplacesOnlyTheDirectoryThatWasChecked(t *testing.T) {
+	parent, checkout := linkedPreviews(t), t.TempDir()
+	putSite(t, filepath.Join(parent, "releases", "_site"), "earlier")
+	publishTo(t, checkout, filepath.Join(parent, "releases")+"/current/../_site")
+	wantFile(t, filepath.Join(parent, "releases", "_site", "index.html"), "earlier")
+	if _, err := os.Stat(filepath.Join(parent, "previews", "_site", marker)); err != nil {
+		t.Errorf("the directory asked for has no site: %v", err)
+	}
+}
+
+// Someone rebuilds from inside the last build.
+func TestPublishReplacesTheDirectoryItRunsIn(t *testing.T) {
+	for said, from := range map[string]string{".": "", "..": "guide"} {
+		parent, checkout := t.TempDir(), t.TempDir()
+		out := filepath.Join(parent, "_site")
+		putSite(t, out, "old")
+		putFile(t, filepath.Join(out, "guide", "index.html"), "old")
+		t.Chdir(filepath.Join(out, from))
+		publishTo(t, checkout, said)
+		if body, err := os.ReadFile(filepath.Join(out, "index.html")); err != nil || string(body) == "old" {
+			t.Errorf("-o %s: the front page is %q, %v", said, body, err)
+		}
+		if left, _ := os.ReadDir(parent); len(left) != 1 {
+			t.Errorf("-o %s: the build left %v beside the site", said, left)
+		}
+	}
+}
+
+// publishTo puts a small site at the output said names.
+func publishTo(t *testing.T, checkout, said string) {
+	t.Helper()
+	out, err := resolveOutput(said)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkReplaceable(out); err != nil {
+		t.Fatal(err)
+	}
+	s := linkedSite()
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.publish(checkout, out); err != nil {
+		t.Fatalf("-o %s: %v", said, err)
 	}
 }
 
@@ -69,7 +191,7 @@ func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
 	if err := s.write(checkout, out); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("a built site: %v", err)
 	}
 }
@@ -82,8 +204,14 @@ func TestCheckReplaceableRefusesAHandWrittenSite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := checkReplaceable(out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+	if err := checkReplaceable(output{out, out}); err == nil || !strings.Contains(err.Error(), "not a built site") {
 		t.Errorf("checkReplaceable = %v, want it refused", err)
+	}
+
+	// A build restored into a folder named for its marker marks that folder alone.
+	putSite(t, filepath.Join(out, marker), "restored")
+	if err := checkReplaceable(output{out, out}); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		t.Errorf("with a directory named %s, checkReplaceable = %v, want it refused", marker, err)
 	}
 }
 
@@ -92,11 +220,28 @@ func TestAFileIsOneBlockWithTheStatesBelowIt(t *testing.T) {
 	if len(p.blocks) != 1 {
 		t.Fatalf("got %d blocks, want the file and its states as one", len(p.blocks))
 	}
-	if got := p.blocks[0].text; got != "app: {}" {
+	if got := p.blocks[0].text; got != "app: {}\n" {
 		t.Errorf("file is %q", got)
 	}
-	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false" {
+	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false\n" {
 		t.Errorf("states are %+v", states)
+	}
+}
+
+// Command output ends in a newline, and a block scalar is how a page writes one.
+func TestAStateKeepsTheEndOfItsLastLine(t *testing.T) {
+	p := pageOf("```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw:\n  out: |\n    ready\n```\n").pages[0]
+	b := p.blocks[0]
+	sp, err := buildable(t.TempDir(), b.text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := preview.ParseState("up", []byte(b.states[0].body), sp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := state.Watches["w"].Out; got == nil || *got != "ready\n" {
+		t.Errorf("the watch reads %+v, want ready and its newline", state.Watches["w"])
 	}
 }
 
@@ -109,14 +254,14 @@ func TestAFileWithNoStatesBelowItHasNone(t *testing.T) {
 
 func TestATemplateIsShownAsCode(t *testing.T) {
 	blocks := pageOf("```yaml template\nparams: {}\n```\n").pages[0].blocks
-	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}" {
+	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}\n" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
 	}
 }
 
 func TestOnlyAStateFenceIsAState(t *testing.T) {
 	blocks := pageOf("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n").pages[0].blocks
-	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1" {
+	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1\n" {
 		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
 	}
 }
@@ -127,7 +272,7 @@ func TestAShorterFenceStaysInsideALongerOne(t *testing.T) {
 	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
 	for _, mark := range []string{"````", "~~~"} {
 		s := pageOf(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner+"\n" {
 			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "<p>after</p>") {
@@ -142,7 +287,7 @@ func TestAFenceStaysInItsListItem(t *testing.T) {
 		"a wide marker, whose content sits past three spaces": "10.  item\n\n     ```sh\n     if x; then\n       y\n     ```\n",
 	} {
 		s := pageOf(md)
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y" {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y\n" {
 			t.Errorf("%s: blocks are %+v", name, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "</code></pre>\n</li>") {
@@ -494,6 +639,13 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	if text, err := s.help(root, "buidl"); err == nil {
 		t.Errorf("help buidl was published as %q", text)
 	}
+	t.Chdir(t.TempDir())
+	if text, err := s.help(root, "schema -o"); err == nil {
+		t.Errorf("help schema -o was published as %q", text)
+	}
+	if left, _ := os.ReadDir("."); len(left) > 0 {
+		t.Errorf("help schema -o ran the command, which wrote %v", left)
+	}
 	s.clean()
 	if left, _ := filepath.Glob(filepath.Join(temp, "perch-site-*")); len(left) > 0 {
 		t.Errorf("the perch built for its usage text is left at %v", left)
@@ -503,17 +655,17 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 // Building replaces out whole, so one naming a checkout would delete it.
 func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 	out := t.TempDir()
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("an empty directory: %v", err)
 	}
-	if err := checkReplaceable(filepath.Join(out, "absent")); err != nil {
+	if err := checkReplaceable(output{dir: filepath.Join(out, "absent")}); err != nil {
 		t.Errorf("an absent directory: %v", err)
 	}
 	source := filepath.Join(out, "go.mod")
 	if err := os.WriteFile(source, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := Build(root, out); err == nil {
+	if _, err := Build(root, out); err == nil {
 		t.Error("built over a directory holding source")
 	}
 	if _, err := os.Stat(source); err != nil {
@@ -567,6 +719,21 @@ func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 	}
 }
 
+func TestRenderRefusesAStateWithNoName(t *testing.T) {
+	md := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state\nw: {code: 1}\n```\n"
+	if err := pageOf(md).render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:11: ") {
+		t.Errorf("render = %v, want the unnamed state's line", err)
+	}
+}
+
+func TestRenderReportsAHelpFenceAtItsOwnLine(t *testing.T) {
+	s := pageOf("text\n\n```help buidl\n```\n")
+	s.perchBin = "/usr/bin/false" // as perch does for a command it lacks
+	if err := s.render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: ") {
+		t.Errorf("render = %v, want the fence's line", err)
+	}
+}
+
 func TestRenderFindsTheRepoTemplates(t *testing.T) {
 	checkout := t.TempDir()
 	dir := filepath.Join(checkout, "menubar", "templates")
@@ -596,11 +763,11 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 		t.Skip("swiftc not on PATH")
 	}
 	out := t.TempDir()
-	if err := Build(root, out); err != nil {
+	if _, err := Build(root, out); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("a second build is refused: %v", err)
 	}
 
@@ -643,6 +810,21 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	}
 }
 
+func TestAPagesImageAndArtworkOfOneNameAreBothPublished(t *testing.T) {
+	checkout, out := t.TempDir(), t.TempDir()
+	putFile(t, filepath.Join(checkout, "icons", "x.png"), "the page's")
+	putFile(t, filepath.Join(iconsDir(checkout), "x.png"), "the artwork")
+	s := pageOf("![x](../../icons/x.png)\n")
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(checkout, out); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, filepath.Join(out, "icons", "x.png"), "the page's")
+	wantFile(t, filepath.Join(iconsDir(out), "x.png"), "the artwork")
+}
+
 // The brackets are a pattern to filepath.Glob, and the checkout's path is not.
 func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
@@ -657,7 +839,7 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		wantFile(t, filepath.Join(out, "icons", name), name)
+		wantFile(t, filepath.Join(iconsDir(out), name), name)
 	}
 	art := artOf(s.icons)
 	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {

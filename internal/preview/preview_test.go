@@ -636,6 +636,7 @@ func TestRenderShowsAFieldAndWhatItWouldOpen(t *testing.T) {
 
 const lookPreviewDoc = `
 app: {name: w, id: dev.example.w, icon: gear, interval: 5s, gutter: false}
+status: [{badge: '"up\n2  jobs"'}]
 menu:
   - text: Bare
     gutter: false
@@ -648,6 +649,8 @@ menu:
   - {text: Help, key: f1, run: [x]}
   - {text: Last, key: f20, run: [x]}
   - {text: Reload, key: cmd+r, run: [x]}
+  - {text: "two  spaces\nplain"}
+  - {text: "two  spaces\nbold", weight: bold}
 `
 
 func TestRenderSaysHowTheMenuIsLaidOut(t *testing.T) {
@@ -660,6 +663,14 @@ func TestRenderSaysHowTheMenuIsLaidOut(t *testing.T) {
 	}{{"the menu", f.Gutter, false}, {"Bare", f.Menu[0].Gutter, false}, {"Usual", f.Menu[1].Gutter, true}} {
 		if drawn := m.gutter == nil || *m.gutter; drawn != m.drawn {
 			t.Errorf("%s has a gutter: %v, want %v", m.name, drawn, m.drawn)
+		}
+	}
+	if want := "up 2  jobs"; f.Face.Badge != want {
+		t.Errorf("the badge is %q, want the one line the bar shows, %q", f.Face.Badge, want)
+	}
+	for i, want := range []string{"two  spacesplain", "two  spaces\nbold"} {
+		if n := f.Menu[8+i]; n.Title != want {
+			t.Errorf("a title is %q, want %q", n.Title, want)
 		}
 	}
 	for i, want := range []string{"⌘←", "⌘↖", "⌥⇟", "F1", "F20", "⌘R"} {

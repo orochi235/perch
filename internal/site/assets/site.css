@@ -1,55 +1,45 @@
 /* perch docs. Dark is the comp; light is the same page in daylight. */
 
+/* Which of a color's two values below is drawn. var() falls back to its second
+   part where the name is `initial`, and gives nothing where the name is empty. */
+:root, .menu-light .menu { --light: initial; --dark: ; }
+@media (prefers-color-scheme: dark) {
+  :root { --light: ; --dark: initial; }
+}
+.menu-dark .menu { --light: ; --dark: initial; }
+
 :root {
   color-scheme: light dark;
 
-  --bg: #faf7f2;
-  --bg-sunk: #f2ece3;
-  --panel: #fffdfa;
-  --line: #e3dad0;
-  --ink: #241f1b;
-  --ink-soft: #5c5147;
-  --ink-faint: #74685c;
-  --accent: #a15531;
-  --on-accent: #fffdfa; /* text on an --accent fill */
-  --accent-soft: #eaa47c;
-  --code-bg: #fffdfa;
-  --key: #b2542f;
-  --string: #4a7a43;
-  --number: #8a6d2f;
-  --comment: #786c60;
-  --menu-bg: #fbf9f7;
-  --menu-line: #e0d8ce;
-  --shadow: 0 10px 30px rgba(60, 40, 25, .12);
+  --header: 60px; /* its height, until layout.html measures it */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17120f;
-    --bg-sunk: #120e0c;
-    --panel: #1e1815;
-    --line: #2f2621;
-    --ink: #ece3da;
-    --ink-soft: #b6a89c;
-    --ink-faint: #988a7d;
-    --accent: #e79a6c;
-    --on-accent: #17120f;
-    --accent-soft: #b46f47;
-    --code-bg: #1a1512;
-    --key: #e79a6c;
-    --string: #9cbf83;
-    --number: #d8b36a;
-    --comment: #92857a;
-    --menu-bg: #241d19;
-    --menu-line: #362b25;
-    --shadow: 0 10px 30px rgba(0, 0, 0, .45);
-  }
+/* Set again on a menu that keeps its own appearance, whatever the reader's. */
+:root, .menu-opaque .menu {
+  --bg: var(--light, #faf7f2) var(--dark, #17120f);
+  --bg-sunk: var(--light, #f2ece3) var(--dark, #120e0c);
+  --panel: var(--light, #fffdfa) var(--dark, #1e1815);
+  --line: var(--light, #e3dad0) var(--dark, #2f2621);
+  --ink: var(--light, #241f1b) var(--dark, #ece3da);
+  --ink-soft: var(--light, #5c5147) var(--dark, #b6a89c);
+  --ink-faint: var(--light, #74685c) var(--dark, #988a7d);
+  --accent: var(--light, #a15531) var(--dark, #e79a6c);
+  --on-accent: var(--light, #fffdfa) var(--dark, #17120f); /* text on an --accent fill */
+  --accent-soft: var(--light, #eaa47c) var(--dark, #b46f47);
+  --code-bg: var(--light, #fffdfa) var(--dark, #1a1512);
+  --key: var(--light, #b2542f) var(--dark, #e79a6c);
+  --string: var(--light, #4a7a43) var(--dark, #9cbf83);
+  --number: var(--light, #8a6d2f) var(--dark, #d8b36a);
+  --comment: var(--light, #786c60) var(--dark, #92857a);
+  --menu-bg: var(--light, #fbf9f7) var(--dark, #241d19);
+  --menu-line: var(--light, #e0d8ce) var(--dark, #362b25);
+  --shadow: var(--light, 0 10px 30px rgba(60, 40, 25, .12)) var(--dark, 0 10px 30px rgba(0, 0, 0, .45));
 }
 
 * { box-sizing: border-box; }
 
 /* Clears the sticky header, so a heading a link names lands below it. */
-html { scroll-padding-top: 72px; }
+html { scroll-padding-top: calc(var(--header) + 12px); }
 
 body {
   margin: 0;
@@ -63,6 +53,10 @@ code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monosp
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+
+/* A link in running text needs more than its color to be found. */
+main :is(p, li, td, blockquote) a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+main :is(p, li, td, blockquote) a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
 
 /* Header */
 
@@ -228,7 +222,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .preview .file pre { margin: 0; }
-.built { position: sticky; top: 84px; }
+.built { position: sticky; top: calc(var(--header) + 24px); }
 
 /* Without the script nothing can switch states, so every one shows, named. */
 :root:not(.js) .states { display: none; }
@@ -252,6 +246,11 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .state:hover { color: var(--ink); }
 .state[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 
+/* What is chosen shows by its colors alone, which forced colors replace. */
+@media (forced-colors: active) {
+  .state[aria-pressed="true"], .sidebar a.current { color: HighlightText; background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+}
+
 /* The bar and the item in it are a fixed height, because the real menu bar is:
    switching state tabs must not move the menu below it. */
 .bar {
@@ -271,7 +270,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   align-items: center;
   gap: 5px;
   max-width: 100%;
-  height: 18px;
+  height: 22px;
   padding: 0 7px;
   border-radius: 5px;
   background: var(--accent);
@@ -287,18 +286,21 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 /* A symbol on its own color sits inside a rounded patch of it, as the app draws one. */
 .icon.patch { border-radius: 22%; }
 .icon.patch > svg { width: 72%; height: 72%; margin: 14%; }
-.icon.art { width: auto; height: 13px; border-radius: 2px; }
+/* Artwork is 5pt short of the bar, and 16pt in a menu, as is a symbol's patch there. */
+.icon.art { width: auto; height: 19px; border-radius: 2px; }
+.row .icon.art { height: 16px; }
+.row .icon.patch { width: 16px; height: 16px; }
 .icon.art > img { display: block; height: 100%; border-radius: inherit; }
 .pill { flex: none; display: inline-block; max-width: 100%; padding: 0 .5em; border-radius: .4em;
   font-size: 0.77em; font-weight: 600; line-height: 1.4em; font-variant-numeric: tabular-nums; }
 .pill .glyph { display: inline-block; width: .8em; height: .8em; vertical-align: 0; }
 .pill .glyph.spaced { margin-right: .3em; }
 .pill .glyph > svg { display: block; width: 100%; height: 100%; }
-.run { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.run { white-space: pre-wrap; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .run .glyph { display: inline-block; width: 0.8em; height: 0.8em; }
 .run .glyph.spaced { margin-right: .15em; }
 .run .glyph > svg { display: block; width: 100%; height: 100%; }
-.pill.outline { box-shadow: inset 0 0 0 1px currentColor; opacity: 0.7; }
+.pill.outline { color: var(--ink-faint); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent); }
 .dotted { display: inline-flex; flex: none; position: relative; }
 /* A tint on the accent pill fights it, so a tinted item sits on gray. */
 .statusitem.is-tinted {
@@ -336,7 +338,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .badge, .tint-chip .chip { min-width: 0; }
 /* The app draws a badge on one line. Clipped across only, since hiding the
    overflow would cut descenders and move a pill off the label's baseline. */
-.badge, .pill { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
+.badge, .pill { white-space: pre; overflow-x: clip; text-overflow: ellipsis; }
 
 .menu {
   --gutter: 0px; /* set on every menu, so a submenu takes none from the one it opens from */
@@ -358,34 +360,44 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   --menu-line: color-mix(in srgb, var(--tint-ink) 25%, transparent);
 }
 
+/* A row's columns: its checkmark and indent, icon, title, shortcut and arrow. The
+   subtitle is under the title, and a submenu drawn in line under it all. An icon
+   moves its own row's title alone: AppKit keeps no column for icons. */
 .row {
   --indent: 0px;
-  display: flow-root;
+  display: grid;
+  grid-template-columns: calc(var(--gutter) + var(--indent)) auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
   position: relative;
-  padding: 4px 12px 4px calc(12px + var(--gutter) + var(--indent));
+  padding: 4px 12px;
   color: var(--ink);
 }
 .row.label { color: var(--ink-faint); }
 .row.header { color: var(--ink-faint); font-size: 0.85em; font-weight: 700; padding-top: 6px; }
-.row > .subtitle { display: block; font-size: 0.85em; color: var(--ink-faint); }
-.row > .key { float: right; margin-left: 16px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.row.field .input { display: block; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
+.row > * { grid-row: 1; }
+.row > .title { grid-column: 3; }
+.row > :is(.title, .subtitle) { white-space: pre-wrap; } /* spaces are the text's own, as in the app */
+.row > .subtitle { grid-area: 2 / 3; font-size: 0.85em; color: var(--ink-faint); }
+.row > .key { grid-column: 4; margin-left: 16px; white-space: nowrap; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.row.field .input { grid-column: 2 / -1; padding: 2px 8px; border: 1px solid var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .row.field .glass { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
 .row.field .glass > svg { display: block; width: 100%; height: 100%; }
-.row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); outline: none; }
+.row.action:hover, .row.sub:hover, .row.sub:focus { background: var(--accent); color: var(--on-accent); }
+/* Seen only where forced colors have replaced the fill. */
+.row.sub:focus { outline: 2px solid transparent; outline-offset: -2px; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle, .run) { color: inherit; }
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .pill.outline { opacity: 1; }
+:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
+:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
 .sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
-/* Out of the flow, so the row keeps its strip clear and it sits on the first line. */
-.chev { position: absolute; right: 10px; top: 4px; }
-.row.header > .chev { top: 6px; }
-.row:has(> .chev) { padding-right: calc(10px + 1em); }
-.row > .icon { margin-right: 6px; vertical-align: -2px; }
-.row > .check { position: absolute; left: 9px; }
+.chev { grid-column: 5; margin: 0 -2px 0 8px; }
+/* Centered on the title's first line, which is 1.6em high. */
+.row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
+.row > .icon:is(.art, .patch) { --half: 8px; }
+.row > .check { grid-column: 1; margin-left: -3px; }
 
 /* The preview sits at the page's right edge, so a submenu opens to the left, as
    macOS opens one with no room on its right. */
+.row > .submenu { grid-area: 3 / 1 / auto / -1; }
 .submenu {
   display: none;
   position: absolute;
@@ -423,15 +435,21 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 
 @media (max-width: 940px) {
   .shell { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 16px 56px; }
-  .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
+  /* The script moves it there in the document too. Without one it stays above. */
+  .js .sidebar { order: 2; border-top: 1px solid var(--line); padding-top: 24px; }
+  :root:not(.js) .sidebar { border-bottom: 1px solid var(--line); }
   .preview { grid-template-columns: minmax(0, 1fr); }
   .built { position: static; }
   .top { gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
   .top-meta { display: none; }
+}
+
+/* A submenu is drawn in line where it has no room, or nothing can hover to open it. */
+@media (max-width: 940px), (hover: none) {
   .submenu { position: static; display: block; margin: 4px 0 0 14px; }
 }
 
 /* The header's links wrap below its name. */
 @media (max-width: 480px) {
-  html { scroll-padding-top: 124px; }
+  :root { --header: 112px; }
 }

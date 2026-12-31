@@ -1,6 +1,7 @@
 package site
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -28,64 +29,85 @@ func (e *strandedError) Error() string {
 
 func (e *strandedError) Unwrap() error { return e.err }
 
-// install moves built to out, and what was at out to built. It refuses to
-// displace anything but an earlier build, and judges that by the directory it
-// displaced: out may have been filled since Build looked. A strandedError means
-// the directory holding built must be kept.
-func install(built, out string) error {
-	err := rename(built, out)
+// install moves built to out, and what was at out into the directory holding
+// built. It refuses to displace anything but an earlier build, and judges that by
+// the directory it displaced: out may have been filled since Build looked. A
+// strandedError means the directory holding built must be kept. Another install
+// beside it waits, or it could take out while this one is still judging what was
+// there, and be undone with it.
+func install(built string, out output) error {
+	unlock, err := lockDir(filepath.Dir(out.dir))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	err = rename(built, out.dir)
 	if err == nil {
 		return nil
 	}
-	if _, statErr := os.Lstat(out); statErr != nil {
+	if _, statErr := os.Lstat(out.dir); statErr != nil {
 		return err // nothing is in the way, so the move itself is what fails
 	}
-	if err := swap(built, out); err != nil {
+	displaced, err := swap(built, out.dir)
+	if err != nil {
 		return err
 	}
-	refused := checkDisplaced(built, out)
+	refused := checkDisplaced(displaced, out.said)
 	if refused == nil {
 		return nil
 	}
-	if err := swap(built, out); err != nil {
+	back, err := swap(displaced, out.dir)
+	if err != nil {
 		return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting it back: %w", refused, err)}
 	}
-	// Another build may have replaced this one at out in the meantime.
-	if err := checkDisplaced(built, out); err != nil {
+	// Something that takes no lock may have replaced this build in the meantime.
+	if err := checkDisplaced(back, out.said); err != nil {
 		return &strandedError{filepath.Dir(built), err}
 	}
 	return refused
 }
 
-// checkDisplaced is checkReplaceable for what was at out, now at dir. Deleting
+// lockDir keeps other installs in dir out until unlock is called. The lock is on
+// the directory itself, so it leaves no file, and a volume without locks goes
+// without.
+func lockDir(dir string) (unlock func(), err error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := files.Lock(context.Background(), f, func() {}); err != nil && !errors.Is(err, errors.ErrUnsupported) {
+		_ = f.Close()
+		return nil, fmt.Errorf("locking %s: %w", dir, err)
+	}
+	return func() { _ = f.Close() }, nil
+}
+
+// checkDisplaced is checkReplaceable for what was at the output called said, now at dir. Deleting
 // a link takes nothing it leads to, and a relative one leads elsewhere now.
-func checkDisplaced(dir, out string) error {
+func checkDisplaced(dir, said string) error {
 	if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return nil
 	}
-	return checkHolds(dir, out)
+	return checkHolds(dir, said)
 }
 
-// swap exchanges built and out, in one step where the system and the volume
-// can, so out always names a whole site. Where they cannot, out is absent for
-// the moment between two renames.
-func swap(built, out string) error {
-	err := exchange(built, out)
-	if !errors.Is(err, errors.ErrUnsupported) {
-		return err
+// swap puts built at out, and returns where that left what was there. It is one
+// step where the system and the volume can, so out always names a whole site.
+// Where they cannot, out is absent for the moment between two renames. Nothing
+// follows the move to out, so an error means built is not there.
+func swap(built, out string) (displaced string, err error) {
+	if err := exchange(built, out); !errors.Is(err, errors.ErrUnsupported) {
+		return built, err
 	}
 	aside := built + ".old"
 	if err := rename(out, aside); err != nil {
-		return err
+		return "", err
 	}
 	if err := rename(built, out); err != nil {
 		if restoreErr := rename(aside, out); restoreErr != nil {
-			return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting back the old one: %w", err, restoreErr)}
+			return "", &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting back the old one: %w", err, restoreErr)}
 		}
-		return err
+		return "", err
 	}
-	if err := rename(aside, built); err != nil {
-		return &strandedError{filepath.Dir(built), err}
-	}
-	return nil
+	return aside, nil
 }

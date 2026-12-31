@@ -7,13 +7,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/orochi235/perch/v2/internal/site"
 )
@@ -42,12 +39,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	dir, err := resolveOut(*out)
+	built, err := site.Build(*root, *out)
 	if err != nil {
-		fmt.Fprintln(stderr, "site:", err)
-		return 1
-	}
-	if err := site.Build(*root, dir); err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
@@ -56,49 +49,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *serve == "" {
 		return 0
 	}
-	if err := serveDir(dir, *out, *serve, stdout); err != nil {
+	if err := serveDir(built, *out, *serve, stdout); err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
 	return 0
-}
-
-// resolveOut is the absolute path the system finds out at, for a build and a
-// server that both clean the paths they are given: cleaning one that has not
-// been resolved loses a link before a "..". A link that out itself names is
-// kept, because a build replaces it and not what it leads to.
-func resolveOut(out string) (string, error) {
-	if !filepath.IsAbs(out) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "", err
-		}
-		out = wd + "/" + out // not Join, which cleans
-	}
-	parent, last := filepath.Split(strings.TrimRight(out, "/"))
-	if last == "" || last == "." || last == ".." {
-		return resolveDir(out)
-	}
-	parent, err := resolveDir(parent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(parent, last), nil
-}
-
-// resolveDir follows every link in an absolute path, as far along it as there
-// is anything: the build makes the rest.
-func resolveDir(dir string) (string, error) {
-	real, err := filepath.EvalSymlinks(dir)
-	if !errors.Is(err, fs.ErrNotExist) {
-		return real, err
-	}
-	parent, last := filepath.Split(strings.TrimRight(dir, "/"))
-	parent, err = resolveDir(parent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(parent, last), nil
 }
 
 // serveDir serves dir on addr until it fails, and says where once the port is

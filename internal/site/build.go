@@ -27,31 +27,66 @@ var assets embed.FS
 
 // Build renders the site from the repo at root into out, replacing the site
 // already there once the new one is whole and its links hold. It refuses an out
-// holding anything else.
-func Build(root, out string) error {
-	if err := checkReplaceable(out); err != nil {
-		return err
+// holding anything else. It returns the absolute path of the site, since out may
+// lead elsewhere once the site is in place: "." leads to the directory replaced.
+func Build(root, out string) (string, error) {
+	dest, err := resolveOutput(out)
+	if err != nil {
+		return "", err
+	}
+	if err := checkReplaceable(dest); err != nil {
+		return "", err
 	}
 	s, err := Load(root)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer s.clean()
 	if err := s.render(root); err != nil {
-		return err
+		return "", err
 	}
-	return s.publish(root, out)
+	if err := s.publish(root, dest); err != nil {
+		return "", err
+	}
+	return dest.dir, nil
+}
+
+// output is the directory a build replaces. No link leads to dir's parent, so
+// its path can be taken apart by name; said is what the user called it.
+type output struct{ dir, said string }
+
+// resolveOutput finds the directory said names, following links before each
+// ".." as the system does. A last element that is itself a link stays one: it
+// is the link that is replaced, not what it leads to.
+func resolveOutput(said string) (output, error) {
+	if said == "" {
+		return output{}, errors.New("the output directory has no name")
+	}
+	path := said
+	if !filepath.IsAbs(path) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return output{}, err
+		}
+		path = wd + "/" + path // unlike filepath.Join, which drops each ".." by name
+	}
+	parent, last := filepath.Split(strings.TrimRight(path, "/"))
+	if last == "." || last == ".." {
+		parent, last = path, ""
+	}
+	dir, err := files.Resolve(parent)
+	return output{dir: filepath.Join(dir, last), said: said}, err
 }
 
 // publish writes the site beside out and moves it there only once its links
 // hold, so a build that fails leaves the last good site being served. The
 // directory it works in goes with it, unless that holds something of the user's.
-func (s *Site) publish(root, out string) (err error) {
-	out = filepath.Clean(out)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+func (s *Site) publish(root string, out output) (err error) {
+	parent := filepath.Dir(out.dir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	work, err := os.MkdirTemp(filepath.Dir(out), filepath.Base(out)+".tmp-")
+	work, err := os.MkdirTemp(parent, filepath.Base(out.dir)+".tmp-")
 	if err != nil {
 		return err
 	}
@@ -78,10 +113,10 @@ const marker = ".perch-site"
 // checkReplaceable refuses an out that holds anything but an earlier build,
 // since publish deletes it whole: a mistyped -o could take the docs it reads,
 // the checkout, or a site someone wrote by hand.
-func checkReplaceable(out string) error { return checkHolds(out, out) }
+func checkReplaceable(out output) error { return checkHolds(out.dir, out.said) }
 
-// checkHolds is checkReplaceable for what was at out and is now at dir.
-func checkHolds(dir, out string) error {
+// checkHolds is checkReplaceable for what is now at dir, called said.
+func checkHolds(dir, said string) error {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
 		return nil
@@ -89,8 +124,8 @@ func checkHolds(dir, out string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Lstat(filepath.Join(dir, marker)); err != nil {
-		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, marker)
+	if info, err := os.Lstat(filepath.Join(dir, marker)); err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not empty and not a built site (no %s file); building would delete what it holds, so name another directory or remove it first", said, marker)
 	}
 	return nil
 }
@@ -99,7 +134,7 @@ type previewJob struct {
 	page  *Page
 	block *block
 	spec  *spec.Spec
-	art   figure.Art // less its Root, which is the page's
+	art   figure.Art // less its Base, which is the page's
 }
 
 func (s *Site) render(root string) error {
@@ -117,6 +152,11 @@ func (s *Site) render(root string) error {
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
+				for _, state := range b.states {
+					if state.name == "" {
+						return fmt.Errorf("%s: a state fence says what to call the state, as in `state idle`", state.where(p))
+					}
+				}
 				if len(b.states) > 0 {
 					// Only a preview draws its artwork; an example beside no
 					// states may name files that live in the reader's repo.
@@ -126,15 +166,15 @@ func (s *Site) render(root string) error {
 					jobs = append(jobs, previewJob{page: p, block: b, spec: sp, art: art})
 					continue
 				}
-				b.html = codeHTML("yaml", b.text)
+				b.html = codeHTML("yaml", b.shown())
 			case helpBlock:
 				text, err := s.help(root, b.text)
 				if err != nil {
-					return fmt.Errorf("%s: %w", p.Source, err)
+					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
 				b.html = `<pre class="help"><code>` + html.EscapeString(text) + `</code></pre>`
 			case codeBlock:
-				b.html = codeHTML(b.lang, b.text)
+				b.html = codeHTML(b.lang, b.shown())
 			}
 		}
 	}
@@ -218,8 +258,8 @@ func (j previewJob) run(r preview.Renderer) error {
 			where, strings.Join(missing, ", "))
 	}
 	art := j.art
-	art.Root = j.page.root()
-	j.block.html = figure.HTML(art, j.block.text, frames)
+	art.Base = j.page.root() + iconsPath
+	j.block.html = figure.HTML(art, j.block.shown(), frames)
 	return nil
 }
 
@@ -232,13 +272,17 @@ func cacheDir() string {
 }
 
 // help is what `perch <command> -h` prints, so the flags a page shows are the
-// binary's own.
+// binary's own. It takes the command's name alone: a flag before the -h can take
+// it for a value, and then the command runs.
 func (s *Site) help(root, command string) (string, error) {
+	if strings.HasPrefix(command, "-") || len(strings.Fields(command)) != 1 {
+		return "", fmt.Errorf("a help fence names one command, as in `help build`, not %q", command)
+	}
 	bin, err := s.perch(root)
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
+	out, err := exec.Command(bin, command, "-h").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}
@@ -377,8 +421,11 @@ func (s *Site) navFor(current *Page) []navSection {
 	return out
 }
 
-// iconsDir holds the artwork previews draw.
-func iconsDir(root string) string { return filepath.Join(root, "docs", "recipes", "icons") }
+// iconsPath is where the artwork previews draw is, in the repo and on the site.
+// Everything the site takes from the repo keeps its path, so no two files meet.
+const iconsPath = "docs/recipes/icons/"
+
+func iconsDir(root string) string { return filepath.Join(root, filepath.FromSlash(iconsPath)) }
 
 // artOf is what previews can draw from icons. The <name>~dark.png beside an
 // asset is what the app draws in dark mode, and no asset of its own.
@@ -421,7 +468,8 @@ func (s *Site) writeAssets(root, out string) error {
 	if len(s.icons) == 0 {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Join(out, "icons"), 0o755); err != nil {
+	icons := iconsDir(out)
+	if err := os.MkdirAll(icons, 0o755); err != nil {
 		return err
 	}
 	for _, src := range s.icons {
@@ -429,7 +477,7 @@ func (s *Site) writeAssets(root, out string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(out, "icons", filepath.Base(src)), body, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(icons, filepath.Base(src)), body, 0o644); err != nil {
 			return err
 		}
 	}

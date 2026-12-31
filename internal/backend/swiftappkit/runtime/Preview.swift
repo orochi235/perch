@@ -131,6 +131,10 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         let action = make("query")
         return ["field": placeholder, "action": Act.refusal(make("http://localhost")) == nil ? verb(action) : encoded(action)]
     }
+    // AppKit leaves the newlines out of a title with nothing to style.
+    if let title = out["title"] as? String, title.contains(where: \.isNewline), look.title(title) == nil {
+        out["title"] = title.filter { !$0.isNewline }
+    }
     if let icon = look.icon { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }
     if Look.weights[look.weight] != nil { out["weight"] = look.weight }

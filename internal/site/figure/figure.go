@@ -13,7 +13,7 @@ import (
 
 // Art is the artwork a page's previews draw from.
 type Art struct {
-	Root  string          // the page's way back to the site's root, which holds icons/
+	Base  string          // the page's link to the directory holding the artwork, up to the name
 	Files map[string]bool // the assets that ship a <name>.png
 	Dark  map[string]bool // and those that ship a <name>~dark.png
 
@@ -46,7 +46,7 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
 			if menuArt.ink = tintInk(f.Face.Tint); menuArt.ink != "" {
-				menuTint += " menu-opaque"
+				menuTint += " menu-opaque" + appearance(menuArt.ink)
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))
@@ -65,6 +65,15 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 	}
 	b.WriteString(`</figure>`)
 	return b.String()
+}
+
+// appearance is the class that draws a menu light or dark whatever the reader's,
+// as the app does under a tint that needs this ink: MenuGlass.appearance.
+func appearance(ink string) string {
+	if ink == whiteInk {
+		return " menu-dark"
+	}
+	return " menu-light"
 }
 
 func on(first bool) string {
@@ -112,7 +121,7 @@ func dimmed(dim bool) string {
 // it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
-		src := art.Root + "icons/" + html.EscapeString(icon.Asset)
+		src := art.Base + html.EscapeString(icon.Asset)
 		switch {
 		case !art.Dark[icon.Asset] || art.ink == blackInk:
 		case art.ink == whiteInk:
@@ -188,7 +197,7 @@ func menuHTML(art Art, nodes []preview.Node, gutter *bool) string {
 		b.WriteString(nodeHTML(art, n))
 	}
 	if len(nodes) == 0 {
-		b.WriteString(`<div class="row label">no items</div>`)
+		b.WriteString(`<div class="row label"><span class="title">no items</span></div>`)
 	}
 	b.WriteString(`</div>`)
 	return b.String()
@@ -215,7 +224,7 @@ func nodeHTML(art Art, n preview.Node) string {
 		glass, _ := symbolSVG("magnifyingglass")
 		return `<div class="row field"` + tip + `><span class="input"><span class="glass">` + glass + `</span>` + html.EscapeString(*n.Field) + `</span></div>`
 	}
-	title := withBadges(html.EscapeString(n.Title), n.Badges)
+	title := `<span class="title">` + withBadges(html.EscapeString(n.Title), n.Badges) + `</span>`
 	// A templated asset can name no file, and the app draws no icon for it.
 	if n.Icon != nil && (n.Icon.Symbol != "" || art.Files[n.Icon.Asset]) {
 		title = iconHTML(art, *n.Icon) + title
@@ -227,8 +236,6 @@ func nodeHTML(art Art, n preview.Node) string {
 		}
 		title = `<span class="check">` + mark + `</span>` + title
 	}
-	// The key and the submenu's arrow are placed on the line they are written
-	// on, so they precede the subtitle's.
 	if n.Key != "" {
 		title += `<span class="key">` + html.EscapeString(n.Key) + `</span>`
 	}

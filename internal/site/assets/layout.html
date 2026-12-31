@@ -18,6 +18,17 @@
   </nav>
   <span class="top-meta">MIT</span>
 </header>
+<script>
+// How tall the header is drawn, whatever the text size and however its links
+// wrap. This runs before the page below is read, so before a #fragment scrolls.
+{
+  const header = document.querySelector(".top");
+  const measure = () => document.documentElement.style.setProperty("--header", header.getBoundingClientRect().height + "px");
+  measure();
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(header, { box: "border-box" });
+  else addEventListener("resize", measure);
+}
+</script>
 
 <div class="shell">
   <aside class="sidebar">
@@ -44,40 +55,69 @@
 <footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
 
 <script>
+// The state tabs on a preview. They come first, in a script of their own, so
+// nothing else that fails can leave the other states hidden with dead tabs. If
+// these fail, the page goes back to showing every state, named.
+try {
+  for (const preview of document.querySelectorAll(".preview")) {
+    preview.addEventListener("click", (event) => {
+      const button = event.target.closest(".state");
+      if (!button) return;
+      for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+      for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
+    });
+  }
+} catch (err) {
+  document.documentElement.classList.remove("js");
+  throw err;
+}
+</script>
+
+<script>
 // Below this width site.css shows the sidebar under the article, so it moves
 // there in the document too, or Tab would reach it first.
 const narrow = matchMedia("(max-width: 940px)");
+let seen = false; // whether the focused sidebar link was on screen when last drawn
 const placeSidebar = () => {
+  const wasSeen = seen;
   const main = document.querySelector("main"), sidebar = document.querySelector(".sidebar");
   const focused = sidebar.contains(document.activeElement) && document.activeElement;
   if (narrow.matches) main.after(sidebar);
   else main.before(sidebar);
-  if (focused) focused.focus({ preventScroll: true }); // moving it dropped the focus
+  if (!focused) return;
+  focused.focus({ preventScroll: true }); // moving it dropped the focus
+  if (wasSeen) focused.scrollIntoView({ block: "nearest" });
 };
-narrow.addEventListener("change", placeSidebar);
-placeSidebar();
-
-// The state tabs on a preview.
-for (const preview of document.querySelectorAll(".preview")) {
-  preview.addEventListener("click", (event) => {
-    const button = event.target.closest(".state");
-    if (!button) return;
-    for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
-    for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
+// By the time the width has crossed, site.css has already moved the sidebar, so
+// where the link was has to be known beforehand.
+if (window.IntersectionObserver) {
+  const watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; });
+  document.querySelector(".sidebar").addEventListener("focusin", (event) => {
+    watch.disconnect();
+    watch.observe(event.target);
   });
 }
+if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
+else narrow.addListener(placeSidebar); // Safari 13
+placeSidebar();
+</script>
 
-// Escape closes a preview's open submenu, the innermost first. Hovering or
-// focusing its row afresh opens it again.
+<script>
+// Escape closes a preview's open submenu: the one with the focus before one
+// under the pointer, and the innermost of either first. Hovering or focusing
+// its row afresh opens it again.
 const subs = [...document.querySelectorAll(".row.sub")];
 for (const row of subs) {
   const reopen = () => row.classList.remove("is-closed");
   row.addEventListener("mouseenter", reopen);
   row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
 }
+const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || narrow.matches) return; // narrow shows submenus in line
-  const row = subs.findLast((el) => el.matches(":hover, :focus-within") && !el.closest(".is-closed"));
+  if (event.key !== "Escape" || inline.matches) return;
+  const open = subs.filter((el) => !el.closest(".is-closed"));
+  const innermost = (state) => open.filter((el) => el.matches(state)).pop();
+  const row = innermost(":focus-within") || innermost(":hover");
   if (!row) return;
   if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
   row.classList.add("is-closed");

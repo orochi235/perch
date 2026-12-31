@@ -146,6 +146,20 @@ func TestEachOfSeveralFramesNamesItsState(t *testing.T) {
 	}
 }
 
+// White ink at 0.6 of its tint is on whatever the menu under it is.
+func TestAnOpaqueTintSettlesTheMenusAppearance(t *testing.T) {
+	for _, c := range []struct {
+		color string
+		alpha float64
+		want  string
+	}{{"#707070", 0.6, "menu-tinted menu-opaque menu-dark"}, {"yellow", 0.6, "menu-tinted menu-opaque menu-light"}, {"#707070", 0.5, "menu-tinted"}} {
+		got := HTML(Art{}, "", []preview.Frame{{Face: preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Menu: true}}}})
+		if !strings.Contains(got, `<div class="frame is-on `+c.want+`" `) {
+			t.Errorf("%s at %v: want a frame that is %s in %s", c.color, c.alpha, c.want, got)
+		}
+	}
+}
+
 func TestADotIsDrawnOnArtwork(t *testing.T) {
 	got := barHTML(Art{}, preview.Frame{Face: preview.Face{Icon: preview.Icon{Asset: "wall"}, Tint: &preview.Tint{Color: "teal", Alpha: 1, Style: "dot", Size: "small", Corner: "top-left"}}})
 	if !strings.Contains(got, `<span class="dotted"><img `) {
@@ -249,7 +263,7 @@ func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
 }
 
 func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
-	got := iconHTML(Art{Root: "../", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
+	got := iconHTML(Art{Base: "../icons/", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
 	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
@@ -261,7 +275,7 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 // in, whatever the system's, and a chip that hides the bar picks for its icon.
 func TestArtworkOnAnOpaqueTintFollowsIt(t *testing.T) {
 	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
-	art := Art{Files: map[string]bool{"wall": true}, Dark: map[string]bool{"wall": true}}
+	art := Art{Base: "icons/", Files: map[string]bool{"wall": true}, Dark: map[string]bool{"wall": true}}
 	wall := preview.Icon{Asset: "wall"}
 	for _, c := range []struct {
 		name string
@@ -311,7 +325,7 @@ func TestABadgesSymbolIsSpacedOnlyFromText(t *testing.T) {
 func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		got := nodeHTML(Art{}, preview.Node{Title: "Jobs", Subtitle: "3 running", Enabled: &enabled, Items: []preview.Node{{Title: "Logs"}}})
-		if want := `Jobs<span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
+		if want := `Jobs</span><span class="chev">›</span><span class="subtitle">`; !strings.Contains(got, want) {
 			t.Errorf("enabled %t: missing %s in %s", enabled, want, got)
 		}
 	}
@@ -369,11 +383,11 @@ func TestABadgeHasAGapOnlyBesideTheLabel(t *testing.T) {
 
 // A template can name an asset that ships no file, which the app leaves out.
 func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
-	art := Art{Files: map[string]bool{"wall": true}}
+	art := Art{Base: "icons/", Files: map[string]bool{"wall": true}}
 	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
 		t.Errorf("the artwork is missing: %s", got)
 	}
-	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label">a</div>` {
+	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "gone"}}); got != `<div class="row label"><span class="title">a</span></div>` {
 		t.Errorf("got %s, want the row with no icon", got)
 	}
 }

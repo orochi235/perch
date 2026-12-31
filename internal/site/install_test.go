@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // putFile writes a file and the directories above it.
@@ -70,7 +72,7 @@ func TestInstallReplacesABuildWhereverItIs(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		for _, front := range []string{"first", "second"} {
 			putSite(t, built, front)
-			if err := install(built, out); err != nil {
+			if err := install(built, output{out, out}); err != nil {
 				t.Fatal(err)
 			}
 			wantFile(t, filepath.Join(out, "index.html"), front)
@@ -86,7 +88,7 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		putSite(t, built, "new")
 		putFile(t, filepath.Join(out, "notes.md"), "mine")
-		err := install(built, out)
+		err := install(built, output{out, out})
 		if err == nil || !strings.Contains(err.Error(), out+" is not empty and not a built site") {
 			t.Errorf("install = %v, want %s refused", err, out)
 		}
@@ -95,6 +97,63 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 		}
 		wantFile(t, filepath.Join(out, "notes.md"), "mine")
 	})
+}
+
+// Both builds began while out was empty, and notes were saved there since.
+func TestInstallWaitsForAnotherToPutBackWhatItDisplaced(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("no lock to wait for")
+	}
+	parent := t.TempDir()
+	first, second, out := filepath.Join(parent, "a", "new"), filepath.Join(parent, "b", "new"), filepath.Join(parent, "_site")
+	putSite(t, first, "first")
+	putSite(t, second, "second")
+	putFile(t, filepath.Join(out, "notes.md"), "mine")
+
+	other := make(chan error, 1)
+	began := false
+	withMoves(t, func(from, to string) error {
+		err := os.Rename(from, to)
+		if from == first && err == nil && !began { // the first is live, and not yet judged
+			began = true
+			go func() { other <- install(second, output{out, out}) }()
+			select {
+			case err := <-other:
+				t.Errorf("the second install did not wait: %v", err)
+				other <- err
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		return err
+	}, unsupported)
+
+	for name, err := range map[string]error{"first": install(first, output{out, out}), "second": <-other} {
+		if err == nil || !strings.Contains(err.Error(), "not a built site") {
+			t.Errorf("the %s install = %v, want the notes refused", name, err)
+		}
+	}
+	wantFile(t, filepath.Join(out, "notes.md"), "mine")
+}
+
+// The volume can turn read-only once the new site is live.
+func TestInstallMovesNothingOnceTheNewSiteIsLive(t *testing.T) {
+	parent := t.TempDir()
+	built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+	putSite(t, built, "new")
+	putSite(t, out, "old")
+	live := false
+	withMoves(t, func(from, to string) error {
+		if live {
+			return errors.New("read-only file system")
+		}
+		err := os.Rename(from, to)
+		live = err == nil && to == out
+		return err
+	}, unsupported)
+	if err := install(built, output{out, out}); err != nil {
+		t.Errorf("install = %v for a site that is live", err)
+	}
+	wantFile(t, filepath.Join(out, "index.html"), "new")
 }
 
 // A server on out must never find it missing.
@@ -130,7 +189,7 @@ func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, out)
+	err := s.publish(checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
@@ -154,7 +213,7 @@ func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, out)
+	err := s.publish(checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
