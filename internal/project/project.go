@@ -190,8 +190,9 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 	if err != nil {
 		return err
 	}
+	stranded := false
 	defer func() {
-		if stranded := (*strandedError)(nil); !errors.As(err, &stranded) {
+		if !stranded {
 			err = errors.Join(err, os.RemoveAll(tmp))
 		}
 	}()
@@ -206,53 +207,16 @@ func (p *Project) WriteGenerated(generated []backend.File) (err error) {
 			return err
 		}
 	}
-	return publish(next, dir)
-}
-
-// publish puts next at dir in one step, so that dir is never missing, whenever
-// this is killed and whoever else is publishing. What was at dir is left beside
-// next, for the caller to delete.
-func publish(next, dir string) error {
-	err := exchange(next, dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err = os.Rename(next, dir); errors.Is(err, fs.ErrExist) {
-			err = exchange(next, dir) // another build made it meanwhile
-		}
-	}
-	if errors.Is(err, errors.ErrUnsupported) {
-		return publishInTwo(next, dir)
+	last, err := files.Replace(next, dir, exchange)
+	if err != nil && last != "" {
+		stranded = true
+		return fmt.Errorf("the previous %s is in %s, and could not be put back: %w", dir, last, err)
 	}
 	return err
 }
 
 // exchange is files.Exchange, for a test to take away.
 var exchange = files.Exchange
-
-// publishInTwo is publish for a volume that cannot exchange two directories:
-// dir is missing for the moment between two renames.
-func publishInTwo(next, dir string) error {
-	last := next + ".last"
-	moved := os.Rename(dir, last)
-	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
-		return moved
-	}
-	if err := os.Rename(next, dir); err != nil {
-		if moved != nil {
-			return err
-		}
-		if back := os.Rename(last, dir); back != nil {
-			return &strandedError{fmt.Errorf("%w; the previous %s is in %s, and could not be put back: %w", err, dir, last, back)}
-		}
-		return err
-	}
-	return nil
-}
-
-// strandedError is a publish that left the last build's files where they are
-// the only copy.
-type strandedError struct{ error }
-
-func (e *strandedError) Unwrap() error { return e.error }
 
 // checkNotLinked refuses a menubar/ that is a link, wherever it leads: the
 // Generated/ in it is another directory's.

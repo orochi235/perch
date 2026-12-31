@@ -471,6 +471,24 @@ func TestInstallKeepsTheOldAppWhenThePlistCannotBeWritten(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = exec.Command("chflags", "nouchg", plist).Run() })
 		},
+		"locked link to the plist": func(t *testing.T, h *harness) {
+			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
+			kept := filepath.Join(h.home, "kept.plist")
+			if err := errors.Join(os.Rename(plist, kept), os.Symlink(kept, plist)); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command("chflags", "-h", "uchg", plist).CombinedOutput(); err != nil {
+				t.Skipf("chflags: %v: %s", err, out)
+			}
+			t.Cleanup(func() { _ = exec.Command("chflags", "-h", "nouchg", plist).Run() })
+		},
+		"plist whose ACL denies deleting it": func(t *testing.T, h *harness) {
+			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
+			if out, err := exec.Command("chmod", "+a", "everyone deny delete", plist).CombinedOutput(); err != nil {
+				t.Skipf("chmod: %v: %s", err, out)
+			}
+			t.Cleanup(func() { _ = exec.Command("chmod", "-N", plist).Run() })
+		},
 		"directory at the plist's path": func(t *testing.T, h *harness) { backupAtPlist(t, h) },
 		"empty directory at the plist's path": func(t *testing.T, h *harness) {
 			plist := filepath.Join(agents(h), "dev.onto.menubar.plist")
@@ -525,6 +543,42 @@ func TestAnotherAgentsPlistIsLeftAlone(t *testing.T) {
 	}
 	if len(h.booted) != 0 || len(h.loaded) != 0 {
 		t.Errorf("launchctl calls = %v %v, want none", h.booted, h.loaded)
+	}
+}
+
+// The plist goes in before the app, so an app that then cannot has to give the
+// old plist back.
+func TestInstallPutsThePlistBackWhenTheAppCannotBeReplaced(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	agents := filepath.Join(h.home, "Library", "LaunchAgents")
+	plist := filepath.Join(agents, "dev.onto.menubar.plist")
+	unsigned := func(_ context.Context, bundle, _ string) error { return os.RemoveAll(bundle) }
+	h.env.sign = unsigned
+	if got := h.run("install"); got != 1 {
+		t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+	}
+	if left, err := os.ReadDir(agents); err != nil || len(left) != 0 {
+		t.Errorf("a first install left %v, %v; want no plist", left, err)
+	}
+
+	h.env.sign = func(context.Context, string, string) error { return nil }
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	was, err := os.ReadFile(plist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH")+":/another") // so a new plist would differ
+	h.env.sign = unsigned
+	if got := h.run("install"); got != 1 {
+		t.Fatalf("status = %d, want 1\n%s", got, h.stdout())
+	}
+	if body, err := os.ReadFile(plist); err != nil || string(body) != string(was) {
+		t.Errorf("the plist changed, %v:\n%s", err, body)
+	}
+	if left, err := os.ReadDir(agents); err != nil || len(left) != 1 {
+		t.Errorf("LaunchAgents holds %v, %v; want only the plist", left, err)
 	}
 }
 

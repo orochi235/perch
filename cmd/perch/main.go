@@ -270,7 +270,7 @@ func runRun(args []string, e *env) error {
 
 	dest := filepath.Join(tmp, p.Spec.App.Name+".app")
 	app := appOf(p)
-	err = bundleApp(p, app, dest, e, s)
+	err = bundleApp(p, app, dest, nil, e, s)
 	unlock() // the app runs until Ctrl-C, and builds go on meanwhile
 	if err != nil {
 		return err
@@ -305,18 +305,21 @@ func runInstall(args []string, e *env) error {
 
 	s := catchStops()
 	defer s.release()
-	// Staged first, so a plist that cannot be written fails the install while
-	// the app already there still stands.
 	app := appOf(p)
 	// The directory -C moved perch into, as perch run gives the app. It is
 	// unknown only when it has been deleted, and then there is none to give.
 	wd, _ := os.Getwd()
-	staged, err := install.StageAgent(plistPath, app.ID, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
+	agent, err := install.StageAgent(plistPath, app.ID, install.AgentPlist(app.ID, executable(bundle, app), install.InstallPATH(), wd))
 	if err != nil {
 		return err
 	}
-	defer os.Remove(staged)
-	if err := bundleApp(p, app, bundle, e, s); err != nil {
+	defer agent.Discard()
+	// The plist goes in just before the app does, so one that cannot be replaced
+	// fails the install while the app already there still stands.
+	if err := bundleApp(p, app, bundle, agent.Publish, e, s); err != nil {
+		if back := agent.PutBack(); back != nil {
+			return fmt.Errorf("%w; %w", err, back)
+		}
 		return err
 	}
 	unlock()
@@ -325,10 +328,6 @@ func runInstall(args []string, e *env) error {
 	now := time.Now()
 	_ = os.Chtimes(bundle, now, now)
 	fmt.Fprintf(e.out, "  %s\n", bundle)
-
-	if err := os.Rename(staged, plistPath); err != nil {
-		return err
-	}
 	fmt.Fprintf(e.out, "  %s\n", plistPath)
 	// A stop too late to keep the old app still leaves the new one and its
 	// plist agreeing.

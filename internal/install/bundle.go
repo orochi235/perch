@@ -75,6 +75,10 @@ type BundleOpts struct {
 	// AppIcon is a source .png rendered into Resources/<App.IconFile>.icns.
 	// Empty is ordinary: only an app that takes a Dock tile needs one.
 	AppIcon string
+	// Ready is called once the app is built and signed, right before Dest is
+	// replaced. Its error, or a stop during it, leaves Dest as it was. Nil is
+	// nothing to do.
+	Ready func() error
 }
 
 // Leftover is BuildBundle's error for an app that is installed and working, with
@@ -120,6 +124,9 @@ func BuildBundle(o BundleOpts) error {
 
 	staged := filepath.Join(tmp, filepath.Base(o.Dest))
 	err = stage(o, staged)
+	if err == nil && o.Ready != nil && o.Ctx.Err() == nil {
+		err = o.Ready()
+	}
 	// The last look at Ctx: once publishing starts, it finishes. A stop also
 	// outranks the error of whatever it cut short.
 	if o.Ctx.Err() != nil {

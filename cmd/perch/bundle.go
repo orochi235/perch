@@ -22,8 +22,9 @@ func executable(bundle string, app install.App) string {
 
 // bundleApp compiles the project's Swift into an .app at dest. A signal caught
 // before dest is replaced ends the build, and is the error. A replaced app that
-// could not be deleted is only reported, since the new one is in place.
-func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stops) error {
+// could not be deleted is only reported, since the new one is in place. ready,
+// when there is one, is called right before dest is replaced, and can refuse.
+func bundleApp(p *project.Project, app install.App, dest string, ready func() error, e *env, s *stops) error {
 	sources, err := p.SwiftSources()
 	if err != nil {
 		return err
@@ -45,6 +46,7 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 		Sign:    e.sign,
 		Icons:   p.IconsDir(),
 		AppIcon: icon,
+		Ready:   ready,
 	})
 	var left *install.Leftover
 	if errors.As(err, &left) {

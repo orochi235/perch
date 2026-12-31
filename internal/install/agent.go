@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // CheckAgent refuses an agent path holding what perch never puts there, a
@@ -38,35 +40,85 @@ func CheckAgent(path, label string) error {
 	return nil
 }
 
-// StageAgent writes a LaunchAgent plist beside path and returns where, for the
-// caller to rename into place or remove. It fails when path could not be
-// replaced, so whatever depends on the plist can wait until it is known to land.
-func StageAgent(path, label, body string) (staged string, err error) {
+// exchange is files.Exchange, for a test to take away.
+var exchange = files.Exchange
+
+// StagedAgent is a LaunchAgent plist written but not yet in place.
+type StagedAgent struct {
+	path, label string
+	staged      string // the new plist, or "" once it is published
+	old         string // the plist it replaced, or "" where there is none to keep
+	published   bool
+}
+
+// StageAgent writes label's plist beside path, for Publish to put there. The
+// caller ends with Discard.
+func StageAgent(path, label, body string) (*StagedAgent, error) {
 	if err := CheckAgent(path, label); err != nil {
-		return "", err
+		return nil, err
 	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	old, err := os.Lstat(path)
-	// A locked file refuses the rename as it refuses every change, and setting
-	// the mode it already has asks without making one.
-	if err == nil && old.Mode().IsRegular() {
-		if err := os.Chmod(path, old.Mode()); err != nil {
-			return "", fmt.Errorf("cannot replace %s: %w", path, err)
-		}
+		return nil, err
 	}
 	// No .plist on the name: launchd loads every one in the directory at login.
 	f, err := os.CreateTemp(dir, ".perch-agent-")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	_, err = f.WriteString(body)
 	if err := errors.Join(err, f.Chmod(0o644), f.Close()); err != nil {
-		return "", errors.Join(err, os.Remove(f.Name()))
+		return nil, errors.Join(err, os.Remove(f.Name()))
 	}
-	return f.Name(), nil
+	return &StagedAgent{path: path, label: label, staged: f.Name()}, nil
+}
+
+// Publish puts the plist in place, keeping the one it replaces for PutBack.
+// Whether a plist can be replaced depends on its flags, its ACL and its
+// directory, and nothing but replacing it asks all of them, so this comes before
+// whatever must not happen without it.
+func (a *StagedAgent) Publish() error {
+	// Again, since another install may have put its own there meanwhile.
+	if err := CheckAgent(a.path, a.label); err != nil {
+		return err
+	}
+	old, err := files.Replace(a.staged, a.path, exchange)
+	if err != nil {
+		err = fmt.Errorf("cannot replace %s: %w", a.path, err)
+		if old != "" {
+			err = fmt.Errorf("%w; the previous one is at %s", err, old)
+		}
+		return err
+	}
+	a.staged, a.old, a.published = "", old, true
+	return nil
+}
+
+// PutBack undoes Publish, if it was reached.
+func (a *StagedAgent) PutBack() error {
+	if !a.published {
+		return nil
+	}
+	a.published = false
+	if a.old == "" {
+		return os.Remove(a.path)
+	}
+	old := a.old
+	a.old = "" // put back, or the only copy: not Discard's to delete either way
+	if err := os.Rename(old, a.path); err != nil {
+		return fmt.Errorf("the previous %s is at %s, and could not be put back: %w", a.path, old, err)
+	}
+	return nil
+}
+
+// Discard deletes the plist that is not in use: the replaced one, or the new
+// one when it was not published.
+func (a *StagedAgent) Discard() {
+	for _, path := range []string{a.staged, a.old} {
+		if path != "" {
+			_ = os.Remove(path)
+		}
+	}
 }
 
 // AgentBundle is the app the plist at path starts, or "" when there is no
