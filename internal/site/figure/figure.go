@@ -5,17 +5,19 @@ package figure
 import (
 	"fmt"
 	"html"
+	"image"
 	"regexp"
 	"strings"
 
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // Art is the artwork a page's previews draw from.
 type Art struct {
-	Base  string          // the page's link to the directory holding the artwork, up to the name
-	Files map[string]bool // the assets that ship a <name>.png
-	Dark  map[string]bool // and those that ship a <name>~dark.png
+	Base  string                 // the page's link to the directory holding the artwork, up to the name
+	Files map[string]image.Point // the size of each asset's <name>.png
+	Dark  map[string]bool        // the assets that ship a <name>~dark.png too
 
 	// ink is what a tint that hides the menu behind it has the menu drawn in,
 	// or "" where the menu follows the reader's light or dark.
@@ -119,15 +121,18 @@ func dimmed(dim bool) string {
 
 // iconHTML draws artwork as itself, in the variant the app would pick for what
 // it is drawn on, and an SF Symbol as its look-alike with the real name on hover.
+// Dark artwork is fitted in the shape of the light, whose size the app gives both.
 func iconHTML(art Art, icon preview.Icon) string {
 	if icon.Asset != "" {
 		src := art.Base + html.EscapeString(icon.Asset)
+		size := art.Files[icon.Asset]
+		shape := fmt.Sprintf(` style="aspect-ratio: %d / %d"`, size.X, size.Y)
 		switch {
 		case !art.Dark[icon.Asset] || art.ink == blackInk:
 		case art.ink == whiteInk:
-			src += "~dark"
+			return fmt.Sprintf(`<img class="icon art" src="%s~dark.png" alt=""%s>`, src, shape)
 		default:
-			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""></picture>`, src, src)
+			return fmt.Sprintf(`<picture class="icon art"><source media="(prefers-color-scheme: dark)" srcset="%s~dark.png"><img src="%s.png" alt=""%s></picture>`, src, src, shape)
 		}
 		return fmt.Sprintf(`<img class="icon art" src="%s.png" alt="">`, src)
 	}
@@ -226,8 +231,10 @@ func nodeHTML(art Art, n preview.Node) string {
 	}
 	title := `<span class="title">` + withBadges(html.EscapeString(n.Title), n.Badges) + `</span>`
 	// A templated asset can name no file, and the app draws no icon for it.
-	if n.Icon != nil && (n.Icon.Symbol != "" || art.Files[n.Icon.Asset]) {
-		title = iconHTML(art, *n.Icon) + title
+	if n.Icon != nil {
+		if _, ok := art.Files[n.Icon.Asset]; ok || n.Icon.Symbol != "" {
+			title = iconHTML(art, *n.Icon) + title
+		}
 	}
 	if n.On != nil {
 		mark := ""
@@ -322,6 +329,8 @@ func actionText(a preview.Action) string {
 		return "opens nothing: " + a.Refused
 	case a.Open != nil:
 		return "opens " + *a.Open
+	case a.Post != nil && a.Post.Body == "":
+		return "posts to " + a.Post.URL
 	case a.Post != nil:
 		return "posts " + a.Post.Body + " to " + a.Post.URL
 	case a.Agent != nil:
@@ -338,15 +347,39 @@ func actionText(a preview.Action) string {
 // bareArg is an argument a shell would take as written.
 var bareArg = regexp.MustCompile(`^[\pL\pN_@%+=:,./-]+$`)
 
+// shellName is a variable a shell can set ahead of a command.
+var shellName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 // commandLine is argv as it would be typed in a shell, so each argument's ends
-// show: quoted wherever a shell would read it as anything else.
+// show: quoted wherever a shell would read it as anything else. A variable set
+// for the command keeps its name outside the quotes, or a shell would take it
+// for the command; env sets one a shell has no way to name.
 func commandLine(argv []string) string {
-	words := make([]string, len(argv))
+	command := 0
+	named := true
+	for command < len(argv) && node.SetsVariable(argv[command]) {
+		name, _, _ := strings.Cut(argv[command], "=")
+		named = named && shellName.MatchString(name)
+		command++
+	}
+	var words []string
+	if !named {
+		words = append(words, "env")
+	}
 	for i, arg := range argv {
-		if !bareArg.MatchString(arg) {
-			arg = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+		if name, value, ok := strings.Cut(arg, "="); ok && named && i < command {
+			words = append(words, name+"="+quoted(value))
+			continue
 		}
-		words[i] = arg
+		words = append(words, quoted(arg))
 	}
 	return strings.Join(words, " ")
+}
+
+// quoted is an argument as a shell needs it typed.
+func quoted(arg string) string {
+	if bareArg.MatchString(arg) {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }

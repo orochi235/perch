@@ -28,7 +28,7 @@ type Page struct {
 	markdown []byte
 	doc      ast.Node // markdown, parsed; its nodes point into markdown
 	blocks   []*block
-	anchors  []string // the id of every heading in doc
+	anchors  []anchor // every heading in doc, then what its raw HTML names
 	html     string
 }
 
