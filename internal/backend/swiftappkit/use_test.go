@@ -317,6 +317,7 @@ func TestAnUnfilledSubmenuIsCheckedButNotDrawn(t *testing.T) {
 		"{text: More, when: flleet.ok, menu: [outlet]}":                         `menu[0].when: "flleet.ok": unknown name "flleet"`,
 		"{text: '{{flleet.ok}}', menu: [outlet]}":                               "menu[0].text",
 		"{text: Top, menu: [{text: More, enabled: flleet.ok, menu: [outlet]}]}": "menu[0].menu[0].enabled",
+		"{text: More, header: flleet.ok, menu: [outlet]}":                       `menu[0].header: "flleet.ok"`,
 	} {
 		s, err := spec.Parse([]byte(head + "menu: [" + item + "]\n"))
 		if err != nil {
@@ -328,5 +329,24 @@ func TestAnUnfilledSubmenuIsCheckedButNotDrawn(t *testing.T) {
 	}
 	if r := emit(t, head+"menu: [{text: More, when: fleet.ok, menu: [outlet]}]\n")["PerchRender.swift"]; strings.Contains(r, "More") {
 		t.Errorf("Render.swift draws the empty submenu\n%s", r)
+	}
+}
+
+// Where its header: holds, a submenu nothing fills is the label it would be with
+// its outlet filled. Where it does not, there is nothing to open.
+func TestAnUnfilledSubmenuIsStillAHeader(t *testing.T) {
+	const head = "app: {name: a, id: a.b, icon: circle, interval: 1s}\nwatch: {disk: {exists: /tmp}, fleet: {exists: /tmp}}\n"
+	for item, want := range map[string]string{
+		"{text: Backup, header: disk.ok, menu: [outlet]}":                 "if results.disk.ok {",
+		"{text: Backup, header: disk.ok, when: fleet.ok, menu: [outlet]}": "if results.fleet.ok && results.disk.ok {",
+	} {
+		r := emit(t, head+"menu: ["+item+"]\n")["PerchRender.swift"]
+		_, after, ok := strings.Cut(r, want+"\n")
+		if row, _, _ := strings.Cut(after, "\n"); !ok || !strings.Contains(row, `.item("Backup", nil`) || !strings.Contains(row, "header: results.disk.ok") {
+			t.Errorf("%s: want the label inside %q\n%s", item, want, r)
+		}
+		if strings.Contains(r, ".submenu(") {
+			t.Errorf("%s: draws the empty submenu\n%s", item, r)
+		}
 	}
 }

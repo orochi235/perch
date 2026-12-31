@@ -23,7 +23,8 @@ type Spec struct {
 	Status  []look.StatusRule
 	Menu    []menu.Item
 	// Unfilled is the submenus of Menu left out because no use filled their
-	// outlets. A backend draws none of them, but checks them as it does Menu.
+	// outlets. A backend draws none of them, but checks them, ahead of Menu, which
+	// has the ones with a header: condition again as that header alone.
 	Unfilled []menu.Item
 	Window   *Window
 	Uses     []template.Use

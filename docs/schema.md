@@ -356,7 +356,9 @@ Each use's status rules and menu items land at the outlet the template names
 them under, in `use:` order. Those under an outlet the file does not declare go
 to the default outlet, and with no default declared, that is the end of `menu:`
 and the start of `status:`. A named outlet no use fills is refused, which is
-what catches `control` written for `controls`.
+what catches `control` written for `controls`. A submenu whose outlets nothing
+fills, with at most separators beside them, is left out, except that where its
+[`header:`](#headers-separators-and-enabled) holds it is still that header.
 
 ### `service`
 
