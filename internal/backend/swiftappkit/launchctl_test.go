@@ -26,6 +26,7 @@ print-disabled)
 	exit 0 ;;
 print)
 	[ -e slow-print ] && sleep 0.5
+	[ -e hung-print ] && sleep 5
 	[ -e fail-print ] && { echo "print refused" >&2; exit 1; }
 	[ -e "$label.loaded" ] || exit 113
 	printf '\tstate = running\n\tpid = 42\n' ;;
@@ -159,8 +160,14 @@ false false 0`},
 on("a.loaded", "held", "slow-print")
 let started = Date()
 begin("a", .restart)
-print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first?.contains("two seconds") == true)")
-`, `a.restart=false prompt=true says=true`},
+print(settle(1), "prompt=\(Date().timeIntervalSince(started) < 6) says=\(alerts.first?.contains("still holds") == true)")
+reset()
+alerts = []
+on("a.loaded", "hung-print")
+begin("a", .restart)
+print(settle(1), alerts)
+`, `a.restart=false prompt=true says=true
+a.restart=false ["launchd did not say within two seconds whether it let go of a, so it was not bootstrapped again."]`},
 	// A choice made while Start is still running outlasts Start putting the old
 	// setting back, and a slow job does not hold up another.
 	{"overlapping actions", `
