@@ -1,9 +1,11 @@
 package project
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/orochi235/perch/v2/internal/backend"
@@ -132,6 +134,28 @@ func TestSwiftSourcesIsSorted(t *testing.T) {
 	}
 	if len(got) != 4 {
 		t.Errorf("got %d sources, want 4: %v", len(got), got)
+	}
+}
+
+// swiftc would wait on a pipe for good.
+func TestSwiftSourcesRefusesWhatIsNoFile(t *testing.T) {
+	for name, put := range map[string]func(path string) error{
+		"pipe": func(path string) error { return syscall.Mkfifo(path, 0o600) },
+		"link to a pipe": func(path string) error {
+			return errors.Join(syscall.Mkfifo(path+".pipe", 0o600), os.Symlink(path+".pipe", path))
+		},
+		"link to nothing": func(path string) error { return os.Symlink("gone", path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &Project{Root: t.TempDir()}
+			helpers := filepath.Join(p.SourcesDir(), "Helpers.swift")
+			if err := errors.Join(os.MkdirAll(p.SourcesDir(), 0o755), put(helpers)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := p.SwiftSources(); err == nil || !strings.Contains(err.Error(), helpers) {
+				t.Errorf("SwiftSources = %v, want it to name the file", err)
+			}
+		})
 	}
 }
 

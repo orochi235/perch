@@ -494,6 +494,14 @@ func (p *Project) SwiftSources() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		for _, file := range matches {
+			// swiftc would wait on a pipe until something wrote to it.
+			if err := files.CheckRegular(file); errors.Is(err, files.ErrNotRegular) {
+				return nil, fmt.Errorf("%s is not a regular file, so it cannot be compiled", file)
+			} else if err != nil {
+				return nil, err
+			}
+		}
 		out = append(out, matches...)
 	}
 	sort.Strings(out)
