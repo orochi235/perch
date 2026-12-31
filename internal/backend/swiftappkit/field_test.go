@@ -336,6 +336,51 @@ let deploy = menu.items[0].submenu!.items[1]
 poll(project("Web 2", 1))
 poll(project("Web 2", 2))
 print("retitled around:", menu.items[0].submenu!.items[1] === deploy, deploy.title)
+
+// Text is for an action, wherever a poll puts that.
+func sites(_ named: [(String, String, String?)]) -> [MenuNode] {
+    named.map { title, does, also in
+        .submenu(title, [find("Project", .each(2, rows: [title]), does)] + (also.map { [find("Site", .each(3, rows: [title]), $0)] } ?? []),
+                 origin: .each(1, rows: [title]))
+    }
+}
+draw([find("Web", .each(1, rows: ["Web"]), "s"), find("Docs", .each(1, rows: ["Docs"]), "s")])
+let docs = menu.items[1] as! FieldItem
+docs.field.stringValue = "typed"
+poll([find("All", .each(1, rows: ["All"]), "s")])
+print("merged:", texts(), menu.items[0] === docs)
+draw(sites([("Web", "a", "b")])); type()
+poll([.submenu("X", [find("Project", .each(2, rows: ["X"]), "a")], origin: .each(1, rows: ["X"])),
+      .submenu("Y", [find("Site", .each(3, rows: ["Y"]), "b")], origin: .each(1, rows: ["Y"]))])
+print("split:", texts())
+draw(sites([("Web", "a", "s"), ("Docs", "b", "t")])); type()
+poll(sites([("Web 2", "a", "t"), ("Docs 2", "b", "s")]))
+print("exchanged:", texts())
+func grouped(_ named: [(String, [String])]) -> [MenuNode] {
+    named.map { title, ids in
+        .submenu(title, [find("Project", .each(2, rows: [title]), title)] + ids.map { find("Job", .each(3, rows: [title, $0]), $0) },
+                 origin: .each(1, rows: [title]))
+    }
+}
+draw(grouped([("A", ["41", "42"]), ("B", ["43"])])); type()
+let stay = menu.items
+poll(grouped([("A", ["41"]), ("B", ["42", "43"])]))
+print("moved:", texts(), menu.items == stay)
+draw(grouped([("A", ["41"]), ("B", ["42", "43"])])); type(); poll(grouped([("A", ["42", "41"]), ("B", ["43"])])); print("moved back:", texts())
+
+// A closure hides what it does, so a twin that comes or goes anywhere tells.
+func hooked(_ named: [(String, Bool)]) -> [MenuNode] {
+    named.map { id, has in
+        .submenu("Same", [find("Project", .each(2, rows: ["Same"]), id)]
+            + (has ? [.field("Search", { _ in .swift({}) }, reads: nil, origin: .each(3, rows: ["Same"]))] : []), origin: .each(1, rows: ["Same"]))
+    }
+}
+for (name, before, after) in [("goes", true, false), ("arrives", false, true), ("stays", true, true)] {
+    draw(hooked([("a", true), ("b", before)]))
+    (menu.items[0].submenu!.items[1] as! FieldItem).field.stringValue = "typed"
+    poll(hooked([("a", true), ("b", after)]))
+    print("a twin elsewhere \(name):", texts())
+}
 `
 
 // A row keeps its place on screen and its typed text through a poll, whatever it
@@ -365,8 +410,60 @@ titles respelled: true
 alike acts, one goes: false
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
+merged: All[typed] true
+split: X[a] Y[b]
+exchanged: Web 2[a,t] Docs 2[b,s]
+moved: A[A,41] B[B,42,43] true
+moved back: A[A,42,41] B[B,43]
+a twin elsewhere goes: Same[,] Same[]
+a twin elsewhere arrives: Same[,] Same[,]
+a twin elsewhere stays: Same[,typed] Same[,]
 `
 	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// inUseProbe polls a menu while the field one submenu holds has the keyboard, as one
+// has whose submenu is open. The window that gives it that is never shown.
+const inUseProbe = `
+import AppKit
+
+NSApplication.shared.setActivationPolicy(.prohibited)
+let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 60), styleMask: .titled, backing: .buffered, defer: false)
+func find(_ name: String, _ number: Int, _ title: String, _ does: String) -> MenuNode {
+    .field(name, { .run(["find", $0, does]) }, reads: [does], origin: .each(number, rows: [title]))
+}
+func menus(_ named: [(String, String, [String])]) -> [MenuNode] {
+    named.map { title, project, ids in
+        .submenu(title, [find("Project", 2, title, project)] + ids.map { find("Job", 3, title, $0) }, origin: .each(1, rows: [title]))
+    }
+}
+func poll(_ what: String, _ before: [MenuNode], use: (Int, Int), _ after: [MenuNode], now: (Int, Int)) {
+    let menu = NSMenu()
+    Draw.menu(before, into: menu, repoll: {})
+    let open = menu.items[use.0], item = open.submenu!.items[use.1] as! FieldItem
+    window.contentView = item.view
+    window.makeFirstResponder(item.field)
+    item.field.currentEditor()!.insertText("typed")
+    Draw.refresh(after, into: menu, repoll: {})
+    let at = menu.items[now.0]
+    print(what, at === open, at.submenu!.items[now.1] === item, item.field.stringValue, item.field.currentEditor() != nil, at.title)
+}
+poll("exchanged", menus([("Web", "a", ["s"]), ("Docs", "b", ["t"])]), use: (0, 0), menus([("Web 2", "a", ["t"]), ("Docs 2", "b", ["s"])]), now: (0, 0))
+poll("moved", menus([("A", "a", ["41", "42"]), ("B", "b", ["43"])]), use: (0, 2), menus([("A", "a", ["41"]), ("B", "b", ["42", "43"])]), now: (1, 1))
+poll("shared", menus([("A", "a", ["s"]), ("B", "b", ["s"])]), use: (1, 1), menus([("All", "c", ["s"])]), now: (0, 1))
+`
+
+// The submenu of the field being typed in is the one that stays open, wherever a
+// poll puts that field's action.
+func TestAPollKeepsTheSubmenuBeingTypedIn(t *testing.T) {
+	requireAqua(t)
+	out, err := exec.Command(buildProbe(t, inUseProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	if want := "exchanged true true typed true Web 2\nmoved true true typed true B\nshared true true typed true All\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
