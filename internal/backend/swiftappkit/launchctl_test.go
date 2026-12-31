@@ -36,7 +36,7 @@ disable)
 	touch "$label.disabled" ;;
 bootstrap)
 	label=$(basename "$3" .plist)
-	[ -e "$label.slow" ] && sleep 1
+	[ -e "$label.slow" ] && { sleep 1; echo "slow to start" >&2; }
 	[ -e "$label.disabled" ] && { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
 	touch "$label.loaded" ;;
 bootout)
@@ -168,6 +168,21 @@ begin("a", .restart)
 print(settle(1), alerts)
 `, `a.restart=false prompt=true says=true
 a.restart=false ["launchd did not say within two seconds whether it let go of a, so it was not bootstrapped again."]`},
+	// Start's enabling is a loan, paid back even when the app quits before the
+	// bootstrap is done.
+	{"an app that quits during Start", `
+on("a.disabled", "a.slow")
+begin("a", .start)
+while has("a.disabled") { usleep(10_000) }
+exit(0)
+`, ``},
+	{"a quit during Start", `
+let app = Watcher.run([CommandLine.arguments[0], "an app that quits during Start"])
+print("quit=\(app.ok) disabled=\(has("a.disabled"))")
+for _ in 0..<500 where !has("a.disabled") { usleep(10_000) }
+print("then loaded=\(has("a.loaded")) disabled=\(has("a.disabled"))")
+`, `quit=true disabled=false
+then loaded=true disabled=true`},
 	// A choice made while Start is still running outlasts Start putting the old
 	// setting back, and a slow job does not hold up another.
 	{"overlapping actions", `

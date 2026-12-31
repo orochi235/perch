@@ -250,20 +250,36 @@ enum Act {
     /// When launchd does not say which it is, the setting is left alone, and a
     /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
-        let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
-        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start) }
-        var (outcome, restored) = Launchd.lending(label) {
-            let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)])
-            // Restored even when enabling failed, since it may have landed.
-            return (enabled.ok ? Watcher.run(start) : enabled,
-                    Watcher.run(["launchctl", "disable", Launchd.target(label)]))
+        let plist = Launchd.expand(plist)
+        guard Launchd.lookUpDisabled(label) == true else {
+            return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
         }
-        guard !restored.ok else { return outcome }
+        var outcome = Launchd.lending(label) {
+            Watcher.run(["/bin/sh", "-c", startDisabled, "sh", Launchd.domain, Launchd.target(label), plist])
+        }
+        // Whether it was disabled again, then what launchctl said of that. Nothing,
+        // when the script did not get that far.
+        let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label) != false : restored[0] == "0"
+        if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
         outcome.ok = false
-        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.err)"
+        outcome.err = "\(began)\nIt could not be turned off at login again, so it may start at login: \(restored.dropFirst().joined())"
         return outcome
     }
+
+    /// Enables $2, bootstraps $3 into $1 and disables $2 again. One child does all
+    /// three, since the app can quit before the last, and it ignores SIGPIPE, which
+    /// its output would then raise. It disables even when enabling failed, since that
+    /// may have landed, and exits as the start did.
+    private static let startDisabled = """
+        trap '' PIPE
+        launchctl enable "$2" >/dev/null && launchctl bootstrap "$1" "$3" >/dev/null
+        started=$?
+        said=$(launchctl disable "$2" 2>&1 >/dev/null)
+        printf '%s\\n%s\\n' $? "$said"
+        exit $started
+        """
 
     static func perform(_ action: MenuAction, then done: @escaping Done) {
         switch action {
