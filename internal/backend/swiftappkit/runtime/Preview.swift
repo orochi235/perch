@@ -4,6 +4,7 @@
 // prints what PerchRender.swift decides from them. Only the docs site builds this
 // file; the app never carries it.
 
+import AppKit
 import Foundation
 
 /// What one poll of one watch returned, as a docs page writes it.
@@ -135,7 +136,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     if let title = out["title"] as? String, title.contains(where: \.isNewline), look.title(title) == nil {
         out["title"] = title.filter { !$0.isNewline }
     }
-    if let icon = look.icon { out["icon"] = encoded(icon) }
+    if let icon = look.icon, isDrawn(icon) { out["icon"] = encoded(icon) }
     if let points = look.points { out["size"] = points }
     if Look.weights[look.weight] != nil { out["weight"] = look.weight }
     if look.level > 0 { out["indent"] = look.level }
@@ -152,6 +153,15 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         }
     }
     return out
+}
+
+/// Whether a menu draws an icon, whose name a hole can supply. A preview has no
+/// bundle to look for an asset in, so one that could be there is taken to be.
+private func isDrawn(_ icon: MenuIcon) -> Bool {
+    switch icon {
+    case .symbol(let name), .colored(let name, _, _): return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    case .asset(let name): return MenuIcon.isAssetName(name)
+    }
 }
 
 /// Each key whose keyEquivalent is not what a menu prints for it.

@@ -85,6 +85,13 @@ enum MenuIcon {
         return screen == active ? 1 : 0.55
     }
 
+    /// Whether a name can be one file in the bundle's Resources. A templated name
+    /// is only known now, so the check perch makes at build is made again here.
+    static func isAssetName(_ name: String) -> Bool {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+        return !name.isEmpty && name.unicodeScalars.allSatisfy(allowed.contains)
+    }
+
     /// Artwork at a height, its aspect kept, and `<name>~dark.png` in its place
     /// wherever it is drawn on something dark, if the bundle carries one. A
     /// template gets its two appearances from macOS; artwork that keeps its own
@@ -92,10 +99,7 @@ enum MenuIcon {
     /// both. Which one is settled as it draws, since a menu bar or a tinted menu
     /// can be dark in a light app.
     private static func asset(_ name: String, height: CGFloat) -> NSImage? {
-        // A templated name is only known now, so the check perch makes at
-        // build is made again here: one file in the bundle's Resources.
-        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-        guard !name.isEmpty, name.unicodeScalars.allSatisfy(allowed.contains),
+        guard isAssetName(name),
               let path = Bundle.main.path(forResource: name, ofType: "png"),
               let light = NSImage(contentsOfFile: path), light.size.height > 0 else { return nil }
         light.size = NSSize(width: height * (light.size.width / light.size.height), height: height)

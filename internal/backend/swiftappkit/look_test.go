@@ -57,6 +57,25 @@ let count = Look(badges: [MenuBadge(text: "4", plain: true)], weight: "bold").ti
 print("bold count", count.fontDescriptor.symbolicTraits.contains(.bold))
 `
 
+const iconProbe = `
+import AppKit
+
+for icon in [.symbol("circle"), .symbol("unknown.example.symbol"), .colored("unknown.example.symbol", fg: "red", bg: ""),
+             .colored("circle", fg: "red", bg: ""), .asset("logo"), .asset("../logo")] as [MenuIcon] {
+    let out = frame("s", Face(icon: icon), [.item("a", nil, look: Look(icon: icon))])
+    print((out["menu"] as! [[String: Any]])[0]["icon"] != nil, (out["face"] as! [String: Any])["icon"] != nil)
+}
+`
+
+// A menu item's icon can come from a hole, and one that names nothing draws
+// nothing. A status item's cannot, so a wrong one is left for the build to fail on.
+func TestAPreviewLeavesOutAnIconTheMenuWouldNotDraw(t *testing.T) {
+	want := "true true\nfalse true\nfalse true\ntrue true\ntrue true\nfalse true\n"
+	if got := runPreviewProbe(t, iconProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // A pill is one line high, so a watch's two-line status is put on one.
 func TestAPillsTextIsOneLine(t *testing.T) {
 	want := `["Deploying 2 pending"] ["Deploying 2 pending"]
