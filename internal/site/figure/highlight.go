@@ -41,17 +41,17 @@ type place struct{ row, at int }
 func classify(src string) (map[place]string, error) {
 	lines := strings.Split(src, "\n")
 	scalars := map[place]string{}
-	var walk func(n *yaml.Node, key bool)
-	walk = func(n *yaml.Node, key bool) {
+	var walk func(n *yaml.Node, as role)
+	walk = func(n *yaml.Node, as role) {
 		for i, c := range n.Content {
-			walk(c, n.Kind == yaml.MappingNode && i%2 == 0)
+			walk(c, childRole(n, i, as))
 		}
 		quoted := n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) != 0
 		// A value left out is a null placed at whatever comes next.
 		if n.Kind != yaml.ScalarNode || n.Value == "" && !quoted || n.Line > len(lines) {
 			return
 		}
-		scalars[place{n.Line - 1, byteAt(lines[n.Line-1], n.Column-1)}] = class(n, key, quoted)
+		scalars[place{n.Line - 1, byteAt(lines[n.Line-1], n.Column-1)}] = class(n, as, quoted)
 	}
 	for dec := yaml.NewDecoder(strings.NewReader(src)); ; {
 		var doc yaml.Node
@@ -60,18 +60,44 @@ func classify(src string) (map[place]string, error) {
 		} else if err != nil {
 			return nil, err
 		}
-		walk(&doc, false)
+		walk(&doc, value)
 	}
 }
 
-// class is the CSS class a scalar is colored with, or "" for plain text.
-func class(n *yaml.Node, key, quoted bool) string {
+// role is what a node is to the one holding it.
+type role int
+
+const (
+	value role = iota
+	key
+	menu // a list of menu items, or a template's mapping of them
+	item // an entry of a menu
+)
+
+// childRole is the role of n's ith child, where n's own is as. A fence can hold
+// a menu's items alone, so a list that is the whole document is one.
+func childRole(n *yaml.Node, i int, as role) role {
 	switch {
-	case key:
+	case n.Kind == yaml.DocumentNode && n.Content[i].Kind == yaml.SequenceNode:
+		return menu
+	case n.Kind == yaml.MappingNode && i%2 == 0:
+		return key
+	case n.Kind == yaml.MappingNode && (as == menu || n.Content[i-1].Value == "menu"):
+		return menu
+	case n.Kind == yaml.SequenceNode && as == menu:
+		return item
+	}
+	return value
+}
+
+// class is the CSS class a scalar is colored with, or "" for plain text.
+func class(n *yaml.Node, as role, quoted bool) string {
+	switch {
+	case as == key:
 		return "k"
 	case quoted:
 		return "s"
-	case n.Value == "separator":
+	case as == item && n.Value == "separator":
 		return "n"
 	}
 	switch n.Tag {
@@ -125,8 +151,11 @@ func (h *highlighter) class(i int, otherwise func() string) string {
 // guess is the class of a word in YAML that does not parse as a whole: a key
 // where a colon says so, and otherwise what the word is by itself.
 func guess(word string, key bool) string {
-	if key {
+	switch {
+	case key:
 		return "k"
+	case word == "separator":
+		return "n"
 	}
 	alone, _ := classify(word)
 	return alone[place{}]
