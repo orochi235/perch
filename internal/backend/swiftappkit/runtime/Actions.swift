@@ -35,16 +35,26 @@ enum Act {
     }
 
     /// Why an action is not attempted, or nil for one that is. Asked as it is
-    /// chosen, since a hole can supply what is wrong with it, and by a preview.
+    /// chosen, since a hole can supply what is wrong with it, and by a preview. The
+    /// parser refuses the same of an action written without holes: node.CheckArgv,
+    /// CheckPath and CheckHTTPURL.
     static func refusal(_ action: MenuAction) -> String? {
         switch action {
+        case .run(let argv): return Watcher.argvRefusal(argv)
         // As a path, it would be the directory the app runs in.
         case .open(""): return "The target is empty."
+        case .open(let target): return target.utf8.contains(0) ? "The target holds a NUL character, which no path or URL can." : nil
         // A receiver keeps one of two equal keys.
         case .post(let url, _, let keys):
             if let key = repeated(keys) { return "The body names the key \"\(key)\" twice in one object." }
-            guard let url = URL(string: url), ["http", "https"].contains(url.scheme?.lowercased()),
-                  url.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            guard !url.utf8.contains(0), let parsed = URL(string: url), ["http", "https"].contains(parsed.scheme?.lowercased()),
+                  parsed.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            // Read here, since URL.port is nil for one too long to be an Int.
+            let authority = url.drop { $0 != "/" }.dropFirst(2).prefix { !"/?#".contains($0) }
+            if let port = authority.range(of: ":[0-9]+$", options: .regularExpression).map({ authority[$0].dropFirst() }),
+               !(1...65535).contains(Int(port) ?? 0) {
+                return "The URL asks for port \(port), and a port is 1 to 65535."
+            }
             return nil
         default: return nil
         }

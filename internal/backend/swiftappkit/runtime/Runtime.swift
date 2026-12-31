@@ -465,15 +465,9 @@ enum Watcher {
     /// perch shape runs a command the same way to sample it, in Go: a change here
     /// goes in cmd/perch/sample.go too.
     static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
-        guard !argv.isEmpty else { return RunOutcome() }
-        // A C string ends at its first NUL, so the command would get less than
-        // it was given and could do the wrong thing with it.
-        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
-            return failed("perch: argument \(i) holds a NUL character, which no command can be given")
-        }
+        if let why = argvRefusal(argv) { return failed("perch: " + why) }
         let settings = argv.prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
-        guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
         var outFDs: [Int32] = [-1, -1]
         var errFDs: [Int32] = [-1, -1]
         guard pipe(&outFDs) == 0 else { return failed("pipe: " + String(cString: strerror(errno))) }
@@ -707,15 +701,27 @@ enum Watcher {
         return unsafeBitCast(action.__sigaction_u.__sa_handler, to: Int.self)
     }
 
+    /// Why argv is not run, whatever the machine holds, or nil when it is. The
+    /// parser's CheckArgv decides it the same way.
+    static func argvRefusal(_ argv: [String]) -> String? {
+        // A C string ends at its first NUL, so the command would get less than
+        // it was given and could do the wrong thing with it.
+        if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
+            return "argument \(i) holds a NUL character, which no command can be given"
+        }
+        guard let command = argv.first(where: { !setsVariable($0) }) else {
+            return argv.isEmpty ? "there is no command to run" : "\(argv.joined(separator: " ")) sets variables but names no command"
+        }
+        return command.allSatisfy(\.isWhitespace) ? "the command to run is empty" : nil
+    }
+
     /// Whether a string ahead of the command sets a variable for it. One that
     /// starts with a / is a path, so it is the command, whatever its name holds.
-    /// The parser's CheckArgv decides it the same way.
     private static func setsVariable(_ arg: String) -> Bool { arg.utf8.contains(UInt8(ascii: "=")) && arg.utf8.first != UInt8(ascii: "/") }
 
     /// Where a command may be: itself when it is a path, or in each directory of
     /// PATH. posix_spawnp would look on the app's PATH, not one set for the command.
     private static func files(named command: String, on path: String?) -> [String] {
-        if command.isEmpty { return [] }
         if command.utf8.contains(UInt8(ascii: "/")) { return [command] }
         // By bytes, as a shell cuts it: a Character is the colon and any accent behind it.
         return (path ?? "/usr/bin:/bin").utf8.split(separator: UInt8(ascii: ":"), omittingEmptySubsequences: false)
