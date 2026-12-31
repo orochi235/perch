@@ -85,11 +85,23 @@ const placeSidebar = () => {
 // By the time the width has crossed, site.css has already moved the sidebar, so
 // where the link was has to be known beforehand.
 if (window.IntersectionObserver) {
-  const watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; });
-  document.querySelector(".sidebar").addEventListener("focusin", (event) => {
-    watch.disconnect();
-    watch.observe(event.target);
-  });
+  const top = document.querySelector(".top");
+  let watch, link;
+  // What the sticky header covers is not on screen. An observer keeps the margin it
+  // was made with, so a header of another height needs another one.
+  const look = () => {
+    if (watch) watch.disconnect();
+    watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; },
+      { rootMargin: -Math.ceil(top.getBoundingClientRect().height) + "px 0px 0px" });
+    watch.observe(link);
+  };
+  const sidebar = document.querySelector(".sidebar");
+  sidebar.addEventListener("focusin", (event) => { link = event.target; look(); });
+  // Neither comes before a crossing has been dealt with, nor answers at once, so
+  // the crossing goes by where the link was.
+  const resized = () => { if (sidebar.contains(document.activeElement)) look(); };
+  if (window.ResizeObserver) new ResizeObserver(resized).observe(top, { box: "border-box" });
+  else addEventListener("resize", resized);
 }
 if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
 else narrow.addListener(placeSidebar); // Safari 13
