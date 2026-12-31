@@ -130,10 +130,15 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 		b.Line("}")
 		b.Line("")
 	}
-	b.Line("group.notify(queue: .main) { [weak self] in")
+	// Through Act.onMain and not the main queue, which stands still while a menu
+	// opened from a block on it is up, and polling would stay true with it.
+	b.Line("group.notify(queue: sync) { [weak self] in")
+	b.In()
+	b.Line("let polled = next")
+	b.Line("Act.onMain {")
 	b.In()
 	b.Line("guard let self else { return }")
-	b.Line("self.results = sync.sync { next }")
+	b.Line("self.results = polled")
 	b.Line("self.refresh()")
 	// Any menu showing the last poll may be open, even one it left empty. A
 	// closed one is rebuilt when it opens, so filling it does no harm.
@@ -150,6 +155,8 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.In()
 	b.Line("self.pollQueued = false")
 	b.Line("self.poll()")
+	b.Out()
+	b.Line("}")
 	b.Out()
 	b.Line("}")
 	b.Out()

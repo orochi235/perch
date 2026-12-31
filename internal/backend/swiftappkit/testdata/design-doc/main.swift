@@ -48,17 +48,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        group.notify(queue: .main) { [weak self] in
-            guard let self else { return }
-            self.results = sync.sync { next }
-            self.refresh()
-            if let menu = self.statusItem.menu {
-                Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
-            }
-            self.polling = false
-            if self.pollQueued {
-                self.pollQueued = false
-                self.poll()
+        group.notify(queue: sync) { [weak self] in
+            let polled = next
+            Act.onMain {
+                guard let self else { return }
+                self.results = polled
+                self.refresh()
+                if let menu = self.statusItem.menu {
+                    Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
+                }
+                self.polling = false
+                if self.pollQueued {
+                    self.pollQueued = false
+                    self.poll()
+                }
             }
         }
     }

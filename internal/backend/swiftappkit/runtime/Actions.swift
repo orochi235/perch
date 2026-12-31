@@ -13,9 +13,9 @@ import Foundation
 typealias Done = (Bool) -> Void
 
 enum Act {
-    /// Hands the main thread the end of an action, or of a quit. Through the run
-    /// loop and not the main queue, which stands still while a quit waits if
-    /// terminate was called from a block on it.
+    /// Hands the main thread the end of an action, a quit or a poll. Through the
+    /// run loop and not the main queue, which stands still while a block on it
+    /// runs the loop itself, as a quit waiting to end and an open menu do.
     static func onMain(_ body: @escaping () -> Void) {
         let modes = [CFRunLoopMode.commonModes.rawValue, RunLoop.Mode.modalPanel.rawValue as CFString]
         CFRunLoopPerformBlock(CFRunLoopGetMain(), modes as CFArray, body)

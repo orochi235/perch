@@ -46,7 +46,33 @@ func runController(t *testing.T, doc, probe string) string {
 
 // The first poll finds no file, so both menus open empty. The file is made then,
 // and only a poll the app starts itself can find it.
-const openMenuProbe = `
+const openMenuProbe = menuProbe + `
+track { controller.idle }
+for menu in controller.menus { menu.delegate?.menuNeedsUpdate?(menu) }
+print("opened", controller.menus.map(\.numberOfItems))
+_ = FileManager.default.createFile(atPath: "FLAG", contents: nil)
+track { controller.menus.allSatisfy { $0.numberOfItems == 1 } }
+print("polled", controller.menus.map { $0.items.map(\.title) })
+`
+
+// The same menus, open in a block on the main queue, as one a Sources/ file pops
+// up from there is: nothing else on that queue runs until it closes.
+const queuedMenuProbe = menuProbe + `
+track { controller.idle }
+var closed = false
+DispatchQueue.main.async {
+    for menu in controller.menus { menu.delegate?.menuNeedsUpdate?(menu) }
+    print("opened", controller.menus.map(\.numberOfItems))
+    _ = FileManager.default.createFile(atPath: "FLAG", contents: nil)
+    track { controller.menus.allSatisfy { $0.numberOfItems == 1 } }
+    print("polled", controller.menus.map { $0.items.map(\.title) })
+    closed = true
+}
+while !closed { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+`
+
+// menuProbe launches the app and runs the loop as an open menu does.
+const menuProbe = `
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let controller = Controller()
@@ -62,30 +88,25 @@ func track(until done: () -> Bool) {
         RunLoop.main.run(mode: .eventTracking, before: Date().addingTimeInterval(0.05))
     }
 }
-track { controller.idle }
-for menu in controller.menus { menu.delegate?.menuNeedsUpdate?(menu) }
-print("opened", controller.menus.map(\.numberOfItems))
-_ = FileManager.default.createFile(atPath: "FLAG", contents: nil)
-track { controller.menus.allSatisfy { $0.numberOfItems == 1 } }
-print("polled", controller.menus.map { $0.items.map(\.title) })
 `
 
 // An open menu runs the main run loop in its tracking mode, and the interval's
 // polls go on in it.
 func TestOpenMenusFollowAPoll(t *testing.T) {
-	flag := filepath.Join(t.TempDir(), "flag")
-	doc := `
+	for name, probe := range map[string]string{"open": openMenuProbe, "open from the main queue": queuedMenuProbe} {
+		flag := filepath.Join(t.TempDir(), "flag")
+		doc := `
 app: {name: w, id: dev.example.w, icon: gear, interval: 200ms}
 window: {url: "http://localhost:4747/"}
 watch: {flag: {exists: "` + flag + `"}}
 menu: [{text: Quit, quit: true, when: flag.ok}]
 `
-	probe := strings.ReplaceAll(openMenuProbe, "FLAG", flag)
-	want := `opened [0, 0]
+		want := `opened [0, 0]
 polled [["Quit"], ["Quit"]]
 `
-	if got := runController(t, doc, probe); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
+		if got := runController(t, doc, strings.ReplaceAll(probe, "FLAG", flag)); got != want {
+			t.Errorf("%s: got\n%s\nwant\n%s", name, got, want)
+		}
 	}
 }
 
