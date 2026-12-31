@@ -5,6 +5,7 @@ package shape
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -239,7 +240,15 @@ func render(t *spec.Type) string {
 // decoder refuses and Go's quietly repairs: bytes that are not UTF-8, and \u
 // escapes naming half a surrogate pair. It drops one leading byte order mark,
 // which Go refuses and the app skips.
+//
+// A UTF-16 mark stands in for the charset an http watch reads in the response's
+// headers, which a saved body has lost. Without one, text that is not UTF-8 stays
+// refused: nothing in it says what it is.
 func readable(doc []byte) ([]byte, error) {
+	doc, err := fromUTF16(doc)
+	if err != nil {
+		return nil, err
+	}
 	for i := 0; i < len(doc); {
 		r, size := utf8.DecodeRune(doc[i:])
 		if r == utf8.RuneError && size == 1 {
@@ -267,6 +276,41 @@ func readable(doc []byte) ([]byte, error) {
 		i += 5
 	}
 	return doc, nil
+}
+
+// fromUTF16 is a document that starts with a UTF-16 byte order mark, as UTF-8 and
+// without the mark. It returns any other as it is.
+func fromUTF16(doc []byte) ([]byte, error) {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(doc, []byte{0xff, 0xfe}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(doc, []byte{0xfe, 0xff}):
+		order = binary.BigEndian
+	default:
+		return doc, nil
+	}
+	if len(doc)%2 != 0 {
+		return nil, fmt.Errorf("the sample is UTF-16 by its byte order mark, but ends halfway through a character: it is %d bytes long", len(doc))
+	}
+	out := make([]byte, 0, len(doc))
+	for i := 2; i < len(doc); i += 2 {
+		r := rune(order.Uint16(doc[i:]))
+		if utf16.IsSurrogate(r) {
+			low := rune(0)
+			if i+2 < len(doc) {
+				low = rune(order.Uint16(doc[i+2:]))
+			}
+			pair := utf16.DecodeRune(r, low)
+			if pair == utf8.RuneError {
+				return nil, fmt.Errorf("the sample is not UTF-16, though it has the byte order mark: 0x%04x at offset %d is half of a surrogate pair", r, i)
+			}
+			r = pair
+			i += 2
+		}
+		out = utf8.AppendRune(out, r)
+	}
+	return out, nil
 }
 
 // unicodeEscape reads the \uXXXX that b starts with.
