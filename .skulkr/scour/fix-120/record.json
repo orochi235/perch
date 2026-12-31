@@ -1,0 +1,389 @@
+{
+ "run": 120,
+ "areas": [
+  {
+   "area": "site.part1",
+   "ledgerCommit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e4764e47f0189b6549190872bb901e782516630f",
+     "defects": [
+      {
+       "id": "D33",
+       "recurrent": true,
+       "files": [
+        "cmd/site/main.go"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": true,
+       "files": [
+        "internal/site/build.go",
+        "internal/site/fences.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": true,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/site/build.go"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/site/render.go",
+        "internal/site/figure/figure.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] publishing can use a different directory from the one checked (scour): fixed 1119c31",
+       "sha": "1119c31"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] `-o .` and `-o ..` stage the site inside its own destination (scour): fixed 1119c31. `-serve` now serves the resolved path.",
+       "sha": "1119c31"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] a directory named like the marker passes the output check (scour): fixed 1650b19",
+       "sha": "1650b19"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] help fence failures leave out the fence's line (scour): fixed 061f65d",
+       "sha": "061f65d"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] a help fence can run the command and write a file (scour): fixed 3697ce4. A help fence now takes one command name and nothing else.",
+       "sha": "3697ce4"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] a state fence with no name is accepted (scour): fixed d23e168",
+       "sha": "d23e168"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] a final block scalar loses its last newline (scour): fixed 97a7a2c",
+       "sha": "97a7a2c"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] rolling back a refused publish can undo another build's (scour): fixed 495368b. The new test fails without the lock.",
+       "sha": "495368b"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] the fallback swap can fail after the new site is live (scour): fixed 7af351d",
+       "sha": "7af351d"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] preview artwork can overwrite a page's image (scour): fixed 93b3557. Artwork is now published at `docs/recipes/icons/`.",
+       "sha": "93b3557"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour120-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3014404000000002,
+     "minutes": 9.545273333333332
+    }
+   ]
+  },
+  {
+   "area": "site.assets",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e4764e47f0189b6549190872bb901e782516630f",
+     "defects": [
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/layout.html",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go",
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "internal/site/figure/figure.go"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/site.css"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "internal/site/assets/layout.html"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "internal/site/assets/layout.html",
+        "internal/site/assets/site.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] state tabs hide the other states before their handlers exist (scour): fixed 27d92c5",
+       "sha": "27d92c5"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] a focused sidebar link moves off screen at the breakpoint (scour): fixed 3d3ebfb. By the time the width change is reported the CSS has already moved the sidebar, so an IntersectionObserver records beforehand whether the link was visible.",
+       "sha": "3d3ebfb"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Escape closes a different submenu from the focused one (scour): fixed beec7f0",
+       "sha": "beec7f0"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Escape throws where `findLast` is missing (scour): fixed beec7f0",
+       "sha": "beec7f0"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] enlarged text hides linked headings under the header (scour): fixed f968a71. Checked at 500px with the header's fonts doubled by CSS, not with Firefox's own text-only zoom.",
+       "sha": "f968a71"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] links in prose are marked only by color (scour): fixed 4238b59",
+       "sha": "4238b59"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] artwork previews are undersized (scour): fixed 34baa8f",
+       "sha": "34baa8f"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] outlined pills fade their text as well as the border (scour): fixed 4bc93b1",
+       "sha": "4bc93b1"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] badges and pills collapse spaces (scour): fixed 450371f",
+       "sha": "450371f"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] opaque tints leave menu text hard to read (scour): fixed c6d6361. The finding's own color, `#767676`, takes black ink rather than white, so it fails in dark mode. The test uses `#707070` for white ink.",
+       "sha": "c6d6361"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] a shortcut can fall below its row's title (scour): fixed a3e44ee",
+       "sha": "a3e44ee"
+      },
+      {
+       "id": "D39",
+       "verdict": "not a defect",
+       "line": "[D39] preview menus lose AppKit's shared icon column (scour): not a defect (AppKit has no such column). Real `NSMenu`s drawn on fleet nodes running macOS 27.2 and 27.3.1 start a plain row's title at 17pt and an icon row's title at 36pt, so an icon moves only its own row, as the preview already draws it. No node runs an older macOS, so earlier versions are unmeasured.",
+       "sha": null
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] forced colors remove the submenu focus marker (scour): fixed 9c1be52",
+       "sha": "9c1be52"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] touch-only tablets get submenus that need hover (scour): fixed 9510573",
+       "sha": "9510573"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] narrow pages without JavaScript tab to the sidebar first (scour): fixed 1e86114",
+       "sha": "1e86114"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour120-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.9521606,
+     "minutes": 14.31791
+    }
+   ]
+  }
+ ],
+ "commit": "e4764e47f0189b6549190872bb901e782516630f",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T01:47:13.683Z"
+}

@@ -1,0 +1,1172 @@
+{
+ "area": "site.part1",
+ "commit": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+ "files": [
+  "internal/site/build.go",
+  "internal/site/fences.go",
+  "internal/site/install.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.31345080000000003,
+   "minutes": 1.6041833333333333,
+   "at": "2026-12-30T23:56:51.137Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.3131995,
+   "minutes": 1.6638333333333333,
+   "at": "2026-12-30T23:58:31.255Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2809412,
+   "minutes": 1.5807,
+   "at": "2026-12-31T00:00:06.772Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3006771,
+   "minutes": 1.73145,
+   "at": "2026-12-31T00:01:52.237Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2682583,
+   "minutes": 1.73235,
+   "at": "2026-12-31T00:03:37.002Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.30070220000000003,
+   "minutes": 1.6778166666666667,
+   "at": "2026-12-31T01:10:35.848Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Each site build leaks its temporary perch executable",
+   "where": "internal/site/build.go:161 (Site.perch)",
+   "severity": "medium",
+   "scenario": "Run the normal site build repeatedly. The commands page builds a perch executable in a new temporary directory each time, and neither successful builds nor failed builds remove that directory.",
+   "size": "function",
+   "cause": "missing temporary-directory cleanup",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A misspelled help command publishes a CLI error as documentation",
+   "where": "internal/site/build.go:150 (Site.help)",
+   "severity": "medium",
+   "scenario": "Change the commands page's help fence from `help build` to `help buidl`. The CLI prints its unknown-command diagnostic and exits unsuccessfully. The site treats the nonempty diagnostic as valid help and publishes it instead of failing the build.",
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "the site discards status and the CLI gives legitimate subcommand help the usage-error exit status",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Building into the source directory deletes the source checkout",
+   "where": "internal/site/build.go:203 (Site.write)",
+   "severity": "high",
+   "scenario": "Pass the checkout's absolute path to the site command's `-o` flag. After rendering, the writer recursively removes the checkout, including its source and any uncommitted edits, then emits the site into that location.",
+   "size": "function",
+   "cause": "output deletion without checking its relationship to the source",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A failing link check replaces a previously working site with the failed build",
+   "where": "internal/site/build.go:33 (Build)",
+   "severity": "medium",
+   "scenario": "Build a valid site, then add a raw HTML link to a nonexistent local page and rebuild to the same directory. Build reports the broken link after deleting and replacing the prior site, so a server already serving that directory now serves the broken version.",
+   "size": "design",
+   "cause": "publishing before validation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D4",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Four-backtick examples close early when their sample contains a triple-backtick fence",
+   "where": "internal/site/fences.go:100 (fenceBody)",
+   "severity": "medium",
+   "scenario": "A guide author puts a triple-backtick YAML example inside a four-backtick Markdown sample to show how to write a fence. The first inner backticks end the outer sample and the remaining lines are interpreted as prose or new fences.",
+   "fix": [
+    "internal/site/load.go",
+    "internal/site/fences.go"
+   ],
+   "size": "function",
+   "cause": "closing fence matched without the opening fence length",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Broken heading links can pass the site build",
+   "where": "internal/site/build.go:316 (checkLinks)",
+   "severity": "medium",
+   "scenario": "Rename the Install guide's signing heading without updating the app reference's Signing link. The rewrite falls back to the Install landing page and drops the fragment. A same-source link with a missing fragment instead keeps it, but the checker skips fragment-only links and strips fragments from other links. Both cases pass the build and leave readers at the wrong place.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "links validated only at file granularity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D7",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "The preview cache keeps obsolete binaries indefinitely",
+   "where": "internal/site/build.go:82 (runPreviews)",
+   "severity": "medium",
+   "scenario": "Rebuild the documentation after each change to an emitted Swift runtime file. Each revision changes the preview source hashes and creates a new set of executables in the persistent user cache. Neither the site nor the renderer expires or bounds those entries.",
+   "fix": [
+    "internal/preview/preview.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "persistent content-addressed cache without eviction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Preview errors cite section-relative lines as schema file lines",
+   "where": "internal/site/build.go:110 (previewJob.run)",
+   "severity": "low",
+   "scenario": "Put an invalid CEL expression in a state-backed example under Icons. The diagnostic names docs/schema.md but uses the fence line counted from the start of Icons, so opening the reported line lands near the beginning of the file. A bad sample state also gets the enclosing YAML's location instead of its own fence's location.",
+   "fix": [
+    "internal/site/load.go",
+    "internal/site/fences.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "source offsets and state fence positions discarded",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D10",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "An ordinary fence can be consumed as preview state",
+   "where": "internal/site/fences.go:76 (collectStates)",
+   "severity": "low",
+   "scenario": "Follow a YAML example with a fenced `statement` block. The collector interprets it as a state named `ment`, so the code block disappears into preview generation and can fail the build with a state-parsing error.",
+   "size": "function",
+   "cause": "prefix match without a token boundary",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D11",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Link checking treats ordinary query strings as filesystem paths",
+   "where": "internal/site/build.go:342 (resolve)",
+   "severity": "low",
+   "scenario": "Add an HTML link to `site.css?v=2` on the front page. The browser resolves it to the existing CSS with a cache-busting query, but the checker looks for a filename containing `?v=2` and fails the build.",
+   "size": "function",
+   "cause": "link destination split only at fragment",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D14",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Site previews cannot resolve repository-local templates",
+   "where": "internal/site/build.go:111 (run)",
+   "severity": "medium",
+   "scenario": "Add a recipe with a stateful YAML example using a template from the source repo's `menubar/templates`. Normal perch builds support that documented layout, but the preview calls spec.Parse, which supplies an empty local template directory, so the site rejects the example even with the template installed.",
+   "size": "function",
+   "cause": "source root omitted from preview parsing",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D15",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "State diagnostics point at the app YAML instead of the failing state",
+   "where": "internal/site/build.go:119 (run)",
+   "severity": "low",
+   "scenario": "Misspell a watch in the second state block under a late schema section. The error is prefixed with the app YAML's line number within the split page, which can point far above both blocks in docs/schema.md. It should identify the offending state in the source file.",
+   "fix": [
+    "internal/site/fences.go",
+    "internal/site/load.go"
+   ],
+   "size": "design",
+   "cause": "state positions and section source offsets discarded",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D16",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Standalone schema fences without fixtures can publish broken app specs",
+   "where": "internal/site/build.go:51 (Site.render)",
+   "severity": "medium",
+   "scenario": "Add a misspelled field to a complete menubar.yaml example with no state fence → the site highlights the example without parsing or lowering it and publishes a spec that perch rejects. The same example with a state fence goes through Parse and EmitPreview.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "validation tied to rendering a fixture",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D18",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Missing static icon artwork is accepted by the preview build",
+   "where": "internal/site/build.go:123 (previewJob.run), internal/site/build.go:282 (Site.writeAssets)",
+   "severity": "medium",
+   "scenario": "Change the artwork recipe to reference a static asset absent from docs/recipes/icons → the preview serializes the asset name and only checks missing symbol look-alikes. The PNG copy silently omits the missing file. An equivalent app build rejects a missing static asset during project loading.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "the site copies available artwork without validating static references",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D19",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Empty YAML examples bypass spec validation",
+   "where": "internal/site/build.go:113 (Site.render)",
+   "severity": "medium",
+   "scenario": "An empty `yaml` fence in the reference sets block.yaml to the empty string. The renderer takes the generic code path, emits an empty code block, and ignores any attached states. An empty menubar.yaml should fail the build as an invalid spec.",
+   "fix": [
+    "internal/site/fences.go",
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "empty body doubles as the absence of a YAML fence",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D20",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "YAML fences inside Markdown lists can evade example validation",
+   "where": "internal/site/fences.go:135 (fenceRun)",
+   "severity": "medium",
+   "scenario": "A guide puts a YAML example inside a numbered step with four spaces before each fence. Goldmark recognizes the fences within the list, but the scanner rejects their indentation. As a result even an invalid menubar example goes straight to ordinary Markdown rendering and the site build succeeds.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/load.go"
+   ],
+   "size": "design",
+   "cause": "fence detection uses absolute indentation without Markdown container context",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D21",
+    "sightings": [
+     4,
+     5,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Fence diagnostics point one line past the opening fence",
+   "where": "internal/site/fences.go:53 (extractFences)",
+   "severity": "low",
+   "scenario": "A bad example beginning on source line 10 is reported at line 11. The same offset affects invalid state fences, including on split reference pages, because both callers already supply a one-based starting line.",
+   "size": "line",
+   "cause": "an extra one is added to the one-based source base",
+   "confidence": "sure",
+   "fix": [
+    "internal/site/site_test.go"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D22",
+    "sightings": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Artwork vanishes when the checkout path contains brackets",
+   "where": "internal/site/build.go:412 (Site.writeAssets)",
+   "severity": "medium",
+   "scenario": "Build with `-C '/tmp/perch [work]'`. CheckIcons finds the recipe PNGs through files.WithExt, but writeAssets interprets the checkout's brackets as a glob character class and can find no PNGs. The resulting artwork URLs fail link checking. darkArt uses the same pattern and loses the dark variants.",
+   "size": "function",
+   "cause": "filesystem directory names are interpolated into glob patterns",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D25",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "The output check accepts and deletes hand-written sites",
+   "where": "internal/site/build.go:88 (checkReplaceable)",
+   "severity": "high",
+   "scenario": "A developer tries the site generator with `-o` pointing to a directory containing their hand-written index.html, site.css and other pages. The two common filenames pass the check. A successful build moves the whole directory into temporary storage and deletes it, despite the promise to replace only previous builds.",
+   "size": "design",
+   "cause": "generic web filenames are treated as a build ownership marker",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D26",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Rebuilding a served site briefly removes its output directory",
+   "where": "internal/site/build.go:66 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Leave `go run ./cmd/site -serve :8080` running and rebuild into the same output directory in another terminal. A request arriving after the old directory is renamed and before the new one is installed gets a 404. If the rebuild process is interrupted between those renames, the output path stays absent.",
+   "size": "design",
+   "cause": "publication removes the live name before installing its replacement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D27",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Failed rollback can delete the previous site's only copy",
+   "where": "internal/site/build.go:69 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Two rebuilds target the same served directory. A moves the live site aside and B installs its staged site into the vacant path. A's install and rollback both fail because B's output directory is nonempty. A ignores the rollback failure and deletes its temporary directory containing the original site.",
+   "size": "design",
+   "cause": "publishers can interleave and cleanup proceeds after a failed restore",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D28",
+    "sightings": [
+     4,
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Link checking misses ordinary HTML attribute syntax",
+   "where": "internal/site/build.go:432 (checkLinks)",
+   "severity": "medium",
+   "scenario": "A guide includes raw HTML such as `<a href='missing.html'>Details</a>`. The Markdown renderer preserves it and the browser follows it, but the checker only scans double-quoted attributes, so the broken link ships. Conversely, the pattern matches `data-src=\"placeholder.png\"` as a real URL and can reject an otherwise valid page.",
+   "size": "function",
+   "cause": "raw-text attribute patterns do not follow HTML parsing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D29",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A missing dynamic asset breaks the site even though the app omits the icon",
+   "where": "internal/site/build.go:217 (previewJob.run)",
+   "severity": "medium",
+   "scenario": "A recipe uses `icon: {asset: \"{{it.icon}}\"}` and a state supplies a valid asset name for which there is no PNG. The schema explicitly says a dynamic name without a file draws no icon, and the runtime returns no image when bundle lookup fails. The preview instead emits an image URL for the absent PNG and checkLinks rejects the site.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "preview rendering assumes a resolved asset name has a corresponding file",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D33",
+    "sightings": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Commented-out YAML examples still run through validation",
+   "where": "internal/site/fences.go:47 (extractFences)",
+   "severity": "medium",
+   "scenario": "A documentation author wraps an unfinished YAML example in a multiline HTML comment. The fence scanner runs before Markdown identifies the comment, extracts the hidden example and tries to build it. An invalid example that should be invisible blocks publication.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/load.go"
+   ],
+   "size": "design",
+   "cause": "fence detection ignores Markdown HTML block context",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D34",
+    "sightings": [
+     4,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "The link check mistakes data attributes for links",
+   "where": "internal/site/build.go:432 (checkLinks)",
+   "severity": "low",
+   "scenario": "A raw HTML example uses a data-src=\"placeholder.png\" attribute as metadata with no browser request for that path. The regex matches the src suffix and refuses the site when the file is absent.",
+   "size": "function",
+   "cause": "attribute matching has no name boundary",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D35",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The link check resolves root-relative browser links as page-relative paths",
+   "where": "internal/site/build.go:496 (resolve)",
+   "severity": "medium",
+   "scenario": "When using -serve, raw HTML on the App page links to /guide/install/. The browser visits the site's Install page, while Go's path join checks menubar/app/guide/install/index.html and fails the build.",
+   "size": "function",
+   "cause": "leading slash ignored when selecting the resolution base",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D36",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "An output directory changed during rendering is deleted without being checked again",
+   "where": "internal/site/build.go:62 (Site.publish)",
+   "severity": "medium",
+   "scenario": "Start a site build with an absent or empty output directory, then place files there while Swift previews compile. Publish renames the newly populated directory into its scratch directory and deletes it on exit. The replaceability decision needs to apply to the directory actually displaced.",
+   "size": "function",
+   "cause": "replaceability checked only before expensive rendering",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D39",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Links to extensionless published images fail link validation",
+   "where": "internal/site/build.go:496 (resolve)",
+   "severity": "low",
+   "scenario": "Embed a valid PNG stored as docs/guide/art in a guide using Markdown image syntax. publishImage copies the file at that exact path, but link validation checks docs/guide/art/index.html and aborts the build even though the browser can request the copied file.",
+   "size": "function",
+   "cause": "inferring directory targets from filename extensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D40",
+    "sightings": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Link checking reads text inside raw HTML as if it were a link attribute",
+   "where": "internal/site/build.go:432 (href)",
+   "severity": "low",
+   "scenario": "Put href=\"missing.html\" in an HTML comment while drafting a guide. Rendering preserves the comment, then the checker searches the entire output without regard for element boundaries and rejects the page for a URL the browser never follows.",
+   "size": "function",
+   "cause": "attribute regex scans the entire serialized document",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D41",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Link checking can accept a file outside the published tree as a valid local target",
+   "where": "internal/site/build.go:466 (checkLinks)",
+   "severity": "medium",
+   "scenario": "Add a raw relative HTML link that climbs out of the staged site and names an existing file alongside the build output, such as ../../README.md in the front page when building _site beside README.md. The checker stats the checkout file and passes the build, but the built site contains no such file for its file server to serve.",
+   "size": "function",
+   "cause": "resolved paths are checked for existence without checking the publication boundary",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "site",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D42",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Rolling back a refused publish can undo another successful publish",
+   "where": "internal/site/install.go:50 (install)",
+   "severity": "medium",
+   "scenario": "Start two builds while the output is empty, then save notes there while both render. Build A exchanges its new site for the notes. Before A can undo that exchange, B exchanges its own site for A's site, recognizes A's marker, and succeeds. A then exchanges the notes back over B's site and treats B's site as disposable because it has a marker. B reports success but the output contains the notes and B's site has been removed.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "exchange and rollback have no shared publication lock",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A symlink to a hand-written site passes the final replacement check",
+   "where": "internal/site/install.go:62 (checkDisplaced)",
+   "severity": "medium",
+   "scenario": "Begin building to an empty output and replace it with a symlink to a nonempty hand-written site while previews compile. The final check accepts the symlink unconditionally, whereas the initial check would reject that target. Publication succeeds and removes the symlink, so the hand-written site is no longer served at the requested output.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "preflight follows the symlink and the final check ignores it",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Publication can use a different output directory from the one preflight checked",
+   "where": "internal/site/build.go:50 (publish)",
+   "severity": "medium",
+   "scenario": "With `releases/current` symlinked to `/srv/previews/today`, build with `-o releases/current/../_site` where `/srv/previews/_site` is empty and `releases/_site` is an earlier perch build. The preflight reads the empty directory, then lexical cleaning sends publication to `releases/_site` and replaces that earlier build. The requested directory stays empty.",
+   "fix": [
+    "cmd/site/main.go"
+   ],
+   "size": "function",
+   "cause": "the output path is cleaned only for publication",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Fence extraction drops data from a final YAML block scalar",
+   "where": "internal/site/fences.go:112 (fenceText)",
+   "severity": "medium",
+   "scenario": "End a state fence with `out: |` and an indented line `ready`, then put the closing fence on the next line. The YAML in the fence represents `ready\\n`, but stripping the final line break before ParseState makes it `ready`. A preview using `watch.out == \"ready\\n\"` with a CEL string escape selects the wrong menu state.",
+   "fix": [
+    "internal/site/build.go",
+    "internal/site/fences.go"
+   ],
+   "size": "function",
+   "cause": "display trimming also changes parser input",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Rebuilding into the current directory stages the site inside its own destination",
+   "where": "internal/site/build.go:54 (publish)",
+   "severity": "low",
+   "scenario": "From inside an existing generated site, invoke the site builder with -C pointing at the checkout and -o .. when working from a page subdirectory, or -o . from the output root. The destination passes the marker check, but filepath.Dir returns . for either argument. The staged tree is a descendant of the directory it must replace, so the install cannot move or exchange the directories. The staging directory should be a sibling of the destination.",
+   "size": "function",
+   "cause": "taking a lexical parent of a dot path",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A fallback swap can return failure after the new site has already gone live",
+   "where": "internal/site/install.go:87 (swap)",
+   "severity": "low",
+   "scenario": "On a volume without exchange support, the rename from `out` to `new.old` and the rename from `new` to `out` both succeed. If the volume then becomes read-only, the final rename inside the staging directory fails. The command reports failure and leaves the new site live, even though the extra failed move was only to put the displaced directory at the name the caller expects. The displaced directory can be checked at `new.old` without that move.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "design",
+   "cause": "a fallible staging rename after the publication commit point",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Help fence failures omit the location of the bad fence",
+   "where": "internal/site/build.go:133 (render)",
+   "severity": "low",
+   "scenario": "A docs author mistypes a command in a help fence on the Commands page. The build reports only the page source and the failed invocation, even though the block already carries its source line and the same rendering loop reports it for YAML errors.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "line",
+   "cause": "error wrapper uses the page instead of the block location",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A help fence can run the command itself and write a file during the site build",
+   "where": "internal/site/build.go:241 (Site.help)",
+   "severity": "medium",
+   "scenario": "A docs author writes a help fence with the info string `help schema -o`, expecting usage or an error for the incomplete flag. Site.help invokes `perch schema -o -h`. Go's flag parser consumes `-h` as the value of `-o`, so runSchema writes or overwrites a file named `-h` in the site command's working directory. The child exits successfully and the page gets an empty help block. A usage fence should reject the extra argument or return usage without running the command.",
+   "fix": [
+    "internal/site/fences.go"
+   ],
+   "size": "function",
+   "cause": "help fence accepts arguments before the help flag",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A directory named like the build marker passes the output check and authorizes deleting a hand-written site",
+   "where": "internal/site/build.go:92 (checkHolds)",
+   "severity": "medium",
+   "scenario": "A hand-written output directory contains `index.html` and a subdirectory named `.perch-site`, for example from restoring a generated site into a folder named after its marker. Pass its parent as `-o`. The early check and displaced-directory check both accept any entry with the marker name, so a successful publish deletes the hand-written site. An entry that cannot be the marker file written by Site.write should fail the replacement check.",
+   "size": "function",
+   "cause": "marker check ignores entry type",
+   "confidence": "sure",
+   "recurs": "D19",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A state fence missing its name is accepted and produces an unlabeled preview tab",
+   "where": "internal/site/fences.go:89 (takeFences)",
+   "severity": "low",
+   "scenario": "Put a bare state fence with valid sample YAML after one named state under the same example, omitting the second state name by mistake. splitInfo supplies an empty name, ParseState accepts it, and figure.HTML renders a button with no text or accessible name. The documented state fence takes a name, so the build should flag the missing name at the fence.",
+   "fix": [
+    "internal/site/build.go"
+   ],
+   "size": "function",
+   "cause": "attached state fence names are never validated",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Preview artwork can overwrite a different image used in a page",
+   "where": "internal/site/build.go:432 (writeAssets)",
+   "severity": "low",
+   "scenario": "A guide embeds an existing repo image at icons/logo.png, and a recipe ships its own preview artwork at docs/recipes/icons/logo.png. publishImage queues the former at its repository-relative path, then writeAssets copies the latter to the same output path. Both image URLs pass the link check, but the guide shows the recipe artwork in place of its own image.",
+   "fix": [
+    "internal/site/render.go",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "page images and preview artwork share an output namespace",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "carried": {
+  "area": "site",
+  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+  "reviewAt": "23235bc03fe788644b807a5b227aeb935df419a5",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.1589287,
+    "minutes": 2.34265,
+    "at": "2026-12-18T20:52:42.596Z",
+    "findings": 13
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.21342830000000002,
+    "minutes": 2.1560333333333332,
+    "at": "2026-12-18T20:54:53.070Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.23702189999999998,
+    "minutes": 3.2923999999999998,
+    "at": "2026-12-18T20:58:29.420Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.2684786,
+    "minutes": 1.7429333333333334,
+    "at": "2026-12-23T14:23:18.528Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 15
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.2031963,
+    "minutes": 1.17455,
+    "at": "2026-12-23T14:24:29.458Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.19948539999999998,
+    "minutes": 0.9848666666666666,
+    "at": "2026-12-23T14:25:28.774Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 9
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.2364984,
+    "minutes": 1.3578166666666667,
+    "at": "2026-12-23T14:26:50.596Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 14
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.220099,
+    "minutes": 1.0307166666666667,
+    "at": "2026-12-23T14:27:52.653Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   }
+  ],
+  "after": 8,
+  "lines": 850
+ },
+ "lines": 672,
+ "reviewAt": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+ "drifts": [
+  {
+   "after": 5,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "bf8790880e98da76eecdad9554ea2417f4e4f24e",
+   "kept": 1
+  }
+ ]
+}

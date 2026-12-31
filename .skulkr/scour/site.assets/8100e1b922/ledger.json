@@ -92,6 +92,66 @@
    "at": "2026-12-23T14:32:17.711Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2393437,
+   "minutes": 1.3496833333333333,
+   "at": "2026-12-31T01:01:29.589Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.232353,
+   "minutes": 1.4128833333333333,
+   "at": "2026-12-31T01:02:55.398Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2156891,
+   "minutes": 1.3920833333333333,
+   "at": "2026-12-31T01:04:20.091Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2105671,
+   "minutes": 1.2431833333333333,
+   "at": "2026-12-31T01:05:36.236Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.2604034,
+   "minutes": 1.6107166666666666,
+   "at": "2026-12-31T01:07:14.312Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -690,16 +750,387 @@
      8
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "Escape can close a different submenu from the one being used with the keyboard",
+   "where": "internal/site/assets/layout.html:80 (Escape key handler)",
+   "severity": "medium",
+   "scenario": "In the Jobs recipe's busy preview on desktop, Tab to the first job row to open its submenu, then move the pointer onto the third job row without clicking. Escape closes the third job's hovered submenu first because it occurs later in the document. The focused job's submenu stays open. Escape should dismiss the submenu in the active keyboard path first.",
+   "fix": [
+    "internal/site/assets/layout.html",
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "reverse DOM order used for both pointer and focus paths",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Narrow pages without JavaScript tab through the visually trailing sidebar before the article",
+   "where": "internal/site/assets/site.css:426 (narrow shell layout)",
+   "severity": "low",
+   "scenario": "On an 800px-wide browser with scripts disabled, open the Jobs recipe and press Tab after the header links. The sidebar is drawn after the article but its links receive focus first, which can scroll past the article and then back up when focus reaches its content. Reading and focus order should agree in the script-free layout.",
+   "fix": [
+    "internal/site/assets/layout.html",
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "visual order depends on CSS while DOM order depends on JavaScript",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Repeated leftward submenu placement can put items outside the viewport",
+   "where": "internal/site/assets/site.css:389 (desktop submenu placement)",
+   "severity": "low",
+   "scenario": "At a desktop width of 960px, preview an ordinary nested Tools → Deploy → Production → Region menu with enough text to make its flyouts wide, or continue nesting until the 150px minimum widths exhaust the space to the left. Every flyout extends left regardless of how much room remains. Once a flyout's left edge goes beyond the viewport, its labels or entire rows can be unreachable. The layout should keep each flyout on screen.",
+   "fix": [
+    "internal/site/assets/layout.html",
+    "internal/site/assets/site.css"
+   ],
+   "size": "design",
+   "cause": "fixed left placement with no viewport fit check",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Outlined badge previews fade the foreground along with the border",
+   "where": "internal/site/assets/site.css:301 (.pill.outline)",
+   "severity": "low",
+   "scenario": "Show a menu badge with `text: Running` and `fg: \"#74685c\"` and omit `bg`. The generated AppKit menu draws the chosen foreground at full strength and fades only the outline. The web preview applies 70% opacity to the entire pill, making its text and any symbol lighter against the menu in light mode.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "element-wide opacity used for a translucent border",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A preview shortcut can fall below its row title",
+   "where": "internal/site/assets/site.css:371 (.row > .key)",
+   "severity": "low",
+   "scenario": "In a 260px desktop preview, turn the schema's Reload example into a longer action label such as “Reload repository status” while keeping `key: cmd+r`, then use a label size of 18. The markup emits the float after the title, so when the existing inline content leaves too little room for the shortcut, the browser can place it on a lower line. The shortcut should have space reserved on the title's first line.",
+   "fix": [
+    "internal/site/figure/figure.go",
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "trailing float does not reserve room before title layout",
+   "confidence": "likely",
+   "recurs": "D9",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "State tabs hide their fallback before their click handlers are installed",
+   "where": "internal/site/assets/layout.html:7 (preview initialization)",
+   "severity": "low",
+   "scenario": "Open the Jobs recipe in desktop Safari 13, where MediaQueryList exposes addListener but lacks addEventListener. The head script enables the JS-only CSS before the footer throws at narrow.addEventListener. The busy state remains visible alongside inert busy, quiet and unreachable buttons, and the other states are hidden. All three named states should remain readable when the switcher cannot initialize.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "function",
+   "cause": "eager enhancement flag and initialization coupled to sidebar API",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Escape throws on Safari versions that can still open the Jobs flyouts",
+   "where": "internal/site/assets/layout.html:80 (Escape keydown handler)",
+   "severity": "low",
+   "scenario": "On Safari 15.3, open a Jobs flyout with Tab and press Escape. Array.prototype.findLast is absent, so the handler throws and the flyout stays open. The focus and hover interaction already works in this browser, so Escape should dismiss it.",
+   "fix": [
+    "internal/site/assets/layout.html"
+   ],
+   "size": "line",
+   "cause": "unguarded newer Array method",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The artwork preview undersizes the icons it is meant to demonstrate",
+   "where": "internal/site/assets/site.css:290 (artwork icon sizing)",
+   "severity": "low",
+   "scenario": "Open Custom icons and compare a passing CI preview to the app it builds. Its PNG is 13px high in the preview's 24px menu bar, while the runtime draws it 19pt high in a 24pt bar. The same shared CSS also makes a documented menu-row asset 13px high, while MenuIcon.menuImage draws it at 16pt.",
+   "fix": [
+    "internal/site/assets/site.css"
+   ],
+   "size": "line",
+   "cause": "status and menu artwork share the 13px symbol size",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Preview badges and pills collapse spaces that the app draws",
+   "where": "internal/site/assets/site.css:339 (badge and pill whitespace)",
+   "severity": "low",
+   "scenario": "Use the documented literal badge text in a menu item to show a padded port label such as `text: \"port  443\"`. The app keeps the two spaces when it draws the pill, and the preview renderer passes them through to HTML, but `white-space: nowrap` collapses them into one in the preview. The preview should retain the spacing on its single line.",
+   "size": "line",
+   "cause": "nowrap collapses repeated spaces",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A touch-only tablet can get the desktop submenus that depend on hover to open",
+   "where": "internal/site/assets/site.css:399 (submenu visibility rules)",
+   "severity": "low",
+   "scenario": "Open the Jobs recipe on a landscape touch-only tablet with a CSS viewport wider than 940px. The Logs and Kill rows are hidden until a hover or keyboard focus state, and the preview has no tap handler to open them. On touch browsers without persistent synthesized hover or tap focus on the submenu div, the child rows are inaccessible by touch. The inline submenu presentation should cover touch-only devices at these widths.",
+   "fix": [
+    "internal/site/assets/layout.html"
+   ],
+   "size": "line",
+   "cause": "the inline submenu fallback tests width alone",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Enlarged text can leave linked headings hidden under the sticky header",
+   "where": "internal/site/assets/site.css:52 (html scroll padding)",
+   "severity": "low",
+   "scenario": "At a 500 CSS pixel viewport, use Firefox's text-only zoom at 200% and follow a reference link to a subsection. The enlarged navigation wraps below the brand and can itself wrap across lines. The header then exceeds the fixed 72px offset, so it covers the linked heading. The scroll offset should clear the header at its rendered height.",
+   "fix": [
+    "internal/site/assets/layout.html"
+   ],
+   "size": "function",
+   "cause": "fragment scroll padding uses viewport width as a proxy for header height",
+   "confidence": "likely",
+   "recurs": "D4",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Forced colors mode removes the keyboard focus indicator from submenu rows",
+   "where": "internal/site/assets/site.css:375 (submenu focus rule)",
+   "severity": "low",
+   "scenario": "In Edge with Windows Contrast Themes enabled, Tab to a job in the Jobs preview. The row's focus rule removes its outline, and forced colors replace the accent fill and foreground with system colors. The submenu appears, but the focused row itself has no visible focus marker. The row should retain a focus indicator in forced colors.",
+   "size": "line",
+   "cause": "keyboard focus relies on author foreground and background colors alone",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Changing the layout across the breakpoint can move the focused sidebar link off screen",
+   "where": "internal/site/assets/layout.html:55 (placeSidebar)",
+   "severity": "low",
+   "scenario": "Near the top of the Jobs recipe at desktop width, Tab to a visible sidebar link and narrow the window past 940px → the link moves below the long article and regains focus with scrolling suppressed, leaving the active keyboard target off screen. The focused link should stay visible when focus is restored.",
+   "size": "line",
+   "cause": "focus restoration suppresses scrolling after relocating the navigation",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Preview menus lose AppKit's shared icon column",
+   "where": "internal/site/assets/site.css:384 (.row > .icon)",
+   "severity": "low",
+   "scenario": "Open the Jobs recipe in the busy state. Quit has a power icon while the job rows have no icon → their titles start in the same column as the power icon, and Quit's title starts farther right. AppKit reserves an icon column for the whole menu so the titles align. The schema explicitly keeps that column even with gutter: false.",
+   "fix": [
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "icons are inline additions to individual rows",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Opaque menu tints can make preview text hard to read in light mode",
+   "where": "internal/site/assets/site.css:354 (.menu-tinted .menu)",
+   "severity": "low",
+   "scenario": "In light mode, preview a chip with color \"#767676\", opacity 0.6, and menu: true, using the documented tint options. figure.tintInk picks white for the tint and the stylesheet paints white text over roughly #ababaa because the remaining 40% comes from the light menu base. That gives about 2.3:1 contrast for normal menu text. AppKit's MenuGlass switches the underlying menu to the dark appearance when the tint calls for white ink.",
+   "size": "function",
+   "cause": "opaque tint changes text ink while the menu base keeps the reader's appearance",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Dark-mode links in article prose are identifiable only by color before hover",
+   "where": "internal/site/assets/site.css:64 (base anchor styles)",
+   "severity": "low",
+   "scenario": "Read the Jobs recipe in dark mode. Inline links use an unadorned color with less than 2:1 contrast against surrounding text. A reader who cannot distinguish the colors has no visible link cue until they happen to hover or focus it. Article links should have a visible cue in the resting state.",
+   "size": "line",
+   "cause": "default underlines are removed from inline links",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "lines": 440,
- "reviewAt": "145cd8cb5c717bb88a5e1aaec66cdb0d58d18889",
+ "reviewAt": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
  "fixMoves": [
   {
    "run": 4,
    "after": 3,
    "from": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
    "to": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
+   "changed": true
+  },
+  {
+   "run": 64,
+   "after": 8,
+   "from": "145cd8cb5c717bb88a5e1aaec66cdb0d58d18889",
+   "to": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
    "changed": true
   }
  ],
@@ -709,6 +1140,32 @@
    "from": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
    "to": "145cd8cb5c717bb88a5e1aaec66cdb0d58d18889",
    "kept": 0.952
+  },
+  {
+   "after": 8,
+   "from": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "to": "45c85f4a03e24ab18746c47d1d23038bf74a408f",
+   "kept": 0.969
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "to": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "changed": false
+  },
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "to": "f8e6f39ec5422df53f16a3ccc99efab847a5102c",
+   "changed": false
   }
  ]
 }

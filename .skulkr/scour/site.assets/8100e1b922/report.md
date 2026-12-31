@@ -4,8 +4,8 @@ Repeated blind reviews of the area `site.assets` (2 files, 440 lines) at the fro
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
-Stopped: D14 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.10. `skulkr scour report site.assets` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.25, or 40 occasions have run.
+Stopped: D26 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.09. `skulkr ledger report site.assets` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        6 |   2 |       21 |   6 |   9 |       22.7 |    1.7 |     8.9% | $0.19 |    $0.05 |     1.0 |
 |   7 | codex  |        5 |   2 |       23 |   8 |   7 |       26.9 |    3.9 |    12.9% | $0.18 |    $0.05 |     1.0 |
 |   8 | codex  |        7 |   2 |       25 |   8 |   8 |       28.5 |    3.5 |    10.9% | $0.19 |    $0.05 |     1.1 |
+|   9 | codex  |        5 |   5 |       30 |  13 |   8 |       39.4 |    9.4 |    18.2% | $0.24 |    $0.05 |     1.3 |
+|  10 | codex  |        6 |   3 |       33 |  13 |  11 |       39.9 |    6.9 |    16.1% | $0.23 |    $0.06 |     1.4 |
+|  11 | codex  |        3 |   1 |       34 |  14 |   9 |       43.9 |    9.9 |    17.5% | $0.22 |    $0.06 |     1.4 |
+|  12 | codex  |        5 |   3 |       37 |  17 |   9 |       51.7 |   14.7 |    20.4% | $0.21 |    $0.06 |     1.2 |
+|  13 | codex  |        6 |   4 |       41 |  21 |   9 |       63.6 |   22.6 |    23.9% | $0.26 |    $0.06 |     1.6 |
 
 ## Estimates
 
@@ -31,8 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       17.0 |    5.0 |    13.9% |       – |
-| all sources | Chao2     |         8 |       25 |        8.0 |    3.5 |    10.9% |       – |
+| codex       | Chao2     |         5 |       16 |       47.2 |   31.2 |    50.1% |       – |
+| all sources | Chao2     |        13 |       41 |       13.0 |   22.6 |    23.9% |       – |
 
 ## Defects
 
@@ -65,3 +70,19 @@ Each source's column counts the occasions that found the defect.
 | D23 | Desktop preview submenus opened by hover or focus cover the example with no way to dismiss them in place | internal/site/assets/site.css:375 (.row.sub:hover, .row.sub:focus, .row.sub:focus-within)                        |     7 |     1 | low      |
 | D24 | Previews hide every state after the first when scripting is blocked                                      | internal/site/assets/layout.html:46 (inline preview script)                                                      |     8 |     1 | low      |
 | D25 | A preview pill can wrap its text onto a second line                                                      | internal/site/assets/site.css:283 (.pill)                                                                        |     8 |     1 | low      |
+| D26 | Escape can close a different submenu from the one being used with the keyboard                           | internal/site/assets/layout.html:80 (Escape key handler)                                                         |     9 |     5 | medium   |
+| D27 | Narrow pages without JavaScript tab through the visually trailing sidebar before the article             | internal/site/assets/site.css:426 (narrow shell layout)                                                          |     9 |     5 | low      |
+| D28 | Repeated leftward submenu placement can put items outside the viewport                                   | internal/site/assets/site.css:389 (desktop submenu placement)                                                    |     9 |     1 | low      |
+| D29 | Outlined badge previews fade the foreground along with the border                                        | internal/site/assets/site.css:301 (.pill.outline)                                                                |     9 |     2 | low      |
+| D30 | A preview shortcut can fall below its row title                                                          | internal/site/assets/site.css:371 (.row > .key)                                                                  |     9 |     1 | low      |
+| D31 | State tabs hide their fallback before their click handlers are installed                                 | internal/site/assets/layout.html:7 (preview initialization)                                                      |    10 |     1 | low      |
+| D32 | Escape throws on Safari versions that can still open the Jobs flyouts                                    | internal/site/assets/layout.html:80 (Escape keydown handler)                                                     |    10 |     1 | low      |
+| D33 | The artwork preview undersizes the icons it is meant to demonstrate                                      | internal/site/assets/site.css:290 (artwork icon sizing)                                                          |    10 |     1 | low      |
+| D34 | Preview badges and pills collapse spaces that the app draws                                              | internal/site/assets/site.css:339 (badge and pill whitespace)                                                    |    11 |     1 | low      |
+| D35 | A touch-only tablet can get the desktop submenus that depend on hover to open                            | internal/site/assets/site.css:399 (submenu visibility rules)                                                     |    12 |     1 | low      |
+| D36 | Enlarged text can leave linked headings hidden under the sticky header                                   | internal/site/assets/site.css:52 (html scroll padding)                                                           |    12 |     1 | low      |
+| D37 | Forced colors mode removes the keyboard focus indicator from submenu rows                                | internal/site/assets/site.css:375 (submenu focus rule)                                                           |    12 |     1 | low      |
+| D38 | Changing the layout across the breakpoint can move the focused sidebar link off screen                   | internal/site/assets/layout.html:55 (placeSidebar)                                                               |    13 |     1 | low      |
+| D39 | Preview menus lose AppKit's shared icon column                                                           | internal/site/assets/site.css:384 (.row > .icon)                                                                 |    13 |     1 | low      |
+| D40 | Opaque menu tints can make preview text hard to read in light mode                                       | internal/site/assets/site.css:354 (.menu-tinted .menu)                                                           |    13 |     1 | low      |
+| D41 | Dark-mode links in article prose are identifiable only by color before hover                             | internal/site/assets/site.css:64 (base anchor styles)                                                            |    13 |     1 | low      |
