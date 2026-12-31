@@ -92,8 +92,9 @@ placeSidebar();
 </script>
 
 <script>
-// Escape closes a preview's open submenu, the innermost first. Hovering or
-// focusing its row afresh opens it again.
+// Escape closes a preview's open submenu: the one with the focus before one
+// under the pointer, and the innermost of either first. Hovering or focusing
+// its row afresh opens it again.
 const subs = [...document.querySelectorAll(".row.sub")];
 for (const row of subs) {
   const reopen = () => row.classList.remove("is-closed");
@@ -102,7 +103,9 @@ for (const row of subs) {
 }
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || narrow.matches) return; // narrow shows submenus in line
-  const row = subs.findLast((el) => el.matches(":hover, :focus-within") && !el.closest(".is-closed"));
+  const open = subs.filter((el) => !el.closest(".is-closed"));
+  const innermost = (state) => open.filter((el) => el.matches(state)).pop();
+  const row = innermost(":focus-within") || innermost(":hover");
   if (!row) return;
   if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
   row.classList.add("is-closed");
