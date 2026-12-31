@@ -402,7 +402,8 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
 :is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
-.sep { height: 1px; margin: 5px 10px; background: var(--menu-line); }
+/* A border, since forced colors replace a fill with the page's own. */
+.sep { margin: 5px 10px; border-top: 1px solid var(--menu-line); }
 .chev { grid-column: 5; margin: 0 -2px 0 8px; }
 /* Centered on the title's first line, which is 1.6em high. */
 .row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
