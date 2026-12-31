@@ -115,20 +115,23 @@ enum Act {
     /// The body of the answer is dropped as it arrives, since nothing reads it. A
     /// completion handler would have the session hold all of it.
     private final class Posting: NSObject, URLSessionDataDelegate {
-        private let finish: (HTTPURLResponse?, Error?) -> Void
+        private let finish: (HTTPURLResponse?, _ refused: String?, Error?) -> Void
+        /// Where the redirect that was not followed led.
+        private var refused: String?
 
-        init(_ finish: @escaping (HTTPURLResponse?, Error?) -> Void) { self.finish = finish }
+        init(_ finish: @escaping (HTTPURLResponse?, _ refused: String?, Error?) -> Void) { self.finish = finish }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {}
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            finish(task.response as? HTTPURLResponse, error)
+            finish(task.response as? HTTPURLResponse, refused, error)
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST"
-            completionHandler(drops && response.statusCode != 303 ? nil : request)
+            let drops = task.currentRequest?.httpMethod == "POST" && request.httpMethod != "POST" && response.statusCode != 303
+            if drops { refused = response.value(forHTTPHeaderField: "Location") }
+            completionHandler(drops ? nil : request)
         }
     }
 
@@ -148,14 +151,13 @@ enum Act {
             request.httpBody = body.data(using: .utf8)
         }
         let task = URLSession.shared.dataTask(with: request)
-        task.delegate = Posting { http, error in
+        task.delegate = Posting { http, refused, error in
             onMain {
                 let status = http?.statusCode ?? 0
                 let ok = error == nil && (200..<300).contains(status)
                 if !ok {
-                    let moved = (300..<400).contains(status) ? http?.value(forHTTPHeaderField: "Location") : nil
                     alert("POST \(urlString)", error?.localizedDescription
-                        ?? "HTTP \(status)" + (moved.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
+                        ?? "HTTP \(status)" + (refused.map { ", a redirect to \($0) that would drop the POST" } ?? ""))
                 }
                 done(ok)
             }
