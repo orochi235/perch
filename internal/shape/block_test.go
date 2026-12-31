@@ -67,6 +67,23 @@ func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
 		{[]string{"9007199254740993", "1.5"}, "any"},
 		{[]string{"9223372036854775807", "1.5"}, "any"},
 		{[]string{"-9223372036854775808", "1.5"}, "double"},
+		// The same rule for an int written as a decimal.
+		{[]string{big + ".0"}, "any"},
+		{[]string{"-" + big + ".00"}, "any"},
+		{[]string{big + "e0"}, "any"},
+		{[]string{"1.760000000000000001E+18"}, "any"},
+		{[]string{big + "00e-2"}, "any"},
+		{[]string{big + ".0", "1"}, "any"},
+		{[]string{"0.5", big + ".0"}, "any"},
+		{[]string{"9223372036854775295.0"}, "any"},
+		{[]string{"-9223372036854775807.0"}, "any"},
+		{[]string{"9007199254740992.0"}, "double"},
+		{[]string{"1.0", "1e3", "0.0", "0e5"}, "double"},
+		{[]string{big + ".5"}, "double"},
+		// The app has only a double for these, so any would keep nothing.
+		{[]string{"9223372036854775296.0"}, "double"},
+		{[]string{"9223372036854775808.0"}, "double"},
+		{[]string{"1e999999999", "1e99999999999999999999"}, "double"},
 	} {
 		var across, objects [][]byte
 		for _, n := range c.nums {

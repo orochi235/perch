@@ -85,7 +85,8 @@ type observed struct {
 	kind   spec.TypeKind
 	fields []observedField // TypeObject, in document order
 	elem   *observed       // TypeList; nil while every list seen was empty
-	// inexact is set once a number was an int no double holds exactly.
+	// inexact is set once a number was an int no double holds exactly, however
+	// it was written.
 	inexact bool
 }
 
@@ -145,7 +146,8 @@ func rootName(k spec.TypeKind) string {
 // unknown, which any observed element decides, where any would widen it.
 //
 // A number seen as both int and double is a double, unless one of the ints would
-// change on the way through: an epoch in nanoseconds would show other digits. The
+// change on the way through: an epoch in nanoseconds would show other digits. So
+// would one written 1760000000000000001.0, which is a double here on its own. The
 // app reads any as whichever the number is.
 //
 // A key too long to print is refused, here rather than where it is read because
@@ -289,11 +291,49 @@ func parse(dec *json.Decoder) (*observed, error) {
 		if n, err := v.Int64(); err == nil {
 			return &observed{kind: spec.TypeInt, inexact: !doubleHolds(n)}, nil
 		}
-		return &observed{kind: spec.TypeDouble}, nil
+		n, ok := wholeNumber(v.String())
+		return &observed{kind: spec.TypeDouble, inexact: ok && !doubleHolds(n)}, nil
 	case nil:
 		return &observed{kind: spec.TypeAny}, nil
 	}
 	return nil, fmt.Errorf("unexpected JSON token %v", tok)
+}
+
+// wholeNumber reads a number written with a point or an exponent whose value is
+// nonetheless an int, as 1760000000000000001.0 is. The app's decoder reads such a
+// number as that int, except where the nearest double is 2^63 or more: there it
+// has only the double, so there are no digits to keep and this reports false.
+func wholeNumber(s string) (int64, bool) {
+	s, negative := strings.CutPrefix(s, "-")
+	exp := 0
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		// An exponent past 32 bits is no int whatever the digits before it.
+		e, err := strconv.ParseInt(s[i+1:], 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		s, exp = s[:i], int(e)
+	}
+	whole, frac, _ := strings.Cut(s, ".")
+	exp -= len(frac)
+	digits := strings.TrimLeft(whole+frac, "0")
+	if digits == "" {
+		return 0, true
+	}
+	trimmed := strings.TrimRight(digits, "0")
+	exp += len(digits) - len(trimmed)
+	// An int64 has at most 19 digits, which also bounds the zeros written here.
+	if exp < 0 || len(trimmed)+exp > 19 {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(trimmed+strings.Repeat("0", exp), 10, 64)
+	if negative {
+		n = -n
+	}
+	if err != nil || float64(n) >= 1<<63 {
+		return 0, false
+	}
+	return n, true
 }
 
 // doubleHolds reports whether n survives a round trip through a double. The top
