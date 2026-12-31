@@ -18,8 +18,12 @@ func TestAStoppedCommandTakesItsChildrenWithIt(t *testing.T) {
 	for name, script := range map[string]string{
 		"willing":   `sleep 60 & echo $! > "$1.new"; mv "$1.new" "$1"; wait`,
 		"unwilling": `(trap "" TERM; sleep 60) & echo $! > "$1.new"; mv "$1.new" "$1"; wait`,
+		// As a shell with job control puts each job in a group of its own.
+		"in a session of its own": `perl -MPOSIX -e 'setsid(); open F, ">$ARGV[0].new"; print F $$; close F; rename "$ARGV[0].new", $ARGV[0]; sleep 60' "$1" & wait`,
+		"leaving as it is told":   `perl -e '$SIG{TERM} = sub { setpgrp(0, 0); sleep 60 }; open F, ">$ARGV[0].new"; print F $$; close F; rename "$ARGV[0].new", $ARGV[0]; sleep 60' "$1" & wait`,
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			pidFile := filepath.Join(t.TempDir(), "pid")
 			why := errors.New("stopped")
 			ctx, cancel := context.WithCancelCause(t.Context())
@@ -50,6 +54,7 @@ func TestAStoppedCommandTakesItsChildrenWithIt(t *testing.T) {
 				time.Sleep(20 * time.Millisecond)
 			}
 			if !gone {
+				_ = syscall.Kill(child, syscall.SIGKILL)
 				t.Errorf("the tool's child %d outlived it", child)
 			}
 		})

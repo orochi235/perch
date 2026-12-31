@@ -1,5 +1,5 @@
 // Package proc runs a command in a process group of its own, so that stopping it
-// stops what it started.
+// stops what it started, descendants that have left the group included.
 package proc
 
 import (
@@ -44,8 +44,8 @@ func Wait(ctx context.Context, c *exec.Cmd) error {
 	case <-ctx.Done():
 	}
 
-	group := -c.Process.Pid
-	_ = syscall.Kill(group, syscall.SIGTERM)
+	f := familyOf(c.Process.Pid)
+	f.signal(syscall.SIGTERM)
 	grace := time.After(stopGrace)
 	poll := time.NewTicker(20 * time.Millisecond)
 	defer poll.Stop()
@@ -54,12 +54,13 @@ func Wait(ctx context.Context, c *exec.Cmd) error {
 		case <-exited:
 			reaped = true
 		case <-poll.C:
-			// The group outlives its leader for as long as anything is in it.
-			if reaped && syscall.Kill(group, 0) != nil {
+			if !reaped {
+				f.look()
+			} else if f.ended() {
 				return context.Cause(ctx)
 			}
 		case <-grace:
-			_ = syscall.Kill(group, syscall.SIGKILL)
+			f.signal(syscall.SIGKILL)
 			if !reaped {
 				<-exited
 			}
