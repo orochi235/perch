@@ -147,7 +147,8 @@ func (t tree) serves(from, link string) (string, error) {
 	isDir, ok := t[name]
 	if isDir {
 		name = path.Join(name, "index.html")
-		_, ok = t[name]
+		isDir, ok = t[name]
+		ok = ok && !isDir
 	} else if strings.HasSuffix(link, "/") {
 		ok = false // a file is not a directory to look in
 	}

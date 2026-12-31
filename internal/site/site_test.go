@@ -422,6 +422,7 @@ func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
 	putFile(t, filepath.Join(out, "docs", "art"), "")
 	putFile(t, filepath.Join(out, "docs", "v1.2", "index.html"), "")
 	putFile(t, filepath.Join(out, "guide", "install", "index.html"), "")
+	putFile(t, filepath.Join(out, "samples", "index.html", "example.png"), "")
 	front, app := filepath.Join(out, "index.html"), filepath.Join(out, "menubar", "app", "index.html")
 	for _, c := range []struct{ page, link, why string }{
 		{front, "docs/art", ""},
@@ -432,6 +433,7 @@ func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
 		{app, "../..", ""},
 		{front, "docs/art/", "no such file"},
 		{front, "docs/", "no such file"},
+		{front, "samples/", "no such file"},
 		{front, "docs/Art", "no such file"},
 		{front, "../README.md", "outside the site"},
 		{front, "../_site/docs/art", "outside the site"},
