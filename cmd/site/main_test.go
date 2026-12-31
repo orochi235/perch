@@ -27,8 +27,9 @@ func TestServingOnAPortTheSystemPicksPrintsAnAddressThatAnswers(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "page.txt"), []byte("perch"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// lo0's own link-local address is one whose URL needs its zone escaped.
-	for addr, host := range map[string]string{"127.0.0.1:0": "http://127.0.0.1:", "[fe80::1%lo0]:0": "http://[fe80::1%25lo0]:"} {
+	// lo0's own link-local address is one whose URL needs its zone escaped, and one
+	// that stands for every interface is no address to open.
+	for addr, host := range map[string]string{"127.0.0.1:0": "http://127.0.0.1:", "[fe80::1%lo0]:0": "http://[fe80::1%25lo0]:", "[::]:0": "http://localhost:", ":0": "http://localhost:", "0.0.0.0:0": "http://localhost:"} {
 		l, err := net.Listen("tcp", addr)
 		if err != nil {
 			t.Fatal(err)
@@ -40,6 +41,11 @@ func TestServingOnAPortTheSystemPicksPrintsAnAddressThatAnswers(t *testing.T) {
 		line, err := out.ReadString('\n')
 		if err != nil {
 			t.Fatal(err)
+		}
+		if host == "http://localhost:" {
+			if note, err := out.ReadString('\n'); err != nil || !strings.Contains(note, "every interface") {
+				t.Errorf("%s: said %q, %v; want it to say it listens on every interface", addr, note, err)
+			}
 		}
 		_, url, _ := strings.Cut(strings.TrimSpace(line), " on ")
 		if !strings.HasPrefix(url, host) {

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 
 	"github.com/orochi235/perch/v2/internal/site"
 )
@@ -75,6 +76,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 func serveDir(dir, name string, l net.Listener, stdout io.Writer) error {
 	// A URL escapes the % ahead of an IPv6 address's zone.
 	at := url.URL{Scheme: "http", Host: l.Addr().String()}
+	bound, isTCP := l.Addr().(*net.TCPAddr)
+	everywhere := isTCP && bound.IP.IsUnspecified()
+	if everywhere {
+		// That address names no machine to a browser, and both loopbacks answer.
+		at.Host = net.JoinHostPort("localhost", strconv.Itoa(bound.Port))
+	}
 	fmt.Fprintf(stdout, "serving %s on %s\n", name, &at)
+	if everywhere {
+		fmt.Fprintf(stdout, "listening on every interface, as %s\n", bound)
+	}
 	return http.Serve(l, http.FileServer(http.Dir(dir)))
 }
