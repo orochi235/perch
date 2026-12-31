@@ -425,7 +425,9 @@ func TestFieldTakesFocusWhenTheMenuOpens(t *testing.T) {
 }
 
 // submenuFocusProbe opens a submenu of an open menu with the arrow keys, posted to
-// the app itself, after a poll put a field in it ahead of the one it had.
+// the app itself, after a poll put a field in it ahead of the one it had. Its steps
+// count from the menu opening, and it exits with menuClosed if the menu closes
+// before the last of them.
 const submenuFocusProbe = `
 import AppKit
 
@@ -456,23 +458,53 @@ func state() -> String {
         return "\(item.title):\(f.window != nil):\(f.currentEditor() != nil)"
     }.joined(separator: " ")
 }
-after(0.5) { Draw.refresh(more([field("New", 3), field("Old", 2)]), into: menu, repoll: {}) }
-after(1) { press(125, NSDownArrowFunctionKey) }
-after(1.5) { print("lit=\(menu.highlightedItem?.title ?? "none")"); press(124, NSRightArrowFunctionKey) }
-after(2.5) {
+func when(_ ready: @escaping () -> Bool, _ body: @escaping () -> Void) {
+    after(0.05) { if ready() { body() } else { when(ready, body) } }
+}
+func opened() {
+    after(0.5) { Draw.refresh(more([field("New", 3), field("Old", 2)]), into: menu, repoll: {}) }
+    after(1) {
+        press(125, NSDownArrowFunctionKey)
+        when({ menu.highlightedItem != nil }) {
+            print("lit=\(menu.highlightedItem!.title)")
+            // Sooner than about 0.2s after the highlight, the submenu opens without
+            // its field getting the keyboard.
+            after(0.5) { press(124, NSRightArrowFunctionKey) }
+            when({ state().contains(":true:true") }) { after(0.5, polled) }
+        }
+    }
+}
+func polled() {
     print(state())
     let sub = menu.items[0].submenu!
     Draw.refresh(more([field("Newer", 4), field("New", 3), field("Old", 2)]) + [.item("x", nil)], into: menu, repoll: {})
     after(0.5) { print(state(), menu.items[0].submenu === sub); exit(0) }
 }
-after(10) { print("timeout"); exit(1) }
+let center = NotificationCenter.default
+center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: menu, queue: nil) { _ in opened() }
+center.addObserver(forName: NSMenu.didEndTrackingNotification, object: menu, queue: nil) { _ in print("the menu closed"); exit(3) }
+after(10) { print("timeout: lit=\(menu.highlightedItem?.title ?? "none") \(state())"); exit(1) }
 DispatchQueue.main.async { status.button?.performClick(nil) }
 app.run()
 `
 
+// menuClosed is submenuFocusProbe's exit code for a menu that closed under it.
+const menuClosed = 3
+
+// Anything else on the screen that takes focus closes the probe's menu, so a run
+// that ends that way is tried again. One perch closes itself closes every time.
 func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
 	requireScreen(t)
-	out, _ := exec.Command(buildProbe(t, submenuFocusProbe)).CombinedOutput()
+	bin := buildProbe(t, submenuFocusProbe)
+	var out []byte
+	for range 3 {
+		cmd := exec.Command(bin)
+		out, _ = cmd.CombinedOutput()
+		if cmd.ProcessState.ExitCode() != menuClosed {
+			break
+		}
+		t.Logf("the menu closed before the probe was done:\n%s", out)
+	}
 	if want := "lit=More\nNew:true:true Old:true:false\nNewer:true:false New:true:true Old:true:false true\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
