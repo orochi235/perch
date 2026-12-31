@@ -44,6 +44,25 @@
 <footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
 
 <script>
+// The state tabs on a preview. They come first, in a script of their own, so
+// nothing else that fails can leave the other states hidden with dead tabs. If
+// these fail, the page goes back to showing every state, named.
+try {
+  for (const preview of document.querySelectorAll(".preview")) {
+    preview.addEventListener("click", (event) => {
+      const button = event.target.closest(".state");
+      if (!button) return;
+      for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
+      for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
+    });
+  }
+} catch (err) {
+  document.documentElement.classList.remove("js");
+  throw err;
+}
+</script>
+
+<script>
 // Below this width site.css shows the sidebar under the article, so it moves
 // there in the document too, or Tab would reach it first.
 const narrow = matchMedia("(max-width: 940px)");
@@ -54,19 +73,12 @@ const placeSidebar = () => {
   else main.before(sidebar);
   if (focused) focused.focus({ preventScroll: true }); // moving it dropped the focus
 };
-narrow.addEventListener("change", placeSidebar);
+if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
+else narrow.addListener(placeSidebar); // Safari 13
 placeSidebar();
+</script>
 
-// The state tabs on a preview.
-for (const preview of document.querySelectorAll(".preview")) {
-  preview.addEventListener("click", (event) => {
-    const button = event.target.closest(".state");
-    if (!button) return;
-    for (const el of preview.querySelectorAll(".state")) el.setAttribute("aria-pressed", el === button);
-    for (const el of preview.querySelectorAll(".frame")) el.classList.toggle("is-on", el.dataset.frame === button.dataset.frame);
-  });
-}
-
+<script>
 // Escape closes a preview's open submenu, the innermost first. Hovering or
 // focusing its row afresh opens it again.
 const subs = [...document.querySelectorAll(".row.sub")];
