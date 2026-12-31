@@ -1,0 +1,87 @@
+{
+ "run": 127,
+ "areas": [
+  {
+   "area": "preview",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+     "defects": [
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/preview/preview.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift",
+        "internal/backend/swiftappkit/runtime/Actions.swift",
+        "internal/site/figure/figure.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] a run sample accepts an exit status the watcher never emits (scour): fixed 6229a18. `code` must be -1 to 255. The final check on a sample now goes by watch kind, with the agent rules as its launchagent branch.",
+       "sha": "6229a18"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] a state fence accepts a malformed HTTP status (scour): fixed 6229a18. `status` must be 0 or 100 to 999, decided by the same check. The ranges are in the state-fence table of the docs-site design spec.",
+       "sha": "6229a18"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] a cache at \".\" never reuses its compiled preview (scour): fixed f7c3e9d. The entry's path is now absolute. Publishing to a bare name also failed, because its directory came out empty, and the same change fixes that.",
+       "sha": "f7c3e9d"
+      },
+      {
+       "id": "D25",
+       "verdict": "not a defect",
+       "line": "[D25] a preview describes a POST the app refuses to send (scour): not a defect (no longer applies). 19f7191 already fixed it: `Act.refusal` decides both the repeated key and the bad URL for the app's alert and for the preview, and `actionText` says \"sends nothing: …\" with the reason. `TestAPreviewSaysWhatTheAppRefuses` and the `actionText` cases cover it, and both pass.",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour127-preview-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.42401459999999996,
+     "minutes": 3.4255666666666666
+    }
+   ]
+  }
+ ],
+ "commit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "on": "main",
+ "started": "2026-12-31T03:31:35.202Z"
+}
