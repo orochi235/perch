@@ -31,6 +31,7 @@ var assets embed.FS
 // already there once the new one is whole and its links hold. It refuses an out
 // holding anything else. It returns the absolute path of the site, since out may
 // lead elsewhere once the site is in place: "." leads to the directory replaced.
+// A *Leftover comes with a site that is in place all the same.
 func Build(root, out string) (string, error) {
 	dest, err := resolveOutput(out)
 	if err != nil {
@@ -52,11 +53,25 @@ func Build(root, out string) (string, error) {
 	if err := s.render(root); err != nil {
 		return "", err
 	}
-	if err := s.publish(root, dest); err != nil {
+	err = s.publish(root, dest)
+	if _, live := err.(*Leftover); err != nil && !live {
 		return "", err
 	}
-	return dest.dir, nil
+	return dest.dir, err
 }
+
+// Leftover is the directory a build worked in, where it could not be deleted.
+// It can hold the site that was replaced, and no later build looks for it.
+type Leftover struct {
+	Dir string
+	Err error
+}
+
+func (l *Leftover) Error() string {
+	return fmt.Sprintf("could not delete %s, which nothing uses now: %v", l.Dir, l.Err)
+}
+
+func (l *Leftover) Unwrap() error { return l.Err }
 
 // output is the directory a build replaces. No link leads to dir's parent, so
 // its path can be taken apart by name; said is what the user called it.
@@ -103,6 +118,7 @@ func absolute(path string) (string, error) {
 // publish writes the site beside out and moves it there only once its links
 // hold, so a build that fails leaves the last good site being served. The
 // directory it works in goes with it, unless that holds something of the user's.
+// Where only deleting that directory fails, the error is a *Leftover.
 func (s *Site) publish(root string, out output) (err error) {
 	parent := filepath.Dir(out.dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -113,8 +129,16 @@ func (s *Site) publish(root string, out output) (err error) {
 		return err
 	}
 	defer func() {
-		if kept := (*strandedError)(nil); !errors.As(err, &kept) {
-			_ = os.RemoveAll(work)
+		if kept := (*strandedError)(nil); errors.As(err, &kept) {
+			return
+		}
+		if gone := os.RemoveAll(work); gone != nil {
+			left := &Leftover{Dir: work, Err: gone}
+			if err == nil {
+				err = left
+			} else {
+				err = fmt.Errorf("%w; %v", err, left) // not wrapped: this site is not in place
+			}
 		}
 	}()
 

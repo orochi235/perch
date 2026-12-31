@@ -40,7 +40,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	built, err := site.Build(*root, *out)
-	if err != nil {
+	if left := (*site.Leftover)(nil); errors.As(err, &left) {
+		fmt.Fprintln(stderr, "site:", left)
+	} else if err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}

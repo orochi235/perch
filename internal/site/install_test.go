@@ -220,3 +220,57 @@ func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
 	}
 	wantFile(t, filepath.Join(left[0], "new", "notes.md"), "mine")
 }
+
+// Another account's site can be moved aside, but not its files deleted.
+func TestPublishNamesWhatItCannotDelete(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can delete anything")
+	}
+	for name, fails := range map[string]bool{"a new site": false, "none": true} {
+		t.Run(name, func(t *testing.T) {
+			parent, checkout := t.TempDir(), t.TempDir()
+			out := filepath.Join(parent, "_site")
+			putSite(t, out, "old")
+			withMoves(t, func(from, to string) error {
+				if from == out || fails {
+					putFile(t, filepath.Join(from, "locked", "page.html"), "")
+					locked := filepath.Join(from, "locked")
+					t.Cleanup(func() {
+						found, _ := filepath.Glob(out + ".tmp-*/*/locked")
+						for _, dir := range found {
+							_ = os.Chmod(dir, 0o755)
+						}
+					})
+					if err := os.Chmod(locked, 0o555); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if fails {
+					return errors.New("disk trouble")
+				}
+				return os.Rename(from, to)
+			}, func(_, _ string) error {
+				if fails {
+					return errors.New("disk trouble")
+				}
+				return errors.ErrUnsupported
+			})
+			s := linkedSite()
+			if err := s.render(checkout); err != nil {
+				t.Fatal(err)
+			}
+			err := s.publish(checkout, output{out, out})
+			left, _ := filepath.Glob(out + ".tmp-*")
+			if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
+				t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
+			}
+			// Only a site that is in place comes with a Leftover.
+			if leftover := (*Leftover)(nil); errors.As(err, &leftover) == fails {
+				t.Errorf("publish = %#v", err)
+			}
+			if body, err := os.ReadFile(filepath.Join(out, "index.html")); err != nil || (string(body) == "old") != fails {
+				t.Errorf("the front page is %q, %v", body, err)
+			}
+		})
+	}
+}
