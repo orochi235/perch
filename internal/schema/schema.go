@@ -56,6 +56,11 @@ const (
 	notFinite = `[nN][aA][nN]|[+-]?[iI][nN][fF]([iI][nN][iI][tT][yY])?`
 )
 
+// swiftName is a Swift identifier. Not every editor's regexp engine knows \p{L},
+// so it takes any character outside ASCII, where the build takes only letters,
+// marks and digits.
+const swiftName = `[^\\x00-@\\[-^\\x60{-\\x7f][^\\x00-/:-@\\[-^\\x60{-\\x7f]*`
+
 const body = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "menubar.yaml",
@@ -114,7 +119,7 @@ const body = `{
                     "open": {"$ref": "#/definitions/path"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$"},
-                    "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"}
+                    "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$"}
                   }
                 }
               }
@@ -333,7 +338,7 @@ const body = `{
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "description": "<watch>, <use>.<watch> or self.<watch>, then .start, .stop, .restart, .enable or .disable."},
-              "swift": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$", "description": "A static method in menubar/Sources/, written Type.method."},
+              "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "description": "A static method in menubar/Sources/, written Type.method."},
               "window": {"enum": ["open", "close", "reload"], "description": "Act on the declared window."}
             }
           },

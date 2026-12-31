@@ -499,10 +499,11 @@ func parseAgentAction(src, path string) (string, AgentVerb, error) {
 	return "", "", fmt.Errorf("%s.agent: %q is not something perch can do to a LaunchAgent; it does %s", path, rest, strings.Join(verbList(), ", "))
 }
 
-// swiftPath is Type.method: two Swift identifiers and one dot. Dotted rather
+// swiftPath is Type.method: two Swift identifiers and one dot. A letter is one
+// of any script, and what else Swift asks of a name is left to swiftc. Dotted rather
 // than bare so a hand-written name cannot collide with an emitted one —
 // Controller, Results, Draw, Watcher, renderFace, renderMenu.
-var swiftPath = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$`)
+var swiftPath = regexp.MustCompile(`^[\p{L}_][\p{L}\p{M}\p{N}_]*\.[\p{L}_][\p{L}\p{M}\p{N}_]*$`)
 
 func parseSwiftAction(src, path string) (string, error) {
 	if !swiftPath.MatchString(src) {
