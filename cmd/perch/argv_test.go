@@ -17,6 +17,7 @@ func TestSplitArgvQuotesAsAShellDoesAndExpandsNothing(t *testing.T) {
 		`echo $HOME "$HOME" ~ *.go`:  {"echo", "$HOME", "$HOME", "~", "*.go"},
 		"echo `id` $(id) | cat > x;": {"echo", "`id`", "$(id)", "|", "cat", ">", "x;"},
 		" \t\n":                      nil,
+		"echo a\rb \r":               {"echo", "a\rb", "\r"},
 		"onto \\\n top \\\n":         {"onto", "top"},
 		"onto --on\\\nce":            {"onto", "--once"},
 		"echo \"a\\\nb\" 'a\\\nb'":   {"echo", "ab", "a\\\nb"},

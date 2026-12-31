@@ -39,7 +39,7 @@ func splitArgv(line string) ([]string, error) {
 			}
 		case r == '\'' || r == '"':
 			quote, inArg = r, true
-		case strings.ContainsRune(" \t\r\n", r):
+		case strings.ContainsRune(" \t\n", r):
 			if inArg {
 				argv = append(argv, arg.String())
 				arg.Reset()
