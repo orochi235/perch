@@ -816,11 +816,16 @@ status: [{`+look+`}]
 
 func TestTemplateArgvAllowsAParam(t *testing.T) {
 	templateTakes(t, "definitions.argv", map[string]bool{
-		`["${tool}"]`:            true,
-		`[sleep, "${seconds}"]`:  true,
-		`["${tool}", ~]`:         false,
-		`["${tool}", "a\0b"]`:    false,
-		`[LANG=C, "${tool}", 5]`: true,
+		`["${tool}"]`:                    true,
+		`[sleep, "${seconds}"]`:          true,
+		`["${tool}", ~]`:                 false,
+		`["${tool}", "a\0b"]`:            false,
+		`[LANG=C, "${tool}", 5]`:         true,
+		`["${bin}=debug"]`:               true,
+		`["{{self.w.dir}}${bin}=debug"]`: true,
+		`["$${bin}=debug"]`:              false,
+		`["LANG=${lang}"]`:               false,
+		`["x${bin}=debug"]`:              false,
 	})
 }
 

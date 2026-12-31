@@ -360,6 +360,21 @@ const body = `{
 // it, however many there are: $${param} and $$${param} are both filled with none.
 var paramHole = map[string]any{"type": "string", "pattern": `(^|[^$])\$\{[A-Za-z_][A-Za-z0-9_]*\}`, "description": "A ${param} hole, filled before the template is parsed."}
 
+// paramFirst is an argv string that opens with a ${param}, after any {{ }} holes.
+// What fills it may start with a /, which makes the string a command whatever =
+// it holds. A param further in cannot change what the string is.
+var paramFirst = unquoted(`^(` + hole + `)*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}`)
+
+// unquoted is a pattern spelled as it stands inside a JSON string, as hole is,
+// decoded.
+func unquoted(pattern string) string {
+	var s string
+	if err := json.Unmarshal([]byte(`"`+pattern+`"`), &s); err != nil {
+		panic("schema: " + err.Error())
+	}
+	return s
+}
+
 // TemplateJSON is the schema for a template file. It is cut from JSON rather
 // than written again, so a watch, state, rule or item means the same in both.
 func TemplateJSON() string {
@@ -425,6 +440,8 @@ func TemplateJSON() string {
 			},
 		},
 	}
+	argv := at(defs, "argv").(map[string]any)
+	argv["contains"] = map[string]any{"anyOf": []any{argv["contains"], map[string]any{"type": "string", "pattern": paramFirst}}}
 	for _, name := range []string{"watch", "state", "status", "menu"} {
 		acceptParamsWithin(at(tmpl, "properties", name).(map[string]any))
 	}
