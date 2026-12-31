@@ -1,4 +1,4 @@
-// skulkr's config for perch: README.md in the skulkr checkout says what each setting does.
+// scour's config for perch: README.md in the scour checkout says what each setting does.
 export default {
   name: 'perch',
 
@@ -8,7 +8,7 @@ export default {
     // backend.go is a 17-line interface, too small to be an area.
     exclude: [/^internal\/backend\/backend\.go$/, /_test\.go$/, /(^|\/)testdata\//],
     // Areas follow directories. Keep each directory one topic and under maxLines times tolerance: past that,
-    // skulkr cuts it in filename order, so split the directory instead.
+    // scour cuts it in filename order, so split the directory instead.
     maxFiles: 15,
     maxLines: 1000,
     tolerance: 1.25,
@@ -36,7 +36,7 @@ export default {
       lint: String.raw`\bgofmt -l\b`,
       final: String.raw`\bgo vet \./\.\.\.`,
     },
-    // skulkr runs this itself over each fixer's commits, rather than taking the fixer's word for it. These packages
+    // scour runs this itself over each fixer's commits, rather than taking the fixer's word for it. These packages
     // need no Swift toolchain, so it takes seconds; the gate runs the ones that do.
     verify: {
       command:
@@ -64,7 +64,7 @@ export default {
   },
 
   record: {
-    dir: '.skulkr',
+    dir: '.scour',
     trailer: 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>',
   },
 
