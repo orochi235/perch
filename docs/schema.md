@@ -689,10 +689,12 @@ element whatever it holds.
 names cannot collide with the emitted ones. The types perch makes from your
 watches and uses, and those a `window:` or a `hotkey` adds, all start with
 `Perch`, so give yours in `menubar/Sources/`, which perch never reads, any other
-start. No type there can take the name of one
-every app has, such as `Draw`, `Watcher` or `Controller`, or of a Swift, Foundation
-or AppKit type that perch's own Swift uses, such as `String` or `Data`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
-as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
+start. No type there can take the name of one every app has, such as `Draw`,
+`Watcher` or `Controller`, or of a Swift, Foundation or AppKit type that perch's
+own Swift uses, such as `String` or `Data`, and none can be named `Swift`, which
+hides the module those come from. perch emits the call without checking the
+method exists; `swiftc` does that when the app is built, in the same module as
+`menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other
 action, and raises no alert on failure: there is no exit status to inspect.
 

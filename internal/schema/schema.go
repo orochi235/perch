@@ -180,7 +180,7 @@ const body = `{
                     "open": {"$ref": "#/definitions/path"},
                     "post": {"type": "object", "required": ["url"], "additionalProperties": false, "properties": {"url": {"$ref": "#/definitions/postURL"}, "body": {}}},
                     "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "not": {"pattern": "^self\\."}},
-                    "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$"}
+                    "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "not": {"pattern": "^Swift\\."}}
                   }
                 }
               }
@@ -401,7 +401,7 @@ const body = `{
               },
               "quit": {"type": "boolean"},
               "agent": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.){1,2}(start|stop|restart|enable|disable)$", "not": {"pattern": "^self\\."}, "description": "<watch> or <use>.<watch>, then .start, .stop, .restart, .enable or .disable."},
-              "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "description": "A static method in menubar/Sources/, written Type.method."},
+              "swift": {"type": "string", "pattern": "^` + swiftName + `\\.` + swiftName + `$", "not": {"pattern": "^Swift\\."}, "description": "A static method in menubar/Sources/, written Type.method."},
               "window": {"enum": ["open", "close", "reload"], "description": "Act on the declared window."}
             }
           },

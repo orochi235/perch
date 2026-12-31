@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -181,6 +182,25 @@ func TestSwiftActionRefusals(t *testing.T) {
 				t.Fatal("accepted; want a refusal")
 			}
 		})
+	}
+}
+
+// The Swift perch writes names Swift's module, which a type of that name hides
+// from it, whatever else the app has.
+func TestASwiftActionsTypeIsNotNamedSwift(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s%s}\nmenu: [%s]\n"
+	const quit = ", quit: [{confirm: Q, buttons: [{text: S, swift: %s}]}]"
+	for _, c := range []struct{ path, doc string }{
+		{"menu[0].swift", fmt.Sprintf(app, "", "{text: P, swift: %s}")},
+		{"menu[0].swift", fmt.Sprintf(app, "", "{field: P, swift: %s}")},
+		{"app.quit[0].buttons[0].swift", fmt.Sprintf(app, quit, "{text: P}")},
+	} {
+		if _, err := Parse([]byte(fmt.Sprintf(c.doc, "Swift.show"))); err == nil || !strings.Contains(err.Error(), c.path+": ") || !strings.Contains(err.Error(), "named Swift") {
+			t.Errorf("Swift.show: %v, want it refused at %s", err, c.path)
+		}
+		for _, name := range []string{"Swifty.show", "swift.show"} {
+			parse(t, fmt.Sprintf(c.doc, name))
+		}
 	}
 }
 
