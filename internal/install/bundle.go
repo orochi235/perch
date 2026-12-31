@@ -220,30 +220,18 @@ func refusal(err error) error {
 // only copy, which is not to be deleted.
 func publish(staged, dest, id string, commit func() error) (only string, err error) {
 	// Again, since another app can have been installed there during the compile.
-	checked, _ := os.Lstat(dest)
-	if _, err := CheckOwner(dest, id); err != nil {
-		return "", refusal(err)
+	check := func(at string) error {
+		if _, err := checkOwnerAt(at, dest, id); err != nil {
+			return refusal(err)
+		}
+		return nil
 	}
-	old, err := files.Replace(staged, dest, exchange)
+	if err := check(dest); err != nil {
+		return "", err
+	}
+	old, only, err := replaceOurs(staged, dest, check)
 	if err != nil {
-		err = fmt.Errorf("installing %s: %w", dest, err)
-		if old != "" {
-			err = fmt.Errorf("%w; the previous app is at %s", err, old)
-		}
-		return old, err
-	}
-	if old != "" {
-		// The lock keeps this the app that was checked, on a volume that has locks.
-		was, err := os.Lstat(old)
-		if err != nil || checked == nil || !os.SameFile(checked, was) {
-			if _, err := checkOwnerAt(old, dest, id); err != nil {
-				err = refusal(err)
-				if _, back := files.Replace(old, dest, exchange); back != nil {
-					return old, fmt.Errorf("%w; what was there is now at %s: %w", err, old, back)
-				}
-				return "", err
-			}
-		}
+		return only, fmt.Errorf("installing %s: %w", dest, err)
 	}
 	if commit == nil {
 		return "", nil
@@ -253,12 +241,21 @@ func publish(staged, dest, id string, commit func() error) (only string, err err
 		if old == "" {
 			// Back where the caller deletes it from, so that dest is free.
 			if back := os.Rename(dest, staged); back != nil {
-				err = fmt.Errorf("%w; the new app is still there: %w", err, back)
+				return "", fmt.Errorf("%w; the new app is still there: %w", err, back)
+			}
+			if theirs := check(staged); theirs != nil {
+				if _, back := files.Replace(staged, dest, exchange); back != nil {
+					return staged, fmt.Errorf("%w; %w; it is now at %s: %w", err, theirs, staged, back)
+				}
 			}
 			return "", err
 		}
-		if _, back := files.Replace(old, dest, exchange); back != nil {
-			return old, fmt.Errorf("%w; the previous app is at %s: %w", err, old, back)
+		spare, only, back := replaceOurs(old, dest, check)
+		if back != nil {
+			if only == "" {
+				only = spare // dest holds something else, so the app stays where it is
+			}
+			return only, fmt.Errorf("%w; the previous app is at %s: %w", err, spare, back)
 		}
 		return "", err
 	}

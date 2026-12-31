@@ -34,8 +34,12 @@ func LockAgents(ctx context.Context, dir string, waiting func()) (unlock func(),
 // installing again repairs, and so is a link to nothing. One that may not be
 // opened, or leads to something other than a file, could be anyone's, so it is
 // refused.
-func CheckAgent(path, label string) error {
-	info, err := os.Lstat(path)
+func CheckAgent(path, label string) error { return checkAgentAt(path, path, label) }
+
+// checkAgentAt is CheckAgent for a plist that has been moved to at, and is still
+// called path in what it reports.
+func checkAgentAt(at, path, label string) error {
+	info, err := os.Lstat(at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -49,12 +53,12 @@ func CheckAgent(path, label string) error {
 		}
 		return fmt.Errorf("%s is %s, not a LaunchAgent plist; move it out of the way first", path, kind)
 	}
-	p, err := readPlist(path)
+	p, err := readPlist(at)
 	if isAbsent(err) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("cannot tell whose LaunchAgent this is: %w", err)
+		return fmt.Errorf("cannot tell whose LaunchAgent %s is: %w", path, err)
 	}
 	if is, err := p.value("Label"); err == nil && is != label {
 		return fmt.Errorf("%s is the LaunchAgent of %s, not %s; give this app an app.id that differs in more than case, or uninstall that one first", path, is, label)
@@ -98,15 +102,11 @@ func (a *StagedAgent) Publish() error {
 	if err := CheckAgent(a.path, a.label); err != nil {
 		return err
 	}
-	old, err := files.Replace(a.unused, a.path, exchange)
+	spare, _, err := replaceOurs(a.unused, a.path, func(at string) error { return checkAgentAt(at, a.path, a.label) })
+	a.unused = spare
 	if err != nil {
-		err = fmt.Errorf("cannot replace %s: %w", a.path, err)
-		if old != "" {
-			err = fmt.Errorf("%w; the previous one is at %s", err, old)
-		}
-		return err
+		return fmt.Errorf("cannot replace %s: %w", a.path, err)
 	}
-	a.unused = old
 	return nil
 }
 
