@@ -91,14 +91,12 @@ func TestInferDoesNotRoundAnObservedInt(t *testing.T) {
 			objects = append(objects, []byte(`{"n": [{"at": `+n+`}]}`))
 		}
 		list := [][]byte{[]byte(`{"n": [` + strings.Join(c.nums, ", ") + `]}`)}
-		repeated := [][]byte{[]byte(`{"n": ` + strings.Join(c.nums, `, "n": `) + `}`)}
 		for _, in := range []struct {
 			docs [][]byte
 			want string
 		}{
 			{across, "n: " + c.want + "\n"},
 			{list, "n: [" + c.want + "]\n"},
-			{repeated, "n: " + c.want + "\n"},
 			{objects, "n: [{at: " + c.want + "}]\n"},
 		} {
 			got, err := InferAll(in.docs)
@@ -332,14 +330,16 @@ func TestInferKeyEscapes(t *testing.T) {
 	}
 }
 
-// JSON allows a key twice. YAML's simple-key form does not, so the two
-// occurrences unify into one field rather than being printed twice.
-func TestInferUnifiesARepeatedKey(t *testing.T) {
+// JSON allows a key twice, and the app's JSONDecoder keeps the first. The later
+// ones say nothing about what the app reads, but still have to be JSON.
+func TestInferKeepsTheFirstOfARepeatedKey(t *testing.T) {
 	cases := []struct{ doc, want string }{
 		{`{"a": 1, "a": 2}`, "a: int\n"},
-		{`{"a": 1, "a": "x"}`, "a: any\n"},
-		{`{"a": 1, "b": 2, "a": 1.5}`, "a: double\nb: int\n"},
-		{`{"a": {"x": 1}, "a": {"y": 2}}`, "a: {x: int, y: int}\n"},
+		{`{"a": 1, "a": "x"}`, "a: int\n"},
+		{`{"a": null, "a": "x"}`, "a: any\n"},
+		{`{"a": 1, "b": 2, "\u0061": 1.5}`, "a: int\nb: int\n"},
+		{`{"config": {"debug": false}, "config": {"port": 8080}}`, "config: {debug: bool}\n"},
+		{`[{"a": {"x": 1}}, {"a": {"y": 2}, "a": {"z": 3}}]`, "-\n  a: {x: int, y: int}\n"},
 	}
 	for _, c := range cases {
 		got, err := Infer([]byte(c.doc))
@@ -350,6 +350,9 @@ func TestInferUnifiesARepeatedKey(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s\n got %q\nwant %q", c.doc, got, c.want)
 		}
+	}
+	if got, err := Infer([]byte(`{"a": 1, "a": [1,,2]}`)); err == nil {
+		t.Errorf("a repeated key with a malformed value: want an error, inferred %q", got)
 	}
 }
 

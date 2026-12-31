@@ -345,7 +345,7 @@ func doubleHolds(n int64) bool {
 
 func parseObject(dec *json.Decoder) (*observed, error) {
 	t := &observed{kind: spec.TypeObject}
-	seen := map[string]int{}
+	seen := map[string]bool{}
 	for dec.More() {
 		key, err := dec.Token()
 		if err != nil {
@@ -359,14 +359,12 @@ func parseObject(dec *json.Decoder) (*observed, error) {
 		if err != nil {
 			return nil, err
 		}
-		// JSON allows a key twice; YAML's simple-key form does not, and emitting
-		// it twice puts the whole shape out of reach. Two occurrences are two
-		// observations of the same position, so they unify.
-		if i, ok := seen[name]; ok {
-			t.fields[i].seen = unify(t.fields[i].seen, ft)
+		// JSON allows a key twice, and the app's decoder keeps the first. A field
+		// only a later one has would build and then always show its zero value.
+		if seen[name] {
 			continue
 		}
-		seen[name] = len(t.fields)
+		seen[name] = true
 		t.fields = append(t.fields, observedField{name: name, seen: ft})
 	}
 	_, err := dec.Token() // closing }
