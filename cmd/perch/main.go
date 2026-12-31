@@ -15,6 +15,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/schema"
@@ -47,11 +48,11 @@ type env struct {
 	write    func(*project.Project, []backend.File) error // nil replaces menubar/Generated/
 }
 
-func (e *env) writeGenerated(p *project.Project, files []backend.File) error {
+func (e *env) writeGenerated(p *project.Project, generated []backend.File) error {
 	if e.write != nil {
-		return e.write(p, files)
+		return e.write(p, generated)
 	}
-	return p.WriteGenerated(files)
+	return p.WriteGenerated(generated)
 }
 
 func (e *env) launchctl() install.Launchctl {
@@ -220,7 +221,7 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	files, err := swiftappkit.New().Emit(p.Spec)
+	generated, err := swiftappkit.New().Emit(p.Spec)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
@@ -233,7 +234,7 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		s.release()
 		return nil, nil, nil, err
 	}
-	err = e.writeGenerated(p, files)
+	err = e.writeGenerated(p, generated)
 	var left *project.Leftover
 	if errors.As(err, &left) {
 		leftover(left)
@@ -247,7 +248,7 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		s.release()
 		return nil, nil, nil, err
 	}
-	for _, f := range files {
+	for _, f := range generated {
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
 	return p, unlock, s, nil
@@ -624,5 +625,50 @@ func runSchema(args []string, e *env) error {
 		_, err := io.WriteString(e.out, body)
 		return err
 	}
-	return os.WriteFile(*out, []byte(body), 0o644)
+	s := catchStops() // so that Ctrl-C leaves no staged file behind
+	defer s.release()
+	if err := rewrite(*out, []byte(body)); err != nil {
+		return err
+	}
+	return s.caught()
+}
+
+// rewrite is os.WriteFile for a file someone is using: one already at path is
+// whole there, old or new, whatever stops the write. The new one takes its place
+// and its mode, at the end of any links to it. What is no file in a directory, a
+// pipe or /dev/stdout, has nothing to lose and is written as it is.
+func rewrite(path string, body []byte) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return os.WriteFile(path, body, 0o644)
+	}
+	if err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	// Redirected to a file, /dev/stdout reads as that file.
+	if !info.Mode().IsRegular() || strings.HasPrefix(real, "/dev/") {
+		return os.WriteFile(path, body, 0o644)
+	}
+	// A rename asks nothing of the file it replaces, which may be read-only.
+	f, err := os.OpenFile(real, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	_ = f.Close()
+	staged, err := files.Stage(filepath.Dir(real), ".perch-schema-", body)
+	if err != nil {
+		return err
+	}
+	err = os.Chmod(staged, info.Mode().Perm())
+	if err == nil {
+		err = os.Rename(staged, real)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(staged))
+	}
+	return nil
 }

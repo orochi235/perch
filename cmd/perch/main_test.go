@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
+	"github.com/orochi235/perch/v2/internal/schema"
 )
 
 const exampleSpec = `
@@ -1535,6 +1537,47 @@ func TestSchemaWritesToStdoutOrAFile(t *testing.T) {
 	}
 	if len(body) == 0 || h.stdout() != "" {
 		t.Errorf("with -o the schema still went to stdout: %.60q", h.stdout())
+	}
+}
+
+// An editor reads the schema that is there, so it is replaced whole and never
+// emptied to be filled again. A reader that opened the old one still has all of it.
+func TestSchemaReplacesAFileWhole(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		h := newHarness(t, "")
+		path := "menubar.schema.json"
+		if linked {
+			path = "shared/mine.json"
+		}
+		h.write(path, "old")
+		if linked {
+			if err := os.Symlink(path, filepath.Join(h.dir, "menubar.schema.json")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		old, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer old.Close()
+		if got := h.run("schema", "-o", "menubar.schema.json"); got != 0 {
+			t.Fatalf("linked %v: status = %d\n%s", linked, got, h.stderr())
+		}
+		if was, err := io.ReadAll(old); err != nil || string(was) != "old" {
+			t.Errorf("linked %v: the old file was written over: %.60q, %v", linked, was, err)
+		}
+		if body, err := os.ReadFile(path); err != nil || string(body) != schema.JSON() {
+			t.Errorf("linked %v: the file holds %.60q, %v", linked, body, err)
+		}
+		if info, err := os.Stat(path); err != nil || info.Mode() != 0o600 {
+			t.Errorf("linked %v: %v, %v; want its mode kept", linked, info.Mode(), err)
+		}
+		if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".perch-*")); len(left) != 0 {
+			t.Errorf("linked %v: left %v", linked, left)
+		}
 	}
 }
 
