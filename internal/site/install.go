@@ -12,7 +12,7 @@ import (
 
 // The moves an install is made of, for a test to come between.
 var (
-	rename   = os.Rename
+	rename   = files.Place
 	exchange = files.Exchange
 )
 
@@ -93,8 +93,9 @@ func checkDisplaced(dir, said string) error {
 
 // swap puts built at out, and returns where that left what was there. It is one
 // step where the system and the volume can, so out always names a whole site.
-// Where they cannot, out is absent for the moment between two renames. Nothing
-// follows the move to out, so an error means built is not there.
+// Where they cannot, out is absent for the moment between two renames, and what
+// something else puts there then is kept. Nothing follows the move to out, so an
+// error means built is not there.
 func swap(built, out string) (displaced string, err error) {
 	if err := exchange(built, out); !errors.Is(err, errors.ErrUnsupported) {
 		return built, err

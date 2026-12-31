@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // putFile writes a file and the directories above it.
@@ -61,7 +63,7 @@ func unsupported(_, _ string) error { return errors.ErrUnsupported }
 func swapWays(t *testing.T, test func(t *testing.T)) {
 	t.Run("exchange", test)
 	t.Run("renames", func(t *testing.T) {
-		withMoves(t, os.Rename, unsupported)
+		withMoves(t, files.Place, unsupported)
 		test(t)
 	})
 }
@@ -113,7 +115,7 @@ func TestInstallWaitsForAnotherToPutBackWhatItDisplaced(t *testing.T) {
 	other := make(chan error, 1)
 	began := false
 	withMoves(t, func(from, to string) error {
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		if from == first && err == nil && !began { // the first is live, and not yet judged
 			began = true
 			go func() { other <- install(second, output{out, out}) }()
@@ -146,7 +148,7 @@ func TestInstallMovesNothingOnceTheNewSiteIsLive(t *testing.T) {
 		if live {
 			return errors.New("read-only file system")
 		}
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		live = err == nil && to == out
 		return err
 	}, unsupported)
@@ -178,7 +180,7 @@ func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
 	out := filepath.Join(parent, "_site")
 	putSite(t, out, "old")
 	withMoves(t, func(from, to string) error {
-		err := os.Rename(from, to)
+		err := files.Place(from, to)
 		if from == out {
 			putSite(t, out, "another build's")
 		}
@@ -202,12 +204,12 @@ func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
 	out := filepath.Join(parent, "_site")
 	putFile(t, filepath.Join(out, "notes.md"), "mine")
 	swaps := 0
-	withMoves(t, os.Rename, func(a, b string) error {
+	withMoves(t, files.Place, func(a, b string) error {
 		if swaps++; swaps > 1 {
 			return errors.New("disk trouble")
 		}
 		aside := a + ".aside"
-		return errors.Join(os.Rename(a, aside), os.Rename(b, a), os.Rename(aside, b))
+		return errors.Join(files.Place(a, aside), files.Place(b, a), files.Place(aside, b))
 	})
 	s := linkedSite()
 	if err := s.render(checkout); err != nil {
@@ -248,7 +250,7 @@ func TestPublishNamesWhatItCannotDelete(t *testing.T) {
 				if fails {
 					return errors.New("disk trouble")
 				}
-				return os.Rename(from, to)
+				return files.Place(from, to)
 			}, func(_, _ string) error {
 				if fails {
 					return errors.New("disk trouble")
@@ -270,6 +272,51 @@ func TestPublishNamesWhatItCannotDelete(t *testing.T) {
 			}
 			if body, err := os.ReadFile(filepath.Join(out, "index.html")); err != nil || (string(body) == "old") != fails {
 				t.Errorf("the front page is %q, %v", body, err)
+			}
+		})
+	}
+}
+
+// The output is empty for a moment, and what appears in it then is not the
+// build's to replace, whatever it was that stood there before.
+func TestInstallKeepsAFileMadeBetweenItsRenames(t *testing.T) {
+	for name, c := range map[string]struct {
+		put     func(out string) error
+		appears int    // the move from out that the file follows
+		left    string // where what stood there is then
+	}{
+		"a link moved aside": {func(out string) error { return os.Symlink("elsewhere", out) }, 1, "new.old"},
+		"a file put back":    {func(out string) error { return os.WriteFile(out, []byte("mine"), 0o644) }, 2, "new.old"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+			putSite(t, built, "new")
+			if err := c.put(out); err != nil {
+				t.Fatal(err)
+			}
+			was, err := os.Lstat(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			from := 0
+			withMoves(t, func(a, b string) error {
+				err := files.Place(a, b)
+				if a == out && err == nil {
+					if from++; from == c.appears {
+						putFile(t, out, "theirs")
+					}
+				}
+				return err
+			}, unsupported)
+			err = install(built, output{out, out})
+			stranded := (*strandedError)(nil)
+			if !errors.As(err, &stranded) || stranded.work != filepath.Dir(built) {
+				t.Fatalf("install = %v, want what it could not put back named", err)
+			}
+			wantFile(t, out, "theirs")
+			if now, err := os.Lstat(filepath.Join(stranded.work, c.left)); err != nil || !os.SameFile(was, now) {
+				t.Errorf("what stood there is not in %s: %v", stranded.work, err)
 			}
 		})
 	}
