@@ -331,7 +331,26 @@ func parseSample(w spec.Watch, v value) (Sample, error) {
 			s.Pid = &n
 		}
 	}
-	return s, s.checkAgent()
+	return s, s.check(w)
+}
+
+// check refuses a sample w's watcher could not report, so a page never shows a
+// state the app is never in.
+func (s Sample) check(w spec.Watch) error {
+	switch w.Kind {
+	case spec.WatchRun:
+		if s.Code != nil && (*s.Code < -1 || *s.Code > 255) {
+			return fmt.Errorf("code: %d is no exit status; a command's is 0 to 255, or -1 where it timed out or could not be run", *s.Code)
+		}
+	case spec.WatchHTTP:
+		// Any three digits, since the watcher passes on whatever the server sent.
+		if s.Status != nil && *s.Status != 0 && (*s.Status < 100 || *s.Status > 999) {
+			return fmt.Errorf("status: %d is no HTTP status; a server's is 100 to 999, or 0 where none answered", *s.Status)
+		}
+	case spec.WatchLaunchAgent:
+		return s.checkAgent()
+	}
+	return nil
 }
 
 // checkAgent refuses a LaunchAgent launchd could not report. What a state leaves
@@ -389,8 +408,10 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		return nil, err
 	}
 	entry := ""
-	if r.CacheDir != "" {
-		entry = filepath.Join(r.CacheDir, sourceHash(files))
+	// Absolute, since exec looks for a bare name on PATH and not here. A directory
+	// that cannot be found is one that cannot be cached in.
+	if dir, err := filepath.Abs(r.CacheDir); r.CacheDir != "" && err == nil {
+		entry = filepath.Join(dir, sourceHash(files))
 		found := hit(entry)
 		r.prune()
 		if found {

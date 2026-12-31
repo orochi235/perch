@@ -379,6 +379,29 @@ func TestAPidMeansTheJobIsRunning(t *testing.T) {
 	state(t, s, "stopped", "daemon: {agent: {loaded: true, running: false, pid: 0}}")
 }
 
+// A number no poll reports would show a menu the app never does.
+func TestParseStateRefusesANumberNoPollReports(t *testing.T) {
+	s := parse(t, "app: {name: w, id: dev.example.w, icon: circle, interval: 10s}\n"+
+		"watch: {job: {run: [w]}, server: {http: 'http://localhost/'}}\nmenu:\n  - {text: Quit, quit: true}\n")
+	for src, want := range map[string]string{
+		"job: {code: -2}":        "code: -2 is no exit status",
+		"job: {code: -1}":        "",
+		"job: {code: 255}":       "",
+		"job: {code: 256}":       "code: 256 is no exit status",
+		"server: {status: -1}":   "status: -1 is no HTTP status",
+		"server: {status: 0}":    "",
+		"server: {status: 99}":   "status: 99 is no HTTP status",
+		"server: {status: 100}":  "",
+		"server: {status: 999}":  "",
+		"server: {status: 1000}": "status: 1000 is no HTTP status",
+	} {
+		_, err := ParseState("x", []byte(src), s)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: err = %v, want %q", src, err, want)
+		}
+	}
+}
+
 func TestParseStateReadsEveryYAMLBooleanSpelling(t *testing.T) {
 	st := state(t, parse(t, watchAndUseDoc), "x", "health: False\ndaemon: {agent: {running: TRUE}}\n")
 	if got := st.Watches["health"].Exists; got == nil || *got {

@@ -38,14 +38,14 @@ A state fence is YAML mapping each watch to what one poll of it returned:
 
 | Watch kind | Keys | `ok` is |
 |---|---|---|
-| `run` | `code` (default 0), `out`, `err` | `code == 0` |
-| `http` | `status` (default 200), `out` | a 2xx |
+| `run` | `code` (-1 to 255, default 0), `out`, `err` | `code == 0` |
+| `http` | `status` (0 for no response, or 100 to 999; default 200), `out` | a 2xx |
 | `exists` | a bare `true` or `false` | that value |
 
 `out` may be written as a mapping or list, which is encoded as JSON. A watch a
 state does not mention is one that never answered: `ok` false and every field
 zero. A key a kind does not bind, or a watch the spec does not declare, is a
-build error.
+build error, and so is a number outside its range.
 
 The preview is drawn by the Swift perch emits, not by a second evaluator — the
 runtime coerces loosely (a missing field reads as `""`, `0` or `false`), and a

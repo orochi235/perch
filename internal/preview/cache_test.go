@@ -112,6 +112,21 @@ func TestACompiledPreviewIsCachedWhole(t *testing.T) {
 	}
 }
 
+// Joined to ".", an entry is a bare name, which exec looks for on PATH.
+func TestACacheInTheWorkingDirectoryIsReused(t *testing.T) {
+	compiles := fakeSwiftc(t)
+	s := parse(t, cachedDoc)
+	t.Chdir(t.TempDir())
+	for range 2 {
+		if got := renderCached(t, Renderer{CacheDir: "."}, s); got != "fresh" {
+			t.Errorf("shows %q, want fresh", got)
+		}
+	}
+	if n := compiles(); n != 1 {
+		t.Errorf("compiled %d times, want 1", n)
+	}
+}
+
 func TestTheCacheDropsOnlyWhatHasGoneUnused(t *testing.T) {
 	s := parse(t, cachedDoc)
 	r := Renderer{CacheDir: t.TempDir()}
