@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/preview"
 )
 
 // root is the repo, since the site is built out of its docs/ rather than out of
@@ -183,11 +185,28 @@ func TestAFileIsOneBlockWithTheStatesBelowIt(t *testing.T) {
 	if len(p.blocks) != 1 {
 		t.Fatalf("got %d blocks, want the file and its states as one", len(p.blocks))
 	}
-	if got := p.blocks[0].text; got != "app: {}" {
+	if got := p.blocks[0].text; got != "app: {}\n" {
 		t.Errorf("file is %q", got)
 	}
-	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false" {
+	if states := p.blocks[0].states; len(states) != 2 || states[1].name != "broken" || states[1].body != "w: false\n" {
 		t.Errorf("states are %+v", states)
+	}
+}
+
+// Command output ends in a newline, and a block scalar is how a page writes one.
+func TestAStateKeepsTheEndOfItsLastLine(t *testing.T) {
+	p := pageOf("```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw:\n  out: |\n    ready\n```\n").pages[0]
+	b := p.blocks[0]
+	sp, err := buildable(t.TempDir(), b.text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := preview.ParseState("up", []byte(b.states[0].body), sp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := state.Watches["w"].Out; got == nil || *got != "ready\n" {
+		t.Errorf("the watch reads %+v, want ready and its newline", state.Watches["w"])
 	}
 }
 
@@ -200,14 +219,14 @@ func TestAFileWithNoStatesBelowItHasNone(t *testing.T) {
 
 func TestATemplateIsShownAsCode(t *testing.T) {
 	blocks := pageOf("```yaml template\nparams: {}\n```\n").pages[0].blocks
-	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}" {
+	if len(blocks) != 1 || blocks[0].kind != codeBlock || blocks[0].lang != "yaml" || blocks[0].text != "params: {}\n" {
 		t.Fatalf("blocks are %+v, want one yaml code block and no preview", blocks)
 	}
 }
 
 func TestOnlyAStateFenceIsAState(t *testing.T) {
 	blocks := pageOf("```yaml\napp: {}\n```\n\n```statement\nselect 1\n```\n").pages[0].blocks
-	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1" {
+	if len(blocks) != 2 || len(blocks[0].states) != 0 || blocks[1].lang != "statement" || blocks[1].text != "select 1\n" {
 		t.Fatalf("blocks are %+v, want the statement fence left as its own code", blocks)
 	}
 }
@@ -218,7 +237,7 @@ func TestAShorterFenceStaysInsideALongerOne(t *testing.T) {
 	inner := "```yaml\napp: {}\n```\n\n```state up\n```"
 	for _, mark := range []string{"````", "~~~"} {
 		s := pageOf(mark + "markdown\n" + inner + "\n" + mark + "\n\nafter\n")
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].lang != "markdown" || blocks[0].text != inner+"\n" {
 			t.Errorf("%s: blocks are %+v, want the sample whole", mark, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "<p>after</p>") {
@@ -233,7 +252,7 @@ func TestAFenceStaysInItsListItem(t *testing.T) {
 		"a wide marker, whose content sits past three spaces": "10.  item\n\n     ```sh\n     if x; then\n       y\n     ```\n",
 	} {
 		s := pageOf(md)
-		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y" {
+		if blocks := s.pages[0].blocks; len(blocks) != 1 || blocks[0].text != "if x; then\n  y\n" {
 			t.Errorf("%s: blocks are %+v", name, blocks)
 		}
 		if html := rendered(t, s); !strings.Contains(html, "</code></pre>\n</li>") {
