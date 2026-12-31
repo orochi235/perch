@@ -251,6 +251,7 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 	// waits nor gets a menubar/.
 	p, generated, err := lower(dir)
 	if err == nil {
+		swiftappkit.Stamp(generated, release())
 		err = e.writeGenerated(p, generated)
 	}
 	var left *project.Leftover
