@@ -1,8 +1,10 @@
 package files
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -41,5 +43,30 @@ func TestOutsideComparesDirectoriesNotSpellings(t *testing.T) {
 				t.Errorf("Outside = %s, %v, %v, want outside = %v", got, outside, err, c.outside)
 			}
 		})
+	}
+}
+
+// The system refuses these before it reads the "..", so a build must not go on
+// to the directory they would name without it.
+func TestResolveStepsOnlyThroughDirectories(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "docs"), 0o755), os.Symlink("README.md", filepath.Join(dir, "link"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/README.md/../_site", "/README.md/./_site", "/README.md/", "/README.md/_site", "/link/.."} {
+		if got, err := Resolve(dir + path); !errors.Is(err, syscall.ENOTDIR) {
+			t.Errorf("Resolve(%s) = %s, %v, want it refused: README.md is no directory", path, got, err)
+		}
+	}
+	for path, want := range map[string]string{"/docs/../_site": "/_site", "/docs//./": "/docs", "/absent/../_site": "/_site"} {
+		if got, err := Resolve(dir + path); err != nil || got != dir+want {
+			t.Errorf("Resolve(%s) = %s, %v, want %s", path, got, err, dir+want)
+		}
 	}
 }

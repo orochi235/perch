@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // Outside reports whether links lead path out of root, and to where. A path that
@@ -59,10 +60,18 @@ func realPath(path string) (string, error) {
 
 // Resolve is the path of what an absolute path leads to, with no links in it.
 // Links are followed before each "..", as the system does. What is not there yet
-// is where it would be made; a link to nothing is an error.
+// is where it would be made; a link to nothing is an error, and so is a step
+// past anything but a directory.
 func Resolve(path string) (string, error) {
 	at := "/"
 	for _, name := range strings.Split(path, "/") {
+		// By name these lead on from anything; the system takes them only in a
+		// directory, and looks up every other name in one itself.
+		if name == "" || name == "." || name == ".." {
+			if info, err := os.Stat(at); err == nil && !info.IsDir() {
+				return "", &fs.PathError{Op: "resolve", Path: at, Err: syscall.ENOTDIR}
+			}
+		}
 		next := filepath.Join(at, name) // at has no links, so its parent by name is its parent
 		real, err := filepath.EvalSymlinks(next)
 		switch {
