@@ -267,13 +267,17 @@ func cacheDir() string {
 }
 
 // help is what `perch <command> -h` prints, so the flags a page shows are the
-// binary's own.
+// binary's own. It takes the command's name alone: a flag before the -h can take
+// it for a value, and then the command runs.
 func (s *Site) help(root, command string) (string, error) {
+	if strings.HasPrefix(command, "-") || len(strings.Fields(command)) != 1 {
+		return "", fmt.Errorf("a help fence names one command, as in `help build`, not %q", command)
+	}
 	bin, err := s.perch(root)
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command(bin, strings.Fields(command+" -h")...).CombinedOutput()
+	out, err := exec.Command(bin, command, "-h").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}

@@ -585,6 +585,13 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	if text, err := s.help(root, "buidl"); err == nil {
 		t.Errorf("help buidl was published as %q", text)
 	}
+	t.Chdir(t.TempDir())
+	if text, err := s.help(root, "schema -o"); err == nil {
+		t.Errorf("help schema -o was published as %q", text)
+	}
+	if left, _ := os.ReadDir("."); len(left) > 0 {
+		t.Errorf("help schema -o ran the command, which wrote %v", left)
+	}
 	s.clean()
 	if left, _ := filepath.Glob(filepath.Join(temp, "perch-site-*")); len(left) > 0 {
 		t.Errorf("the perch built for its usage text is left at %v", left)
