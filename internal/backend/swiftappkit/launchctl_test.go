@@ -189,6 +189,7 @@ func TestAgentActionsWhenLaunchdMisbehaves(t *testing.T) {
 	}
 	for _, c := range agentCases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, bin, c.name)

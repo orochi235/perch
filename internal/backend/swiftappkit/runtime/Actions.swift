@@ -187,6 +187,10 @@ enum Act {
     /// The three things perch will do to a LaunchAgent. The verbs are the
     /// modern ones: `load`/`unload` also write launchd's disabled database,
     /// which is a second effect nobody asking for Start is asking for.
+    ///
+    /// None has a time limit, here or below: launchd finishes what it was asked
+    /// whether or not launchctl is there to hear, so giving up on one would let the
+    /// next change overtake it.
     static func agent(label: String, plist: String, verb: LaunchAgentVerb, then done: @escaping Done) {
         agentQueue(label).async {
             let outcome: RunOutcome
@@ -194,13 +198,13 @@ enum Act {
             case .start:
                 outcome = bootstrap(label: label, plist: plist)
             case .stop:
-                outcome = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
             case .restart:
                 outcome = restart(label: label, plist: plist)
             case .enable:
-                outcome = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "enable", Launchd.target(label)])
             case .disable:
-                outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10)
+                outcome = Watcher.run(["launchctl", "disable", Launchd.target(label)])
             }
             onMain {
                 if !outcome.ok { alert(verb.gerund + " " + label, outcome.err) }
@@ -215,7 +219,7 @@ enum Act {
     /// A failed bootout is only a failure if the label stays: launchctl also
     /// fails one for a job already stopped, or still stopping.
     private static func restart(label: String, plist: String) -> RunOutcome {
-        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)], timeout: 10)
+        let stopped = Watcher.run(["launchctl", "bootout", Launchd.target(label)])
         let deadline = Elapsed.now + 2
         var unanswered: RunOutcome?
         while case let left = deadline - Elapsed.now, left > 0 {
@@ -245,12 +249,12 @@ enum Act {
     /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let start = ["launchctl", "bootstrap", Launchd.domain, Launchd.expand(plist)]
-        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start, timeout: 10) }
+        guard Launchd.lookUpDisabled(label) == true else { return Watcher.run(start) }
         var (outcome, restored) = Launchd.lending(label) {
-            let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)], timeout: 10)
-            // Restored even when enabling failed: one that timed out may have landed.
-            return (enabled.ok ? Watcher.run(start, timeout: 10) : enabled,
-                    Watcher.run(["launchctl", "disable", Launchd.target(label)], timeout: 10))
+            let enabled = Watcher.run(["launchctl", "enable", Launchd.target(label)])
+            // Restored even when enabling failed, since it may have landed.
+            return (enabled.ok ? Watcher.run(start) : enabled,
+                    Watcher.run(["launchctl", "disable", Launchd.target(label)]))
         }
         guard !restored.ok else { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
