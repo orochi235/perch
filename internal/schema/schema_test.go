@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/json"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -362,6 +361,10 @@ func TestSchemaAgreesWithTheParserOnItems(t *testing.T) {
 		`{toggle: " worker.enabled "}`,
 		`{toggle: "worker .enabled"}`,
 		`{toggle: "!!worker.enabled"}`,
+		`{toggle: self.worker.enabled}`,
+		`{toggle: "!self.worker.enabled"}`,
+		`{agent: self.worker.stop}`,
+		`{agent: worker.stop}`,
 	} {
 		agreeOnItem(t, item)
 	}
@@ -527,21 +530,17 @@ menu: `+menu+`
 func TestAgentPatternTakesPaths(t *testing.T) {
 	doc := decoded(t)
 	cases := map[string]bool{
-		"worker.start": true, "daemon.agent.stop": true, "self.agent.restart": true,
+		"worker.start": true, "daemon.agent.stop": true, "self.agent.restart": false, "self.stop": false, "selfish.stop": true,
 		"worker": false, "a.b.c.start": false, "worker.reload": false,
 	}
 	for _, path := range []string{
 		"definitions.menu.items.oneOf.1.properties.agent",
 		"properties.app.properties.quit.items.properties.buttons.items.properties.agent",
 	} {
-		field, ok := walk(t, doc, path).(map[string]any)
-		if !ok {
-			t.Fatalf("%s: not a schema object", path)
-		}
-		re := regexp.MustCompile(field["pattern"].(string))
+		field := walk(t, doc, path)
 		for v, want := range cases {
-			if re.MatchString(v) != want {
-				t.Errorf("%s: %q: matches = %v, want %v", path, v, !want, want)
+			if takes(t, doc, field, v) != want {
+				t.Errorf("%s: %q: takes it = %v, want %v", path, v, !want, want)
 			}
 		}
 	}
@@ -623,6 +622,26 @@ func TestTemplateItemsAllowAParamBesideAFieldThatLimitsIt(t *testing.T) {
 		`[{text: a, quit: true, open: "${page}"}]`:                      false,
 		`[{text: a, size: "${size}", indent: "${depth}"}]`:              true,
 		`[{text: a, size: "36"}]`:                                       false,
+	})
+}
+
+// A template sees only self, so an agent: or toggle: naming a watch any other way
+// is refused once it is used.
+func TestTemplateTargetsNameSelf(t *testing.T) {
+	templateTakes(t, "definitions.templateMenu", map[string]bool{
+		`[{agent: self.worker.stop}]`:                        true,
+		`[{agent: worker.stop}]`:                             false,
+		`[{agent: daemon.worker.stop}]`:                      false,
+		`[{agent: self.stop}]`:                               false,
+		`[{agent: "self.${name}.stop"}]`:                     true,
+		`[{agent: "${target}"}]`:                             true,
+		`[{toggle: self.worker.enabled}]`:                    true,
+		`[{toggle: "! self.worker.enabled"}]`:                true,
+		`[{toggle: worker.enabled}]`:                         false,
+		`[{toggle: "!worker.enabled"}]`:                      false,
+		`[{toggle: "!${target}.enabled"}]`:                   true,
+		`[{text: a, menu: [{agent: worker.stop}]}]`:          false,
+		`[{text: a, menu: [{toggle: self.worker.enabled}]}]`: true,
 	})
 }
 
