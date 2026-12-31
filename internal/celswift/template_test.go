@@ -80,7 +80,8 @@ func TestLowerURLEncodesOnlyABareQueryHole(t *testing.T) {
 		"~/Documents/{{query}}":                         `"~/Documents/\(query1)"`,
 		"/tmp/{{fleet.data.label}}:{{query}}":           `"/tmp/\(fleet.data.label):\(query1)"`,
 		"{{query}}":                                     `"\(query1)"`,
-		"{{fleet.data.label}}/s?q={{query}}":            `"\(fleet.data.label)/s?q=\(Act.urlQuery(query1, after: "\(fleet.data.label)/s?q="))"`,
+		"{{fleet.data.label}}/s?q={{query}}":            `"\(fleet.data.label)/s?q=\(Act.urlQuery(query1, after: "\(fleet.data.label)/"))"`,
+		"{{fleet.data.label}}{{query}}/{{query}}":       `"\(fleet.data.label)\(Act.urlQuery(query1, after: "\(fleet.data.label)"))/\(Act.urlQuery(query1, after: "\(fleet.data.label)\(query1)/"))"`,
 		"https://x/?q={{string(query)}}":                `"https://x/?q=\(query1)"`,
 	} {
 		got, err := e.LowerURL(src)
@@ -90,6 +91,19 @@ func TestLowerURLEncodesOnlyABareQueryHole(t *testing.T) {
 		if got != want {
 			t.Errorf("%s\n got %q\nwant %q", src, got, want)
 		}
+	}
+}
+
+// Each query behind a hole tests the text before it for a scheme, which must not
+// hold the tests of the queries before that one.
+func TestLowerURLGrowsWithItsQueriesNotTheirPowers(t *testing.T) {
+	src := "{{fleet.data.label}}/s?" + strings.Repeat("&k={{query}}", 20)
+	got, err := shaped(t).WithQuery("query1").LowerURL(src)
+	if err != nil {
+		t.Fatalf("LowerURL: %v", err)
+	}
+	if len(got) > 20*len(src) {
+		t.Errorf("a %d-byte target lowered to %d bytes", len(src), len(got))
 	}
 }
 
