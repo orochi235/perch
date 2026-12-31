@@ -496,9 +496,11 @@ func TestLoadHoldsEveryIconAndSkipsDirectories(t *testing.T) {
 
 // Tested on the names alone, since the usual Mac volume cannot hold such a pair.
 func TestIconsDifferingOnlyInCaseAreRefused(t *testing.T) {
-	err := checkDistinct([]string{"Icons/Logo.png", "Icons/other.png", "Icons/logo.png"})
-	if err == nil || !strings.Contains(err.Error(), "Icons/Logo.png and Icons/logo.png") {
-		t.Errorf("checkDistinct = %v, want both names", err)
+	for _, pair := range [][2]string{{"Icons/Logo.png", "Icons/logo.png"}, {"Icons/ΟΣ.png", "Icons/ος.png"}} {
+		err := checkDistinct([]string{pair[0], "Icons/other.png", pair[1]})
+		if err == nil || !strings.Contains(err.Error(), pair[0]+" and "+pair[1]) {
+			t.Errorf("checkDistinct = %v, want both names", err)
+		}
 	}
 	if err := checkDistinct([]string{"Icons/logo.png", "Icons/logo~dark.png"}); err != nil {
 		t.Errorf("checkDistinct = %v, want distinct names accepted", err)

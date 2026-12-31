@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
@@ -152,17 +153,31 @@ func readIcons(s *spec.Spec, dir string) ([]files.File, error) {
 }
 
 // checkDistinct refuses paths that differ only in case. Most Mac volumes hold
-// one file for both, so the installed app would lose one of them.
+// one file for both, so the installed app would lose one of them. Names that a
+// volume takes for one in some other way are for the install to refuse, which can
+// ask the volume.
 func checkDistinct(paths []string) error {
 	seen := map[string]string{}
 	for _, path := range paths {
-		key := strings.ToLower(filepath.Base(path))
+		key := foldCase(filepath.Base(path))
 		if other, ok := seen[key]; ok {
 			return fmt.Errorf("%s and %s differ only in case, and the installed app may hold only one of them; rename one", other, path)
 		}
 		seen[key] = path
 	}
 	return nil
+}
+
+// foldCase is the same for two names that differ only in case, and only for
+// those. Lower case is not: Σ has two lower case forms.
+func foldCase(name string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			least = min(least, next)
+		}
+		return least
+	}, name)
 }
 
 // readRegular is files.ReadRegular for artwork.
