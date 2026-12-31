@@ -535,6 +535,31 @@ func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	}
 }
 
+// Markdown's escapes are no part of the file's name or the URL they spell.
+func TestADestinationIsReadAsMarkdownSpellsIt(t *testing.T) {
+	for md, want := range map[string]struct{ attr, image string }{
+		"![](art/before&amp;after.png)":            {`src="../docs/guide/art/before&amp;after.png"`, "docs/guide/art/before&after.png"},
+		"![](health&#32;chart.png)":                {`src="../docs/guide/health%20chart.png"`, "docs/guide/health chart.png"},
+		`![](a\_b\(1\).png)`:                       {`src="../docs/guide/a_b%281%29.png"`, "docs/guide/a_b(1).png"},
+		"![](a&amp;lt;b.png)":                      {`src="../docs/guide/a&amp;lt;b.png"`, "docs/guide/a&lt;b.png"},
+		`[x](other.md?a=1&amp;b=\(2\)#to)`:         {`href="../other/?a=1&amp;b=(2)#to"`, ""},
+		"[x](https://example.com/?a=1&amp;lt;=2)":  {`href="https://example.com/?a=1&amp;lt;=2"`, ""},
+		`[x](https://example.com/a\\b\_c?d&copy;)`: {`href="https://example.com/a%5Cb_c?d%C2%A9"`, ""},
+	} {
+		s := pageOf(md + "\n")
+		s.pages[0].URL = "page/"
+		other := pageOf("").pages[0]
+		other.URL, other.Source = "other/", "docs/guide/other.md"
+		s.pages = append(s.pages, other)
+		if html := rendered(t, s); !strings.Contains(html, want.attr) {
+			t.Errorf("%s: no %s in %s", md, want.attr, html)
+		}
+		if got := strings.Join(s.images, " "); got != want.image {
+			t.Errorf("%s: published images are %q, want %q", md, got, want.image)
+		}
+	}
+}
+
 func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)

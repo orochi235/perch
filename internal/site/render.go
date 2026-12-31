@@ -113,16 +113,28 @@ func (s *Site) rewriteLinks(p *Page) error {
 		}
 		switch n := n.(type) {
 		case *ast.Link:
-			dest, err := s.rewrite(p, string(n.Destination))
+			dest, err := s.rewrite(p, unescape(n.Destination))
 			if err != nil {
 				return ast.WalkStop, err
 			}
-			n.Destination = []byte(dest)
+			n.Destination = destination(dest)
 		case *ast.Image:
-			n.Destination = []byte(s.publishImage(p, string(n.Destination)))
+			n.Destination = destination(s.publishImage(p, unescape(n.Destination)))
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// unescape is what markdown source says once its backslashes and character
+// references are read, which goldmark leaves for its renderer to do.
+func unescape(markdown []byte) string {
+	return string(util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(markdown))))
+}
+
+// destination is a URL as a link in goldmark's tree holds one: escaped, so the
+// renderer's own unescape gives it back.
+func destination(url string) []byte {
+	return []byte(strings.NewReplacer("&", "&amp;", `\`, "%5C").Replace(url))
 }
 
 // rewrite resolves one link written for a reader of the markdown. An anchor
