@@ -55,8 +55,8 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 /* A link in running text needs more than its color to be found. */
-main :is(p, li, td, blockquote) a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
-main :is(p, li, td, blockquote) a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
+main p a, main li a, main td a, main blockquote a, .bottom a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+main p a:hover, main li a:hover, main td a:hover, main blockquote a:hover, .bottom a:hover { text-decoration-thickness: 2px; }
 
 /* First in the page, for the keyboard: the way past the header and the sidebar. */
 .skip {
@@ -400,14 +400,15 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 /* Seen only where forced colors have replaced the fill. */
 .row.sub:focus { outline: 2px solid transparent; outline-offset: -2px; }
 /* The row's own parts only: a submenu open from it is on --menu-bg. */
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > :is(.key, .subtitle),
-:is(.row.action:hover, .row.sub:hover, .row.sub:focus) > .title > :is(.run, .pill.outline) { color: inherit; }
+.row.action:hover > .key, .row.action:hover > .subtitle, .row.action:hover > .title > .run, .row.action:hover > .title > .pill.outline,
+.row.sub:hover > .key, .row.sub:hover > .subtitle, .row.sub:hover > .title > .run, .row.sub:hover > .title > .pill.outline,
+.row.sub:focus > .key, .row.sub:focus > .subtitle, .row.sub:focus > .title > .run, .row.sub:focus > .title > .pill.outline { color: inherit; }
 /* A border, since forced colors replace a fill with the page's own. */
 .sep { margin: 5px 10px; border-top: 1px solid var(--menu-line); }
 .chev { grid-column: 5; margin: 0 -2px 0 8px; }
 /* Centered on the title's first line, which is 1.6em high. */
 .row > .icon { --half: 6.5px; grid-column: 2; align-self: start; margin: calc(.8em - var(--half)) 6px 0 0; }
-.row > .icon:is(.art, .patch) { --half: 8px; }
+.row > .icon.art, .row > .icon.patch { --half: 8px; }
 .row > .check { grid-column: 1; margin-left: -3px; }
 
 /* The preview sits at the page's right edge, so a submenu opens to the left, as
@@ -423,7 +424,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 /* .is-closed is a submenu Escape closed, until the next hover or focus. */
-.row.sub:not(.is-closed):is(:hover, :focus-within) > .submenu { display: block; }
+.row.sub:hover:not(.is-closed) > .submenu, .row.sub:focus-within:not(.is-closed) > .submenu { display: block; }
 
 figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-align: center; }
 
