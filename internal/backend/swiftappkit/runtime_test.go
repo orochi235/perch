@@ -439,6 +439,38 @@ while queued == nil && Date() < until { RunLoop.main.run(mode: .default, before:
 print("queued \(queued ?? "never")")
 `
 
+// quitLabelsProbe prints the buttons each prompt offers, and picks the first.
+const quitLabelsProbe = `
+import AppKit
+
+_ = NSApplication.shared
+func quit(_ labels: String...) {
+    Quit.ask = { print($0.buttons.map(\.title)); return .alertFirstButtonReturn }
+    let buttons = labels.map { label in QuitChoice(text: label, action: .swift({ print("ran", label) })) }
+    let reply = Quit.should(QuitPrompt(message: "Quit?", detail: "", buttons: buttons), event: nil) { _ in }
+    print(["cancel", "now", "later"][Int(reply.rawValue)])
+}
+quit(" \n", "cancel ", "Stop", "Cancel jobs")
+quit("", "CANCEL")
+`
+
+// A hole can make a label blank or Cancel, and a button that quits says neither.
+func TestAQuitButtonReadingAsCancelIsLeftOut(t *testing.T) {
+	out, err := exec.Command(buildProbe(t, quitLabelsProbe)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the probe died: %v\n%s", err, out)
+	}
+	want := `["Stop", "Cancel jobs", "Cancel"]
+ran Stop
+later
+["Quit", "Cancel"]
+now
+`
+	if string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
 func TestAQuitButtonRepliesOnceAfterTheDelegateReturns(t *testing.T) {
 	bin := buildProbe(t, quitProbe)
 	out, err := exec.Command(bin).CombinedOutput()

@@ -88,9 +88,9 @@ menu:
 
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. Every button listed quits, so none may be named Cancel, and
-none may be blank. A button's action runs before the app terminates; if it fails,
-the alert names the command and the quit is canceled. With no `buttons:` the
-prompt offers one button named Quit.
+none may be blank; one whose holes come out that way is left out. A button's action runs before the app terminates; if it fails,
+the alert names the command and the quit is canceled. With no `buttons:`, or
+with all of them left out, the prompt offers one button named Quit.
 
 This is app policy rather than something on the Quit item, because the Dock
 tile's own Quit calls `terminate` directly and would skip anything wired to a

@@ -271,6 +271,13 @@ enum Act {
 struct QuitChoice {
     let text: String
     let action: MenuAction?
+
+    /// Whether the label says it quits. The holes in one can come out blank or as
+    /// Cancel, which perch refuses in menubar.yaml only as written.
+    var isNamed: Bool {
+        let label = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !label.isEmpty && label.caseInsensitiveCompare("Cancel") != .orderedSame
+    }
 }
 
 /// What quitting asks. Cancel is implicit and always last; the first button is
@@ -312,7 +319,8 @@ enum Quit {
         let alert = NSAlert()
         alert.messageText = prompt.message
         alert.informativeText = prompt.detail
-        let choices = prompt.buttons.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : prompt.buttons
+        let named = prompt.buttons.filter(\.isNamed)
+        let choices = named.isEmpty ? [QuitChoice(text: "Quit", action: nil)] : named
         for choice in choices {
             alert.addButton(withTitle: choice.text)
         }
