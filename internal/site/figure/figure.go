@@ -46,8 +46,11 @@ func HTML(art Art, yaml string, frames []preview.Frame) string {
 		if f.Face.Tint != nil && f.Face.Tint.Menu {
 			_, menuStyle = tintAttrs(f.Face.Tint)
 			menuTint = " menu-tinted"
-			if menuArt.ink = tintInk(f.Face.Tint); menuArt.ink != "" {
-				menuTint += " menu-opaque"
+			switch menuArt.ink = tintInk(f.Face.Tint); menuArt.ink {
+			case blackInk:
+				menuTint += " menu-opaque on-light"
+			case whiteInk:
+				menuTint += " menu-opaque on-dark"
 			}
 		}
 		b.WriteString(fmt.Sprintf(`<div class="frame%s%s" data-frame="%d"%s>`, on(i == 0), menuTint, i, menuStyle))

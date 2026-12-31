@@ -18,7 +18,9 @@
   --string: #4a7a43;
   --number: #8a6d2f;
   --comment: #786c60;
-  --menu-bg: #fbf9f7;
+  --menu-light: #fbf9f7; /* the glass behind a menu in each appearance */
+  --menu-dark: #241d19;
+  --menu-bg: var(--menu-light);
   --menu-line: #e0d8ce;
   --shadow: 0 10px 30px rgba(60, 40, 25, .12);
 }
@@ -40,7 +42,7 @@
     --string: #9cbf83;
     --number: #d8b36a;
     --comment: #92857a;
-    --menu-bg: #241d19;
+    --menu-bg: var(--menu-dark);
     --menu-line: #362b25;
     --shadow: 0 10px 30px rgba(0, 0, 0, .45);
   }
@@ -352,6 +354,9 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 .menu.gutter { --gutter: 12px; }
 
 .menu-tinted .menu { background: linear-gradient(var(--tint), var(--tint)), var(--menu-bg); }
+/* The app switches a menu to the appearance its ink reads in, glass and all. */
+.menu-opaque.on-light .menu { --menu-bg: var(--menu-light); }
+.menu-opaque.on-dark .menu { --menu-bg: var(--menu-dark); }
 .menu-opaque .menu {
   --ink: var(--tint-ink);
   --ink-faint: color-mix(in srgb, var(--tint-ink) 70%, transparent);
