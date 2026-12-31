@@ -207,6 +207,10 @@ that comes due while the last one is still out is skipped, so a slow command
 delays the next update instead of piling up. [Actions](#actions) have no
 timeout, since `brew upgrade` can rightly take ten minutes.
 
+When the app quits, or is ended by SIGINT, SIGTERM or SIGHUP, a `run` watch
+still going is sent SIGTERM along with anything it started, and the app does not
+wait for it. An action's command is left to finish.
+
 ### `shape`
 
 Without a declared shape, `.data` is untyped: `fleet.data.jobs` and

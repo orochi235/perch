@@ -2,6 +2,7 @@ package swiftappkit
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
@@ -83,6 +84,9 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Line("")
 	b.Line("let app = NSApplication.shared")
 	b.Line("app.setActivationPolicy(.accessory)")
+	if slices.ContainsFunc(s.AllWatches(), func(w spec.Watch) bool { return w.Kind == spec.WatchRun }) {
+		b.Line("Watcher.stopWithApp()")
+	}
 	b.Line("let controller = Controller()")
 	b.Line("app.delegate = controller")
 	b.Line("app.run()")
@@ -168,7 +172,7 @@ func watchCall(w spec.Watch, n swift.Names) string {
 		return fmt.Sprintf("%s(Watcher.launchAgent(label: %s, plist: %s))",
 			n.ResultType(w), celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist))
 	default:
-		return fmt.Sprintf("%s(Watcher.run(%s, timeout: %s))", n.ResultType(w), swift.Array(w.Run), swift.Double(w.Timeout.Seconds()))
+		return fmt.Sprintf("%s(Watcher.run(%s, timeout: %s, endsWithApp: true))", n.ResultType(w), swift.Array(w.Run), swift.Double(w.Timeout.Seconds()))
 	}
 }
 

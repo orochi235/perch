@@ -5,7 +5,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -605,5 +607,74 @@ func TestAssetNameResolvedAtRunTimeStaysInTheBundle(t *testing.T) {
 	want := "ok=image\n../evil=none\nok/..=none\n=none\n"
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// endingProbe ends the app, by a quit or a signal, with a watch's command and an
+// action's both running, each with a child of its own.
+const endingProbe = `
+import AppKit
+
+let how = CommandLine.arguments[1], dir = CommandLine.arguments[2]
+Watcher.stopWithApp()
+func start(_ name: String, watch: Bool) {
+    let script = "sleep 60 & echo $$ $! > \(dir)/\(name).new; mv \(dir)/\(name).new \(dir)/\(name); wait"
+    DispatchQueue.global().async { _ = Watcher.run(["sh", "-c", script], timeout: watch ? 60 : nil, endsWithApp: watch) }
+    while !FileManager.default.fileExists(atPath: dir + "/" + name) { usleep(10_000) }
+}
+start("watch", watch: true)
+start("action", watch: false)
+if how == "quit" {
+    NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+    print("after=\(Watcher.run(["echo", "ran"], endsWithApp: true).ok)")
+    exit(0)
+}
+kill(getpid(), SIGTERM)
+sleep(20)
+`
+
+func TestQuittingStopsWatchesAndLeavesActions(t *testing.T) {
+	bin := buildProbe(t, endingProbe)
+	for how, want := range map[string]string{"quit": "exit status 0", "signal": "signal: terminated"} {
+		t.Run(how, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := exec.Command(bin, how, dir)
+			out, _ := cmd.Output()
+			if got := cmd.ProcessState.String(); got != want {
+				t.Errorf("the app ended with %q, want %q", got, want)
+			}
+			if how == "quit" && string(out) != "after=false\n" {
+				t.Errorf("a watch started while quitting: %q", out)
+			}
+			running := func(name string) int {
+				b, err := os.ReadFile(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				n := 0
+				for _, f := range strings.Fields(string(b)) {
+					pid, _ := strconv.Atoi(f)
+					if syscall.Kill(pid, 0) == nil {
+						n++
+					}
+				}
+				return n
+			}
+			action, err := os.ReadFile(filepath.Join(dir, "action"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			leader, _ := strconv.Atoi(strings.Fields(string(action))[0])
+			t.Cleanup(func() { _ = syscall.Kill(-leader, syscall.SIGKILL) })
+			for end := time.Now().Add(5 * time.Second); running("watch") > 0 && time.Now().Before(end); {
+				time.Sleep(20 * time.Millisecond)
+			}
+			if n := running("watch"); n != 0 {
+				t.Errorf("%d of the watch's processes outlived the app", n)
+			}
+			if n := running("action"); n != 2 {
+				t.Errorf("%d of the action's 2 processes outlived the app", n)
+			}
+		})
 	}
 }

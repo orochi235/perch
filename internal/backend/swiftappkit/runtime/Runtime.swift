@@ -439,7 +439,10 @@ enum Watcher {
     /// command started it, so it is left running. A child that exits on its own
     /// leaves its descendants a second to let go of its pipes, and then alone: a
     /// poll does not wait on a daemon.
-    static func run(_ argv: [String], timeout: TimeInterval? = nil) -> RunOutcome {
+    ///
+    /// endsWithApp is for a command nobody asked for by hand, a watch's: stopWithApp
+    /// stops it as the app quits, and one that would start after that does not.
+    static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
         // it was given and could do the wrong thing with it.
@@ -505,15 +508,27 @@ enum Watcher {
             return posix_spawn(&pid, file, &actions, &attr, &cargs, &changed)
         }
         var spawned = ENOENT
-        for file in files(named: command[0], on: path) {
-            var error = start(file, command)
-            // A script with no #! line is the shell's to run. Behind --, since its
-            // path can start with a dash.
-            if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
-            // A later directory may hold one that runs.
-            if error == ENOENT || error == ENOTDIR { continue }
-            spawned = error
-            if error != EACCES { break }
+        func launch() {
+            for file in files(named: command[0], on: path) {
+                var error = start(file, command)
+                // A script with no #! line is the shell's to run. Behind --, since its
+                // path can start with a dash.
+                if error == ENOEXEC { error = start("/bin/sh", ["sh", "--", file] + command.dropFirst()) }
+                // A later directory may hold one that runs.
+                if error == ENOENT || error == ENOTDIR { continue }
+                spawned = error
+                if error != EACCES { break }
+            }
+        }
+        if endsWithApp {
+            // Under the lock, so a quit finds each one listed or keeps it from starting.
+            ending.mutate { running in
+                guard running != nil else { return spawned = ECANCELED }
+                launch()
+                if spawned == 0 { running?[pid] = Family(of: pid) }
+            }
+        } else {
+            launch()
         }
         close(outFDs[1])
         close(errFDs[1])
@@ -564,6 +579,8 @@ enum Watcher {
             let ended = exitedAt == nil ? endTime(of: pid) : nil
             defer {
                 if ended != nil {
+                    // Unlisted while the pid is still this command's.
+                    if endsWithApp { ending.mutate { $0?[pid] = nil } }
                     waitpid(pid, &status, 0)
                     exitedAt = Elapsed.now
                 }
@@ -604,6 +621,39 @@ enum Watcher {
             out: String(decoding: captured[0].data, as: UTF8.self),
             err: err
         )
+    }
+
+    /// The running commands that end with the app, by pid. Nil once it is quitting.
+    private static let ending = Box<[pid_t: Family]?>([:])
+
+    private static var signals: [DispatchSourceSignal] = []
+
+    /// Has the watches' commands stopped when the app quits or is told to by a
+    /// signal, which it then ends by. They get the SIGTERM a timeout begins with, and
+    /// the app does not wait to see it heeded. An action's command is left to finish.
+    static func stopWithApp() {
+        func stop() {
+            ending.mutate { running in
+                for var family in (running ?? [:]).values { family.signal(SIGTERM) }
+                running = nil
+            }
+        }
+        _ = Observer(NSApplication.willTerminateNotification) { _ in stop() }
+        for number in [SIGINT, SIGTERM, SIGHUP] {
+            // One that is ignored stays so, as nohup asks, and one handled is handled.
+            var held = sigaction()
+            guard sigaction(number, nil, &held) == 0, held.__sigaction_u.__sa_handler == nil else { continue }
+            // Something to call, since a child would inherit an ignored signal.
+            signal(number) { _ in }
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .global(qos: .userInitiated))
+            source.setEventHandler {
+                stop()
+                signal(number, SIG_DFL)
+                kill(getpid(), number)
+            }
+            source.resume()
+            signals.append(source)
+        }
     }
 
     /// When a child ended, on the clock Elapsed reads, or nil while it runs. The
