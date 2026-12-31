@@ -151,6 +151,13 @@ func (it Item) Path() string { return it.path }
 // whether it is one. None is left once template.PlaceMenu has run.
 func (it Item) Outlet() (name string, ok bool) { return it.outlet, it.isOutlet }
 
+// Shows reports whether the item draws anything as written. A value with a hole
+// counts, since what it gives is known only once the app polls.
+func (it Item) Shows() bool {
+	return it.IsField || strings.TrimSpace(it.Text) != "" || strings.TrimSpace(it.Look.Subtitle) != "" ||
+		!it.Icon.IsZero() || !it.Badges.IsZero()
+}
+
 // itemFields keeps each value as its node: decoded, a key written empty reads
 // as one left out, and a number or a boolean as text.
 type itemFields struct {

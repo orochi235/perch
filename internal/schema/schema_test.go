@@ -463,6 +463,20 @@ func TestSchemaAgreesWithTheParserOnWhatAClickDoes(t *testing.T) {
 	}
 }
 
+// An item that acts has to show something to click.
+func TestSchemaAgreesWithTheParserOnBlankRows(t *testing.T) {
+	for _, does := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`, `menu: [{text: b}]`}, actions...) {
+		agreeOnItem(t, `{`+does+`}`)
+		agreeOnItem(t, `{text: "", `+does+`}`)
+	}
+	for _, beside := range []string{
+		`text: " "`, `text: "{{worker.label}}"`, `icon: circle`, `subtitle: ""`, `subtitle: b`,
+		`badges: []`, `badges: [{text: b}]`, `badges: worker.badges`, `text: "", icon: circle`,
+	} {
+		agreeOnItem(t, `{run: [x], `+beside+`}`)
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnFields(t *testing.T) {
 	for _, action := range append([]string{`quit: true`, `quit: false`, `window: open`, `toggle: worker.enabled`}, actions...) {
 		agreeOnItem(t, `{field: Search, `+action+`}`)

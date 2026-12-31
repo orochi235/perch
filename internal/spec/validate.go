@@ -109,6 +109,9 @@ func (s *Spec) validateItems(items []menu.Item, gutter bool, gutterAt string) er
 		if err := s.validateAction(it.Action, it.Path(), it.Scope); err != nil {
 			return err
 		}
+		if (it.Action.Kind != ActionNone || !it.Toggle.IsZero()) && !it.Shows() {
+			return fmt.Errorf("%s: draws a blank row that acts when clicked; give it a text: or an icon:", it.Path())
+		}
 		if !it.Toggle.IsZero() {
 			if _, err := s.AgentWatch(it.Scope, it.Toggle.Target); err != nil {
 				return fmt.Errorf("%s.toggle: %w", it.Path(), err)

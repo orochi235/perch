@@ -1035,7 +1035,9 @@ servers:
 
 The badges are drawn into the item's own title, so a badged item highlights,
 opens its submenu and takes the keyboard like any other. An item may leave out
-`text:` and show only its icon and badges. A `field:` item takes no badges.
+`text:` and show only its icon and badges, but one that acts has to show
+something: with a blank `text:` and no icon, badges or subtitle it is refused. An
+`agent:` or `toggle:` item that leaves `text:` out has its default label. A `field:` item takes no badges.
 
 ### Size and weight
 
