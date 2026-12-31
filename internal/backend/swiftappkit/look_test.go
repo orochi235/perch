@@ -79,6 +79,35 @@ func runPreviewProbe(t *testing.T, probe string) string {
 	return string(out)
 }
 
+const refusedProbe = `
+import AppKit
+
+func refused(_ node: MenuNode) -> Any {
+    let menu = frame("s", Face(icon: .symbol("circle")), [node])["menu"] as! [[String: Any]]
+    return (menu[0]["action"] as! [String: Any])["refused"] ?? "sent"
+}
+func post(_ url: String, _ keys: [String]) -> MenuAction { .post(url: url, body: "{}", keys: [keys]) }
+print(refused(.item("a", post("http://x/", ["name", "name"]))))
+print(refused(.item("a", post("x", ["name"]))))
+print(refused(.item("a", post("http://x/", ["name", "query"]))))
+print(refused(.field("a", { post("http://x/", ["query", $0]) }, origin: .once(1))))
+print(refused(.field("a", { post("/" + $0, []) }, origin: .once(1))))
+`
+
+// What the app would alert about instead of doing, a page says too, from the same
+// check.
+func TestAPreviewSaysWhatTheAppRefuses(t *testing.T) {
+	want := `The body names the key "name" twice in one object.
+Not an http:// or https:// URL with a host.
+sent
+sent
+Not an http:// or https:// URL with a host.
+`
+	if got := runPreviewProbe(t, refusedProbe); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 const computedLookProbe = `
 import AppKit
 

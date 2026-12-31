@@ -309,8 +309,10 @@ func actionText(a preview.Action) string {
 	switch {
 	case a.Quit:
 		return "quits"
-	case a.Open != nil && *a.Open == "":
-		return "opens an empty target"
+	case a.Refused != "" && a.Post != nil:
+		return "sends nothing: " + a.Refused
+	case a.Refused != "":
+		return "opens nothing: " + a.Refused
 	case a.Open != nil:
 		return "opens " + *a.Open
 	case a.Post != nil:

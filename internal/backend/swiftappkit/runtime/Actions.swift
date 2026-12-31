@@ -40,6 +40,12 @@ enum Act {
         switch action {
         // As a path, it would be the directory the app runs in.
         case .open(""): return "The target is empty."
+        // A receiver keeps one of two equal keys.
+        case .post(let url, _, let keys):
+            if let key = repeated(keys) { return "The body names the key \"\(key)\" twice in one object." }
+            guard let url = URL(string: url), ["http", "https"].contains(url.scheme?.lowercased()),
+                  url.host?.isEmpty == false else { return "Not an http:// or https:// URL with a host." }
+            return nil
         default: return nil
         }
     }
@@ -128,20 +134,12 @@ enum Act {
 
 
     /// The body is JSON, or empty for an item that has none: any JSON document
-    /// has at least one character. A receiver keeps one of two equal keys, so a
-    /// body whose holes made an object name one twice is not sent.
+    /// has at least one character.
     static func post(_ urlString: String, body: String, keys: [[String]] = [], then done: @escaping Done) {
-        if let key = repeated(keys) {
-            alert("POST \(urlString)", "The body names the key \"\(key)\" twice in one object.")
-            done(false)
-            return
-        }
-        // Checked here because a hole can supply the scheme and the host.
-        guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased()),
-              url.host?.isEmpty == false else {
-            alert("POST \(urlString)", "Not an http:// or https:// URL with a host.")
-            done(false)
-            return
+        let why = refusal(.post(url: urlString, body: body, keys: keys))
+        guard why == nil, let url = URL(string: urlString) else {
+            alert("POST \(urlString)", why ?? "")
+            return done(false)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
