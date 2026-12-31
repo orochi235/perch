@@ -1090,7 +1090,11 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 
 `indent:` is a level from 0 to 15, or an expression giving one, whose result
 outside the range is brought to its nearest end. `subtitle:` is a smaller second
-line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
+line under the label, with `{{ }}` holes, on macOS 14.4 and later. A label with
+`badges:`, `size:` or `weight:` shows one only on macOS 15 and later. Where a
+subtitle does not show, the rest of the item does.
+
+`key:` is a shortcut while the menu is open, spelled like
 [`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Its letter, digit or punctuation
 mark is the character typed, as in any Mac menu, so it follows the keyboard
 layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US

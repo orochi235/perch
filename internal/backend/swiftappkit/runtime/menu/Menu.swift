@@ -77,7 +77,8 @@ enum Draw {
         Draw.icon(look.icon, on: item)
         item.attributedTitle = look.title(item.title)
         item.indentationLevel = look.level
-        if #available(macOS 14.0, *) { item.subtitle = look.subtitle.isEmpty ? nil : look.subtitle }
+        // Before macOS 15 AppKit leaves it out beside an attributed title.
+        if #available(macOS 14.4, *) { item.subtitle = look.subtitle.isEmpty ? nil : look.subtitle }
         if shortcuts, let key = look.key {
             item.keyEquivalent = key.key
             item.keyEquivalentModifierMask = key.modifiers
