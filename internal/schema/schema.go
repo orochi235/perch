@@ -29,6 +29,27 @@ const (
 		`\"([^\"\\\\]|\\\\[\\s\\S])*\"|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|[rR]\"[^\"]*\\\\\"|[rR]\"\"\"(\"{0,2}[^\"])*\\\\\"\"\"`
 )
 
+// The parts of a CEL expression written bare, outside any hole, spelled as hole
+// is.
+const (
+	// celComment is a comment, which ends with its line.
+	celComment = `//[^\\n]*(\\n|$)`
+
+	// celOpens matches an expression up to a {{ that no string or comment holds.
+	// It steps over whole ones, so it reads a string only as CEL does, where
+	// holeString may also take ''' for an empty string and a quote. The r of a raw
+	// string and the / of a division are each held back until what follows says
+	// they are that. An expression it cannot follow is left to the build.
+	celOpens = `^(` + celLead + `([rR]*` + celPlain + `|` + celComment + `|` + celString + `|[rR]` + celRaw + `))*[rR]*/?\\{\\{`
+	celPlain = `[^'\"{/rR]`
+	celLead  = `([rR]*(/\\{?|\\{/?))?`
+	// An empty string takes the character behind it, which shows it is not the
+	// start of a triple quote.
+	celString = `'''('{0,2}([^'\\\\]|\\\\[\\s\\S]))*'''|'([^'\\\\]|\\\\[\\s\\S])+'|''` + celPlain +
+		`|\"\"\"(\"{0,2}([^\"\\\\]|\\\\[\\s\\S]))*\"\"\"|\"([^\"\\\\]|\\\\[\\s\\S])+\"|\"\"` + celPlain
+	celRaw = `('''('{0,2}[^'])*'''|'[^']+'|''` + celPlain + `|\"\"\"(\"{0,2}[^\"])*\"\"\"|\"[^\"]+\"|\"\"` + celPlain + `)`
+)
+
 // The parts of an http URL's authority, as net/url takes them and
 // node.CheckHTTPURL limits them, spelled as hole is. urlUser and urlHost match
 // one character or escape.
@@ -312,7 +333,7 @@ const body = `{
               "toggle": {"type": "string", "pattern": "^\\s*(!\\s*)?([A-Za-z_][A-Za-z0-9_]*\\.){1,2}enabled\\s*$", "not": {"pattern": "^\\s*(!\\s*)?self\\."}, "description": "A checkmark item: <watch>.enabled shows whether a launchagent watch's job starts at login, and clicking flips it. !<watch>.enabled shows the checkmark the other way round."},
               "field": {"type": "string", "description": "A search field; this is its placeholder, which may be empty. Enter fires the item's run, open, post or swift with the typed text bound as query. It takes one of those, and no text, look, key, toggle or submenu. {{ }} holes are CEL."},
               "icon": {"description": "An SF Symbol name, {symbol: <name>, fg: <color>, bg: <color>} for a colored symbol, or {asset: <name>} for a .png in menubar/Icons, drawn beside the label. {{ }} holes are CEL; a name that resolves to nothing draws no icon.", "oneOf": [{"type": "string", "pattern": "\\S"}, {"type": "object", "required": ["symbol"], "additionalProperties": false, "properties": {"symbol": {"type": "string", "pattern": "\\S"}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}}}, {"type": "object", "required": ["asset"], "additionalProperties": false, "properties": {"asset": {"type": "string", "pattern": "^([A-Za-z0-9_-]|` + hole + `)+$"}}}]},
-              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge is not drawn when its text resolves to nothing and it has no symbol macOS knows.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "^(\\{?([^'\"{]|'([^'\\\\]|\\\\.)*'|\"([^\"\\\\]|\\\\.)*\"))*\\{\\{"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
+              "badges": {"description": "Pills beside the label: a list of {text, symbol, fg, bg, at, plain}, each taking {{ }} holes, or a CEL expression naming such a list. A badge is not drawn when its text resolves to nothing and it has no symbol macOS knows.", "oneOf": [{"type": "string", "pattern": "\\S", "not": {"pattern": "` + celOpens + `"}}, {"type": "array", "items": {"type": "object", "anyOf": [{"required": ["text"], "properties": {"text": {"minLength": 1}}}, {"required": ["symbol"], "properties": {"symbol": {"minLength": 1}}}], "not": {"required": ["plain", "bg"], "properties": {"plain": {"enum": [true]}, "bg": {"minLength": 1}}}, "additionalProperties": false, "properties": {"text": {"type": "string"}, "symbol": {"type": "string", "description": "An SF Symbol drawn before the text, in the badge's ink. {{ }} holes are CEL."}, "fg": {"$ref": "#/definitions/iconColor"}, "bg": {"$ref": "#/definitions/iconColor"}, "at": {"description": "Which side of the label. Default end. {{ }} holes are CEL, and one that gives neither start nor end is end.", "anyOf": [{"enum": ["start", "end"]}, {"type": "string", "pattern": "` + hole + `"}]}, "plain": {"description": "Draw the text as a run of the label, in fg or the secondary label color, with tabular digits and no pill. true takes no bg; a condition in one {{ }} hole may sit beside one, which is not drawn while it holds.", "anyOf": [{"type": "boolean"}, {"type": "string", "pattern": "^\\s*` + hole + `\\s*$", "not": {"pattern": "\\{\\{\\s*\\}\\}\\s*$"}}]}}}}]},
               "size": {"description": "The label's font size in points, 6 to 32, or a CEL expression giving one; 0 or less is the menu's own, 13. Badges scale with it.", "oneOf": [{"type": "number", "maximum": 0}, {"type": "number", "minimum": 6, "maximum": 32}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(\\+?0*([1-5](\\.[0-9]{0,14})?|` + fraction + `|(3[3-9]|[4-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|32` + fraction + `)|` + notFinite + `)\\s*$"}}]},
               "weight": {"description": "The label's font weight; {{ }} holes are CEL, and a name that resolves to nothing is regular.", "anyOf": [{"enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]}, {"type": "string", "pattern": "^$|` + hole + `"}]},
               "indent": {"description": "Indent level 0 to 15, or a CEL expression giving one.", "oneOf": [{"type": "number", "minimum": 0, "maximum": 15}, {"type": "string", "pattern": "\\S", "not": {"pattern": "^\\s*(` + negative + `|\\+?0*((1[6-9]|[2-9][0-9]|[1-9][0-9]{2,99})(\\.[0-9]*)?|15` + fraction + `)|` + notFinite + `)\\s*$"}}]},
@@ -345,7 +366,7 @@ const body = `{
     },
     "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
     "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
-    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
+    "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^([\\s(]|` + celComment + `)*true([\\s)]|` + celComment + `)*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",
