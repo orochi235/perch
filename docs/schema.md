@@ -773,6 +773,8 @@ What the typing settles:
   one, the operand is refused, and untyped, it is never found.
 - Strings compare and order by Unicode code point, in `in` as well: `é` written
   as one code point differs from `e` followed by a combining accent.
+- A whole `double` is written as text without a decimal point, declared or not:
+  `string(2.0)` is `2`.
 - `size()` of a string counts Unicode code points.
 - `startsWith()` and `contains()` take strings. Any other declared type is
   refused; convert it with `string()` first. An untyped value that is not a

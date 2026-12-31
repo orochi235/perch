@@ -152,7 +152,7 @@ print("drowned notes=\(drowned.err.split(separator: "\n").map { $0.contains("cut
 // Whatever a watch prints reaches these, so neither may trap.
 print("huge int=\(JSONValue.parse("1e30").asInt)")
 print("huge string=\(JSONValue.parse("{\"v\": 1e30}")["v"].asString)")
-print("round string=\(JSONValue.parse("[2.0]")[0].asString)")
+print("round string=\(JSONValue.parse("[2.0]")[0].asString)|\(JSONValue(2.0).asString)|\(JSONValue(2.5).asString)")
 print("missing=\(JSONValue.parse("{}")["nope"].asString)|\(JSONValue.parse("{}")["nope"] != .null)")
 print("garbage=\(JSONValue.parse("not json") != .null)")
 print("outofrange=\(JSONValue.parse("[1]")[7] != .null)")
@@ -281,7 +281,7 @@ func TestRuntimeBehavior(t *testing.T) {
 		`drowned notes=["cut", "timeout"]`,
 		"huge int=0",
 		"huge string=1e+30",
-		"round string=2",
+		"round string=2|2|2.5",
 		"missing=|false",
 		"garbage=false",
 		"outofrange=false",

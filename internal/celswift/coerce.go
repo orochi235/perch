@@ -128,6 +128,9 @@ func asString(v value, src string) (string, error) {
 		return v.swift, nil
 	case spec.TypeAny:
 		return v.swift + ".asString", nil
+	case spec.TypeDouble:
+		// String(2.0) is "2.0", where an untyped 2.0 reads as "2".
+		return asJSON(v) + ".asString", nil
 	case spec.TypeObject, spec.TypeList:
 		return "", fmt.Errorf("%q: a %v has no text form; select a field of it", src, v.typ.Kind)
 	}
