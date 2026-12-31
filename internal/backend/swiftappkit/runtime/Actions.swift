@@ -223,7 +223,7 @@ enum Act {
         let deadline = Elapsed.now + 2
         var unanswered: RunOutcome?, seenLoaded = false
         while case let left = deadline - Elapsed.now, left > 0 {
-            switch Launchd.lookUp(label, timeout: left) {
+            switch Launchd.lookUp(label, timeout: left, endsWithApp: false) {
             case .notLoaded: return bootstrap(label: label, plist: plist)
             case .loaded: (unanswered, seenLoaded) = (nil, true)
             // -1 is a look this deadline cut short, which is no error to report.
@@ -251,7 +251,7 @@ enum Act {
     /// disabled label fails to bootstrap.
     private static func bootstrap(label: String, plist: String) -> RunOutcome {
         let plist = Launchd.expand(plist)
-        guard Launchd.lookUpDisabled(label) == true else {
+        guard Launchd.lookUpDisabled(label, endsWithApp: false) == true else {
             return Watcher.run(["launchctl", "bootstrap", Launchd.domain, plist])
         }
         var outcome = Launchd.lending(label) {
@@ -260,7 +260,7 @@ enum Act {
         // Whether it was disabled again, then what launchctl said of that. Nothing,
         // when the script did not get that far.
         let restored = outcome.out.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label) != false : restored[0] == "0"
+        let isOff = restored[0].isEmpty ? Launchd.lookUpDisabled(label, endsWithApp: false) != false : restored[0] == "0"
         if isOff { return outcome }
         let began = outcome.ok ? "\(label) was started" : outcome.err
         outcome.ok = false

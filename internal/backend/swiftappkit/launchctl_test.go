@@ -48,7 +48,7 @@ esac
 
 // fakeProbe is what each of the agentCases runs after, as a case of one switch.
 const fakeProbe = `
-import Foundation
+import AppKit
 
 let state = ProcessInfo.processInfo.environment["PERCH_FAKE"]! + "/"
 func on(_ files: String...) { files.forEach { _ = FileManager.default.createFile(atPath: state + $0, contents: nil) } }
@@ -117,7 +117,7 @@ begin("a", .start)
 while has("a.disabled") { usleep(10_000) }
 Thread.sleep(forTimeInterval: 0.7)
 on("slow-lookup")
-let late = Launchd.lookUpDisabled("a")
+let late = Launchd.lookUpDisabled("a", endsWithApp: true)
 print(settle(1), "overlapping=\(late.map(String.init) ?? "discarded")")
 reset()
 on("a.disabled", "fail-disable")
@@ -183,6 +183,31 @@ for _ in 0..<500 where !has("a.disabled") { usleep(10_000) }
 print("then loaded=\(has("a.loaded")) disabled=\(has("a.disabled"))")
 `, `quit=true disabled=false
 then loaded=true disabled=true`},
+	// A quit stops a poll's lookup and leaves an action's, which would take one cut
+	// short for launchd not answering.
+	{"a lookup as the app ends", `
+Watcher.stopWithApp()
+on("a.loaded", "a.disabled", "slow-print", "slow-lookup")
+var answers: [String: String] = [:]
+let group = DispatchGroup(), lock = NSLock()
+for ends in [true, false] {
+    let who = ends ? "poll" : "action"
+    func ask(_ what: String, _ body: @escaping () -> String) {
+        DispatchQueue.global().async(group: group) {
+            let answer = body()
+            lock.lock()
+            answers[who + " " + what] = answer
+            lock.unlock()
+        }
+    }
+    ask("print") { if case .loaded = Launchd.lookUp("a", timeout: 10, endsWithApp: ends) { return "loaded" } else { return "stopped" } }
+    ask("disabled") { Launchd.lookUpDisabled("a", endsWithApp: ends).map(String.init) ?? "stopped" }
+}
+while log().count < 4 { usleep(5_000) }
+NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+group.wait()
+print(answers.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
+`, `action disabled=true action print=loaded poll disabled=stopped poll print=stopped`},
 	// A choice made while Start is still running outlasts Start putting the old
 	// setting back, and a slow job does not hold up another.
 	{"overlapping actions", `

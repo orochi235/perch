@@ -361,8 +361,10 @@ enum Launchd {
         case noAnswer(RunOutcome)
     }
 
-    static func lookUp(_ label: String, timeout: TimeInterval) -> Lookup {
-        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout, endsWithApp: true)
+    /// endsWithApp is true for a poll, and false for an action, which goes on
+    /// without the app and would take a lookup cut short for launchd's silence.
+    static func lookUp(_ label: String, timeout: TimeInterval, endsWithApp: Bool) -> Lookup {
+        let printed = Watcher.run(["launchctl", "print", target(label)], timeout: timeout, endsWithApp: endsWithApp)
         if printed.ok { return .loaded(printed.out) }
         return printed.code == noSuchService ? .notLoaded : .noAnswer(printed)
     }
@@ -401,7 +403,7 @@ enum Launchd {
     /// enabled only while it is bootstrapped is still off.
     static func disabled(_ label: String) -> Bool {
         if isLent(loans.current[label]) { return true }
-        return lookUpDisabled(label) ?? answers.current[label] ?? false
+        return lookUpDisabled(label, endsWithApp: true) ?? answers.current[label] ?? false
     }
 
     /// How many times each disabled label has been enabled for a bootstrap or
@@ -423,9 +425,10 @@ enum Launchd {
     /// What launchd says now, or nil when it did not answer or answered while the
     /// label was lent: what a change to the setting has to go by. A label it has no entry for is enabled. Older
     /// macOS writes `=> true` where 27 writes `=> disabled`.
-    static func lookUpDisabled(_ label: String) -> Bool? {
+    /// endsWithApp is as in lookUp.
+    static func lookUpDisabled(_ label: String, endsWithApp: Bool) -> Bool? {
         let before = loans.current[label]
-        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10, endsWithApp: true)
+        let printed = Watcher.run(["launchctl", "print-disabled", domain], timeout: 10, endsWithApp: endsWithApp)
         guard printed.ok, !isLent(before), loans.current[label] == before else { return nil }
         var disabled = false
         let key = "\"" + label + "\" => "
@@ -948,7 +951,7 @@ enum Watcher {
         o.installed = FileManager.default.fileExists(atPath: Launchd.expand(plist))
         o.enabled = !Launchd.disabled(label)
         var job = Launchd.Job()
-        switch Launchd.lookUp(label, timeout: 10) {
+        switch Launchd.lookUp(label, timeout: 10, endsWithApp: true) {
         case .loaded(let printed):
             job = Launchd.Job(printed: printed)
             Launchd.jobs.mutate { $0[label] = job }
