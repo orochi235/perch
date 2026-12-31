@@ -551,7 +551,7 @@ func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 func runShape(args []string, e *env) error {
 	fs, dir := flagsAnywhere("shape")
 	var from, samples repeated
-	fs.Var(&from, "from", "command to run once, as a run watch would: its argv, with any NAME=value ahead of it set as a variable. Quotes and backslashes group words, but no shell runs and nothing is expanded. One still going after a minute, or printing over 4 MiB, fails; repeatable")
+	fs.Var(&from, "from", "command to run once, as a run watch would: its argv, with any NAME=value ahead of it set as a variable. Quotes and backslashes group words, but no shell runs and nothing is expanded. One still going after a minute, or printing over 4 MiB to stdout, fails; repeatable")
 	fs.Var(&samples, "sample", "JSON file to read instead of running a command; repeatable")
 	if err := parse(fs, args, e); err != nil {
 		return err

@@ -62,9 +62,9 @@ command as written.
 `--from` runs a command the way a `run:` watch does. Any `NAME=value` ahead of the
 command sets a variable for it, as in `--from 'LANG=C ./bin/status --json'`. A
 command still going after a minute, a watch's default `timeout`, is stopped along
-with what it started, and one that prints more than the 4 MiB a watch keeps is
-refused: a watch would get the JSON cut short. For a command that needs longer,
-save its output to a file and pass that with `--sample`.
+with what it started, and one that prints more to stdout than the 4 MiB a watch
+keeps is refused: a watch would get the JSON cut short. For a command that needs
+longer, save its output to a file and pass that with `--sample`.
 
 ```help shape
 ```
