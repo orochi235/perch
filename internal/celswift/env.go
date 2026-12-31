@@ -9,6 +9,8 @@ import "github.com/orochi235/perch/v2/internal/spec"
 // name an expression can reach.
 type Env struct {
 	vars []binding
+	// inputs, when set, collects what each lowered hole reads besides query.
+	inputs *Inputs
 }
 
 type binding struct {

@@ -295,11 +295,18 @@ func (g *menuGen) field(it spec.Item, into string, e *celswift.Env, path string)
 		return fmt.Errorf("%s.field: %w", path, err)
 	}
 	q := g.name("query")
-	action, err := g.action(it.Action, e.WithQuery(q), path, it.Scope)
+	var in celswift.Inputs
+	action, err := g.action(it.Action, e.WithQuery(q).WithInputs(&in), path, it.Scope)
 	if err != nil {
 		return err
 	}
-	g.b.Line("%s.append(.field(%s, { %s in %s }, origin: %s))", into, placeholder, q, action, g.origin())
+	// A field written once is always itself, and a swift: action does not say
+	// what it does.
+	inputs := ""
+	if len(g.rows) > 0 && it.Action.Kind != spec.ActionSwift {
+		inputs = ", inputs: { [" + strings.Join(in.Exprs(), ", ") + "] }"
+	}
+	g.b.Line("%s.append(.field(%s, { %s in %s }%s, origin: %s))", into, placeholder, q, action, inputs, g.origin())
 	return nil
 }
 

@@ -244,14 +244,16 @@ func poll(_ nodes: [MenuNode]) { Draw.refresh(nodes, into: menu, repoll: {}) }
 func fields(_ menu: NSMenu) -> [FieldItem] {
     menu.items.flatMap { ($0 as? FieldItem).map { [$0] } ?? $0.submenu.map(fields) ?? [] }
 }
-func type() { for f in fields(menu) { f.field.stringValue = f.make("").parts.last! } }
+func type() {
+    for f in fields(menu) { if case .run(let argv) = f.make("") { f.field.stringValue = argv.last! } }
+}
 func texts() -> String {
     menu.items.map { item in
         let held = (item as? FieldItem).map { [$0] } ?? item.submenu.map(fields) ?? []
         return "\(item.title)[\(held.map(\.field.stringValue).joined(separator: ","))]"
     }.joined(separator: " ")
 }
-func find(_ name: String, _ origin: Origin, _ does: String) -> MenuNode { .field(name, { q in .run(["find", q, does]) }, origin: origin) }
+func find(_ name: String, _ origin: Origin, _ does: String) -> MenuNode { .field(name, { q in .run(["find", q, does]) }, inputs: { [does] }, origin: origin) }
 func rows(_ ids: [String]) -> [MenuNode] { ids.map { find("Filter", .each(1, rows: ["Filter"]), $0) } }
 func jobs(_ named: [(String, String)]) -> [MenuNode] {
     named.map { .submenu($0.0, [find("Filter", .each(2, rows: [$0.0]), $0.1)], origin: .each(1, rows: [$0.0])) }
@@ -321,6 +323,65 @@ counted inside: web[] true Files (2)
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// inputsProbe polls one row away under a menu that repeats a field, for each
+// watch the app has: the text typed for a may stay only where b does the same.
+const inputsProbe = `
+import AppKit
+
+func results(_ row: String) -> Results {
+    var r = Results()
+    let out = RunOutcome(ok: true, code: 0, out: "{\"rows\": [\(row)]}", err: "")
+    r.shaped = PerchShapedResult(out)
+    r.loose = PerchLooseResult(out)
+    return r
+}
+func texts(_ before: String, _ after: String) -> [String] {
+    let menu = NSMenu()
+    Draw.menu(renderMenu(results(before)), into: menu, repoll: {})
+    let old = menu.items.compactMap { $0 as? FieldItem }
+    for f in old { f.field.stringValue = "build" }
+    Draw.refresh(renderMenu(results(after)), into: menu, repoll: {})
+    return menu.items.compactMap { ($0 as? FieldItem)?.field.stringValue }
+}
+let a = #"{"id": "a", "n": 1, "tags": ["x"], "more": {"k": 1, "j": [true, null]}}"#
+print("same", texts(a, #"{"more": {"j": [true, null], "k": 1}, "id": "a", "n": 1, "tags": ["x"], "unread": 2}"#))
+print("id", texts(a, a.replacingOccurrences(of: #""a""#, with: #""b""#)))
+print("n", texts(a, a.replacingOccurrences(of: #""n": 1"#, with: #""n": 2"#)))
+print("tags", texts(a, a.replacingOccurrences(of: "x", with: "y")))
+print("more", texts(a, a.replacingOccurrences(of: "true", with: "false")))
+`
+
+// Each action agrees for rows a and b on some text, and not on all of it.
+func TestAFieldInAnEachIsKnownByAllItsActionReads(t *testing.T) {
+	var menu strings.Builder
+	for _, w := range []string{"shaped", "loose"} {
+		for _, action := range []string{
+			`run: [jobs, "{{query}}", "{{query == 'query' ? 'all' : string(it.id)}}"]`,
+			`open: "https://x/{{query.size() > 5 ? string(it.n) : 'few'}}"`,
+			`post: {url: "http://x/", body: {q: "{{query in it.tags}}"}}`,
+			`run: [jobs, "{{query}}", "{{it.more[query]}}"]`,
+		} {
+			menu.WriteString("  - {each: " + w + ".data.rows, field: Find, " + action + "}\n")
+		}
+	}
+	got := runEmitted(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+watch:
+  shaped: {run: [x], json: true, shape: {rows: [{id: string, n: int, tags: [string], more: any}]}}
+  loose: {run: [x], json: true}
+menu:
+`+menu.String(), inputsProbe)
+	want := `same ["build", "build", "build", "build", "build", "build", "build", "build"]
+id ["", "build", "build", "build", "", "build", "build", "build"]
+n ["build", "", "build", "build", "build", "", "build", "build"]
+tags ["build", "build", "", "build", "build", "build", "", "build"]
+more ["build", "build", "build", "", "build", "build", "build", ""]
+`
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 

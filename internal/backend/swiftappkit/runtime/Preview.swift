@@ -119,7 +119,7 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         out = ["title": title, "items": items.map { encoded($0) }]
         if !l.gutter { out["gutter"] = false }
         look = l
-    case .field(let placeholder, let make, _):
+    case .field(let placeholder, let make, _, _):
         return ["field": placeholder, "action": encoded(make("query"))]
     }
     if let icon = look.icon { out["icon"] = encoded(icon) }

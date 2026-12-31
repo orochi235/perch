@@ -175,6 +175,11 @@ func (e *Env) templateBody(src string, lit func(string) string, wrap func(expr, 
 		if err != nil {
 			return "", err
 		}
+		if e.inputs != nil {
+			if err := e.inputs.record(e, expr); err != nil {
+				return "", err
+			}
+		}
 		b.WriteString(`\(` + wrap(expr, b.String(), lowered) + `)`)
 		rest = tail
 	}

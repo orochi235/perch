@@ -713,6 +713,8 @@ that menu opens. Enter fires the item's action with what was typed bound as
 empty field does nothing, and the text is gone the next time the menu opens.
 A poll that lands while the menu is open leaves the text alone, but clears it in
 a field under an `each:` when no row's action is still the one it was typed for.
+An action is another one when any value it reads besides `query` is, even one that
+only some text would bring in.
 A `swift:` action does not say what it does, so there the row is known by its
 label, and the text is cleared when that is gone or another row gains or loses it.
 An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
