@@ -428,8 +428,11 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
   z-index: 5;
 }
 
-/* .is-closed is a submenu Escape closed, until the next hover or focus. */
-.row.sub:hover:not(.is-closed) > .submenu, .row.sub:focus-within:not(.is-closed) > .submenu { display: block; }
+/* The script picks the one row whose submenu is open. Without it each row under the
+   pointer or with the focus opens its own. */
+.row.sub.is-open > .submenu,
+:root:not(.one-submenu) .row.sub:hover > .submenu,
+:root:not(.one-submenu) .row.sub:focus-within > .submenu { display: block; }
 
 figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-align: center; }
 

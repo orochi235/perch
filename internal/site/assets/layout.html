@@ -112,25 +112,54 @@ placeSidebar();
 <footer class="bottom">MIT · <a href="{{.Repo}}">orochi235/perch</a></footer>
 
 <script>
-// Escape closes a preview's open submenu: the one with the focus before one
-// under the pointer, and the innermost of either first. Hovering or focusing
-// its row afresh opens it again.
-const subs = [...document.querySelectorAll(".row.sub")];
-for (const row of subs) {
-  const reopen = () => row.classList.remove("is-closed");
-  row.addEventListener("mouseenter", reopen);
-  row.addEventListener("focusin", (event) => { if (!row.contains(event.relatedTarget)) reopen(); });
+// One submenu is open in a preview at a time, with those it is in, as in a menu:
+// that of the row the pointer or the focus came to last. When either leaves, the
+// other's row has its turn, unless Escape closed it. Escape closes the innermost
+// one and leaves the focus on its row, where Enter or Space opens it again.
+{
+  const rowAt = (el) => el && el.closest && el.closest(".row.sub");
+  const outside = (row) => rowAt(row.parentElement);
+  const closed = new Set(); // rows Escape closed that nothing has come to since
+  let hovered = null, focused = null, open = null;
+  const show = (row) => {
+    while (row && closed.has(row)) row = outside(row);
+    for (let el = open; el; el = outside(el)) el.classList.remove("is-open");
+    open = row;
+    for (let el = open; el; el = outside(el)) el.classList.add("is-open");
+  };
+  const enter = (row) => { closed.delete(row); show(row); };
+  const hover = (row) => {
+    if (row === hovered) return;
+    hovered = row;
+    if (row) enter(row);
+    else show(focused);
+  };
+  document.addEventListener("mouseover", (event) => hover(rowAt(event.target)));
+  document.documentElement.addEventListener("mouseleave", () => hover(null));
+  document.addEventListener("focusin", (event) => {
+    focused = rowAt(event.target);
+    if (focused) enter(focused);
+  });
+  document.addEventListener("focusout", (event) => {
+    if (rowAt(event.relatedTarget)) return; // which focusin is about to say
+    focused = null;
+    show(hovered);
+  });
+  const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
+  document.addEventListener("keydown", (event) => {
+    if (inline.matches) return;
+    if (event.key === "Escape" && open) {
+      const row = open;
+      if (row !== document.activeElement && row.contains(document.activeElement)) row.focus({ preventScroll: true });
+      closed.add(row);
+      show(row);
+    } else if ((event.key === "Enter" || event.key === " ") && event.target === focused) {
+      event.preventDefault(); // Space would scroll
+      enter(focused);
+    }
+  });
+  document.documentElement.classList.add("one-submenu");
 }
-const inline = matchMedia("(max-width: 940px), (hover: none)"); // where site.css shows submenus in line
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || inline.matches) return;
-  const open = subs.filter((el) => !el.closest(".is-closed"));
-  const innermost = (state) => open.filter((el) => el.matches(state)).pop();
-  const row = innermost(":focus-within") || innermost(":hover");
-  if (!row) return;
-  if (row.contains(document.activeElement)) row.focus({ preventScroll: true });
-  row.classList.add("is-closed");
-});
 </script>
 </body>
 </html>
