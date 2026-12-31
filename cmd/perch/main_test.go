@@ -582,6 +582,28 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 	}
 }
 
+// Artwork can be exported again while a build compiles. The app gets what was
+// checked, not a file caught half written.
+func TestInstallBundlesTheArtworkItChecked(t *testing.T) {
+	h := newHarness(t, strings.Replace(exampleSpec, "icon: rectangle.3.group", "icon: {asset: logo}", 1))
+	var art bytes.Buffer
+	if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, 36, 36))); err != nil {
+		t.Fatal(err)
+	}
+	h.write("menubar/Icons/logo.png", art.String())
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		h.write("menubar/Icons/logo.png", "")
+		return os.WriteFile(out, []byte("BINARY"), 0o755)
+	}
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	b, err := os.ReadFile(filepath.Join(h.home, "Applications", "onto.app", "Contents", "Resources", "logo.png"))
+	if err != nil || !bytes.Equal(b, art.Bytes()) {
+		t.Errorf("the bundle's logo.png is %d bytes, %v; want the %d that were checked", len(b), err, art.Len())
+	}
+}
+
 // Whatever becomes of an install, the plist it staged is not left behind.
 func TestInstallLeavesNoStagedPlist(t *testing.T) {
 	h := newHarness(t, exampleSpec)

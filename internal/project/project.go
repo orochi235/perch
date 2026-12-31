@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
@@ -24,6 +25,9 @@ const SpecFile = "menubar.yaml"
 type Project struct {
 	Root string
 	Spec *spec.Spec
+	// Icons is the artwork in IconsDir, as Load checked it. An edit made after
+	// that goes into the next build.
+	Icons []files.File
 }
 
 // Load reads and validates root/menubar.yaml.
@@ -38,7 +42,7 @@ func Load(root string) (*Project, error) {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	p.Spec = s
-	if err := CheckIcons(p.Spec, p.IconsDir()); err != nil {
+	if p.Icons, err = readIcons(p.Spec, p.IconsDir()); err != nil {
 		return nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	return p, nil
@@ -68,8 +72,9 @@ func (p *Project) SourcesDir() string   { return filepath.Join(p.Root, "menubar"
 
 func (p *Project) TemplatesDir() string { return filepath.Join(p.Root, "menubar", "templates") }
 
-// IconsDir holds artwork an icon: {asset: name} refers to. Copied into the
-// bundle's Resources whole, so a file nothing references costs only its bytes.
+// IconsDir holds artwork an icon: {asset: name} refers to. Every
+// .png in it goes into the bundle's Resources, so one nothing references costs
+// only its bytes.
 func (p *Project) IconsDir() string { return filepath.Join(p.Root, "menubar", "Icons") }
 
 // AppIconPath is artwork for the Dock tile, rendered into the bundle as .icns.
@@ -78,16 +83,26 @@ func (p *Project) AppIconPath() string {
 	return filepath.Join(p.Root, "menubar", "AppIcon.png")
 }
 
-// CheckIcons refuses artwork in dir that bundling could not copy, and a spec
-// naming artwork that bundling would not copy from there, or that is not a PNG.
-// The app would otherwise fail to install once compiled, or run with no status
-// item image at all, which looks like the poller failing rather than a missing
-// file.
+// CheckIcons is readIcons for a caller that bundles nothing.
 func CheckIcons(s *spec.Spec, dir string) error {
-	bundled, err := files.WithExt(dir, ".png")
+	_, err := readIcons(s, dir)
+	return err
+}
+
+// readIcons is every .png in dir, each read once, so that what is checked here
+// is what gets bundled. It refuses artwork a bundle could not hold, and a spec
+// naming artwork that is not there or is not a PNG. The app would otherwise run
+// with no status item image at all, which looks like the poller failing rather
+// than a missing file.
+func readIcons(s *spec.Spec, dir string) ([]files.File, error) {
+	listed, err := files.WithExt(dir, ".png")
 	if err != nil {
-		return err
+		return nil, err
 	}
+	if err := checkDistinct(listed); err != nil {
+		return nil, err
+	}
+	bodies := map[string][]byte{}
 	checked := map[string]bool{}
 	for path, icon := range s.Icons() {
 		if icon.Asset == "" || checked[icon.Asset] {
@@ -95,54 +110,82 @@ func CheckIcons(s *spec.Spec, dir string) error {
 		}
 		checked[icon.Asset] = true
 		file := filepath.Join(dir, icon.Asset+".png")
-		if !slices.Contains(bundled, file) {
+		if !slices.Contains(listed, file) {
 			if info, err := os.Stat(file); err == nil {
 				if info.IsDir() {
-					return fmt.Errorf("%s: %s is a directory, not a PNG", path, file)
+					return nil, fmt.Errorf("%s: %s is a directory, not a PNG", path, file)
 				}
 				// A volume that ignores case opens logo.PNG as logo.png.
-				return fmt.Errorf("%s: no such file: %s (one differs only in case; rename it to match)", path, file)
+				return nil, fmt.Errorf("%s: no such file: %s (one differs only in case; rename it to match)", path, file)
 			}
-			return fmt.Errorf("%s: no such file: %s", path, file)
+			return nil, fmt.Errorf("%s: no such file: %s", path, file)
 		}
-		if err := checkPNG(file); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-		dark := filepath.Join(dir, icon.Asset+"~dark.png")
-		if !slices.Contains(bundled, dark) {
-			continue
-		}
-		if err := checkPNG(dark); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+		for _, file := range []string{file, filepath.Join(dir, icon.Asset+"~dark.png")} {
+			if !slices.Contains(listed, file) {
+				continue // only the dark one, which is optional
+			}
+			// Two assets can share a file: logo's dark one is also logo~dark.
+			if _, ok := bodies[file]; ok {
+				continue
+			}
+			body, err := readPNG(file)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", path, err)
+			}
+			bodies[file] = body
 		}
 	}
-	// Bundling copies the rest too, for a templated name to find.
-	for _, file := range bundled {
-		if err := checkReadable(file); err != nil {
-			return err
+	// The rest is bundled too, for a templated name to find.
+	var out []files.File
+	for _, file := range listed {
+		body, ok := bodies[file]
+		if !ok {
+			if body, err = readRegular(file); err != nil {
+				return nil, err
+			}
 		}
+		out = append(out, files.File{Name: filepath.Base(file), Body: body})
+	}
+	return out, nil
+}
+
+// checkDistinct refuses paths that differ only in case. Most Mac volumes hold
+// one file for both, so the installed app would lose one of them.
+func checkDistinct(paths []string) error {
+	seen := map[string]string{}
+	for _, path := range paths {
+		key := strings.ToLower(filepath.Base(path))
+		if other, ok := seen[key]; ok {
+			return fmt.Errorf("%s and %s differ only in case, and the installed app may hold only one of them; rename one", other, path)
+		}
+		seen[key] = path
 	}
 	return nil
 }
 
-func checkReadable(file string) error {
-	f, err := os.Open(file)
+// readRegular is os.ReadFile for a regular file, or a link to one. Anything else
+// is refused before it is opened: a pipe would block until something wrote to it.
+func readRegular(file string) ([]byte, error) {
+	info, err := os.Stat(file)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return f.Close()
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file, so it cannot be bundled", file)
+	}
+	return os.ReadFile(file)
 }
 
-// checkPNG decodes the whole file, so an export cut short is refused too.
-func checkPNG(file string) error {
-	body, err := os.ReadFile(file)
+// readPNG decodes the whole file, so an export cut short is refused too.
+func readPNG(file string) ([]byte, error) {
+	body, err := readRegular(file)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
-		return fmt.Errorf("%s is not a usable PNG: %w", file, err)
+		return nil, fmt.Errorf("%s is not a usable PNG: %w", file, err)
 	}
-	return nil
+	return body, nil
 }
 
 // Lock keeps other builds of this project out until unlock is called, so that

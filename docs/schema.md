@@ -1139,6 +1139,10 @@ once the app has polled, so nothing checks it, and one that names no file draws
 no icon. Holes are refused in `app.icon` and `status:`, where that would leave
 the status item blank.
 
+`perch build` also refuses a `.png` there that is not a file, such as a pipe,
+and two whose names differ only in case, whether or not the spec names them:
+most Mac volumes would keep only one of the two in the app.
+
 Artwork is scaled, its aspect kept, to the menu bar's thickness less 5pt (19pt
 on a 24pt bar, and never under 12pt), or to 16pt beside a menu item. Ship a PNG
 at least twice that tall so it stays sharp on a Retina display. Where an icon

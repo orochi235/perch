@@ -69,9 +69,9 @@ type BundleOpts struct {
 	Dest    string
 	Compile Compiler
 	Sign    Signer
-	// Icons is a directory whose .png files are copied into Resources. Absent
-	// or empty is ordinary: a spec using only SF Symbols needs no artwork.
-	Icons string
+	// Icons is artwork put in Resources as it is, already checked. None is
+	// ordinary: a spec using only SF Symbols needs no artwork.
+	Icons []files.File
 	// AppIcon is a source .png rendered into Resources/<App.IconFile>.icns.
 	// Empty is ordinary: only an app that takes a Dock tile needs one.
 	AppIcon string
@@ -140,7 +140,7 @@ func stage(o BundleOpts, staged string) error {
 	if err := o.Compile(o.Ctx, o.Sources, filepath.Join(macos, o.App.Executable)); err != nil {
 		return err
 	}
-	if err := copyIcons(o.Icons, filepath.Join(staged, "Contents", "Resources")); err != nil {
+	if err := writeIcons(o.Icons, filepath.Join(staged, "Contents", "Resources")); err != nil {
 		return err
 	}
 	if o.AppIcon != "" {
@@ -207,26 +207,26 @@ func publish(staged, dest, id string) error {
 	return nil
 }
 
-// copyIcons stages every .png beside the spec. Nothing is filtered against what
-// the spec references: an icon chosen by a status rule is still referenced, and
-// working that out here would duplicate the check Load already makes.
-func copyIcons(src, dest string) error {
-	if src == "" {
+// writeIcons puts the artwork in dest. Two names the volume takes for one, as
+// it may when they differ in case or in how an accent is encoded, are an error:
+// the second would silently replace the first.
+func writeIcons(icons []files.File, dest string) error {
+	if len(icons) == 0 {
 		return nil
-	}
-	matches, err := files.WithExt(src, ".png")
-	if err != nil || len(matches) == 0 {
-		return err
 	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
-	for _, m := range matches {
-		body, err := os.ReadFile(m)
+	for _, icon := range icons {
+		f, err := os.OpenFile(filepath.Join(dest, icon.Name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("artwork %s has the same name as another on this volume; rename one: %w", icon.Name, err)
+		}
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dest, filepath.Base(m)), body, 0o644); err != nil {
+		_, err = f.Write(icon.Body)
+		if err := errors.Join(err, f.Close()); err != nil {
 			return err
 		}
 	}
