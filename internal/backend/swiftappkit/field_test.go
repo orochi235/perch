@@ -456,6 +456,13 @@ func state() -> String {
         return "\(item.title):\(f.window != nil):\(f.currentEditor() != nil)"
     }.joined(separator: " ")
 }
+// Ends the run when the whole menu closes. AppKit says so only after the menu has faded.
+var checked = false
+NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: menu, queue: nil) { _ in
+    if !checked { print(state()) }
+    print("closed")
+    exit(0)
+}
 after(0.5) { Draw.refresh(more([field("New", 3), field("Old", 2)]), into: menu, repoll: {}) }
 after(1) { press(125, NSDownArrowFunctionKey) }
 after(1.5) { print("lit=\(menu.highlightedItem?.title ?? "none")"); press(124, NSRightArrowFunctionKey) }
@@ -463,7 +470,11 @@ after(2.5) {
     print(state())
     let sub = menu.items[0].submenu!
     Draw.refresh(more([field("Newer", 4), field("New", 3), field("Old", 2)]) + [.item("x", nil)], into: menu, repoll: {})
-    after(0.5) { print(state(), menu.items[0].submenu === sub); exit(0) }
+    after(0.5) {
+        print(state(), menu.items[0].submenu === sub)
+        checked = true
+        after(sub.items.contains { ($0 as! FieldItem).field.window != nil } ? 0 : 1) { exit(0) }
+    }
 }
 after(10) { print("timeout"); exit(1) }
 DispatchQueue.main.async { status.button?.performClick(nil) }
@@ -472,7 +483,14 @@ app.run()
 
 func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
 	requireScreen(t)
-	out, _ := exec.Command(buildProbe(t, submenuFocusProbe)).CombinedOutput()
+	bin := buildProbe(t, submenuFocusProbe)
+	out, _ := exec.Command(bin).CombinedOutput()
+	// Whatever else is on the screen can close the menu, which says nothing of the
+	// poll. A poll that closed it would do so every time.
+	for again := 0; again < 2 && strings.HasSuffix(string(out), "\nclosed\n"); again++ {
+		t.Logf("the whole menu closed, opening it again; got\n%s", out)
+		out, _ = exec.Command(bin).CombinedOutput()
+	}
 	if want := "lit=More\nNew:true:true Old:true:false\nNewer:true:false New:true:true Old:true:false true\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
