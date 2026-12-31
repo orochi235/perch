@@ -482,6 +482,7 @@ func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
 		"capitals":                 {`<A HREF="gone.html">`, "gone.html"},
 		"a dark variant":           {`<picture><source srcset="gone~dark.png"></picture>`, "gone~dark.png"},
 		"the last of several":      {`<img srcset="a.png 1x, gone.png 2x">`, "gone.png"},
+		"a video's poster":         {`<video src="a.png" poster="gone.png"></video>`, "gone.png"},
 		"an id in single quotes":   {`<h1 id='here'><a href="#here">`, ""},
 		"an escaped id":            {`<h1 id="a&amp;b"><a href="#a%26b">`, ""},
 		"a named anchor":           {`<a name="here"></a><a href="#here">`, ""},
@@ -601,6 +602,53 @@ func TestADestinationIsReadAsMarkdownSpellsIt(t *testing.T) {
 		}
 		if got := strings.Join(s.images, " "); got != want.image {
 			t.Errorf("%s: published images are %q, want %q", md, got, want.image)
+		}
+	}
+}
+
+// Markdown takes HTML as it is written, so its URLs need what markdown's get.
+func TestRawHTMLIsRewrittenAsMarkdownIs(t *testing.T) {
+	for md, want := range map[string]struct{ html, images string }{
+		`<img  src="art/menu.png" width=320 alt='Menu'>`:                        {`<img  src="../docs/guide/art/menu.png" width=320 alt='Menu'>`, "docs/guide/art/menu.png"},
+		`a <IMG SRC=art/a&amp;b.png title="x > y"> b`:                           {`a <IMG SRC="../docs/guide/art/a&amp;b.png" title="x > y"> b`, "docs/guide/art/a&b.png"},
+		`<img srcset="a.png 1x, b,c.png 2x,d.png" alt>`:                         {`<img srcset="../docs/guide/a.png 1x, ../docs/guide/b,c.png 2x,../docs/guide/d.png" alt>`, "docs/guide/a.png docs/guide/b,c.png docs/guide/d.png"},
+		"<video src='v.mp4'\n poster = p.png>\n</video>":                        {"<video src=\"../docs/guide/v.mp4\"\nposter = \"../docs/guide/p.png\">\n</video>", "docs/guide/v.mp4 docs/guide/p.png"},
+		"- <div><a href=\"other.md#to\">x</a>\n  <a href=\"#here\">y</a></div>": {"<div><a href=\"../other/#to\">x</a>\n<a href=\"#here\">y</a></div>", ""},
+		`<a href="https://example.com/?a=1&copy=2">x</a>`:                       {`<a href="https://example.com/?a=1&copy=2">x</a>`, ""},
+		"<template>\n\n<img src=\"a.png\">\n\n</template>":                      {`<img src="a.png">`, ""},
+		"<img src alt=x>":              {"<img src alt=x>", ""},
+		"<!-- <img src=\"a.png\"> -->": {`<!-- <img src="a.png"> -->`, ""},
+	} {
+		s := pageOf(md + "\n")
+		s.pages[0].URL = "page/"
+		other := pageOf("").pages[0]
+		other.URL, other.Source = "other/", "docs/guide/other.md"
+		s.pages = append(s.pages, other)
+		if html := rendered(t, s); !strings.Contains(html, want.html) {
+			t.Errorf("%s: no %s in %s", md, want.html, html)
+		}
+		if got := strings.Join(s.images, " "); got != want.images {
+			t.Errorf("%s: published files are %q, want %q", md, got, want.images)
+		}
+	}
+}
+
+func TestRawHTMLFollowsASectionToItsPage(t *testing.T) {
+	doc := readDocument([]byte("## app\n\n<a href=\"#shape\">Shape</a> and [an example](#watch-example)\n\n" +
+		"## watch\n\n### Shape\n\nSee <span id=\"watch-example\">this</span>.\n"))
+	app := &Page{URL: "app/", Source: "docs/schema.md", Schema: "app"}
+	watch := &Page{URL: "watch/", Source: "docs/schema.md", Schema: "watch"}
+	s := &Site{pages: []*Page{app, watch}, anchors: map[string][]target{}}
+	for _, p := range s.pages {
+		if err := p.parseFrom(doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.index()
+	html := rendered(t, s)
+	for _, want := range []string{`<a href="../watch/#shape">Shape</a>`, `<a href="../watch/#watch-example">an example</a>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
 		}
 	}
 }

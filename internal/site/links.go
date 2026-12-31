@@ -75,41 +75,16 @@ func readPage(body []byte) (links []string, targets map[string]bool) {
 	targets = map[string]bool{}
 	for piece := range new(htmlReader).pieces(body) {
 		for _, a := range piece.attrs {
-			switch a.Key {
-			case "href", "src":
-				links = append(links, strings.TrimSpace(a.Val))
-			case "srcset":
-				links = append(links, srcsetURLs(a.Val)...)
-			}
+			_, _ = mapURLs(a, func(url string) (string, error) {
+				links = append(links, url)
+				return url, nil
+			})
 		}
 		for _, name := range piece.targets() {
 			targets[name] = true
 		}
 	}
 	return links, targets
-}
-
-// srcsetURLs is each image a srcset offers, less its size. A comma ends one
-// only after a space or at the end of its URL, since a URL can hold commas.
-func srcsetURLs(srcset string) []string {
-	var urls []string
-	for {
-		srcset = strings.TrimLeft(srcset, ", \t\r\n\f")
-		if srcset == "" {
-			return urls
-		}
-		end := strings.IndexAny(srcset, " \t\r\n\f")
-		if end < 0 {
-			end = len(srcset)
-		}
-		url := srcset[:end]
-		srcset = srcset[end:]
-		trimmed := strings.TrimRight(url, ",")
-		urls = append(urls, trimmed)
-		if trimmed == url {
-			_, srcset, _ = strings.Cut(srcset, ",")
-		}
-	}
 }
 
 // tree is what a built site holds, by its slash-separated path from the site's

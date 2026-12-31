@@ -407,7 +407,7 @@ func (s *Site) writeAssets(root, out string) error {
 	for _, image := range s.images {
 		body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(image)))
 		if err != nil {
-			return fmt.Errorf("a page shows an image that cannot be read: %w", err)
+			return fmt.Errorf("a page shows a file that cannot be read: %w", err)
 		}
 		dest := filepath.Join(out, filepath.FromSlash(image))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {

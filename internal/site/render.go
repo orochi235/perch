@@ -31,6 +31,7 @@ var md = goldmark.New(
 	goldmark.WithExtensions(extension.Table),
 	goldmark.WithRendererOptions(gohtml.WithUnsafe(), renderer.WithNodeRenderers(
 		util.Prioritized(blockRenderer{}, 100),
+		util.Prioritized(rawRenderer{}, 100),
 		util.Prioritized(tableRenderer{}, 100), // ahead of the extension's own, at 500
 	)),
 )
@@ -67,6 +68,17 @@ func (p *Page) parse(doc *document, part span) {
 			p.anchors = append(p.anchors, a)
 		}
 	}
+	var html htmlReader
+	_ = ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if raw, ok := rawHTML(n, p.markdown); ok && entering {
+			for piece := range html.pieces(raw) {
+				for _, name := range piece.targets() {
+					p.anchors = append(p.anchors, anchor{id: name, name: name})
+				}
+			}
+		}
+		return ast.WalkContinue, nil
+	})
 }
 
 // promote lifts every heading by one level, for a page that is one section of
@@ -104,8 +116,11 @@ func (s *Site) renderMarkdown(p *Page) error {
 
 // rewriteLinks sends every relative link somewhere that exists on the site, and
 // everything else to the file on GitHub, which has to be there. An image is published with the page.
+// Links and images written as raw HTML go the same way.
 func (s *Site) rewriteLinks(p *Page) error {
-	return ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+	var html htmlReader
+	changed := map[ast.Node]*rawNode{} // replaced after the walk, which they would end
+	err := ast.Walk(p.doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
@@ -118,9 +133,31 @@ func (s *Site) rewriteLinks(p *Page) error {
 			n.Destination = destination(dest)
 		case *ast.Image:
 			n.Destination = destination(s.publishImage(p, unescape(n.Destination)))
+		case *ast.RawHTML, *ast.HTMLBlock:
+			raw, _ := rawHTML(n, p.markdown)
+			var out strings.Builder
+			for piece := range html.pieces(raw) {
+				text, err := piece.withURLs(func(attr, url string) (string, error) {
+					if attr == "href" {
+						return s.rewrite(p, url)
+					}
+					return s.publishImage(p, url), nil
+				})
+				if err != nil {
+					return ast.WalkStop, err
+				}
+				out.WriteString(text)
+			}
+			if out.String() != string(raw) {
+				changed[n] = &rawNode{html: out.String()}
+			}
 		}
 		return ast.WalkContinue, nil
 	})
+	for n, to := range changed {
+		n.Parent().ReplaceChild(n.Parent(), n, to)
+	}
+	return err
 }
 
 // unescape is what markdown source says once its backslashes and character
