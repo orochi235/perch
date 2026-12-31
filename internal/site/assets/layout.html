@@ -18,6 +18,17 @@
   </nav>
   <span class="top-meta">MIT</span>
 </header>
+<script>
+// How tall the header is drawn, whatever the text size and however its links
+// wrap. This runs before the page below is read, so before a #fragment scrolls.
+{
+  const header = document.querySelector(".top");
+  const measure = () => document.documentElement.style.setProperty("--header", header.getBoundingClientRect().height + "px");
+  measure();
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(header, { box: "border-box" });
+  else addEventListener("resize", measure);
+}
+</script>
 
 <div class="shell">
   <aside class="sidebar">

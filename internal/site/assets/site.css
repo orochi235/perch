@@ -3,6 +3,8 @@
 :root {
   color-scheme: light dark;
 
+  --header: 60px; /* its height, until layout.html measures it */
+
   --bg: #faf7f2;
   --bg-sunk: #f2ece3;
   --panel: #fffdfa;
@@ -49,7 +51,7 @@
 * { box-sizing: border-box; }
 
 /* Clears the sticky header, so a heading a link names lands below it. */
-html { scroll-padding-top: 72px; }
+html { scroll-padding-top: calc(var(--header) + 12px); }
 
 body {
   margin: 0;
@@ -228,7 +230,7 @@ th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 }
 
 .preview .file pre { margin: 0; }
-.built { position: sticky; top: 84px; }
+.built { position: sticky; top: calc(var(--header) + 24px); }
 
 /* Without the script nothing can switch states, so every one shows, named. */
 :root:not(.js) .states { display: none; }
@@ -433,5 +435,5 @@ figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-faint); text-ali
 
 /* The header's links wrap below its name. */
 @media (max-width: 480px) {
-  html { scroll-padding-top: 124px; }
+  :root { --header: 112px; }
 }
