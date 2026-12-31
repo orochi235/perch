@@ -72,12 +72,18 @@ func CheckHTTPURLHoles(path, raw string) error {
 	if !ok {
 		return notHTTPURL(path, raw)
 	}
-	digits := strings.ReplaceAll(port, holeMark, "")
+	// A hole in the port can end it and start the path, so only the digits ahead
+	// of the first are sure to be the port's, and what follows need only fit a
+	// path.
+	digits, after, holed := strings.Cut(port, holeMark)
 	if strings.Trim(digits, "0123456789") != "" {
 		return notHTTPURL(path, raw)
 	}
+	if _, ok := httpURL("http://h/" + fillURLHoles(after)); !ok {
+		return notHTTPURL(path, raw)
+	}
 	lo := 1
-	if digits != port {
+	if holed {
 		lo = 0
 	}
 	return checkPort(path, raw, digits, lo)
@@ -93,7 +99,7 @@ const holeMark = "\x00"
 var bracketHoles = regexp.MustCompile(`^[0-9A-Fa-f:.]*(%25|(%2?)?\x00)([^\x01-\x20\x7f/?#@%\\\]^{|}\x60]|%[0-9A-Fa-f]?\x00|%[0-9A-Fa-f]{2})*$`)
 
 // portAfterHost is the port of a marked host, "" for none, and whether the text
-// ahead of it can be in a host. The two are read apart, because no one stand-in
+// ahead of it can be in a host. A port that starts with a hole may be the path. The two are read apart, because no one stand-in
 // for a hole fits a name, a bracketed address and what may follow a bracket.
 func portAfterHost(host string) (port string, ok bool) {
 	if !strings.HasPrefix(host, "[") {
@@ -110,10 +116,10 @@ func portAfterHost(host string) (port string, ok bool) {
 	} else {
 		_, ok = httpURL("http://[" + inside + "]")
 	}
-	// A hole here can supply the :port, the start of the path, or nothing, so it
-	// says nothing about the text after it.
+	// A hole here can supply the :port, the start of the path, or nothing, so what
+	// it leaves unsure is what one that starts a port does.
 	if after == "" || strings.HasPrefix(after, holeMark) {
-		return "", ok
+		return after, ok
 	}
 	port, isPort := strings.CutPrefix(after, ":")
 	return port, ok && isPort

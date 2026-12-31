@@ -300,13 +300,13 @@ func TestANullKeyIsAnUnknownKey(t *testing.T) {
 	}
 }
 
-// A hole can add digits to a port but take none away.
+// A hole can add digits to a port or end it, but take none away.
 func TestAPortNothingListensOnIsRefused(t *testing.T) {
 	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
 	for port, refused := range map[string]bool{
 		"65535": false, "65536": true, "0": true,
 		"{{w.ok}}": false, "65535{{w.ok}}": false, "{{w.ok}}65535": false, "0{{w.ok}}": false,
-		"65536{{w.ok}}": true, "655{{w.ok}}36": true,
+		"65536{{w.ok}}": true, "655{{w.ok}}36": false, "8080{{w.ok}}items": false,
 	} {
 		docs := []string{"menu: [{text: a, post: {url: 'http://{{w.ok}}h:" + port + "/{{w.ok}}'}}]\n"}
 		if !strings.Contains(port, "{") {
