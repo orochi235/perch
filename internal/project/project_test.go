@@ -8,10 +8,13 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
@@ -89,39 +92,49 @@ func TestWriteGeneratedKeepsTheLastBuildWhenAWriteFails(t *testing.T) {
 }
 
 // An editor's build and a terminal's can overlap. Each has to succeed, and leave
-// one build's files, whole, with nothing beside them.
+// one build's files, whole, with nothing beside them, even on a volume that
+// cannot exchange two directories.
 func TestWriteGeneratedAlongsideOtherBuilds(t *testing.T) {
-	p := scratch(t)
-	const builds, each = 16, 8
-	errs := make([]error, builds)
-	var wg sync.WaitGroup
-	for i := range builds {
-		wg.Go(func() {
-			var out []backend.File
-			for f := range each {
-				out = append(out, backend.File{Name: fmt.Sprintf("F%d.swift", f), Body: []byte(strconv.Itoa(i))})
+	for name, swap := range map[string]func(a, b string) error{
+		"in one step":  files.Exchange,
+		"in two steps": func(a, b string) error { return errors.ErrUnsupported },
+	} {
+		t.Run(name, func(t *testing.T) {
+			exchange = swap
+			t.Cleanup(func() { exchange = files.Exchange })
+			p := scratch(t)
+			const builds, each = 16, 8
+			errs := make([]error, builds)
+			var wg sync.WaitGroup
+			for i := range builds {
+				wg.Go(func() {
+					var out []backend.File
+					for f := range each {
+						out = append(out, backend.File{Name: fmt.Sprintf("F%d.swift", f), Body: []byte(strconv.Itoa(i))})
+					}
+					// Named for its build, so that a mix of two shows.
+					out = append(out, backend.File{Name: fmt.Sprintf("Only%d.swift", i)})
+					errs[i] = p.WriteGenerated(out)
+				})
 			}
-			// Named for its build, so that a mix of two shows.
-			out = append(out, backend.File{Name: fmt.Sprintf("Only%d.swift", i)})
-			errs[i] = p.WriteGenerated(out)
+			wg.Wait()
+			if err := errors.Join(errs...); err != nil {
+				t.Errorf("WriteGenerated: %v", err)
+			}
+			entries, err := os.ReadDir(p.GeneratedDir())
+			if err != nil || len(entries) != each+1 {
+				t.Fatalf("Generated/ holds %v, %v, want one build's %d files", entries, err, each+1)
+			}
+			for _, e := range entries[:each] {
+				b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), e.Name()))
+				if want := entries[each].Name(); err != nil || "Only"+string(b)+".swift" != want {
+					t.Errorf("%s is build %q's, %v, beside %s", e.Name(), b, err, want)
+				}
+			}
+			if beside, err := os.ReadDir(filepath.Dir(p.GeneratedDir())); err != nil || len(beside) != 1 {
+				t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
+			}
 		})
-	}
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		t.Errorf("WriteGenerated: %v", err)
-	}
-	entries, err := os.ReadDir(p.GeneratedDir())
-	if err != nil || len(entries) != each+1 {
-		t.Fatalf("Generated/ holds %v, %v, want one build's %d files", entries, err, each+1)
-	}
-	for _, e := range entries[:each] {
-		b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), e.Name()))
-		if want := entries[each].Name(); err != nil || "Only"+string(b)+".swift" != want {
-			t.Errorf("%s is build %q's, %v, beside %s", e.Name(), b, err, want)
-		}
-	}
-	if beside, err := os.ReadDir(filepath.Dir(p.GeneratedDir())); err != nil || len(beside) != 1 {
-		t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
 	}
 }
 
@@ -156,6 +169,75 @@ func TestWriteGeneratedNeverLeavesTheDirectoryMissing(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("%d exchanges, want 1", calls)
 	}
+}
+
+// A kill between the two renames leaves the last build's files only in the
+// staging directory. The next build puts them back before anything can fail, and
+// takes away what any killed build left.
+func TestLockPutsRightWhatAKilledBuildLeft(t *testing.T) {
+	menubar := func(p *Project) string { return filepath.Dir(p.GeneratedDir()) }
+	put := func(t *testing.T, p *Project, dir, body string, age time.Duration) {
+		t.Helper()
+		dir = filepath.Join(menubar(p), dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "main.swift"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	locked := func(t *testing.T, p *Project) {
+		t.Helper()
+		unlock, err := p.Lock(func() {}, func(l *Leftover) { t.Errorf("leftover: %v", l) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(unlock)
+	}
+	holds := func(t *testing.T, p *Project, want string) {
+		t.Helper()
+		if b, err := os.ReadFile(filepath.Join(p.GeneratedDir(), "main.swift")); err != nil || string(b) != want {
+			t.Errorf("main.swift = %q, %v, want %q", b, err, want)
+		}
+		if beside, err := os.ReadDir(menubar(p)); err != nil || len(beside) != 1 {
+			t.Errorf("menubar/ holds %v, %v, want only Generated", beside, err)
+		}
+	}
+
+	t.Run("Generated missing", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "older", time.Hour)
+		put(t, p, ".perch-build-2/next.last", "last", time.Minute)
+		put(t, p, ".perch-build-2/next", "new", 0)
+		put(t, p, ".perch-build-3/next.last", "oldest", 2*time.Hour)
+		locked(t, p)
+		if err := p.WriteGenerated([]backend.File{{Name: "gone/main.swift"}}); err == nil {
+			t.Fatal("want the failed write reported")
+		}
+		holds(t, p, "last")
+	})
+	t.Run("Generated in place", func(t *testing.T) {
+		p := scratch(t)
+		put(t, p, "Generated", "current", time.Hour)
+		put(t, p, ".perch-build-1/next.last", "last", 0)
+		locked(t, p)
+		holds(t, p, "current")
+	})
+	// What is there may be a build under way, which nothing keeps out.
+	t.Run("no locks", func(t *testing.T) {
+		lock = func(*os.File, func()) error { return errors.ErrUnsupported }
+		t.Cleanup(func() { lock = files.Lock })
+		p := scratch(t)
+		put(t, p, ".perch-build-1/next.last", "theirs", 0)
+		locked(t, p)
+		if b, err := os.ReadFile(filepath.Join(menubar(p), ".perch-build-1", "next.last", "main.swift")); err != nil || string(b) != "theirs" {
+			t.Errorf("the other build's file = %q, %v, want it left alone", b, err)
+		}
+	})
 }
 
 // Generated/ may be a link: a build takes its place and leaves what it led to.
@@ -318,26 +400,45 @@ func TestLoadRefusesArtworkTheAppCannotDraw(t *testing.T) {
 	}
 }
 
-// Bundling copies every .png, named by the spec or not, so one it cannot read
-// fails the build rather than the install after it.
-func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
+// Every .png is bundled, named by the spec or not, so one that cannot be fails
+// the build. A pipe must do that rather than hang it.
+func TestLoadRefusesArtworkThatCannotBeBundled(t *testing.T) {
+	const symbol, asset = "circle", "{asset: logo}"
+	pipe := func(path string) error { return syscall.Mkfifo(path, 0o644) }
 	for name, c := range map[string]struct {
+		icon string
 		put  func(path string) error
 		want string
 	}{
-		"dangling link":    {func(path string) error { return os.Symlink("moved.png", path) }, "logo.png"},
-		"directory":        {func(path string) error { return os.Mkdir(path, 0o755) }, ""},
-		"unreferenced bad": {func(path string) error { return os.WriteFile(path, nil, 0o644) }, ""},
+		"dangling link":    {symbol, func(path string) error { return os.Symlink("moved.png", path) }, "logo.png"},
+		"pipe":             {symbol, pipe, "logo.png is not a regular file"},
+		"pipe in the spec": {asset, pipe, "app.icon: "},
+		"link to a pipe": {symbol, func(path string) error {
+			return errors.Join(pipe(path+".pipe"), os.Symlink("logo.png.pipe", path))
+		}, "logo.png is not a regular file"},
+		"directory":        {symbol, func(path string) error { return os.Mkdir(path, 0o755) }, ""},
+		"unreferenced bad": {symbol, func(path string) error { return os.WriteFile(path, nil, 0o644) }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p := scratch(t) // its icon is an SF Symbol
+			p := &Project{Root: t.TempDir()}
+			yaml := "app: {name: onto, id: dev.onto.menubar, icon: " + c.icon + ", interval: 1s}\nmenu: [{text: Quit, quit: true}]\n"
+			if err := os.WriteFile(p.SpecPath(), []byte(yaml), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.MkdirAll(p.IconsDir(), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			if err := c.put(filepath.Join(p.IconsDir(), "logo.png")); err != nil {
 				t.Fatal(err)
 			}
-			_, err := Load(p.Root)
+			loaded := make(chan error, 1)
+			go func() { _, err := Load(p.Root); loaded <- err }()
+			var err error
+			select {
+			case err = <-loaded:
+			case <-time.After(10 * time.Second):
+				t.Fatal("Load is still waiting on the artwork")
+			}
 			if c.want == "" {
 				if err != nil {
 					t.Errorf("Load = %v, want it accepted", err)
@@ -345,9 +446,61 @@ func TestLoadRefusesArtworkBundlingCannotCopy(t *testing.T) {
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Errorf("Load = %v, want it to name %s", err, c.want)
+				t.Errorf("Load = %v, want it to say %q", err, c.want)
 			}
 		})
+	}
+}
+
+// Artwork the bundle goes without is an app that draws nothing in its place, so
+// a directory that cannot be listed stops the build.
+func TestLoadReportsAnIconsDirectoryItCannotRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+	p := scratch(t)
+	if err := os.MkdirAll(p.IconsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p.IconsDir(), 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(p.IconsDir(), 0o755) })
+	if _, err := Load(p.Root); err == nil {
+		t.Error("Load accepted artwork it could not list")
+	}
+}
+
+// An asset archive unpacked beside the icons is no artwork, whatever its name.
+func TestLoadHoldsEveryIconAndSkipsDirectories(t *testing.T) {
+	p := scratch(t)
+	if err := os.MkdirAll(filepath.Join(p.IconsDir(), "archive.png"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.IconsDir(), "o-0.png"), []byte("PNG"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("o-0.png", filepath.Join(p.IconsDir(), "linked.png")); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Load(p.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []files.File{{Name: "linked.png", Body: []byte("PNG")}, {Name: "o-0.png", Body: []byte("PNG")}}
+	if !reflect.DeepEqual(p.Icons, want) {
+		t.Errorf("Icons = %q, want %q", p.Icons, want)
+	}
+}
+
+// Tested on the names alone, since the usual Mac volume cannot hold such a pair.
+func TestIconsDifferingOnlyInCaseAreRefused(t *testing.T) {
+	err := checkDistinct([]string{"Icons/Logo.png", "Icons/other.png", "Icons/logo.png"})
+	if err == nil || !strings.Contains(err.Error(), "Icons/Logo.png and Icons/logo.png") {
+		t.Errorf("checkDistinct = %v, want both names", err)
+	}
+	if err := checkDistinct([]string{"Icons/logo.png", "Icons/logo~dark.png"}); err != nil {
+		t.Errorf("checkDistinct = %v, want distinct names accepted", err)
 	}
 }
 

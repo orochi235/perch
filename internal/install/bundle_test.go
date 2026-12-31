@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 func stubCompiler(body string) Compiler {
@@ -142,7 +144,7 @@ func TestBuildBundleSignsTheStagedBundleLast(t *testing.T) {
 	var sawInfo, sawIcon bool
 	o := opts(dest, stubCompiler("BINARY"))
 	o.App.Identity = "perch local signing"
-	o.Icons = iconsDir(t)
+	o.Icons = []files.File{{Name: "o-0.png", Body: []byte("PNG")}}
 	o.Sign = func(_ context.Context, bundle, id string) error {
 		signed, identity = bundle, id
 		_, err := os.Stat(filepath.Join(bundle, "Contents", "Info.plist"))
@@ -180,55 +182,40 @@ func TestBuildBundleFailsWhenSigningFails(t *testing.T) {
 	}
 }
 
-// Artwork the bundle goes without is an app that draws nothing in its place, so
-// a directory that cannot be listed stops the build.
-func TestBuildBundleReportsAnIconsDirectoryItCannotRead(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root reads any directory")
-	}
-	o := opts(filepath.Join(t.TempDir(), "onto.app"), stubCompiler("BINARY"))
-	o.Icons = iconsDir(t)
-	if err := os.Chmod(o.Icons, 0o311); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(o.Icons, 0o755) })
-	if err := BuildBundle(o); err == nil {
-		t.Error("a bundle was built without the artwork it could not list")
-	}
-}
-
-// An asset archive unpacked beside the icons is no artwork, whatever its name.
-func TestBuildBundleCopiesIconsAndSkipsDirectories(t *testing.T) {
+func TestBuildBundleWritesTheIcons(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "onto.app")
 	o := opts(dest, stubCompiler("BINARY"))
-	o.Icons = iconsDir(t)
-	if err := os.Mkdir(filepath.Join(o.Icons, "archive.png"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("o-0.png", filepath.Join(o.Icons, "linked.png")); err != nil {
-		t.Fatal(err)
-	}
+	o.Icons = []files.File{{Name: "o-0.png", Body: []byte("PNG")}, {Name: "o-1.png", Body: []byte("PNG1")}}
 	if err := BuildBundle(o); err != nil {
 		t.Fatalf("BuildBundle: %v", err)
 	}
-	resources := filepath.Join(dest, "Contents", "Resources")
-	for _, name := range []string{"o-0.png", "linked.png"} {
-		if b, err := os.ReadFile(filepath.Join(resources, name)); err != nil || string(b) != "PNG" {
-			t.Errorf("%s was not copied: %q %v", name, b, err)
+	for _, icon := range o.Icons {
+		if b, err := os.ReadFile(filepath.Join(dest, "Contents", "Resources", icon.Name)); err != nil || string(b) != string(icon.Body) {
+			t.Errorf("%s = %q, %v, want %q", icon.Name, b, err, icon.Body)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(resources, "archive.png")); err == nil {
-		t.Error("the directory archive.png was copied")
 	}
 }
 
-func iconsDir(t *testing.T) string {
-	t.Helper()
+// A checkout's volume can tell apart two names that the one holding the app
+// cannot. APFS never distinguishes the two ways to encode an accent.
+func TestBuildBundleRefusesIconsTheVolumeTakesForOne(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "o-0.png"), []byte("PNG"), 0o644); err != nil {
+	composed, decomposed := "caf\u00e9.png", "cafe\u0301.png"
+	if err := os.WriteFile(filepath.Join(dir, composed), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return dir
+	if _, err := os.Stat(filepath.Join(dir, decomposed)); err != nil {
+		t.Skip("this volume tells the two names apart")
+	}
+	dest := filepath.Join(dir, "onto.app")
+	o := opts(dest, stubCompiler("BINARY"))
+	o.Icons = []files.File{{Name: composed}, {Name: decomposed}}
+	if err := BuildBundle(o); err == nil || !strings.Contains(err.Error(), decomposed) {
+		t.Errorf("BuildBundle = %v, want it to name %s", err, decomposed)
+	}
+	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
+		t.Error("an app missing one of its icons was installed")
+	}
 }
 
 func TestBundleWritesAnAppIconWhenOneIsThere(t *testing.T) {

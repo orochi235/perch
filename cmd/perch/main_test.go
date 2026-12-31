@@ -582,6 +582,65 @@ func TestInstallFinishesWhenTheOldAppCannotBeDeleted(t *testing.T) {
 	}
 }
 
+// Generated/ is the new build's once it is in place, so a file of the old one
+// that cannot be deleted is only mentioned.
+func TestABuildFinishesWhenTheOldGeneratedCannotBeDeleted(t *testing.T) {
+	for _, cmd := range []string{"build", "install"} {
+		t.Run(cmd, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			h.write("menubar/Generated/old.swift", "// old")
+			menubar := filepath.Join(h.dir, "menubar")
+			locked := filepath.Join(menubar, "Generated", "old.swift")
+			if out, err := exec.Command("chflags", "uchg", locked).CombinedOutput(); err != nil {
+				t.Skipf("chflags: %v: %s", err, out)
+			}
+			t.Cleanup(func() { _ = exec.Command("chflags", "-R", "nouchg", menubar).Run() })
+
+			if got := h.run(cmd); got != 0 {
+				t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+			}
+			left, err := filepath.Glob(filepath.Join(menubar, ".perch-build-*"))
+			if err != nil || len(left) != 1 {
+				t.Fatalf("left beside Generated: %v, %v; want the old one", left, err)
+			}
+			if !strings.Contains(h.stdout(), "still at "+left[0]) {
+				t.Errorf("stdout = %q, want it to say where the old files are", h.stdout())
+			}
+			if _, err := os.Stat(filepath.Join(menubar, "Generated", "main.swift")); err != nil {
+				t.Errorf("the new build is not in place: %v", err)
+			}
+			if _, err := os.Lstat(locked); !os.IsNotExist(err) {
+				t.Errorf("old.swift is still in Generated: %v", err)
+			}
+			if cmd == "install" && len(h.loaded) != 1 {
+				t.Errorf("bootstrapped %v, want the install finished", h.loaded)
+			}
+		})
+	}
+}
+
+// Artwork can be exported again while a build compiles. The app gets what was
+// checked, not a file caught half written.
+func TestInstallBundlesTheArtworkItChecked(t *testing.T) {
+	h := newHarness(t, strings.Replace(exampleSpec, "icon: rectangle.3.group", "icon: {asset: logo}", 1))
+	var art bytes.Buffer
+	if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, 36, 36))); err != nil {
+		t.Fatal(err)
+	}
+	h.write("menubar/Icons/logo.png", art.String())
+	h.env.compile = func(_ context.Context, _ []string, out string) error {
+		h.write("menubar/Icons/logo.png", "")
+		return os.WriteFile(out, []byte("BINARY"), 0o755)
+	}
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	b, err := os.ReadFile(filepath.Join(h.home, "Applications", "onto.app", "Contents", "Resources", "logo.png"))
+	if err != nil || !bytes.Equal(b, art.Bytes()) {
+		t.Errorf("the bundle's logo.png is %d bytes, %v; want the %d that were checked", len(b), err, art.Len())
+	}
+}
+
 // Whatever becomes of an install, the plist it staged is not left behind.
 func TestInstallLeavesNoStagedPlist(t *testing.T) {
 	h := newHarness(t, exampleSpec)

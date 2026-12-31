@@ -10,6 +10,12 @@ import (
 	"strings"
 )
 
+// File is a file held in memory: its name, without a directory, and all of it.
+type File struct {
+	Name string
+	Body []byte
+}
+
 // WithExt is every file in dir whose name ends in ext, sorted. A link counts as
 // what it is to; one to nothing is listed, so that reading it says so. A dir
 // that is not there has none; one that cannot be read, a broken link included,

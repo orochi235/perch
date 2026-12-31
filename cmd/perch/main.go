@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
@@ -37,11 +38,19 @@ Flags come after the command; -C sets the directory to work in.
 // drive the whole of install without compiling Swift or loading a LaunchAgent.
 type env struct {
 	out, err io.Writer
-	compile  install.Compiler       // nil compiles with swiftc
-	sign     install.Signer         // nil signs with codesign
-	launchd  install.Launchctl      // nil drives the real launchctl
-	wait     install.Wait           // zero polls for about two seconds
-	start    func(bin string) error // nil runs the binary in the foreground
+	compile  install.Compiler                             // nil compiles with swiftc
+	sign     install.Signer                               // nil signs with codesign
+	launchd  install.Launchctl                            // nil drives the real launchctl
+	wait     install.Wait                                 // zero polls for about two seconds
+	start    func(bin string) error                       // nil runs the binary in the foreground
+	write    func(*project.Project, []backend.File) error // nil replaces menubar/Generated/
+}
+
+func (e *env) writeGenerated(p *project.Project, files []backend.File) error {
+	if e.write != nil {
+		return e.write(p, files)
+	}
+	return p.WriteGenerated(files)
 }
 
 func (e *env) launchctl() install.Launchctl {
@@ -202,30 +211,44 @@ func enter(dir string) (string, error) {
 
 // emit loads the project and rewrites menubar/Generated/. No other build of the
 // project touches that until unlock is called, which a command that compiles it
-// does once it has.
-func emit(dir string, e *env) (p *project.Project, unlock func(), err error) {
+// does once it has. Stops are caught from the first write on, so that Ctrl-C
+// cannot leave half a build in the repo; the command releases them.
+func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err error) {
 	p, err = project.Load(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	files, err := swiftappkit.New().Emit(p.Spec)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
+	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
 	unlock, err = p.Lock(func() {
 		fmt.Fprintln(e.out, "waiting for another build of this project…")
-	})
+	}, leftover)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	if err := p.WriteGenerated(files); err != nil {
+	// Not before Lock, whose wait only the signal's usual effect can end.
+	s = catchStops()
+	err = e.writeGenerated(p, files)
+	var left *project.Leftover
+	if errors.As(err, &left) {
+		leftover(left)
+		err = nil
+	}
+	if err == nil {
+		err = s.caught()
+	}
+	if err != nil {
+		s.release()
 		unlock()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, f := range files {
 		fmt.Fprintf(e.out, "  %s\n", filepath.Join("menubar", "Generated", f.Name))
 	}
-	return p, unlock, nil
+	return p, unlock, s, nil
 }
 
 func runBuild(args []string, e *env) error {
@@ -237,13 +260,14 @@ func runBuild(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, unlock, s, err := emit(root, e)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	defer s.release()
 	fmt.Fprintf(e.out, "built %s\n", p.Spec.App.Name)
-	return nil
+	return s.caught()
 }
 
 func runRun(args []string, e *env) error {
@@ -255,12 +279,11 @@ func runRun(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, unlock, s, err := emit(root, e)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	s := catchStops()
 	defer s.release()
 	tmp, err := os.MkdirTemp("", "perch-run-")
 	if err != nil {
@@ -289,11 +312,12 @@ func runInstall(args []string, e *env) error {
 	if err != nil {
 		return err
 	}
-	p, unlock, err := emit(root, e)
+	p, unlock, s, err := emit(root, e)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	defer s.release()
 	bundle, err := p.BundlePath()
 	if err != nil {
 		return err
@@ -303,8 +327,6 @@ func runInstall(args []string, e *env) error {
 		return err
 	}
 
-	s := catchStops()
-	defer s.release()
 	// Staged first, so a plist that cannot be written fails the install while
 	// the app already there still stands.
 	app := appOf(p)

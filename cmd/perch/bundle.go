@@ -43,7 +43,7 @@ func bundleApp(p *project.Project, app install.App, dest string, e *env, s *stop
 		Dest:    dest,
 		Compile: e.compile,
 		Sign:    e.sign,
-		Icons:   p.IconsDir(),
+		Icons:   p.Icons,
 		AppIcon: icon,
 	})
 	var left *install.Leftover

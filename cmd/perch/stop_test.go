@@ -11,6 +11,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/orochi235/perch/v2/internal/backend"
+	"github.com/orochi235/perch/v2/internal/project"
 )
 
 // Ctrl-C is how perch run says to stop it, so it has to take the temporary
@@ -74,6 +77,36 @@ func TestStoppingABuildRemovesWhatItStaged(t *testing.T) {
 					t.Errorf("%s: %s: left %v behind", cmd, during, left)
 				}
 			}
+		}
+	}
+}
+
+// Generated/ is committed, so Ctrl-C while it is replaced has to leave a whole
+// build there and nothing beside it.
+func TestStoppingAWriteFinishesIt(t *testing.T) {
+	for _, cmd := range []string{"build", "run", "install"} {
+		h := newHarness(t, exampleSpec)
+		h.write("menubar/Generated/old.swift", "// old")
+		h.env.write = func(p *project.Project, files []backend.File) error {
+			interrupt(t)
+			time.Sleep(50 * time.Millisecond)
+			return p.WriteGenerated(files)
+		}
+		if got := h.run(cmd); got != 130 || h.stderr() != "" {
+			t.Errorf("%s: status = %d, stderr = %q, want a quiet 130", cmd, got, h.stderr())
+		}
+		if len(h.sources) != 0 {
+			t.Errorf("%s: went on to compile %v", cmd, h.sources)
+		}
+		beside, err := os.ReadDir(filepath.Join(h.dir, "menubar"))
+		if err != nil || len(beside) != 1 {
+			t.Errorf("%s: menubar/ holds %v, %v, want only Generated", cmd, beside, err)
+		}
+		if _, err := os.Stat(filepath.Join(h.dir, "menubar", "Generated", "main.swift")); err != nil {
+			t.Errorf("%s: the new build is not in place: %v", cmd, err)
+		}
+		if _, err := os.Stat(filepath.Join(h.dir, "menubar", "Generated", "old.swift")); err == nil {
+			t.Errorf("%s: Generated still holds the old build's file", cmd)
 		}
 	}
 }
