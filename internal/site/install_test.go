@@ -97,6 +97,27 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 	})
 }
 
+// The volume can turn read-only once the new site is live.
+func TestInstallMovesNothingOnceTheNewSiteIsLive(t *testing.T) {
+	parent := t.TempDir()
+	built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
+	putSite(t, built, "new")
+	putSite(t, out, "old")
+	live := false
+	withMoves(t, func(from, to string) error {
+		if live {
+			return errors.New("read-only file system")
+		}
+		err := os.Rename(from, to)
+		live = err == nil && to == out
+		return err
+	}, unsupported)
+	if err := install(built, output{out, out}); err != nil {
+		t.Errorf("install = %v for a site that is live", err)
+	}
+	wantFile(t, filepath.Join(out, "index.html"), "new")
+}
+
 // A server on out must never find it missing.
 func TestInstallSwapsInOneStepWhereTheSystemCan(t *testing.T) {
 	parent := t.TempDir()

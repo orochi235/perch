@@ -28,10 +28,10 @@ func (e *strandedError) Error() string {
 
 func (e *strandedError) Unwrap() error { return e.err }
 
-// install moves built to out, and what was at out to built. It refuses to
-// displace anything but an earlier build, and judges that by the directory it
-// displaced: out may have been filled since Build looked. A strandedError means
-// the directory holding built must be kept.
+// install moves built to out, and what was at out into the directory holding
+// built. It refuses to displace anything but an earlier build, and judges that by
+// the directory it displaced: out may have been filled since Build looked. A
+// strandedError means the directory holding built must be kept.
 func install(built string, out output) error {
 	err := rename(built, out.dir)
 	if err == nil {
@@ -40,18 +40,20 @@ func install(built string, out output) error {
 	if _, statErr := os.Lstat(out.dir); statErr != nil {
 		return err // nothing is in the way, so the move itself is what fails
 	}
-	if err := swap(built, out.dir); err != nil {
+	displaced, err := swap(built, out.dir)
+	if err != nil {
 		return err
 	}
-	refused := checkDisplaced(built, out.said)
+	refused := checkDisplaced(displaced, out.said)
 	if refused == nil {
 		return nil
 	}
-	if err := swap(built, out.dir); err != nil {
+	back, err := swap(displaced, out.dir)
+	if err != nil {
 		return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting it back: %w", refused, err)}
 	}
-	// Another build may have replaced this one at out in the meantime.
-	if err := checkDisplaced(built, out.said); err != nil {
+	// Something else may have replaced this build at out in the meantime.
+	if err := checkDisplaced(back, out.said); err != nil {
 		return &strandedError{filepath.Dir(built), err}
 	}
 	return refused
@@ -66,26 +68,23 @@ func checkDisplaced(dir, said string) error {
 	return checkHolds(dir, said)
 }
 
-// swap exchanges built and out, in one step where the system and the volume
-// can, so out always names a whole site. Where they cannot, out is absent for
-// the moment between two renames.
-func swap(built, out string) error {
-	err := exchange(built, out)
-	if !errors.Is(err, errors.ErrUnsupported) {
-		return err
+// swap puts built at out, and returns where that left what was there. It is one
+// step where the system and the volume can, so out always names a whole site.
+// Where they cannot, out is absent for the moment between two renames. Nothing
+// follows the move to out, so an error means built is not there.
+func swap(built, out string) (displaced string, err error) {
+	if err := exchange(built, out); !errors.Is(err, errors.ErrUnsupported) {
+		return built, err
 	}
 	aside := built + ".old"
 	if err := rename(out, aside); err != nil {
-		return err
+		return "", err
 	}
 	if err := rename(built, out); err != nil {
 		if restoreErr := rename(aside, out); restoreErr != nil {
-			return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting back the old one: %w", err, restoreErr)}
+			return "", &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting back the old one: %w", err, restoreErr)}
 		}
-		return err
+		return "", err
 	}
-	if err := rename(aside, built); err != nil {
-		return &strandedError{filepath.Dir(built), err}
-	}
-	return nil
+	return aside, nil
 }
