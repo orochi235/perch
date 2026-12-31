@@ -81,7 +81,11 @@ func expandUse(name, tmpl string, args *yaml.Node, src Source) (Use, error) {
 		return Use{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if !ok {
-		return Use{}, fmt.Errorf("%s: no template named %q; the templates are %s", path, tmpl, strings.Join(src.Names(), ", "))
+		names := src.Names()
+		if len(names) == 0 {
+			return Use{}, fmt.Errorf("%s: no template named %q, and no other that can be used", path, tmpl)
+		}
+		return Use{}, fmt.Errorf("%s: no template named %q; the templates are %s", path, tmpl, strings.Join(names, ", "))
 	}
 	u := Use{Name: name, Template: tmpl, File: file}
 	where := u.Where()

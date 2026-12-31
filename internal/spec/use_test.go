@@ -201,6 +201,13 @@ func TestAQuotedOrTaggedParameterStaysAString(t *testing.T) {
 	}
 }
 
+func TestAnUnknownTemplateWithNoneToSuggest(t *testing.T) {
+	_, err := ParseWith([]byte(useHead+"use: {d: {servcie: {}}}\n"), fakeTemplates{})
+	if want := `use.d: no template named "servcie", and no other that can be used`; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
 func TestUseRefusals(t *testing.T) {
 	src := fakeTemplates{
 		"svc":       agentTemplate,
