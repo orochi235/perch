@@ -3,58 +3,28 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"os/exec"
-	"os/signal"
-	"slices"
 	"syscall"
+
+	"github.com/orochi235/perch/v2/internal/stop"
 )
 
-// stopped is a command ended by a signal, Ctrl-C above all. It is what the user
-// asked for, so run reports it only in the exit status.
-type stopped struct{ sig syscall.Signal }
-
-func (s stopped) Error() string { return fmt.Sprintf("stopped: %v", s.sig) }
-
-// stopSignals are the signals that ask a command to stop. Any other that ends
-// one is a crash.
-var stopSignals = []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP}
+type stopped = stop.Stopped
 
 // stops holds the signals that would otherwise kill perch before its deferred
 // cleanup runs. The first one cancels ctx, which ends whatever was given it.
 type stops struct {
 	ctx  context.Context
-	ch   chan os.Signal
-	pass chan os.Signal // each signal again, for runChild to send on
+	held *stop.Signals
 }
 
 func catchStops() *stops {
-	ctx, cancel := context.WithCancelCause(context.Background())
-	s := &stops{ctx: ctx, ch: make(chan os.Signal, 1), pass: make(chan os.Signal, 1)}
-	for _, sig := range stopSignals {
-		// Asking for an ignored signal would undo a nohup.
-		if !signal.Ignored(sig) {
-			signal.Notify(s.ch, sig)
-		}
-	}
-	go func() {
-		for sig := range s.ch {
-			cancel(stopped{sig.(syscall.Signal)}) // only the first is kept
-			select {
-			case s.pass <- sig:
-			default:
-			}
-		}
-	}()
-	return s
+	held := stop.Catch()
+	return &stops{ctx: held.Ctx, held: held}
 }
 
 // release gives the signals back their usual effect.
-func (s *stops) release() {
-	signal.Stop(s.ch)
-	close(s.ch)
-}
+func (s *stops) release() { s.held.Release() }
 
 // caught is a stopped error once a signal has arrived, and nil until then.
 func (s *stops) caught() error { return context.Cause(s.ctx) }
@@ -73,7 +43,7 @@ func (s *stops) runChild(c *exec.Cmd) error {
 	go func() { exited <- c.Wait() }()
 	for {
 		select {
-		case sig := <-s.pass:
+		case sig := <-s.held.Again:
 			_ = c.Process.Signal(sig)
 		case err := <-exited:
 			if stop := s.caught(); stop != nil {
@@ -91,8 +61,8 @@ func stopOf(err error) error {
 	if !errors.As(err, &exit) {
 		return err
 	}
-	if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() && slices.Contains(stopSignals, ws.Signal()) {
-		return stopped{ws.Signal()}
+	if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() && stop.Asks(ws.Signal()) {
+		return stopped{Sig: ws.Signal()}
 	}
 	return err
 }

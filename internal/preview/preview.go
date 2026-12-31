@@ -7,6 +7,7 @@ package preview
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
+	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/spec"
 )
 
@@ -399,8 +401,9 @@ type Renderer struct {
 // keepUnused is how long a compiled preview stays cached after its last use.
 const keepUnused = 30 * 24 * time.Hour
 
-// Render returns one frame per state, in the order given.
-func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
+// Render returns one frame per state, in the order given. Canceling ctx stops
+// what it is compiling or running, and the cause is then the error.
+func (r Renderer) Render(ctx context.Context, s *spec.Spec, states []State) ([]Frame, error) {
 	files, err := swiftappkit.New().EmitPreview(s)
 	if err != nil {
 		return nil, err
@@ -419,7 +422,7 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		if found {
 			// Another build may have deleted it since, or it may have been built
 			// for another machine, so one that cannot run is compiled again.
-			if frames, err := run(entry, in); !cannotRun(err) {
+			if frames, err := run(ctx, entry, in); !cannotRun(err) {
 				return frames, err
 			}
 		}
@@ -430,7 +433,7 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := compile(files, dir)
+	bin, err := compile(ctx, files, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -438,16 +441,18 @@ func (r Renderer) Render(s *spec.Spec, states []State) ([]Frame, error) {
 	if entry != "" {
 		_ = publish(bin, entry)
 	}
-	return run(bin, in)
+	return run(ctx, bin, in)
 }
 
 // run gives a compiled preview its states and reads back the frames.
-func run(bin string, in []byte) ([]Frame, error) {
-	cmd := exec.Command(bin)
+func run(ctx context.Context, bin string, in []byte) ([]Frame, error) {
+	cmd := proc.Grouped(bin)
 	cmd.Stdin = bytes.NewReader(in)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
-	if err := cmd.Run(); err != nil {
+	if err := proc.Run(ctx, cmd); ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	} else if err != nil {
 		return nil, &runError{err, stderr.String()}
 	}
 	var frames []Frame
@@ -505,7 +510,7 @@ func encodeStates(states []State) ([]byte, error) {
 }
 
 // compile writes the preview's Swift into dir and builds it there.
-func compile(files []backend.File, dir string) (string, error) {
+func compile(ctx context.Context, files []backend.File, dir string) (string, error) {
 	swiftc, err := exec.LookPath("swiftc")
 	if err != nil {
 		return "", fmt.Errorf("swiftc is not on PATH: a preview is the Swift perch emits, compiled")
@@ -519,7 +524,9 @@ func compile(files []backend.File, dir string) (string, error) {
 		}
 		args = append(args, p)
 	}
-	if out, err := exec.Command(swiftc, args...).CombinedOutput(); err != nil {
+	if out, err := proc.CombinedOutput(ctx, proc.Grouped(swiftc, args...)); ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	} else if err != nil {
 		return "", fmt.Errorf("compiling the preview: %w\n%s", err, out)
 	}
 	return bin, nil

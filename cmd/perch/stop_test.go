@@ -200,7 +200,7 @@ func TestAStopBeforeTheChildKeepsItFromStarting(t *testing.T) {
 	interrupt(t)
 	<-s.ctx.Done()
 	c := exec.Command("true")
-	if err := s.runChild(c); err != (stopped{syscall.SIGINT}) {
+	if err := s.runChild(c); err != (stopped{Sig: syscall.SIGINT}) {
 		t.Errorf("runChild = %v, want the stop", err)
 	}
 	if c.Process != nil {

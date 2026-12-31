@@ -1,6 +1,8 @@
 package site
 
 import (
+	"context"
+	"errors"
 	"html"
 	"image"
 	"image/png"
@@ -11,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/orochi235/perch/v2/internal/preview"
 )
@@ -31,7 +34,7 @@ func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, out := range []string{repo, filepath.Join(repo, "docs"), filepath.Join(repo, "docs", "guide")} {
-		if _, err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		if _, err := Build(t.Context(), repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
 			t.Errorf("Build into %s: err = %v, want it refused", out, err)
 		}
 	}
@@ -53,10 +56,10 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 	}
 	checkout := t.TempDir()
 	s := pageOf("[gone](#gone)\n")
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.publish(checkout, output{out, out}); err == nil || !strings.Contains(err.Error(), "#gone") {
+	if err := s.publish(t.Context(), checkout, output{out, out}); err == nil || !strings.Contains(err.Error(), "#gone") {
 		t.Errorf("publish = %v, want the broken link named", err)
 	}
 	if body, err := os.ReadFile(front); err != nil || string(body) != "good" {
@@ -179,10 +182,10 @@ func publishTo(t *testing.T, checkout, said string) {
 		t.Fatal(err)
 	}
 	s := linkedSite()
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.publish(checkout, out); err != nil {
+	if err := s.publish(t.Context(), checkout, out); err != nil {
 		t.Fatalf("-o %s: %v", said, err)
 	}
 }
@@ -190,7 +193,7 @@ func publishTo(t *testing.T, checkout, said string) {
 func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	s := pageOf("text\n")
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.write(checkout, out); err != nil {
@@ -527,7 +530,7 @@ func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 // A fragment copied from GitHub has to work here, so the ids are GitHub's.
 func TestAnchorsAreTheIdsThePageIsGiven(t *testing.T) {
 	s := pageOf("Set below\n=========\n\n## a_b\n\n## Café *setup*!\n\n## See [the site](https://example.com) \\& `x_y`\n\nIn a\nrow\n---\n\n## Same\n\n## Same\n\n## Same-1\n\n```sh\n# not one\n```\n")
-	if err := s.render(t.TempDir()); err != nil {
+	if err := s.render(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	p := s.pages[0]
@@ -716,7 +719,7 @@ func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	}
 	s := pageOf("![the bar](../art/bar.png)\n")
 	s.pages[0].URL = "guide/page/"
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.write(checkout, out); err != nil {
@@ -807,14 +810,14 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	s := &Site{}
-	if text, err := s.help(root, "build"); err != nil || !strings.Contains(text, "project directory") {
+	if text, err := s.help(t.Context(), root, "build"); err != nil || !strings.Contains(text, "project directory") {
 		t.Errorf("help build = %q, %v", text, err)
 	}
-	if text, err := s.help(root, "buidl"); err == nil {
+	if text, err := s.help(t.Context(), root, "buidl"); err == nil {
 		t.Errorf("help buidl was published as %q", text)
 	}
 	t.Chdir(t.TempDir())
-	if text, err := s.help(root, "schema -o"); err == nil {
+	if text, err := s.help(t.Context(), root, "schema -o"); err == nil {
 		t.Errorf("help schema -o was published as %q", text)
 	}
 	if left, _ := os.ReadDir("."); len(left) > 0 {
@@ -839,7 +842,7 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 	if err := os.WriteFile(source, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Build(root, out); err == nil {
+	if _, err := Build(t.Context(), root, out); err == nil {
 		t.Error("built over a directory holding source")
 	}
 	if _, err := os.Stat(source); err != nil {
@@ -858,7 +861,7 @@ func pageOf(markdown string) *Site {
 // rendered is the one page of s, drawn.
 func rendered(t *testing.T, s *Site) string {
 	t.Helper()
-	if err := s.render(t.TempDir()); err != nil {
+	if err := s.render(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	return s.pages[0].html
@@ -874,12 +877,12 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 		"an empty file":          "```yaml\n```\n",
 		"an empty file, drawn":   "```yaml\n```\n\n```state up\n```\n",
 	} {
-		err := pageOf(md).render(t.TempDir())
+		err := pageOf(md).render(t.Context(), t.TempDir())
 		if err == nil || !strings.Contains(err.Error(), "docs/guide/page.md:2") {
 			t.Errorf("%s: render = %v, want the example refused where it is", name, err)
 		}
 	}
-	if err := pageOf("```yaml\n" + exampleApp + "menu: [{text: Hello}]\n```\n").render(t.TempDir()); err != nil {
+	if err := pageOf("```yaml\n"+exampleApp+"menu: [{text: Hello}]\n```\n").render(t.Context(), t.TempDir()); err != nil {
 		t.Errorf("a good example: %v", err)
 	}
 }
@@ -901,7 +904,7 @@ func TestAnExampleIsShownWithItsLastLinesEnd(t *testing.T) {
 func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 	above := strings.Repeat("\n", 100) // as in a section schema.md has further down
 	src := above + "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
-	err := pageOf(src).render(t.TempDir())
+	err := pageOf(src).render(t.Context(), t.TempDir())
 	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
 		t.Errorf("render = %v, want the second state's line", err)
 	}
@@ -909,7 +912,7 @@ func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 
 func TestRenderRefusesAStateWithNoName(t *testing.T) {
 	md := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state\nw: {code: 1}\n```\n"
-	if err := pageOf(md).render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:11: ") {
+	if err := pageOf(md).render(t.Context(), t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:11: ") {
 		t.Errorf("render = %v, want the unnamed state's line", err)
 	}
 }
@@ -917,14 +920,14 @@ func TestRenderRefusesAStateWithNoName(t *testing.T) {
 func TestRenderReportsAHelpFenceAtItsOwnLine(t *testing.T) {
 	s := pageOf("text\n\n```help buidl\n```\n")
 	s.perchBin = "/usr/bin/false" // as perch does for a command it lacks
-	if err := s.render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: ") {
+	if err := s.render(t.Context(), t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: ") {
 		t.Errorf("render = %v, want the fence's line", err)
 	}
 }
 
 func TestRenderRefusesAHelpFenceWithNoCommand(t *testing.T) {
 	for _, md := range []string{"text\n\n```help\n```\n", "text\n\n```help \nbuild\n```\n"} {
-		err := pageOf(md).render(t.TempDir())
+		err := pageOf(md).render(t.Context(), t.TempDir())
 		if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:4: a help fence names one command") {
 			t.Errorf("render %q = %v, want the fence refused where it is", md, err)
 		}
@@ -941,7 +944,7 @@ func TestRenderFindsTheRepoTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	md := "```yaml\n" + exampleApp + "use:\n  hi: {hello: {}}\nmenu: [outlet]\n```\n"
-	if err := pageOf(md).render(checkout); err != nil {
+	if err := pageOf(md).render(t.Context(), checkout); err != nil {
 		t.Error(err)
 	}
 }
@@ -949,7 +952,7 @@ func TestRenderFindsTheRepoTemplates(t *testing.T) {
 // No state reaches the rule, so nothing drawn would show the file missing.
 func TestRenderRefusesAPreviewNamingArtworkThatIsNotThere(t *testing.T) {
 	md := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\nstatus: [{when: \"!w.ok\", icon: {asset: gone}}]\n```\n\n```state up\nw: {out: hi}\n```\n"
-	err := pageOf(md).render(root)
+	err := pageOf(md).render(t.Context(), root)
 	if err == nil || !strings.Contains(err.Error(), "status[0].icon: no such file") {
 		t.Errorf("render = %v, want status[0].icon refused", err)
 	}
@@ -960,7 +963,7 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 		t.Skip("swiftc not on PATH")
 	}
 	out := t.TempDir()
-	if _, err := Build(root, out); err != nil {
+	if _, err := Build(t.Context(), root, out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -999,7 +1002,7 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 
 func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 	s := pageOf("| a | b |\n|---|---|\n| 1 | 2 |\n")
-	if err := s.render(t.TempDir()); err != nil {
+	if err := s.render(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.pages[0].html; !strings.Contains(got, `<div class="table"><table>`) || !strings.Contains(got, "</table></div>") {
@@ -1013,7 +1016,7 @@ func TestAPagesImageAndArtworkOfOneNameAreBothPublished(t *testing.T) {
 	artwork := pngOf(t, 1, 1)
 	putFile(t, filepath.Join(iconsDir(checkout), "x.png"), artwork)
 	s := pageOf("![x](../../icons/x.png)\n")
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.write(checkout, out); err != nil {
@@ -1041,7 +1044,7 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		putFile(t, filepath.Join(iconsDir(checkout), name), art[name])
 	}
 	s := pageOf("text\n")
-	if err := s.render(checkout); err != nil {
+	if err := s.render(t.Context(), checkout); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.write(checkout, out); err != nil {
@@ -1061,7 +1064,7 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Errorf("assets with a dark variant are %v, want wall alone", found.Dark)
 	}
 	putFile(t, filepath.Join(iconsDir(checkout), "bad.png"), "not a png")
-	if err := pageOf("text\n").render(checkout); err == nil || !strings.Contains(err.Error(), "bad.png") {
+	if err := pageOf("text\n").render(t.Context(), checkout); err == nil || !strings.Contains(err.Error(), "bad.png") {
 		t.Errorf("render = %v, want the file that is no PNG named", err)
 	}
 }
@@ -1084,8 +1087,38 @@ func TestBuildReadsTheCheckoutTheSystemWould(t *testing.T) {
 	t.Chdir(dir)
 	for _, root := range []string{"work/current/../perch", dir + "/work/current/../perch"} {
 		// Neither checkout has any pages, so the error names the one looked in.
-		if _, err := Build(root, "_site"); err == nil || !strings.Contains(err.Error(), dir+"/releases/perch/docs/") {
+		if _, err := Build(t.Context(), root, "_site"); err == nil || !strings.Contains(err.Error(), dir+"/releases/perch/docs/") {
 			t.Errorf("Build(%s) = %v, want releases/perch read", root, err)
 		}
+	}
+}
+
+// On a cold cache go build runs long enough to be stopped.
+func TestStoppingTheHelpBuildLeavesNothing(t *testing.T) {
+	tools, tmp := t.TempDir(), t.TempDir()
+	started := filepath.Join(tools, "started")
+	script := "#!/bin/sh\ntouch '" + started + "'\nexec sleep 60\n"
+	if err := os.WriteFile(filepath.Join(tools, "go"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	t.Setenv("TMPDIR", tmp)
+	why := errors.New("stopped")
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel(why)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	out := filepath.Join(tmp, "_site")
+	if _, err := Build(ctx, root, out); !errors.Is(err, why) {
+		t.Errorf("Build = %v, want the stop", err)
+	}
+	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
+		t.Errorf("the temporary directory holds %v, %v", left, err)
 	}
 }

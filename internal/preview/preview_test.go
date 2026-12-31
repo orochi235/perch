@@ -85,7 +85,7 @@ func render(t *testing.T, s *spec.Spec, states []State) []Frame {
 	if _, err := exec.LookPath("swiftc"); err != nil {
 		t.Skip("swiftc not on PATH")
 	}
-	frames, err := Renderer{}.Render(s, states)
+	frames, err := Renderer{}.Render(t.Context(), s, states)
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}

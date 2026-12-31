@@ -1,6 +1,7 @@
 package site
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"fmt"
@@ -10,7 +11,6 @@ import (
 	"image/png"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -19,6 +19,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit"
 	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/preview"
+	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/site/figure"
 	"github.com/orochi235/perch/v2/internal/spec"
@@ -31,8 +32,11 @@ var assets embed.FS
 // already there once the new one is whole and its links hold. It refuses an out
 // holding anything else. It returns the absolute path of the site, since out may
 // lead elsewhere once the site is in place: "." leads to the directory replaced.
-// A *Leftover comes with a site that is in place all the same.
-func Build(root, out string) (string, error) {
+// An error that is a *Leftover, not one wrapping it, comes with a site that is in
+// place all the same. Canceling ctx ends the build, with the cause as its error,
+// until the site starts moving into place: that is a few renames, which are
+// finished or undone.
+func Build(ctx context.Context, root, out string) (string, error) {
 	dest, err := resolveOutput(out)
 	if err != nil {
 		return "", err
@@ -50,10 +54,10 @@ func Build(root, out string) (string, error) {
 		return "", err
 	}
 	defer s.clean()
-	if err := s.render(root); err != nil {
+	if err := s.render(ctx, root); err != nil {
 		return "", err
 	}
-	err = s.publish(root, dest)
+	err = s.publish(ctx, root, dest)
 	if _, live := err.(*Leftover); err != nil && !live {
 		return "", err
 	}
@@ -119,7 +123,7 @@ func absolute(path string) (string, error) {
 // hold, so a build that fails leaves the last good site being served. The
 // directory it works in goes with it, unless that holds something of the user's.
 // Where only deleting that directory fails, the error is a *Leftover.
-func (s *Site) publish(root string, out output) (err error) {
+func (s *Site) publish(ctx context.Context, root string, out output) (err error) {
 	parent := filepath.Dir(out.dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
@@ -137,7 +141,7 @@ func (s *Site) publish(root string, out output) (err error) {
 			if err == nil {
 				err = left
 			} else {
-				err = fmt.Errorf("%w; %v", err, left) // not wrapped: this site is not in place
+				err = fmt.Errorf("%w; %w", err, left)
 			}
 		}
 	}()
@@ -149,7 +153,7 @@ func (s *Site) publish(root string, out output) (err error) {
 	if err := checkLinks(built); err != nil {
 		return err
 	}
-	return install(built, out)
+	return install(ctx, built, out)
 }
 
 // marker is the file a build leaves at the root of its output, and nothing else
@@ -183,7 +187,7 @@ type previewJob struct {
 	art   figure.Art // less its Base, which is the page's
 }
 
-func (s *Site) render(root string) error {
+func (s *Site) render(ctx context.Context, root string) error {
 	var jobs []previewJob
 	var err error
 	if s.icons, err = files.WithExt(iconsDir(root), ".png"); err != nil {
@@ -194,6 +198,9 @@ func (s *Site) render(root string) error {
 		return err
 	}
 	for _, p := range s.pages {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
 		for _, b := range p.blocks {
 			switch b.kind {
 			case specBlock:
@@ -217,7 +224,7 @@ func (s *Site) render(root string) error {
 				}
 				b.html = codeHTML("yaml", b.text)
 			case helpBlock:
-				text, err := s.help(root, b.text)
+				text, err := s.help(ctx, root, b.text)
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
@@ -227,7 +234,7 @@ func (s *Site) render(root string) error {
 			}
 		}
 	}
-	if err := runPreviews(jobs); err != nil {
+	if err := runPreviews(ctx, jobs); err != nil {
 		return err
 	}
 	for _, p := range s.pages {
@@ -257,7 +264,7 @@ func buildable(root, src string) (*spec.Spec, error) {
 // runPreviews compiles and runs each page's previews. Every one is a swiftc
 // run, so they go concurrently, and the cache means a rebuild after an edit to
 // the prose compiles nothing at all.
-func runPreviews(jobs []previewJob) error {
+func runPreviews(ctx context.Context, jobs []previewJob) error {
 	if len(jobs) == 0 {
 		return nil
 	}
@@ -275,7 +282,7 @@ func runPreviews(jobs []previewJob) error {
 			defer wg.Done()
 			tokens <- struct{}{}
 			defer func() { <-tokens }()
-			if err := job.run(r); err != nil {
+			if err := job.run(ctx, r); err != nil {
 				mu.Lock()
 				if failed == nil {
 					failed = err
@@ -288,7 +295,7 @@ func runPreviews(jobs []previewJob) error {
 	return failed
 }
 
-func (j previewJob) run(r preview.Renderer) error {
+func (j previewJob) run(ctx context.Context, r preview.Renderer) error {
 	where := j.block.where(j.page)
 	states := make([]preview.State, 0, len(j.block.states))
 	for _, fence := range j.block.states {
@@ -298,7 +305,7 @@ func (j previewJob) run(r preview.Renderer) error {
 		}
 		states = append(states, state)
 	}
-	frames, err := r.Render(j.spec, states)
+	frames, err := r.Render(ctx, j.spec, states)
 	if err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
@@ -323,22 +330,25 @@ func cacheDir() string {
 // help is what `perch <command> -h` prints, so the flags a page shows are the
 // binary's own. It takes the command's name alone: a flag before the -h can take
 // it for a value, and then the command runs.
-func (s *Site) help(root, command string) (string, error) {
+func (s *Site) help(ctx context.Context, root, command string) (string, error) {
 	if strings.HasPrefix(command, "-") || len(strings.Fields(command)) != 1 {
 		return "", fmt.Errorf("a help fence names one command, as in `help build`, not %q", command)
 	}
-	bin, err := s.perch(root)
+	bin, err := s.perch(ctx, root)
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command(bin, command, "-h").CombinedOutput()
+	out, err := proc.CombinedOutput(ctx, proc.Grouped(bin, command, "-h"))
+	if ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	}
 	if err != nil {
 		return "", fmt.Errorf("perch %s -h: %w\n%s", command, err, out)
 	}
 	return strings.TrimRight(string(out), "\n"), nil
 }
 
-func (s *Site) perch(root string) (string, error) {
+func (s *Site) perch(ctx context.Context, root string) (string, error) {
 	if s.perchBin != "" {
 		return s.perchBin, nil
 	}
@@ -348,9 +358,11 @@ func (s *Site) perch(root string) (string, error) {
 	}
 	s.perchDir = dir
 	bin := filepath.Join(dir, "perch")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/perch")
+	cmd := proc.Grouped("go", "build", "-o", bin, "./cmd/perch")
 	cmd.Dir = root
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := proc.CombinedOutput(ctx, cmd); ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	} else if err != nil {
 		return "", fmt.Errorf("building perch for its own usage text: %w\n%s", err, out)
 	}
 	s.perchBin = bin

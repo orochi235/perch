@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 
 	"github.com/orochi235/perch/v2/internal/site"
+	"github.com/orochi235/perch/v2/internal/stop"
 )
 
 func main() {
@@ -39,15 +41,29 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	built, err := site.Build(*root, *out)
-	if left := (*site.Leftover)(nil); errors.As(err, &left) {
+	// Held only while there is something to clean up, so Ctrl-C ends the server.
+	signals := stop.Catch()
+	built, err := site.Build(signals.Ctx, *root, *out)
+	signals.Release()
+	var stopped stop.Stopped
+	left, live := err.(*site.Leftover)
+	switch {
+	case live:
 		fmt.Fprintln(stderr, "site:", left)
-	} else if err != nil {
+	case errors.As(err, &stopped):
+		if errors.As(err, &left) {
+			fmt.Fprintln(stderr, "site:", left)
+		}
+		return stopped.Status()
+	case err != nil:
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
 	fmt.Fprintln(stdout, "built", *out)
 
+	if errors.As(context.Cause(signals.Ctx), &stopped) {
+		return stopped.Status() // too late to stop the build, but not the server
+	}
 	if *serve == "" {
 		return 0
 	}

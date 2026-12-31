@@ -3,6 +3,7 @@
 package proc
 
 import (
+	"bytes"
 	"context"
 	"os/exec"
 	"syscall"
@@ -32,6 +33,14 @@ func Run(ctx context.Context, c *exec.Cmd) error {
 		return err
 	}
 	return Wait(ctx, c)
+}
+
+// CombinedOutput is Run, and what the command wrote to stdout and stderr.
+func CombinedOutput(ctx context.Context, c *exec.Cmd) ([]byte, error) {
+	var out bytes.Buffer
+	c.Stdout, c.Stderr = &out, &out
+	err := Run(ctx, c)
+	return out.Bytes(), err
 }
 
 // Wait is Run for a command already started.
