@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/orochi235/perch/v2/internal/backend"
 	"github.com/orochi235/perch/v2/internal/files"
+	"github.com/orochi235/perch/v2/internal/proc"
 	"github.com/orochi235/perch/v2/internal/project"
 )
 
@@ -35,10 +37,10 @@ func TestStoppingRunRemovesTheBundle(t *testing.T) {
 	}
 }
 
-// Ctrl-C reaches the app and perch at once, and the app may be gone before perch
-// hears of it. A crash is also a signal, but not one the user sent.
+// A kill of the app itself never reaches perch. A crash is also a signal, but
+// not one the user sent.
 func TestTheAppsOwnSignalTellsAStopFromACrash(t *testing.T) {
-	for sig, want := range map[string]int{"INT": 130, "TERM": 143, "ABRT": 1} {
+	for sig, want := range map[string]int{"INT": 130, "TERM": 143, "QUIT": 131, "ABRT": 1} {
 		h := newHarness(t, exampleSpec)
 		h.env.start = nil
 		h.env.compile = func(_ context.Context, _ []string, out string) error {
@@ -206,6 +208,107 @@ func TestAStopBeforeTheChildKeepsItFromStarting(t *testing.T) {
 	if c.Process != nil {
 		t.Error("the child was started")
 	}
+}
+
+// The app hears each signal once, whether a terminal sent it to perch's whole
+// process group or something sent it to perch alone.
+func TestTheAppHearsEachSignalOnce(t *testing.T) {
+	const role, files = "PERCH_TEST_ROLE", "PERCH_TEST_DIR"
+	heard, ready := filepath.Join(os.Getenv(files), "heard"), filepath.Join(os.Getenv(files), "ready")
+	switch os.Getenv(role) {
+	case "perch":
+		s := catchStops()
+		defer s.release()
+		_ = os.Setenv(role, "app")
+		_ = (&env{}).run(filepath.Join(os.Getenv(files), "app"), s)
+		return
+	case "app":
+		got := make(chan os.Signal, 10)
+		signal.Notify(got, syscall.SIGINT)
+		if err := os.WriteFile(ready, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		<-got
+		time.Sleep(500 * time.Millisecond) // for a second one to come
+		_ = os.WriteFile(heard, []byte(strconv.Itoa(1+len(got))), 0o644)
+		return
+	}
+	for _, toGroup := range []bool{true, false} {
+		dir := t.TempDir()
+		app := "#!/bin/sh\nexec '" + os.Args[0] + "' '-test.run=^" + t.Name() + "$'\n"
+		if err := os.WriteFile(filepath.Join(dir, "app"), []byte(app), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		perch := proc.Grouped(os.Args[0], "-test.run=^"+t.Name()+"$")
+		perch.Env = append(os.Environ(), role+"=perch", files+"="+dir)
+		if err := perch.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitForFile(t, filepath.Join(dir, "ready"))
+		pid := perch.Process.Pid
+		if toGroup {
+			pid = -pid
+		}
+		if err := syscall.Kill(pid, syscall.SIGINT); err != nil {
+			t.Error(err)
+		}
+		_ = perch.Wait()
+		if got, _ := os.ReadFile(filepath.Join(dir, "heard")); string(got) != "1" {
+			t.Errorf("to the group %v: the app heard %q signals, want 1", toGroup, got)
+		}
+	}
+}
+
+// A supervisor may follow a signal the app rides out with one it does not.
+func TestASecondSignalReachesTheApp(t *testing.T) {
+	for range 20 {
+		s := catchStops()
+		ready := filepath.Join(t.TempDir(), "ready")
+		done := make(chan error, 1)
+		c := proc.Grouped("sh", "-c", `trap "" HUP; : > "$1"; exec sleep 10`, "sh", ready)
+		began := time.Now()
+		go func() { done <- s.runChild(c) }()
+		waitForFile(t, ready)
+		for _, sig := range []syscall.Signal{syscall.SIGHUP, syscall.SIGTERM} {
+			if err := syscall.Kill(os.Getpid(), sig); err != nil {
+				t.Fatal(err)
+			}
+		}
+		<-done
+		s.release()
+		if time.Since(began) > 8*time.Second {
+			t.Fatal("SIGTERM never reached the app")
+		}
+	}
+}
+
+// A stop that comes as the app starts either keeps it from starting or reaches it.
+func TestAStopDuringTheStartIsNotLost(t *testing.T) {
+	for range 20 {
+		s := catchStops()
+		done := make(chan error, 1)
+		c := proc.Grouped("sleep", "10")
+		s.mu.Lock() // holds both, so either may go first
+		go func() { done <- s.runChild(c) }()
+		interrupt(t)
+		s.mu.Unlock()
+		began := time.Now()
+		if err := <-done; err != (stopped{syscall.SIGINT}) || time.Since(began) > 8*time.Second {
+			t.Errorf("runChild = %v after %v, want the stop at once", err, time.Since(began))
+		}
+		s.release()
+	}
+}
+
+func waitForFile(t *testing.T, path string) {
+	t.Helper()
+	for range 1000 {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("%s never appeared", path)
 }
 
 // interrupt sends perch a Ctrl-C and returns once it has been delivered.
