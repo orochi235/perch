@@ -128,9 +128,9 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
         if !l.gutter { out["gutter"] = false }
         look = l
     case .field(let placeholder, let make, _, _):
-        // Refused only where other text would be too: what is typed can be the reason.
-        let action = make("query")
-        return ["field": placeholder, "action": Act.refusal(make("http://localhost")) == nil ? verb(action) : encoded(action)]
+        // Never as refused: what is typed can be the reason, and no text tried
+        // here says what another would do.
+        return ["field": placeholder, "action": verb(make("query"))]
     }
     // AppKit leaves the newlines out of a title with nothing to style.
     if let title = out["title"] as? String, title.contains(where: \.isNewline), look.title(title) == nil {

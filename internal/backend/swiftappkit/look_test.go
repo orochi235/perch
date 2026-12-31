@@ -120,7 +120,12 @@ print(refused(.item("a", post("http://x/", ["name", "name"]))))
 print(refused(.item("a", post("x", ["name"]))))
 print(refused(.item("a", post("http://x/", ["name", "query"]))))
 print(refused(.field("a", { post("http://x/", ["query", $0]) }, reads: [], origin: .once(1))))
-print(refused(.field("a", { post("/" + $0, []) }, reads: [], origin: .once(1))))
+// What is typed settles it, which only the running app has.
+print(refused(.field("a", { post("http://localhost:" + $0 + "/", []) }, reads: [], origin: .once(1))))
+print(refused(.item("a", .open("/tmp/report\0.txt"))))
+print(refused(.item("a", post("http://x/a\0b", []))))
+for port in ["0", "65535", "65536", "99999999999999999999"] { print(refused(.item("a", post("http://u:1@[::1]:\(port)?a:0", [])))) }
+for argv in [["LANG=C"], ["LANG=C", " "], ["echo", "a\0b"], [], ["LANG=C", "no-such-command", ""]] { print(refused(.item("a", .run(argv)))) }
 `
 
 // What the app would alert about instead of doing, a page says too, from the same
@@ -130,7 +135,18 @@ func TestAPreviewSaysWhatTheAppRefuses(t *testing.T) {
 Not an http:// or https:// URL with a host.
 sent
 sent
+sent
+The target holds a NUL character, which no path or URL can.
 Not an http:// or https:// URL with a host.
+The URL asks for port 0, and a port is 1 to 65535.
+sent
+The URL asks for port 65536, and a port is 1 to 65535.
+The URL asks for port 99999999999999999999, and a port is 1 to 65535.
+LANG=C sets variables but names no command
+the command to run is empty
+argument 1 holds a NUL character, which no command can be given
+there is no command to run
+sent
 `
 	if got := runPreviewProbe(t, refusedProbe); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
