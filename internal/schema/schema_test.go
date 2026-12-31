@@ -918,6 +918,39 @@ window: {url: "http://localhost:4747", zoom: `+zoom+`}
 	}
 }
 
+// A window's menus answer their shortcuts, which a hotkey would take from them.
+func TestSchemaAgreesWithTheParserOnTheWindowsShortcuts(t *testing.T) {
+	keys := []string{"cmd+shift+space", "cmd+shift+q", "cmd+shift+0", "cmd+opt+w", "cmd+ctrl+q", "ctrl+q", "cmd+=", "cmd+k", "cmd+shift+-", "cmd+opt+shift+z", "f5"}
+	for _, s := range (&spec.Window{Zoom: &spec.Zoom{}}).Shortcuts() {
+		mods := []string{"cmd"}
+		if s.Keys.Opt {
+			mods = append(mods, "opt")
+		}
+		if s.Keys.Shift {
+			mods = append(mods, "shift")
+		}
+		if s.Keys.Ctrl || len(mods) > 2 {
+			t.Fatalf("%s: this test spells only cmd with opt or shift", s.Keys)
+		}
+		keys = append(keys, strings.Join(mods, "+")+"+"+s.Keys.Key)
+		if len(mods) == 2 {
+			keys = append(keys, mods[1]+"+"+mods[0]+"+"+s.Keys.Key)
+		}
+	}
+	for _, key := range keys {
+		for _, window := range []string{
+			"",
+			`window: {url: "http://localhost:4747"}`,
+			`window: {url: "http://localhost:4747", zoom: {min: 0.5, max: 2, step: 0.1}}`,
+		} {
+			agreeOnFile(t, key+" "+window, `
+app: {name: a, id: dev.a, icon: circle, interval: 1s, hotkey: `+strconv.Quote(key)+`}
+`+window+`
+`)
+		}
+	}
+}
+
 func TestSchemaAgreesWithTheParserOnStringsWithADefault(t *testing.T) {
 	for _, v := range []string{`null`, `""`, `a`, `off`, `5`} {
 		agreeOnFile(t, "title: "+v, `

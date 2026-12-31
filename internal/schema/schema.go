@@ -66,7 +66,9 @@ const body = `{
   "not": {"anyOf": [
     {"required": ["app", "menu"], "properties": {"app": {"required": ["gutter"], "properties": {"gutter": {"enum": [false]}}}, "menu": {"contains": {"type": "object", "required": ["toggle"]}}}},
     {"required": ["app", "status"], "properties": {"app": {"required": ["tint"], "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}, "status": {"contains": {"type": "object", "required": ["icon"], "not": {"required": ["tint"]}, "properties": {"icon": {"$ref": "#/definitions/artwork"}}}}}},
-    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}}
+    {"required": ["app", "status"], "properties": {"app": {"required": ["icon"], "properties": {"icon": {"$ref": "#/definitions/artwork"}}}, "status": {"contains": {"type": "object", "required": ["tint"], "not": {"required": ["icon"]}, "properties": {"tint": {"$ref": "#/definitions/symbolTint"}}}}}},
+    {"required": ["app", "window"], "properties": {"app": {"required": ["hotkey"], "properties": {"hotkey": {"pattern": "^(cmd\\+[acmhqrvwxz]|(cmd\\+opt|opt\\+cmd)\\+[hq]|(cmd\\+shift|shift\\+cmd)\\+z)$"}}}}},
+    {"required": ["app", "window"], "properties": {"app": {"required": ["hotkey"], "properties": {"hotkey": {"pattern": "^(cmd\\+[-0]|(cmd\\+shift|shift\\+cmd)\\+=)$"}}}, "window": {"required": ["zoom"]}}}
   ]},
   "properties": {
     "app": {
@@ -82,7 +84,7 @@ const body = `{
         "interval": {"$ref": "#/definitions/duration", "description": "Poll interval, e.g. 5s or 1m30s."},
         "sign": {"type": "string", "description": "Keychain code signing identity for the .app. Omit to sign ad-hoc."},
         "gutter": {"type": "boolean", "description": "false drops the menu's checkmark column, so its rows sit left. A toggle: item then has nowhere to draw and is refused."},
-        "hotkey": {"$ref": "#/definitions/shortcut", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20."},
+        "hotkey": {"$ref": "#/definitions/shortcut", "description": "A shortcut that opens the menu from any app, e.g. cmd+shift+space: modifiers (cmd, opt, ctrl, shift) joined by + before one key, in lowercase. It needs cmd, opt or ctrl unless the key is f1 to f20. With a window:, it cannot be a shortcut the window's menus use."},
         "quit": {
           "type": "array",
           "description": "What quitting asks first. First matching rule wins; the last takes no when:.",
