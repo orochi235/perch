@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -29,6 +30,9 @@ type Site struct {
 // pages that quote from it.
 func Load(root string) (*Site, error) {
 	s := &Site{Root: root, Sections: nav(), anchors: map[string][]*Page{}}
+	if err := checkNav(s.Sections); err != nil {
+		return nil, err
+	}
 	sources := map[string]*document{}
 
 	for _, section := range s.Sections {
@@ -57,6 +61,40 @@ func Load(root string) (*Site, error) {
 		}
 	}
 	return s, s.checkSchemaIsPublished(sources["docs/schema.md"])
+}
+
+// checkNav fails the build when two entries share a URL, where the later page
+// would be written over the earlier, or publish the same markdown, where a link
+// to it could mean either.
+func checkNav(sections []*Section) error {
+	type part struct{ source, schema string }
+	files, parts := map[string]*Page{}, map[part]*Page{}
+	for _, section := range sections {
+		for _, p := range section.Pages {
+			file := path.Join("/", p.URL, "index.html")[1:]
+			if first, ok := files[file]; ok {
+				return fmt.Errorf("nav.go gives %q and %q one page, %s; change the URL of one", first.Title, p.Title, file)
+			}
+			files[file] = p
+			from := part{p.Source, p.Schema}
+			if first, ok := parts[from]; ok {
+				return fmt.Errorf("nav.go lists %s twice, as %q and %q; drop one", p.publishes(), first.Title, p.Title)
+			}
+			parts[from] = p
+		}
+	}
+	return nil
+}
+
+// publishes is the markdown p is made from, for an error to name.
+func (p *Page) publishes() string {
+	switch p.Schema {
+	case "":
+		return p.Source
+	case introSection:
+		return "the start of " + p.Source
+	}
+	return p.Source + "#" + p.Schema
 }
 
 // checkSubs fails the build when a sidebar entry names a heading its page does

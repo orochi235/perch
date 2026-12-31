@@ -252,6 +252,30 @@ func TestEverySchemaSectionIsPublishedOnce(t *testing.T) {
 	}
 }
 
+// The later of two entries with one URL would be written over the earlier.
+func TestNavEntriesShareNeitherAPageNorItsMarkdown(t *testing.T) {
+	app := &Page{Title: "app", URL: "menubar/app/", Source: "docs/schema.md", Schema: "app"}
+	for name, c := range map[string]struct {
+		page *Page
+		want string
+	}{
+		"another section":           {&Page{Title: "new", URL: "menubar/new/", Source: "docs/schema.md", Schema: "new"}, ""},
+		"another file":              {&Page{Title: "new", URL: "new/", Source: "docs/new.md"}, ""},
+		"one URL":                   {&Page{Title: "new", URL: "menubar/app/", Source: "docs/schema.md", Schema: "new"}, `"app" and "new" one page, menubar/app/index.html`},
+		"one URL, written two ways": {&Page{Title: "new", URL: "menubar/app", Source: "docs/new.md"}, `"app" and "new" one page, menubar/app/index.html`},
+		"one section":               {&Page{Title: "new", URL: "menubar/new/", Source: "docs/schema.md", Schema: "app"}, `docs/schema.md#app twice, as "app" and "new"`},
+	} {
+		err := checkNav([]*Section{{Pages: []*Page{app}}, {Pages: []*Page{c.page}}})
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: checkNav = %v, want %q", name, err, c.want)
+		}
+	}
+	guide := func(url string) *Page { return &Page{Title: "g" + url, URL: url, Source: "docs/guide/g.md"} }
+	if err := checkNav([]*Section{{Pages: []*Page{guide("a/"), guide("b/")}}}); err == nil || !strings.Contains(err.Error(), "docs/guide/g.md twice") {
+		t.Errorf("a file listed twice: checkNav = %v, want it refused", err)
+	}
+}
+
 func TestASectionUsesALinkDefinedInAnother(t *testing.T) {
 	src := "## watch\n\nSee [the site][home].\n\n## status\n\n[home]: https://example.com\n"
 	if html := rendered(t, sectionPage(t, src, "watch")); !strings.Contains(html, `<a href="https://example.com">the site</a>`) {
