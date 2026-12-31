@@ -139,6 +139,20 @@ usleep(200_000)
 print("fled code=\(fled.code) gone=\(worker > 0 && kill(worker, 0) != 0)")
 if worker > 0 { kill(worker, SIGKILL) }
 
+// A worker whose own parent has exited is known by the group it is still in. One
+// leaves that group as it is told to stop, and hangs. The other has a child that
+// left it before.
+let hangs = "$SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; setpgrp(0, 0); sleep 36 }; print $$; sleep 36"
+let hides = "if (my $p = fork) { waitpid $p, 0 } else { setpgrp(0, 0); print $$; exec 'sleep', '37' }"
+for (name, body) in [("moved", hangs), ("hidden", hides)] {
+    let orphaned = "$|=1; if (my $p = fork) { waitpid $p, 0; sleep 38 } elsif (fork) { exit } else { \(body) }"
+    let left = Watcher.run(["/usr/bin/perl", "-e", orphaned], timeout: 1)
+    let away = pid_t(left.out) ?? 0
+    usleep(200_000)
+    print("\(name) orphan code=\(left.code) gone=\(away > 0 && kill(away, 0) != 0)")
+    if away > 0 { kill(away, SIGKILL) }
+}
+
 let ordered = ["2", "2.5", "\"b\"", "true"].map { JSONValue.parse($0) }
 print("order=\(ordered[0].order(ordered[1]) ?? 9)|\(ordered[1].order(ordered[0]) ?? 9)|\(ordered[2].order(ordered[2]) ?? 9)|\(ordered[0].order(ordered[2]) ?? 9)|\(ordered[3].order(ordered[3]) ?? 9)")
 let keyed = JSONValue.parse("{\"k\": [10, 20]}")
@@ -277,6 +291,8 @@ func TestRuntimeBehavior(t *testing.T) {
 		"polite session code=-1 gone=true",
 		"rude session code=-1 gone=true",
 		"fled code=-1 gone=true",
+		"moved orphan code=-1 gone=true",
+		"hidden orphan code=-1 gone=true",
 		"order=-1|1|0|9|9",
 		"dynamic=20|20|false",
 		"past end=|0|0|2",

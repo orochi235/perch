@@ -451,9 +451,9 @@ enum Watcher {
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child, and with it any descendant that
-    /// left the group for one of its own, before the stop or during it. One that left the group and whose
-    /// parent had exited by then belongs to launchd, with nothing to say this
-    /// command started it, so it is left running. A child that exits on its own
+    /// left the group for one of its own, before the stop or during it. One that
+    /// left the group and whose parent had exited before the stop began belongs to
+    /// launchd, with nothing to say this command started it, so it is left running. A child that exits on its own
     /// leaves its descendants a second to let go of its pipes, and then alone: a
     /// poll does not wait on a daemon.
     ///
@@ -581,7 +581,7 @@ enum Watcher {
             let open = fds.contains { $0.fd >= 0 }
             // Once a timeout has begun, everything the child started is stopped
             // whether or not the child itself is still there to reap.
-            let stopping = termAt != nil && !killed && family.isRunning
+            let stopping = termAt != nil && !killed && family.isRunning()
             if let exitedAt, !stopping, !open || Elapsed.now - exitedAt > 1 { break }
             // No wait runs past the timeout, so that a hung command is stopped at it.
             var wait = open ? 0.05 : 0.02
@@ -604,7 +604,7 @@ enum Watcher {
                 if ended != nil {
                     // Unlisted while the pid is still this command's.
                     if endsWithApp { ending.mutate { $0?[pid] = nil } }
-                    waitpid(pid, &status, 0)
+                    family.reap(&status)
                     exitedAt = Elapsed.now
                 }
             }
@@ -753,11 +753,16 @@ enum Watcher {
             return now.seconds == seconds && now.microseconds == microseconds
         }
 
-        var children: [Started] {
+        var children: [Started] { Self.listed { proc_listchildpids(pid, $0, $1) } }
+
+        static func inGroup(_ group: pid_t) -> [Started] { listed { proc_listpgrppids(group, $0, $1) } }
+
+        /// What a libproc listing writes to a buffer of so many bytes, by its count.
+        private static func listed(_ list: (UnsafeMutablePointer<pid_t>, Int32) -> Int32) -> [Started] {
             var room = 64
             while true {
                 var pids = [pid_t](repeating: 0, count: room)
-                let count = Int(proc_listchildpids(pid, &pids, Int32(room * MemoryLayout<pid_t>.size)))
+                let count = Int(list(&pids, Int32(room * MemoryLayout<pid_t>.size)))
                 // A full buffer may have left some out.
                 if count < room { return pids.prefix(max(0, count)).compactMap { Started($0) } }
                 room *= 2
@@ -765,13 +770,18 @@ enum Watcher {
         }
     }
 
-    /// A command and what it started, while it is being stopped: its process group,
-    /// and every descendant seen since the stop began, whichever group each is in
-    /// now. Parents are what lead to them, so one is looked for while its parent
-    /// lives and remembered after.
+    /// A command and what it started, while it is being stopped: every process in
+    /// its group, and every descendant of one, seen since the stop began, whichever
+    /// group each is in now. The group and the parents are what lead to them, so one
+    /// is looked for while it is in the group or its parent lives, and remembered
+    /// after.
     private struct Family {
         private let group: pid_t
         private var members: Set<Started>
+        private var isReaped = false
+        /// Whether the group was seen empty once its leader was reaped. Its id may be
+        /// another's from then on, so it is not listed or signaled again.
+        private var isGone = false
 
         /// Made while the leader is there to reap, so its pid is no other process's.
         init(of leader: pid_t) {
@@ -779,23 +789,39 @@ enum Watcher {
             members = Set([Started(leader)].compactMap { $0 })
         }
 
+        /// Reaps the leader, whose pid is the group's id for as long as either is there.
+        mutating func reap(_ status: inout Int32) {
+            waitpid(group, &status, 0)
+            isReaped = true
+        }
+
+        private mutating func groupIsRunning() -> Bool {
+            if isGone { return false }
+            if killpg(group, 0) == 0 { return true }
+            isGone = isReaped
+            return false
+        }
+
         mutating func look() {
             var parents = members.filter(\.isRunning)
+            if groupIsRunning() {
+                for member in Started.inGroup(group) where members.insert(member).inserted { parents.insert(member) }
+            }
             while let parent = parents.popFirst() {
                 for child in parent.children where members.insert(child).inserted { parents.insert(child) }
             }
         }
 
-        var isRunning: Bool { killpg(group, 0) == 0 || members.contains(where: \.isRunning) }
+        mutating func isRunning() -> Bool { groupIsRunning() || members.contains(where: \.isRunning) }
 
         mutating func signal(_ number: Int32) {
             look()
             // One that left the group is out of its reach. SIGKILL goes to each as
             // well, since one can leave between the two, and a second does no harm.
-            for member in members where member.isRunning && (number == SIGKILL || getpgid(member.pid) != group) {
+            for member in members where member.isRunning && (number == SIGKILL || isGone || getpgid(member.pid) != group) {
                 kill(member.pid, number)
             }
-            killpg(group, number)
+            if !isGone { killpg(group, number) }
         }
     }
 
