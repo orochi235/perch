@@ -182,6 +182,26 @@ func TestATemplateLinkedFromOutsideTheRepoIsRefused(t *testing.T) {
 	}
 }
 
+// Adding an empty templates/ to the shared directory must not turn a build that
+// worked into one that is refused.
+func TestAMenubarLinkedOutsideTheRepoIsRefusedWithoutTemplates(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "menubar")); err != nil {
+		t.Fatal(err)
+	}
+	src := TemplatesIn(root, filepath.Join(root, "menubar", "templates"))
+	_, _, ok, without := src.Template("service")
+	if ok || without == nil || !strings.Contains(without.Error(), "outside the project") {
+		t.Fatalf("without templates/: ok = %v, err = %v, want the link refused", ok, without)
+	}
+	if err := os.Mkdir(filepath.Join(outside, "templates"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, with := src.Template("service"); ok || with == nil || with.Error() != without.Error() {
+		t.Errorf("with templates/: ok = %v, err = %v, want %v", ok, with, without)
+	}
+}
+
 // What a link out of the repo leads to is not looked at, so it cannot decide
 // whether the link stands in the shipped template's way.
 func TestALinkOutOfTheRepoBlocksAShippedNameWhateverItsTarget(t *testing.T) {

@@ -43,3 +43,38 @@ func TestOutsideComparesDirectoriesNotSpellings(t *testing.T) {
 		})
 	}
 }
+
+// What is not there yet is made below the closest directory that is, so a link to
+// that one decides, whether or not the rest is there.
+func TestOutsideFollowsLinksAboveAMissingPath(t *testing.T) {
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, shared := filepath.Join(parent, "repo"), filepath.Join(parent, "shared")
+	for _, dir := range []string{shared, filepath.Join(root, "inside")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, to := range map[string]string{"out": shared, "in": "inside"} {
+		if err := os.Symlink(to, filepath.Join(root, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, want := range map[string]string{
+		"out/templates":     filepath.Join(shared, "templates"),
+		"out/a/b/templates": filepath.Join(shared, "a", "b", "templates"),
+		"in/templates":      "",
+		"templates":         "",
+	} {
+		target, outside, err := Outside(root, filepath.Join(root, path))
+		if err != nil || outside != (want != "") || outside && target != want {
+			t.Errorf("Outside(%s) = %s, %v, %v, want %q", path, target, outside, err, want)
+		}
+	}
+	unmade := filepath.Join(parent, "later")
+	if _, outside, err := Outside(unmade, filepath.Join(unmade, "templates")); outside || err != nil {
+		t.Errorf("in a root not made yet: outside = %v, err = %v", outside, err)
+	}
+}
