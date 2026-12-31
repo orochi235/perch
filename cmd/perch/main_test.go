@@ -1306,6 +1306,38 @@ func TestWhatIsNoAppIsLeftAlone(t *testing.T) {
 	}
 }
 
+// The plist vouches for what is left of an app deleted only in part, which is a
+// directory. The app may have been moved since, and a file put at its path.
+func TestUninstallLeavesAFileWhereThePlistSaysTheAppIs(t *testing.T) {
+	for name, put := range map[string]func(path string) error{
+		"file":            func(path string) error { return os.WriteFile(path, []byte("mine"), 0o644) },
+		"link to nothing": func(path string) error { return os.Symlink("gone", path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, exampleSpec)
+			if got := h.run("install"); got != 0 {
+				t.Fatalf("install: %d\n%s", got, h.stderr())
+			}
+			app := filepath.Join(h.home, "Applications", "onto.app")
+			if err := errors.Join(os.Rename(app, filepath.Join(h.home, "moved.app")), put(app)); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "move it out of the way") {
+				t.Errorf("install: status = %d, stderr = %q, want a refusal", got, h.stderr())
+			}
+			if got := h.run("uninstall"); got != 0 || !strings.Contains(h.stdout(), "left in place") {
+				t.Errorf("uninstall: status = %d, stdout = %q, want it to say what stays", got, h.stdout())
+			}
+			if _, err := os.Lstat(app); err != nil {
+				t.Errorf("it was removed: %v", err)
+			}
+			if left, err := os.ReadDir(filepath.Join(h.home, "Library", "LaunchAgents")); err != nil || len(left) != 0 {
+				t.Errorf("LaunchAgents holds %v, %v; want no plist", left, err)
+			}
+		})
+	}
+}
+
 // The plist is what finds an app installed under an earlier name, so it stays,
 // and the agent with it, while either cannot be read.
 func TestUninstallCanBeRetriedWhenItCannotTellWhoseTheAppIs(t *testing.T) {

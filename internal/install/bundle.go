@@ -207,7 +207,7 @@ func stage(o BundleOpts, staged string) error {
 
 // refusal is what an install over something not its own fails with.
 func refusal(err error) error {
-	if errors.Is(err, ErrUnidentified) {
+	if errors.Is(err, ErrUnidentified) || errors.Is(err, errNoBundle) {
 		return fmt.Errorf("%w; move it out of the way first", err)
 	}
 	return fmt.Errorf("%w; give this app another app.name, or move that one away first", err)

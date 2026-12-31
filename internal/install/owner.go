@@ -14,9 +14,13 @@ import (
 	"github.com/orochi235/perch/v2/internal/proc"
 )
 
-// ErrUnidentified is something at an app's path that does not say which app it
-// is: a bundle partly copied or partly deleted, or no bundle at all.
+// ErrUnidentified is a directory at an app's path that does not say which app it
+// is, as a bundle partly copied or partly deleted does not.
 var ErrUnidentified = errors.New("it has no Contents/Info.plist to say which app it is")
+
+// errNoBundle is something at an app's path that is no directory and leads to no
+// app, so it is not what is left of one either.
+var errNoBundle = errors.New("it is not a directory")
 
 // Claim is what an app has to a path in ~/Applications.
 type Claim int
@@ -38,15 +42,21 @@ func CheckOwner(bundle, id string) (Claim, error) { return checkOwnerAt(bundle, 
 // checkOwnerAt is CheckOwner for a bundle that has been moved to at, and is
 // still called bundle in what it reports.
 func checkOwnerAt(at, bundle, id string) (Claim, error) {
-	if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+	item, err := os.Lstat(at)
+	if errors.Is(err, fs.ErrNotExist) {
 		return Absent, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return Unknown, err
 	}
 	info := filepath.Join(at, "Contents", "Info.plist")
 	p, err := readPlist(info)
 	if isAbsent(err) {
-		return Foreign, fmt.Errorf("%s is not an app perch installed: %w", bundle, ErrUnidentified)
+		why := ErrUnidentified
+		if !item.IsDir() {
+			why = errNoBundle
+		}
+		return Foreign, fmt.Errorf("%s is not an app perch installed: %w", bundle, why)
 	}
 	if err != nil {
 		return Unknown, fmt.Errorf("cannot tell which app %s is: %w", bundle, err)
