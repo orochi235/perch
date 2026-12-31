@@ -152,6 +152,11 @@ func (s *Site) render(root string) error {
 				if err != nil {
 					return fmt.Errorf("%s: %w", b.where(p), err)
 				}
+				for _, state := range b.states {
+					if state.name == "" {
+						return fmt.Errorf("%s: a state fence says what to call the state, as in `state idle`", state.where(p))
+					}
+				}
 				if len(b.states) > 0 {
 					// Only a preview draws its artwork; an example beside no
 					// states may name files that live in the reader's repo.

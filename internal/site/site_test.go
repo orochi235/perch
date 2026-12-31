@@ -665,6 +665,13 @@ func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
 	}
 }
 
+func TestRenderRefusesAStateWithNoName(t *testing.T) {
+	md := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state\nw: {code: 1}\n```\n"
+	if err := pageOf(md).render(t.TempDir()); err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:11: ") {
+		t.Errorf("render = %v, want the unnamed state's line", err)
+	}
+}
+
 func TestRenderReportsAHelpFenceAtItsOwnLine(t *testing.T) {
 	s := pageOf("text\n\n```help buidl\n```\n")
 	s.perchBin = "/usr/bin/false" // as perch does for a command it lacks
