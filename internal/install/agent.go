@@ -72,7 +72,13 @@ func AgentBundle(path, apps string) (string, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
-	program, err := plistValue(path, "ProgramArguments.0")
+	// launchd runs Program where there is one, whatever the arguments call it.
+	// plutil prints a value of any type, so failing here is there being none, or
+	// a file it cannot read, which the arguments then fail on too.
+	program, err := plistValue(path, "Program")
+	if err != nil {
+		program, err = plistValue(path, "ProgramArguments.0")
+	}
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", path, err)
 	}

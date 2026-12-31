@@ -658,6 +658,33 @@ func TestUninstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
 	}
 }
 
+// launchd runs a plist's Program where it has one, and argv[0] is then only what
+// the app is told it is called.
+func TestUninstallFindsTheAppByTheProgramLaunchdRuns(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	apps := filepath.Join(h.home, "Applications")
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	program := filepath.Join(apps, "onto.app", "Contents", "MacOS", "onto")
+	for _, args := range [][]string{
+		{"-insert", "Program", "-string", program, plist},
+		{"-replace", "ProgramArguments.0", "-string", "my-widget", plist},
+	} {
+		if out, err := exec.Command("plutil", args...).CombinedOutput(); err != nil {
+			t.Fatalf("plutil: %v: %s", err, out)
+		}
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("uninstall"); got != 0 {
+		t.Fatalf("status = %d, want 0\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(apps); err != nil || len(left) != 0 {
+		t.Errorf("~/Applications holds %v, %v; want nothing", left, err)
+	}
+}
+
 // What the plist names goes to RemoveAll, and anyone can edit a plist.
 func TestUninstallRemovesNoProgramOutsideApplications(t *testing.T) {
 	for _, bundle := range []string{"elsewhere/onto.app", "Applications/Tools/onto.app", "Applications/../elsewhere/onto.app", "Applications/onto"} {
