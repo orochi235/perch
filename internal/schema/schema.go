@@ -290,7 +290,7 @@ const body = `{
           {
             "type": "object",
             "not": {"anyOf": [
-              {"required": ["header"], "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
+              {"required": ["header"], "properties": {"header": {"not": {"$ref": "#/definitions/never"}}}, "anyOf": [{"required": ["toggle"]}, {"required": ["key"], "properties": {"key": {"minLength": 1}}}]},
               {"required": ["run"], "anyOf": [{"required": ["open"]}, {"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
               {"required": ["open"], "anyOf": [{"required": ["post"]}, {"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
               {"required": ["post"], "anyOf": [{"required": ["quit"], "properties": {"quit": {"enum": [true]}}}, {"required": ["agent"]}, {"required": ["swift"]}, {"required": ["window"]}]},
@@ -344,6 +344,7 @@ const body = `{
     "artwork": {"description": "An icon that is a .png, which has no layers to recolor.", "type": "object", "required": ["asset"]},
     "symbolTint": {"description": "A tint that recolors a symbol's layers, which artwork does not have.", "type": "object", "required": ["style"], "properties": {"style": {"enum": ["glyph", "accent"]}}},
     "always": {"description": "A condition that is literally true.", "anyOf": [{"enum": [true]}, {"type": "string", "pattern": "^[\\s(]*true[\\s)]*$"}]},
+    "never": {"description": "A condition that is literally false.", "anyOf": [{"enum": [false]}, {"type": "string", "pattern": "^[\\s(]*false[\\s)]*$"}]},
     "outletMark": {"type": "string", "enum": ["outlet"], "description": "The default outlet: where uses' fragments land."},
     "namedOutlet": {
       "type": "object",

@@ -493,6 +493,13 @@ func TestSchemaAgreesWithTheParserOnShortcuts(t *testing.T) {
 		`{text: a, key: cmd+r, each: "", run: [x]}`,
 		`{text: a, key: cmd+r, header: false, run: [x]}`,
 		`{text: a, key: cmd+r, header: "", run: [x]}`,
+		`{text: a, key: cmd+r, header: "false", run: [x]}`,
+		`{text: a, key: cmd+r, header: "(false)", run: [x]}`,
+		`{text: a, key: cmd+r, header: worker.ok, run: [x]}`,
+		`{text: a, header: false, toggle: worker.enabled}`,
+		`{text: a, header: "(false)", toggle: worker.enabled}`,
+		`{text: a, header: true, toggle: worker.enabled}`,
+		`{text: a, header: "!false", toggle: worker.enabled}`,
 	} {
 		agreeOnItem(t, item)
 	}
