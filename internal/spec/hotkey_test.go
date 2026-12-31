@@ -76,3 +76,25 @@ func TestHotkeyRefuses(t *testing.T) {
 		}
 	}
 }
+
+// The system hands a hotkey its keys while the menu is open too, so an item with
+// the same shortcut would never run, wherever it is and whenever it shows.
+func TestAnItemCannotHaveTheHotkeyForItsKey(t *testing.T) {
+	src := fakeTemplates{"r": "params: {target: ~}\nmenu:\n  default:\n    - {text: \"${target}\", key: cmd+shift+r, run: [refresh]}\n"}
+	const app = "app: {name: a, id: b, icon: c, interval: 1s, hotkey: cmd+shift+r}\nwatch: {w: {launchagent: dev.a}}\n"
+	for doc, want := range map[string]string{
+		"menu: [{text: a, key: shift+cmd+r, run: [x]}]":                                    "menu[0].key: shift+cmd+r is app.hotkey",
+		"menu: [{text: a, when: w.loaded, key: cmd+shift+r, run: [x]}]":                    "menu[0].key: ",
+		"menu: [{text: a, enabled: w.loaded, key: cmd+shift+r, run: [x]}]":                 "menu[0].key: ",
+		"menu: [{text: a, key: cmd+shift+r, agent: w.start}]":                              "menu[0].key: ",
+		"menu: [{text: a, key: cmd+shift+r, toggle: w.enabled}]":                           "menu[0].key: ",
+		"menu: [{text: m, menu: [{text: a, key: cmd+shift+r, quit: true}]}]":               "menu[0].menu[0].key: ",
+		"use: {u: {r: {target: x}}}":                                                       "use.u (templates/r.yaml): menu.default[0].key: ",
+		"menu: [{text: a, key: cmd+r, run: [x]}, {text: b, key: shift+cmd+t, quit: true}]": "",
+	} {
+		_, err := ParseWith([]byte(app+doc+"\n"), src)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s\n err = %v\nwant %q", doc, err, want)
+		}
+	}
+}

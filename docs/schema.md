@@ -140,6 +140,9 @@ whenever that changes. On a German keyboard `cmd+y` types ⌘Z, which is Undo.
 While the hotkey would take a menu's shortcut, the app runs without one and
 writes `perch: on this keyboard layout the hotkey …` to its log.
 
+A menu item's [`key:`](#indent-subtitle-and-key) cannot be the hotkey either: the
+hotkey takes it even while the menu is open, so the item would never run.
+
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
 holds the shortcut, the system refuses it: the app runs without one and writes
@@ -1069,7 +1072,8 @@ mark is the character typed, as in any Mac menu, so it follows the keyboard
 layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US
 Z's place. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
-where every row would share it. Two items of one menu cannot share a shortcut
+where every row would share it. None may be the app's own `hotkey`, which would
+take it. Two items of one menu cannot share a shortcut
 either, a use's items included, unless one has a `when:` or `enabled:`, or is an
 `agent:` or `toggle:` item, which perch shows only when it can work.
 
