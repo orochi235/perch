@@ -109,7 +109,7 @@ private func encoded(_ action: MenuAction) -> [String: Any] {
 
 private func verb(_ action: MenuAction) -> [String: Any] {
     switch action {
-    case .run(let argv): return ["run": argv]
+    case .run(let argv, let settings): return settings == 0 ? ["run": argv] : ["run": argv, "settings": settings]
     case .open(let target): return ["open": target]
     case .post(let url, let body, _): return ["post": ["url": url, "body": body]]
     case .agent(let label, _, let verb): return ["agent": ["label": label, "verb": verb.rawValue]]

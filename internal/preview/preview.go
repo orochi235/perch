@@ -71,13 +71,15 @@ type Post struct {
 // Action is what activating an item does, with every expression already
 // resolved against the state the frame was rendered for.
 type Action struct {
-	Run    []string `json:"run,omitempty"`
-	Open   *string  `json:"open,omitempty"` // set on an open: action: its target, which may resolve to ""
-	Post   *Post    `json:"post,omitempty"`
-	Agent  *Agent   `json:"agent,omitempty"`
-	Window string   `json:"window,omitempty"` // the verb: open, close or reload
-	Swift  bool     `json:"swift,omitempty"`  // hand-written Swift, which a frame cannot say more about
-	Quit   bool     `json:"quit,omitempty"`
+	Run []string `json:"run,omitempty"`
+	// Settings is how many strings of Run may set variables for its command.
+	Settings int     `json:"settings,omitempty"`
+	Open     *string `json:"open,omitempty"` // set on an open: action: its target, which may resolve to ""
+	Post     *Post   `json:"post,omitempty"`
+	Agent    *Agent  `json:"agent,omitempty"`
+	Window   string  `json:"window,omitempty"` // the verb: open, close or reload
+	Swift    bool    `json:"swift,omitempty"`  // hand-written Swift, which a frame cannot say more about
+	Quit     bool    `json:"quit,omitempty"`
 	// Refused is why the app alerts instead of doing it, or "".
 	Refused string `json:"refused,omitempty"`
 }

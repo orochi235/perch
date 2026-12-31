@@ -95,6 +95,26 @@ watch: {ps: {run: [docker, ps, --format, "{{json .}}"]}}
 	}
 }
 
+func TestEmitCountsTheStringsWrittenToSetVariables(t *testing.T) {
+	for argv, want := range map[string]string{
+		`["{{w.out}}", date]`:                   `.run(["\(results.w.out)", "date"])`,
+		`[LANG=C, "{{w.out}}", a=b]`:            `, "a=b"], settings: 1)`,
+		`["{{w.out}}=C", tool]`:                 `=C", "tool"], settings: 1)`,
+		`["{{w.ok == true ? 'a=b' : 'c'}}", x]`: `, "x"])`,
+		`["{{ 'LANG=C' }}", tool]`:              `, "tool"], settings: 1)`,
+		`[/opt/a=b, x]`:                         `.run(["/opt/a=b", "x"])`,
+	} {
+		r := emit(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+watch: {w: {run: [x]}}
+menu: [{text: go, run: `+argv+`}]
+`)["PerchRender.swift"]
+		if !strings.Contains(r, want) {
+			t.Errorf("%s: Render.swift lacks %s\n%s", argv, want, r)
+		}
+	}
+}
+
 func TestBackendName(t *testing.T) {
 	var b backend.Backend = New()
 	if b.Name() != "swift-appkit" {

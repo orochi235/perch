@@ -48,6 +48,15 @@ let within = Watcher.run(["/usr/bin/true/status"])
 print("inside a file code=\(within.code) err=\(within.err.trimmingCharacters(in: .whitespacesAndNewlines))")
 print("assigned ok=\(assigned.ok) out=\(assigned.out.trimmingCharacters(in: .whitespacesAndNewlines))")
 
+// How many strings may do that is settled where they are written: a hole's text is
+// the command, whatever is in it, and one with a = after it may come out as a path.
+let typed = Watcher.run(["TZ=UTC", "echo", "ran"], settings: 0)
+print("typed code=\(typed.code) err=\(typed.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+let behind = Watcher.run(["PERCH_PROBE=set", "a=b", "echo", "ran"], settings: 1)
+print("behind a setting code=\(behind.code) err=\(behind.err.trimmingCharacters(in: .whitespacesAndNewlines))")
+print("came out a setting \(Watcher.run(["PERCH_PROBE=C", "printenv", "PERCH_PROBE"], settings: 1).out.trimmingCharacters(in: .whitespacesAndNewlines))")
+print("came out a path \(Watcher.run(["/no/such=C", "printenv"], settings: 1).code)")
+
 let bin = NSTemporaryDirectory() + "perch-\(getpid())"
 try! FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
 func tool(_ name: String, _ body: String, mode: Int = 0o755) {
@@ -281,6 +290,10 @@ func TestRuntimeBehavior(t *testing.T) {
 		"missing command code=127 err=perch: no-such-command: No such file or directory",
 		"inside a file code=126 err=perch: /usr/bin/true/status: Not a directory",
 		"assigned ok=true out=set",
+		"typed code=127 err=perch: TZ=UTC: No such file or directory",
+		"behind a setting code=127 err=perch: a=b: No such file or directory",
+		"came out a setting C",
+		"came out a path 127",
 		"path with = 0 built a=b",
 		"after a variable 0 built z x=y",
 		"on its own PATH 0 no shebang now",

@@ -468,8 +468,10 @@ enum Watcher {
     static let outputCap = 4 << 20
 
     /// Runs argv directly — never a shell. The command is looked up on PATH, and
-    /// strings like LANG=C ahead of it set variables for it. One it cannot find
-    /// gives code 127, and one it cannot execute 126, as a shell does.
+    /// strings like LANG=C ahead of it set variables for it: only the first so many as
+    /// settings says, or any where it is nil, as a watch has no holes to change what
+    /// was written. One it cannot find gives code 127, and one it cannot execute 126,
+    /// as a shell does.
     ///
     /// The child leads its own process group, so a timeout stops everything it
     /// started, even what outlives the child, and with it any descendant that
@@ -486,14 +488,14 @@ enum Watcher {
     ///
     /// perch shape runs a command the same way to sample it, in Go: a change here
     /// goes in cmd/perch/sample.go too.
-    static func run(_ argv: [String], timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
+    static func run(_ argv: [String], settings count: Int? = nil, timeout: TimeInterval? = nil, endsWithApp: Bool = false) -> RunOutcome {
         guard !argv.isEmpty else { return RunOutcome() }
         // A C string ends at its first NUL, so the command would get less than
         // it was given and could do the wrong thing with it.
         if let i = argv.firstIndex(where: { $0.utf8.contains(0) }) {
             return failed("perch: argument \(i) holds a NUL character, which no command can be given")
         }
-        let settings = argv.prefix(while: setsVariable)
+        let settings = argv.prefix(count ?? argv.count).prefix(while: setsVariable)
         let command = Array(argv[settings.count...])
         guard !command.isEmpty else { return failed("perch: \(argv.joined(separator: " ")) sets variables but names no command") }
         var streams: [Stream] = []
@@ -1097,7 +1099,9 @@ enum WindowVerb {
 }
 
 enum MenuAction {
-    case run([String])
+    /// settings is how many strings are written ahead of the command to set
+    /// variables for it. What a hole gives does not add to them.
+    case run([String], settings: Int = 0)
     case open(String)
     /// keys has the keys of each object in body that has a hole in one.
     case post(url: String, body: String, keys: [[String]] = [])

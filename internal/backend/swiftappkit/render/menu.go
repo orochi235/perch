@@ -320,6 +320,9 @@ func (g *menuGen) action(a spec.Action, e *celswift.Env, path, scope string) (st
 		if err != nil {
 			return "", fmt.Errorf("%s.run: %w", path, err)
 		}
+		if n := node.CommandAtHoles(a.Run); n > 0 {
+			return fmt.Sprintf(".run(%s, settings: %d)", argv, n), nil
+		}
 		return ".run(" + argv + ")", nil
 
 	case spec.ActionOpen:

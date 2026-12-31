@@ -24,9 +24,9 @@ enum Act {
 
     /// Every action completes, and the menu re-polls on completion so acting on
     /// it visibly changes it. A non-zero exit raises an alert naming the command.
-    static func run(_ argv: [String], then done: @escaping Done) {
+    static func run(_ argv: [String], settings: Int = 0, then done: @escaping Done) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = Watcher.run(argv)
+            let outcome = Watcher.run(argv, settings: settings)
             onMain {
                 if !outcome.ok { alert(argv.joined(separator: " "), outcome.err) }
                 done(outcome.ok)
@@ -283,7 +283,7 @@ enum Act {
 
     static func perform(_ action: MenuAction, then done: @escaping Done) {
         switch action {
-        case .run(let argv): run(argv, then: done)
+        case .run(let argv, let settings): run(argv, settings: settings, then: done)
         case .open(let target): open(target, then: done)
         case .post(let url, let body, let keys): post(url, body: body, keys: keys, then: done)
         case .agent(let label, let plist, let verb): agent(label: label, plist: plist, verb: verb, then: done)

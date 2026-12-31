@@ -3,6 +3,8 @@ package node
 import (
 	"fmt"
 	"strings"
+
+	"cel.dev/cel-go/common/types"
 )
 
 // CheckArgv refuses a run: that names no command, or that holds a NUL, which
@@ -39,10 +41,27 @@ func checkArgv(path string, argv []string, command int) error {
 // variables for it, or len(argv) when they are all there is.
 func CommandAt(argv []string) int { return commandAt(argv, func(arg string) string { return arg }) }
 
-// CommandAtHoles is CommandAt for a run: that may have {{ }} holes. A = inside a
-// hole is the expression's, and says nothing of what it gives.
-func CommandAtHoles(argv []string) int {
-	return commandAt(argv, func(arg string) string { return FillHoles(arg, "") })
+// CommandAtHoles is CommandAt for a run: that may have {{ }} holes. What a hole
+// gives never makes its string one that sets a variable, since nothing says what
+// that is until the app polls: only the text around it does, or a hole that is a
+// string literal. The app takes this count as given, and looks only for a string
+// ahead of it that came out as a path.
+func CommandAtHoles(argv []string) int { return commandAt(argv, knownText) }
+
+// knownText is s with each {{ }} hole as the string literal it is, or left out.
+func knownText(s string) string {
+	var b strings.Builder
+	for {
+		before, after, found := cutHole(s)
+		b.WriteString(before)
+		if !found {
+			return b.String()
+		}
+		if text, ok := literal(s[len(before)+2 : len(s)-len(after)-2]).(types.String); ok {
+			b.WriteString(string(text))
+		}
+		s = after
+	}
 }
 
 func commandAt(argv []string, known func(string) string) int {

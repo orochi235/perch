@@ -340,7 +340,7 @@ func actionText(a preview.Action) string {
 	case a.Swift:
 		return "runs the app's own Swift"
 	default:
-		return "runs " + commandLine(a.Run)
+		return "runs " + commandLine(a.Run, a.Settings)
 	}
 }
 
@@ -353,11 +353,12 @@ var shellName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // commandLine is argv as it would be typed in a shell, so each argument's ends
 // show: quoted wherever a shell would read it as anything else. A variable set
 // for the command keeps its name outside the quotes, or a shell would take it
-// for the command; env sets one a shell has no way to name.
-func commandLine(argv []string) string {
+// for the command; env sets one a shell has no way to name. Only the first
+// settings strings may set one, as in the app.
+func commandLine(argv []string, settings int) string {
 	command := 0
 	named := true
-	for command < len(argv) && node.SetsVariable(argv[command]) {
+	for command < min(settings, len(argv)) && node.SetsVariable(argv[command]) {
 		name, _, _ := strings.Cut(argv[command], "=")
 		named = named && shellName.MatchString(name)
 		command++
@@ -369,6 +370,10 @@ func commandLine(argv []string) string {
 	for i, arg := range argv {
 		if name, value, ok := strings.Cut(arg, "="); ok && named && i < command {
 			words = append(words, name+"="+quoted(value))
+			continue
+		}
+		if name, _, ok := strings.Cut(arg, "="); ok && i == command && shellName.MatchString(name) {
+			words = append(words, "'"+strings.ReplaceAll(arg, "'", `'\''`)+"'")
 			continue
 		}
 		words = append(words, quoted(arg))

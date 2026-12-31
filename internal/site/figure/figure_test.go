@@ -354,17 +354,19 @@ func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
 }
 
 func TestARunItemSaysWhereEachArgumentEnds(t *testing.T) {
-	for want, argv := range map[string][]string{
-		"runs echo hello world":                     {"echo", "hello", "world"},
-		"runs echo 'hello world' ''":                {"echo", "hello world", ""},
-		`runs echo 'it'\''s' '$HOME'`:               {"echo", "it's", "$HOME"},
-		"runs MSG='hi there' E='' printenv 'A=b c'": {"MSG=hi there", "E=", "printenv", "A=b c"},
-		"runs env a.b=1 'MSG=hi there' printenv":    {"a.b=1", "MSG=hi there", "printenv"},
-		"runs '/a b=c/tool'":                        {"/a b=c/tool"},
-		"runs open --at=1.5 http://x:1/a":           {"open", "--at=1.5", "http://x:1/a"},
+	for want, a := range map[string]preview.Action{
+		"runs echo hello world":                     {Run: []string{"echo", "hello", "world"}},
+		"runs echo 'hello world' ''":                {Run: []string{"echo", "hello world", ""}},
+		`runs echo 'it'\''s' '$HOME'`:               {Run: []string{"echo", "it's", "$HOME"}},
+		"runs MSG='hi there' E='' printenv 'A=b c'": {Run: []string{"MSG=hi there", "E=", "printenv", "A=b c"}, Settings: 2},
+		"runs env a.b=1 'MSG=hi there' printenv":    {Run: []string{"a.b=1", "MSG=hi there", "printenv"}, Settings: 2},
+		"runs '/a b=c/tool'":                        {Run: []string{"/a b=c/tool"}},
+		"runs 'TZ=UTC' date":                        {Run: []string{"TZ=UTC", "date"}},
+		"runs LANG=C 'TZ=UTC' date":                 {Run: []string{"LANG=C", "TZ=UTC", "date"}, Settings: 1},
+		"runs open --at=1.5 http://x:1/a":           {Run: []string{"open", "--at=1.5", "http://x:1/a"}},
 	} {
-		if got := actionText(preview.Action{Run: argv}); got != want {
-			t.Errorf("%q: got %s, want %s", argv, got, want)
+		if got := actionText(a); got != want {
+			t.Errorf("%q: got %s, want %s", a.Run, got, want)
 		}
 	}
 }
