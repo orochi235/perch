@@ -8,8 +8,9 @@ import AppKit
 /// which macOS shows disabled.
 enum MenuNode {
     case separator
-    case item(String, MenuAction?, look: Look = Look())
-    case toggle(String, on: Bool, MenuAction, look: Look = Look())
+    /// One with an origin can stay in an open menu through a poll.
+    case item(String, MenuAction?, look: Look = Look(), origin: Origin? = nil)
+    case toggle(String, on: Bool, MenuAction, look: Look = Look(), origin: Origin? = nil)
     case submenu(String, [MenuNode], look: Look = Look(), origin: Origin)
     /// reads is every value the action takes from a poll, as it stands beside the
     /// typed text: two rows of one item do the same with any text where it is equal.
@@ -55,7 +56,7 @@ func tidy(_ nodes: [MenuNode]) -> [MenuNode] {
             out.append(.item(title, nil, look: look))
             continue
         }
-        if case .item(let title, _?, let look) = node, look.header {
+        if case .item(let title, _?, let look, _) = node, look.header {
             out.append(.item(title, nil, look: look))
             continue
         }
@@ -79,10 +80,9 @@ enum Draw {
         item.indentationLevel = look.level
         // Before macOS 15 AppKit leaves it out beside an attributed title.
         if #available(macOS 14.4, *) { item.subtitle = look.subtitle.isEmpty ? nil : look.subtitle }
-        if shortcuts, let key = look.key {
-            item.keyEquivalent = key.key
-            item.keyEquivalentModifierMask = key.modifiers
-        }
+        let key = shortcuts ? look.key : nil
+        item.keyEquivalent = key?.key ?? ""
+        item.keyEquivalentModifierMask = key?.modifiers ?? .command
     }
 
     /// An item that does nothing is shown disabled unless enabled: says
@@ -117,8 +117,9 @@ enum Draw {
     }
 
     /// Redraws a menu that may be open, when a poll lands. A field someone may be
-    /// typing in stays, with its text, and so does a submenu they may be in, both
-    /// brought up to date where they are; Reuse says which. The rest is replaced.
+    /// typing in stays, with its text, and so do a submenu they may be in and an
+    /// action they may be about to choose, each brought up to date where it is; Reuse
+    /// says which. The rest is replaced.
     static func refresh(_ nodes: [MenuNode], into menu: NSMenu, gutter: Bool = true, shortcuts: Bool = true,
                         repoll: @escaping () -> Void) {
         redraw(menu, as: nodes, at: [], keeping: Reuse(nodes, from: menu), gutter: gutter, shortcuts: shortcuts, repoll: repoll)
@@ -143,16 +144,17 @@ enum Draw {
         switch node {
         case .separator:
             return NSMenuItem.separator()
-        case .item(let title, nil, let look):
+        case .item(let title, nil, let look, _):
             item = look.header ? Draw.header(title) : NSMenuItem(title: title, action: nil, keyEquivalent: "")
             Draw.look(look, on: item, shortcuts: shortcuts)
             Draw.enable(item, acts: false, look: look)
-        case .item(let title, let action?, let look):
-            item = ActionItem(title: title) { Act.perform(action) { _ in repoll() } }
+        case .item(let title, let action?, let look, let origin):
+            item = acting(action, title, origin, was: old, repoll: repoll)
+            item.state = .off
             Draw.look(look, on: item, shortcuts: shortcuts)
             Draw.enable(item, acts: true, look: look)
-        case .toggle(let title, let on, let action, let look):
-            item = ActionItem(title: title) { Act.perform(action) { _ in repoll() } }
+        case .toggle(let title, let on, let action, let look, let origin):
+            item = acting(action, title, origin, was: old, repoll: repoll)
             item.state = on ? .on : .off
             Draw.look(look, on: item, shortcuts: shortcuts)
             Draw.enable(item, acts: true, look: look)
@@ -179,9 +181,19 @@ enum Draw {
         return item
     }
 
-    /// Makes items what the menu holds. Taking an item out closes its submenu and
-    /// takes the keyboard from its field, so one in use never leaves, and the
-    /// others move around it; of those, only what is out of order does. A field that
+    private static func acting(_ action: MenuAction, _ title: String, _ origin: Origin?, was old: NSMenuItem?,
+                               repoll: @escaping () -> Void) -> ActionItem {
+        let item = old as? ActionItem ?? ActionItem(title: title) {}
+        item.title = title
+        item.origin = origin
+        item.does = action.spelled
+        item.handler = { Act.perform(action) { _ in repoll() } }
+        return item
+    }
+
+    /// Makes items what the menu holds. Taking an item out closes its submenu,
+    /// takes the keyboard from its field and the highlight from a person's place in
+    /// the menu, so one in use never leaves, and the others move around it; of those, only what is out of order does. A field that
     /// comes from another menu leaves that one first, as AppKit has an item in one.
     private static func arrange(_ items: [NSMenuItem], in menu: NSMenu) {
         let places = Dictionary(uniqueKeysWithValues: items.enumerated().map { (ObjectIdentifier($1), $0) })
@@ -189,8 +201,8 @@ enum Draw {
         var fixed: [(from: Int, to: Int)] = []
         func inOrder(_ from: Int, _ to: Int) -> Bool { fixed.allSatisfy { ($0.from < from) == ($0.to < to) } }
 
-        let open = menu.highlightedItem.flatMap { $0.submenu == nil ? nil : $0 }
-        for inUse in [old.first { $0.item === open }, old.first { ($0.item as? FieldItem)?.field.currentEditor() != nil }] {
+        let lit = menu.highlightedItem
+        for inUse in [old.first { $0.item === lit }, old.first { ($0.item as? FieldItem)?.field.currentEditor() != nil }] {
             if let inUse, let to = inUse.to, inOrder(inUse.from, to) { fixed.append((inUse.from, to)) }
         }
         let had = Set(old.map { ObjectIdentifier($0.item) })
@@ -235,6 +247,22 @@ final class SubmenuItem: NSMenuItem {
     required init(coder: NSCoder) { fatalError("not supported") }
 }
 
+extension MenuAction {
+    /// What it does, as text only an action that does the same has, or nil for a
+    /// closure, which does not say.
+    var spelled: Spelled? {
+        switch self {
+        case .run(let argv, let settings): return Spelled(["run", String(settings)] + argv)
+        case .open(let target): return Spelled(["open", target])
+        case .post(let url, let body, _): return Spelled(["post", url, body])
+        case .agent(let label, let plist, let verb): return Spelled(["agent", label, plist, verb.rawValue])
+        case .swift: return nil
+        case .window(let verb): return Spelled(["window", String(describing: verb)])
+        case .quit: return Spelled(["quit"])
+        }
+    }
+}
+
 /// Texts compared each by its bytes. Swift's == takes two spellings of one
 /// character for the same, but a command they are handed to does not, nor does a
 /// menubar.yaml's own ==.
@@ -251,7 +279,8 @@ struct Spelled: Hashable {
 ///
 /// Fields are matched first, over the whole menu, since what is typed belongs with
 /// an action wherever a poll puts it. Which submenu is which only decides what stays
-/// open, and goes by the fields in them.
+/// open, and goes by the fields in them. An action is matched last, inside its menu,
+/// so that choosing one that was highlighted does what it did before the poll.
 struct Reuse {
     /// The field that draws a node, by where the node is.
     private var fields: [[Int]: FieldItem] = [:]
@@ -298,16 +327,20 @@ struct Reuse {
     func items(for nodes: [MenuNode], at path: [Int], in menu: NSMenu) -> [Int: NSMenuItem] {
         var kept: [Int: NSMenuItem] = [:]
         var submenus: [Int: [Submenu]] = [:]
+        var actions: [Key: [NewAction]] = [:]
         for (i, node) in nodes.enumerated() {
             switch node {
             case .field:
                 kept[i] = fields[path + [i]]
             case .submenu(let title, _, _, let origin):
                 submenus[origin.number, default: []].append(Submenu(row: i, title: title, path: path + [i], origin: origin))
+            case .item(let title, let action?, _, let origin?), .toggle(let title, _, let action, _, let origin?):
+                actions[Key(origin, action.spelled), default: []].append(NewAction(row: i, title: Spelled([title])))
             default:
                 break
             }
         }
+        if !actions.isEmpty { pairActions(actions, in: menu, into: &kept) }
         if submenus.isEmpty { return kept }
         let old = Dictionary(grouping: menu.items.compactMap { $0 as? SubmenuItem }, by: \.origin.number)
         for (number, new) in submenus {
@@ -317,16 +350,20 @@ struct Reuse {
         return kept
     }
 
-    /// What a field goes by: the item it was written as and, where that repeats, what
-    /// it does. A closure does not say, so its labels stand in.
+    /// What a field or an action goes by: the item it was written as and, where that
+    /// repeats, what it does. A closure does not say, so its labels stand in.
     private struct Key: Hashable {
         let number: Int
         let does: Spelled?
         let isHidden: Bool
 
-        init(_ origin: Origin, _ reads: [String]?) {
+        init(_ origin: Origin, _ does: Spelled?) {
             number = origin.number
-            if case .once = origin { (does, isHidden) = (nil, false) } else { (does, isHidden) = (Spelled(reads ?? origin.rows), reads == nil) }
+            if case .once = origin {
+                (self.does, isHidden) = (nil, false)
+            } else {
+                (self.does, isHidden) = (does ?? Spelled(origin.rows), does == nil)
+            }
         }
     }
 
@@ -344,6 +381,11 @@ struct Reuse {
         let rows: Spelled
     }
 
+    private struct NewAction {
+        let row: Int
+        let title: Spelled
+    }
+
     private struct Submenu {
         let row: Int
         let title: String
@@ -354,7 +396,7 @@ struct Reuse {
     private static func collect(_ menu: NSMenu, under around: [SubmenuItem], into out: inout [Key: [OldField]]) {
         for item in menu.items {
             if let item = item as? FieldItem {
-                out[Key(item.origin, item.reads), default: []].append(OldField(
+                out[Key(item.origin, item.reads.map(Spelled.init)), default: []].append(OldField(
                     item: item, around: around, isInUse: item.field.currentEditor() != nil, hasText: !item.field.stringValue.isEmpty))
             } else if let item = item as? SubmenuItem, let sub = item.submenu {
                 collect(sub, under: around + [item], into: &out)
@@ -365,7 +407,7 @@ struct Reuse {
     private static func collect(_ nodes: [MenuNode], at path: [Int], into out: inout [Key: [NewField]]) {
         for (i, node) in nodes.enumerated() {
             if case .field(let placeholder, _, let reads, let origin) = node {
-                out[Key(origin, reads), default: []].append(NewField(
+                out[Key(origin, reads.map(Spelled.init)), default: []].append(NewField(
                     path: path + [i], placeholder: Spelled([placeholder]), rows: Spelled(origin.rows)))
             }
             if case .submenu(_, let inner, _, _) = node { collect(inner, at: path + [i], into: &out) }
@@ -389,14 +431,9 @@ struct Reuse {
     /// if it can, then to one with its labels, then to one that only reads the same.
     private func pair(_ new: [NewField], with old: [OldField], in menu: NSMenu) -> [(NewField, OldField)] {
         if old.count == 1, new.count == 1 { return [(new[0], old[0])] }
-        var old = old
-        if old.count > new.count {
-            let reads = Set(new.map(\.placeholder))
-            func rank(_ field: OldField) -> Int {
-                (field.isInUse ? 0 : 4) + (field.hasText ? 0 : 2) + (reads.contains(Spelled([field.item.title])) ? 0 : 1)
-            }
-            let first = old.enumerated().map { (rank: rank($1), from: $0) }.sorted { $0 < $1 }.prefix(new.count)
-            old = first.map(\.from).sorted().map { old[$0] }
+        let readings = Set(new.map(\.placeholder))
+        let old = Self.first(new.count, of: old) { field in
+            (field.isInUse ? 0 : 4) + (field.hasText ? 0 : 2) + (readings.contains(Spelled([field.item.title])) ? 0 : 1)
         }
         func placed(_ field: NewField) -> Fit? { home(of: field.path, in: menu).map { Fit(home: $0) } }
         func placed(_ field: OldField) -> Fit { Fit(home: ObjectIdentifier(field.around.last?.submenu ?? menu)) }
@@ -425,6 +462,30 @@ struct Reuse {
         if let submenu = inUse[around] { return submenu.submenu.map(ObjectIdentifier.init) }
         guard let claimed = claims[around], claimed.count == 1 else { return nil }
         return claimed[0].submenu.map(ObjectIdentifier.init)
+    }
+
+    /// The first count of old by rank, in the order they were.
+    private static func first<Old>(_ count: Int, of old: [Old], by rank: (Old) -> Int) -> [Old] {
+        if old.count <= count { return old }
+        let first = old.enumerated().map { (rank: rank($1), from: $0) }.sorted { $0 < $1 }.prefix(count)
+        return first.map(\.from).sorted().map { old[$0] }
+    }
+
+    /// Gives items that do the same to nodes that do, the highlighted one first, and
+    /// then those with a title some node has.
+    private func pairActions(_ new: [Key: [NewAction]], in menu: NSMenu, into kept: inout [Int: NSMenuItem]) {
+        let items = menu.items.compactMap { $0 as? ActionItem }
+        let lit = menu.highlightedItem
+        let old = Dictionary(grouping: items.filter { $0.origin != nil }) { Key($0.origin!, $0.does) }
+        for (key, new) in new {
+            guard let old = old[key], !key.isHidden || old.count == new.count else { continue }
+            let titles = Set(new.map(\.title))
+            let staying = Self.first(new.count, of: old) { ($0 === lit ? 0 : 2) + (titles.contains(Spelled([$0.title])) ? 0 : 1) }
+            for (now, was) in Self.hand(staying, to: new, alike: [
+                ({ Fit(reads: $0.title) }, { Fit(reads: Spelled([$0.title])) }),
+                ({ _ in Fit() }, { _ in Fit() }),
+            ]) { kept[now.row] = was }
+        }
     }
 
     /// Pairs what has the same key by the first of alike, in order, then what is left

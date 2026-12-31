@@ -13,7 +13,7 @@ func renderFace(_ results: Results) -> Face {
 
 func renderMenu(_ results: Results) -> [MenuNode] {
     var menu: [MenuNode] = []
-    menu.append(.item("Open", .window(.open)))
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Open", .window(.open), origin: .once(1)))
+    menu.append(.item("Quit", .quit, origin: .once(2)))
     return tidy(menu)
 }

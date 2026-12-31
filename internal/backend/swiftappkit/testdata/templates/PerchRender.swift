@@ -177,30 +177,30 @@ func renderMenu(_ results: Results) -> [MenuNode] {
         menu.append(.item("pid \(String(results.daemon.agent.pid))", nil))
     }
     if (results.daemon.agent.installed && !(results.daemon.agent.loaded)) {
-        menu.append(.item("Start Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .start)))
+        menu.append(.item("Start Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .start), origin: .once(1)))
     }
     if results.daemon.agent.installed {
-        menu.append(.item("Restart Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .restart)))
+        menu.append(.item("Restart Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .restart), origin: .once(2)))
     }
     if results.daemon.agent.loaded {
-        menu.append(.item("Stop Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .stop)))
+        menu.append(.item("Stop Service", .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: .stop), origin: .once(3)))
     }
     if results.daemon.agent.installed {
-        menu.append(.toggle("Start Service at Login", on: results.daemon.agent.enabled, .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: results.daemon.agent.enabled ? .disable : .enable)))
+        menu.append(.toggle("Start Service at Login", on: results.daemon.agent.enabled, .agent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist", verb: results.daemon.agent.enabled ? .disable : .enable), origin: .once(4)))
     }
     if (results.client.agent.installed && !(results.client.agent.loaded)) {
-        menu.append(.item("Start Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .start)))
+        menu.append(.item("Start Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .start), origin: .once(5)))
     }
     if results.client.agent.installed {
-        menu.append(.item("Restart Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .restart)))
+        menu.append(.item("Restart Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .restart), origin: .once(6)))
     }
     if results.client.agent.loaded {
-        menu.append(.item("Stop Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .stop)))
+        menu.append(.item("Stop Client", .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: .stop), origin: .once(7)))
     }
     if results.client.agent.installed {
-        menu.append(.toggle("Start Client at Login", on: results.client.agent.enabled, .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: results.client.agent.enabled ? .disable : .enable)))
+        menu.append(.toggle("Start Client at Login", on: results.client.agent.enabled, .agent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist", verb: results.client.agent.enabled ? .disable : .enable), origin: .once(8)))
     }
     menu.append(.separator)
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Quit", .quit, origin: .once(9)))
     return tidy(menu)
 }

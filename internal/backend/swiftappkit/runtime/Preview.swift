@@ -127,11 +127,11 @@ private func encoded(_ node: MenuNode) -> [String: Any] {
     switch node {
     case .separator:
         return ["separator": true]
-    case .item(let title, let action, let l):
+    case .item(let title, let action, let l, _):
         out = ["title": title]
         if let action { out["action"] = encoded(action) }
         look = l
-    case .toggle(let title, let on, let action, let l):
+    case .toggle(let title, let on, let action, let l, _):
         out = ["title": title, "on": on, "action": encoded(action)]
         look = l
     case .submenu(let title, let items, let l, _):

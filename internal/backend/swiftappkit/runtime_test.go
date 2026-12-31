@@ -390,8 +390,8 @@ func show(_ nodes: [MenuNode]) -> String {
     nodes.map { node in
         switch node {
         case .separator: return "-"
-        case .item(let t, _, let look): return t + (look.badges.isEmpty ? "" : "{" + look.badges.map(\.text).joined() + "}")
-        case .toggle(let t, let on, _, _): return (on ? "✓" : "") + t
+        case .item(let t, _, let look, _): return t + (look.badges.isEmpty ? "" : "{" + look.badges.map(\.text).joined() + "}")
+        case .toggle(let t, let on, _, _, _): return (on ? "✓" : "") + t
         case .submenu(let t, let items, let look, _):
             let mark = if case .symbol(let name)? = look.icon { "[" + name + "]" } else { "" }
             return t + mark + "(" + show(items) + ")"

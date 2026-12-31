@@ -337,6 +337,36 @@ poll(project("Web 2", 1))
 poll(project("Web 2", 2))
 print("retitled around:", menu.items[0].submenu!.items[1] === deploy, deploy.title)
 
+// A person's place in the menu is a highlighted action, and Enter must do what it did.
+func act(_ title: String, _ argv: [String], _ origin: Origin, _ look: Look = Look()) -> MenuNode { .item(title, .run(argv), look: look, origin: origin) }
+func lit(_ what: String, _ before: [MenuNode], _ at: Int, _ after: [MenuNode], now: Int) {
+    draw(before)
+    let old = menu.items[at]
+    menu.lit = old
+    poll(after)
+    print(what, menu.items[now] === old, menu.removed.contains { $0 === old }, menu.items[now].title)
+}
+let reload = Origin.once(1)
+lit("lit, counted:", [act("Reload (1)", ["r"], reload)], 0, [act("Reload (2)", ["r"], reload)], now: 0)
+lit("lit, below another:", [act("Reload", ["r"], reload)], 0, [act("New", ["n"], .once(2)), .separator, act("Reload", ["r"], reload)], now: 2)
+func kills(_ ids: [String]) -> [MenuNode] { ids.map { act("Kill", ["kill", $0], .each(1, rows: ["Kill"])) } }
+lit("lit, moved:", kills(["1", "2", "3"]), 0, kills(["3", "2", "1"]), now: 2)
+lit("lit, one goes:", kills(["1", "2"]), 1, kills(["2"]), now: 0)
+lit("lit, another job:", kills(["1"]), 0, kills(["2"]), now: 0)
+lit("lit twin:", kills(["1", "1"]), 1, kills(["1"]), now: 0)
+lit("lit, no longer acts:", [act("Go", ["g"], reload)], 0, [.item("Go", nil)], now: 0)
+func hook(_ labels: [String]) -> [MenuNode] { labels.map { .item($0, .swift({}), origin: .each(1, rows: [$0])) } }
+lit("lit hook:", hook(["a", "b"]), 1, hook(["b", "c"]), now: 0)
+lit("lit hook's twin goes:", hook(["a", "a"]), 1, hook(["a"]), now: 0)
+draw([act("Go", ["old"], reload, Look(weight: "bold", key: KeyCombo(key: "g", modifiers: [.command, .shift]))),
+      .toggle("At Login", on: true, .run(["off"]), look: Look(indent: 2), origin: .once(2))])
+let was = menu.items
+poll([act("Go", ["false"], reload), .toggle("At Login", on: false, .run(["on"]), origin: .once(2))])
+print("cleared:", menu.items == was, menu.items[0].keyEquivalent.isEmpty, menu.items[0].attributedTitle == nil, menu.items[1].indentationLevel, menu.items[1].state == .off)
+Act.alert = { command, _ in print("ran", command) }
+_ = menu.items[0].target!.perform(menu.items[0].action)
+RunLoop.main.run(until: Date().addingTimeInterval(1))
+
 // Text is for an action, wherever a poll puts that.
 func sites(_ named: [(String, String, String?)]) -> [MenuNode] {
     named.map { title, does, also in
@@ -413,6 +443,17 @@ titles respelled: true
 alike acts, one goes: false
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
+lit, counted: true false Reload (2)
+lit, below another: true false Reload
+lit, moved: true false Kill
+lit, one goes: true false Kill
+lit, another job: false true Kill
+lit twin: true false Kill
+lit, no longer acts: false true Go
+lit hook: true false b
+lit hook's twin goes: false true a
+cleared: true true true 0 true
+ran false
 merged: All[typed] true
 respelled, then a twin: ["", "s"]
 split: X[a] Y[b]
@@ -634,6 +675,53 @@ func TestASubmenusFirstFieldTakesTheKeyboard(t *testing.T) {
 	requireScreen(t)
 	out, _ := exec.Command(buildProbe(t, submenuFocusProbe)).CombinedOutput()
 	if want := "lit=More\nNew:true:true Old:true:false\nNewer:true:false New:true:true Old:true:false true\n"; string(out) != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// litProbe opens a menu, highlights an action with the arrow keys, posted to the app
+// itself, and polls twice: with the action as written, and as an item no poll knows.
+const litProbe = `
+import AppKit
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+status.button?.title = "probe"
+let menu = NSMenu()
+func nodes(_ n: Int, _ origin: Origin?) -> [MenuNode] {
+    (0..<n).map { .item("Row \($0)", nil) } + [.item("Reload (\(n))", .run(["true"]), look: Look(weight: n > 1 ? "bold" : ""), origin: origin), .item("Last", .quit, origin: .once(2))]
+}
+Draw.menu(nodes(1, .once(1)), into: menu, repoll: {})
+status.menu = menu
+
+func after(_ seconds: Double, _ body: @escaping () -> Void) {
+    RunLoop.main.add(Timer(timeInterval: seconds, repeats: false) { _ in body() }, forMode: .common)
+}
+func down() {
+    let text = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+        app.postEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: text,
+            charactersIgnoringModifiers: text, isARepeat: false, keyCode: 125)!, atStart: false)
+    }
+}
+func lit() -> String { menu.highlightedItem?.title ?? "none" }
+after(1) { down() }
+after(1.5) { print("lit=\(lit())"); Draw.refresh(nodes(2, .once(1)), into: menu, repoll: {}) }
+after(2) { print("polled=\(lit())"); Draw.refresh(nodes(3, nil), into: menu, repoll: {}) }
+after(2.5) { print("replaced=\(lit())"); exit(0) }
+after(10) { print("timeout"); exit(1) }
+DispatchQueue.main.async { status.button?.performClick(nil) }
+app.run()
+`
+
+// AppKit drops the highlight with the item that has it, and keeps it on one that
+// changes where it is.
+func TestAPollKeepsTheHighlightedAction(t *testing.T) {
+	requireScreen(t)
+	out, _ := exec.Command(buildProbe(t, litProbe)).CombinedOutput()
+	if want := "lit=Reload (1)\npolled=Reload (2)\nreplaced=none\n"; string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }

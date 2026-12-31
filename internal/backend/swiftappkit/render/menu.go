@@ -15,8 +15,8 @@ import (
 type menuGen struct {
 	b *swift.Buf
 	n int
-	// written counts the submenus and fields, which each take a number that says
-	// at run time which item a row was drawn from.
+	// written counts the submenus, fields and items that act, which each take a
+	// number that says at run time which item a row was drawn from.
 	written int
 	// rows is the label of each each: row around the item being written, in Swift.
 	rows   []string
@@ -263,7 +263,7 @@ func (g *menuGen) body(it spec.Item, into string, e *celswift.Env, path string) 
 	if err != nil {
 		return err
 	}
-	g.b.Line("%s.append(.item(%s, %s%s))", into, title, action, look)
+	g.b.Line("%s.append(.item(%s, %s%s, origin: %s))", into, title, action, look, g.origin())
 	return nil
 }
 
@@ -282,8 +282,8 @@ func (g *menuGen) toggle(it spec.Item, into, title, look string, e *celswift.Env
 	if err != nil {
 		return fmt.Errorf("%s.toggle: %w", path, err)
 	}
-	g.b.Line("%s.append(.toggle(%s, on: %s, .agent(label: %s, plist: %s, verb: %s ? .disable : .enable)%s))",
-		into, title, on, celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist), set, look)
+	g.b.Line("%s.append(.toggle(%s, on: %s, .agent(label: %s, plist: %s, verb: %s ? .disable : .enable)%s, origin: %s))",
+		into, title, on, celswift.SwiftString(w.Label), celswift.SwiftString(w.Plist), set, look, g.origin())
 	return nil
 }
 

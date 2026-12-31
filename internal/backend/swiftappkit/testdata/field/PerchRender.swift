@@ -39,6 +39,6 @@ func renderMenu(_ results: Results) -> [MenuNode] {
     for it3 in results.fleet.data.jobs {
         menu.append(.field("Grep \(it3.node)", { query4 in .post(url: "http://localhost/\(it3.id)", body: "{\"q\":\"\(Act.jsonEscaped(query4))\"}") }, reads: ["http://localhost/\(it3.id)"], origin: .each(3, rows: ["Grep \(it3.node)"])))
     }
-    menu.append(.item("Quit", .quit))
+    menu.append(.item("Quit", .quit, origin: .once(4)))
     return tidy(menu)
 }

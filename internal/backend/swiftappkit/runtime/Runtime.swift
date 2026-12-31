@@ -1049,7 +1049,11 @@ enum Watcher {
 /// An NSMenuItem that carries its own closure, so the generated menu builder
 /// does not need a selector per action.
 final class ActionItem: NSMenuItem {
-    private let handler: () -> Void
+    var handler: () -> Void
+    /// As the last poll had it, for the next to know the item by; nil for one that no
+    /// poll draws.
+    var origin: Origin?
+    var does: Spelled?
 
     init(title: String, handler: @escaping () -> Void) {
         self.handler = handler
