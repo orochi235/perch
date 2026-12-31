@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/orochi235/perch/v2/internal/files"
 )
 
 // icnsSizes are the five point sizes macOS wants, each at 1x and 2x.
@@ -17,8 +19,20 @@ var icnsSizes = []int{16, 32, 128, 256, 512}
 // scratch directory is made inside its own temp dir rather than beside dest.
 // Artwork that is not square is refused: sips would stretch it to fit.
 func BuildICNS(ctx context.Context, srcPNG, destICNS string) error {
-	src, err := pathArg(srcPNG)
+	tmp, err := os.MkdirTemp("", "perch-iconset-")
 	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+
+	// Every sips reads one copy, or artwork saved meanwhile would be in only some
+	// of the sizes.
+	body, err := files.ReadRegular(srcPNG)
+	if err != nil {
+		return err
+	}
+	src := filepath.Join(tmp, filepath.Base(srcPNG))
+	if err := os.WriteFile(src, body, 0o600); err != nil {
 		return err
 	}
 	width, height, err := pixelSize(ctx, src)
@@ -28,12 +42,6 @@ func BuildICNS(ctx context.Context, srcPNG, destICNS string) error {
 	if width != height {
 		return fmt.Errorf("%s is %sx%s pixels; an app icon has to be square", srcPNG, width, height)
 	}
-	tmp, err := os.MkdirTemp("", "perch-iconset-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(tmp)
-
 	iconset := filepath.Join(tmp, "icon.iconset")
 	if err := os.MkdirAll(iconset, 0o755); err != nil {
 		return err
