@@ -10,10 +10,13 @@ import (
 	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
-// Hotkey is a system-wide shortcut that opens the menu. The zero value is none.
+// Hotkey is a shortcut: app.hotkey, which opens the menu from any app, or an
+// item's key:. The zero value is none.
 type Hotkey struct {
 	Cmd, Opt, Ctrl, Shift bool
-	// Key is one of HotkeyKeys: a key by its position on a US keyboard.
+	// Key is one of HotkeyKeys. In app.hotkey it is a key by its position on a US
+	// keyboard; in an item's key: it is the character typed, whatever the layout,
+	// since a menu matches its shortcuts by character.
 	Key string
 }
 

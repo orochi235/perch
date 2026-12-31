@@ -1051,7 +1051,10 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 `indent:` is a level from 0 to 15, or an expression giving one, whose result
 outside the range is brought to its nearest end. `subtitle:` is a smaller second
 line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
-[`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
+[`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Its letter, digit or punctuation
+mark is the character typed, as in any Mac menu, so it follows the keyboard
+layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US
+Z's place. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
 where every row would share it. Two items of one menu cannot share a shortcut
 either, a use's items included, unless one has a `when:` or `enabled:`, or is an
