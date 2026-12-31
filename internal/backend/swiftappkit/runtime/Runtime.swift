@@ -151,7 +151,7 @@ extension JSONValue {
         }
     }
 
-    /// How two untyped values order: numbers by value and strings by code point.
+    /// How two values order: numbers by value and strings by code point.
     /// Any other pair has no order, and nil makes every comparison false.
     func order(_ other: JSONValue) -> Int? {
         switch (self, other) {
@@ -168,12 +168,11 @@ extension JSONValue {
     /// which the subscript cannot tell from a missing key.
     func has(_ key: String) -> Bool { member(key) != nil }
 
-    /// How this value orders against a whole number. A fraction is compared as
-    /// it is, not rounded; anything else is read as asInt reads it.
-    func order(_ other: Int) -> Int {
-        if case .double = self { return order(.int(other)) ?? 0 }
-        let i = asInt
-        return i < other ? -1 : i == other ? 0 : 1
+    /// This value as it compares with a declared one: null, which a missing key
+    /// reads as too, stands for the declared type's zero value.
+    func or(_ zero: JSONValue) -> JSONValue {
+        if case .null = self { return zero }
+        return self
     }
 
     /// Numbers are equal by value, so a declared 2.0 is found in an untyped [2].
