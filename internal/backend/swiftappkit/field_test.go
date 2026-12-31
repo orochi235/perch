@@ -297,6 +297,18 @@ draw(files(1)); type()
 let inner = menu.items[0].submenu!.items[0]
 poll(files(2))
 print("counted inside:", texts(), menu.items[0].submenu!.items[0] === inner, inner.title)
+
+// The project is known by its field, and what is in it by its label as of the last poll.
+func project(_ title: String, _ deploys: Int) -> [MenuNode] {
+    [.submenu(title, [find("Find", .each(2, rows: [title]), "p"),
+                      .submenu("Deploy (\(deploys))", [.item("Go", .quit)], origin: .each(3, rows: [title]))],
+              origin: .each(1, rows: [title]))]
+}
+draw(project("Web 1", 1))
+let deploy = menu.items[0].submenu!.items[1]
+poll(project("Web 2", 1))
+poll(project("Web 2", 2))
+print("retitled around:", menu.items[0].submenu!.items[1] === deploy, deploy.title)
 `
 
 // A row keeps its place on screen and its typed text through a poll, whatever it
@@ -318,6 +330,7 @@ alike: web[]
 other job: web[]
 actions: true ["Kill b"] 0
 counted inside: web[] true Files (2)
+retitled around: true Deploy (2)
 `
 	if string(out) != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)

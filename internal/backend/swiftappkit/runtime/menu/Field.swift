@@ -8,7 +8,7 @@ import AppKit
 /// menu; an empty or blank field does nothing.
 final class FieldItem: NSMenuItem {
     let field = NSSearchField()
-    let origin: Origin
+    private(set) var origin: Origin
     /// What Enter does with the text.
     private(set) var make: (String) -> MenuAction
     private var repoll: () -> Void
@@ -42,7 +42,8 @@ final class FieldItem: NSMenuItem {
 
     /// Takes on what a poll that lands while the menu is open says of the field,
     /// leaving the text and the keyboard alone.
-    func update(placeholder: String, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+    func update(placeholder: String, origin: Origin, make: @escaping (String) -> MenuAction, repoll: @escaping () -> Void) {
+        self.origin = origin
         self.make = make
         self.repoll = repoll
         guard placeholder != title else { return }

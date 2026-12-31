@@ -177,11 +177,13 @@ enum Draw {
         let kept = Reuse.pair(nodes, with: menu.items)
         let items = nodes.enumerated().map { i, node -> NSMenuItem in
             guard let old = kept[i] else { return item(node, shortcuts: shortcuts, repoll: repoll) }
-            if let field = old as? FieldItem, case .field(let placeholder, let make, _) = node {
+            if let field = old as? FieldItem, case .field(let placeholder, let make, let origin) = node {
                 // The new action may hold values from this poll.
-                field.update(placeholder: placeholder, make: make, repoll: repoll)
-            } else if let sub = old.submenu, case .submenu(let title, let inner, let look, _) = node {
+                field.update(placeholder: placeholder, origin: origin, make: make, repoll: repoll)
+            } else if let old = old as? SubmenuItem, let sub = old.submenu,
+                      case .submenu(let title, let inner, let look, let origin) = node {
                 old.title = title
+                old.origin = origin
                 Draw.look(look, on: old, shortcuts: shortcuts)
                 Draw.enable(old, acts: true, look: look)
                 refresh(inner, into: sub, gutter: look.gutter, shortcuts: shortcuts, repoll: repoll)
@@ -222,7 +224,8 @@ enum Draw {
 
 /// A row that opens a submenu.
 final class SubmenuItem: NSMenuItem {
-    let origin: Origin
+    /// As the last poll had it, whose labels are what the next is matched against.
+    fileprivate(set) var origin: Origin
 
     init(title: String, origin: Origin) {
         self.origin = origin
