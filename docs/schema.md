@@ -990,8 +990,9 @@ pill: at the label's size and on its baseline, in `fg` or, without one, the
 gray macOS gives secondary text, with digits of one width so a changing number
 does not shift its row. A plain badge has no pill, so it takes no `bg`.
 
-Written as a list, each field takes `{{ }}` holes. An `at` that gives neither
-`start` nor `end` is `end`. `plain` is `true`, `false`, or one hole holding a
+Written as a list, each field takes `{{ }}` holes. An `at` without one has to be
+`start` or `end`, or the build fails; one that a hole or an expression fills in is
+`end` when it gives neither. `plain` is `true`, `false`, or one hole holding a
 condition, `plain: "{{it.compact}}"`, and may then sit beside a `bg`, which is
 not drawn while the condition holds:
 
