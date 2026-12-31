@@ -283,11 +283,22 @@ draw(jobs([("web 1", "w"), ("docs 1", "d")])); type(); poll(jobs([("docs 2", "d"
 draw(jobs([("web", "w"), ("web", "x")])); type(); poll(jobs([("web", "x")])); print("alike:", texts())
 draw(jobs([("web", "w")])); type(); poll(jobs([("web", "x")])); print("other job:", texts())
 
+// Two spellings of one character are two ids, and two titles.
+let one = "\u{e9}", two = "e\u{301}"
+func spelled() -> [Int] { menu.items.map { ($0 as! FieldItem).field.stringValue.utf8.count } }
+draw(rows([one, two])); type(); poll(rows([two, one])); print("spellings swap:", spelled())
+draw(rows([one, two])); type(); poll(rows([two])); print("one goes:", spelled())
+draw(rows([one])); type(); poll(rows([two])); print("respelled:", spelled())
+
 func acts(_ ids: [String]) -> [MenuNode] { ids.map { .submenu($0, [.item("Kill \($0)", .run(["kill", $0]))], origin: .each(1, rows: [$0])) } }
 draw(acts(["a", "b"]))
 let sub = menu.items[1].submenu!
 poll(acts(["new", "a", "b"]))
 print("actions:", menu.items[2].submenu === sub, sub.items.map(\.title), menu.removed.count)
+draw(acts([one, two]))
+let second = menu.items[1]
+poll(acts([two]))
+print("titles respelled:", menu.items[0] === second)
 
 func files(_ n: Int) -> [MenuNode] {
     [.submenu("web", [.submenu("Files (\(n))", [find("Find", .each(3, rows: ["web"]), "\(n)")], origin: .each(2, rows: ["web"]))],
@@ -328,7 +339,11 @@ submenus: docs[d] web[w] true false
 retitled: docs 2[d] web 2[w]
 alike: web[]
 other job: web[]
+spellings swap: [3, 2]
+one goes: [3]
+respelled: [0]
 actions: true ["Kill b"] 0
+titles respelled: true
 counted inside: web[] true Files (2)
 retitled around: true Deploy (2)
 `

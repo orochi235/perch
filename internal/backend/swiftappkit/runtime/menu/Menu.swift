@@ -224,6 +224,15 @@ final class SubmenuItem: NSMenuItem {
     required init(coder: NSCoder) { fatalError("not supported") }
 }
 
+/// Texts compared each by its bytes. Swift's == takes two spellings of one
+/// character for the same, but a command they are handed to does not, nor does a
+/// menubar.yaml's own ==.
+struct Spelled: Hashable {
+    private let texts: [[UInt8]]
+
+    init(_ texts: [String]) { self.texts = texts.map { Array($0.utf8) } }
+}
+
 /// Decides which rows of a menu a poll's nodes are, so that they can stay. What a
 /// row reads is no guide, since a poll can change it: an item written once is the
 /// same row whatever it says now. The rows of an each: have only what they say
@@ -262,9 +271,24 @@ enum Reuse {
 
     private struct Field<Row> {
         let row: Row
-        let placeholder: String
-        let reads: [String]?
+        let placeholder: Spelled
+        let reads: Spelled?
         let origin: Origin
+        var rows: Spelled { Spelled(origin.rows) }
+
+        init(row: Row, placeholder: String, reads: [String]?, origin: Origin) {
+            self.row = row
+            self.placeholder = Spelled([placeholder])
+            self.reads = reads.map(Spelled.init)
+            self.origin = origin
+        }
+    }
+
+    /// What a repeated field goes by: what it does and, on a first pass, what it
+    /// reads as.
+    private struct FieldKey: Hashable {
+        let reads: Spelled?
+        let placeholder: Spelled?
     }
 
     private struct Submenu {
@@ -277,8 +301,8 @@ enum Reuse {
 
     /// Pairs those with the same key, in order, where there are as many now as
     /// before: once one came or went, nothing says which it was.
-    private static func level<New, Old>(_ new: [New], by newKey: (New) -> [String],
-                                        with old: [Old], by oldKey: (Old) -> [String]) -> [(New, Old)] {
+    private static func level<New, Old>(_ new: [New], by newKey: (New) -> Spelled,
+                                        with old: [Old], by oldKey: (Old) -> Spelled) -> [(New, Old)] {
         let before = Dictionary(grouping: old, by: oldKey)
         var out: [(New, Old)] = []
         for (key, now) in Dictionary(grouping: new, by: newKey) {
@@ -294,8 +318,7 @@ enum Reuse {
     private static func pairFields(_ new: [Field<Int>], with old: [FieldItem], into kept: inout [Int: NSMenuItem]) {
         var new = new
         var old = old.map { Field(row: $0, placeholder: $0.title, reads: $0.reads, origin: $0.origin) }
-        let hidden = level(new.filter { $0.reads == nil }, by: { $0.origin.rows },
-                           with: old.filter { $0.reads == nil }, by: { $0.origin.rows })
+        let hidden = level(new.filter { $0.reads == nil }, by: \.rows, with: old.filter { $0.reads == nil }, by: \.rows)
         for (field, match) in hidden { kept[field.row] = match.row }
         new.removeAll { $0.reads == nil }
         old.removeAll { $0.reads == nil }
@@ -303,7 +326,9 @@ enum Reuse {
         var used: Set<ObjectIdentifier> = []
         for reading in [true, false] {
             // Reversed, so that popLast hands them out from the top.
-            func key<Row>(_ field: Field<Row>) -> [String] { (field.reads ?? []) + (reading ? [field.placeholder] : []) }
+            func key<Row>(_ field: Field<Row>) -> FieldKey {
+                FieldKey(reads: field.reads, placeholder: reading ? field.placeholder : nil)
+            }
             var left = Dictionary(grouping: old.reversed(), by: key)
             new.removeAll { field in
                 guard let match = left[key(field)]?.popLast() else { return false }
@@ -321,11 +346,11 @@ enum Reuse {
     /// by the rows it is under, where their labels stayed, or by a field in it that
     /// does the same, where only one old and one new have it.
     private static func pairSubmenus(_ new: [Submenu], with old: [SubmenuItem], into kept: inout [Int: NSMenuItem]) {
-        for (row, item) in level(new, by: { [$0.title] }, with: old, by: { [$0.title] }) { kept[row.row] = item }
-        let titles = Set(new.map(\.title)), oldTitles = Set(old.map(\.title))
-        var renamed = new.filter { !oldTitles.contains($0.title) }
-        var gone = old.filter { !titles.contains($0.title) }
-        for (row, item) in level(renamed, by: { $0.origin.rows }, with: gone, by: { $0.origin.rows }) {
+        for (row, item) in level(new, by: { Spelled([$0.title]) }, with: old, by: { Spelled([$0.title]) }) { kept[row.row] = item }
+        let titles = Set(new.map { Spelled([$0.title]) }), oldTitles = Set(old.map { Spelled([$0.title]) })
+        var renamed = new.filter { !oldTitles.contains(Spelled([$0.title])) }
+        var gone = old.filter { !titles.contains(Spelled([$0.title])) }
+        for (row, item) in level(renamed, by: { Spelled($0.origin.rows) }, with: gone, by: { Spelled($0.origin.rows) }) {
             kept[row.row] = item
             renamed.removeAll { $0.row == row.row }
             gone.removeAll { $0 === item }
@@ -343,14 +368,14 @@ enum Reuse {
     /// A field inside a submenu: which one it is, and what it does.
     private struct Held: Hashable {
         let number: Int
-        let reads: [String]?
+        let reads: Spelled?
         /// The labels it is under, where the action does not say what it does.
-        let rows: [String]
+        let rows: Spelled?
 
         init(_ origin: Origin, _ reads: [String]?) {
             number = origin.number
-            self.reads = reads
-            rows = reads == nil ? origin.rows : []
+            self.reads = reads.map(Spelled.init)
+            rows = reads == nil ? Spelled(origin.rows) : nil
         }
     }
 
