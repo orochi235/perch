@@ -36,7 +36,8 @@ enum Origin {
     }
 }
 
-/// Drops separators with nothing beside them: leading, trailing, and every one
+/// Drops the rows that would act and show nothing, which a poll can make of one
+/// whose label is all holes, and separators with nothing beside them: leading, trailing, and every one
 /// after the first in a run. A divider earns its line by dividing two things,
 /// and which items a poll leaves out is not knowable where they are written —
 /// so guarding each separator by hand would mean repeating the conditions of
@@ -64,6 +65,11 @@ func tidy(_ nodes: [MenuNode]) -> [MenuNode] {
             let kept = tidy(items)
             out.append(kept.isEmpty ? .item(title, nil, look: look) : .submenu(title, kept, look: look, origin: origin))
             continue
+        }
+        switch node {
+        case .item(let title, _?, let look), .toggle(let title, _, _, let look):
+            if !look.shows(title) { continue }
+        default: break
         }
         out.append(node)
     }
