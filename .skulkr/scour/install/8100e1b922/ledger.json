@@ -7,7 +7,8 @@
   "internal/install/icns.go",
   "internal/install/launchctl.go",
   "internal/install/owner.go",
-  "internal/install/plist.go"
+  "internal/install/plist.go",
+  "internal/install/tool.go"
  ],
  "occasions": [
   {
@@ -61,6 +62,78 @@
    "costUsd": 0.1972746,
    "minutes": 1.1060999999999999,
    "at": "2026-12-23T13:45:51.388Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2538016,
+   "minutes": 1.5018833333333332,
+   "at": "2026-12-31T00:05:17.748Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3137979,
+   "minutes": 1.8759166666666667,
+   "at": "2026-12-31T00:07:11.533Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.22682360000000001,
+   "minutes": 1.2881166666666668,
+   "at": "2026-12-31T00:08:30.606Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2429433,
+   "minutes": 1.61055,
+   "at": "2026-12-31T00:10:08.632Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.2789737,
+   "minutes": 1.8431666666666668,
+   "at": "2026-12-31T00:12:00.331Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.25733680000000003,
+   "minutes": 1.4794166666666666,
+   "at": "2026-12-31T01:08:50.991Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
   }
@@ -252,7 +325,8 @@
    "scenario": "A YAML name such as `\"Monitor\\rLocal\"` passes the name check and becomes the actual executable filename. Both plist writers emit a literal carriage return, which XML normalizes to a line feed. The decoded executable or program path no longer matches the file. The emitted plist must preserve the name or build validation must reject it.",
    "fix": [
     "internal/install/plist.go",
-    "internal/spec/node/name.go"
+    "internal/spec/node/name.go",
+    "cmd/perch/main.go"
    ],
    "size": "function",
    "cause": "XML line-end normalization is unaccounted for",
@@ -263,7 +337,12 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    7,
+    8,
+    9,
+    11
    ],
    "sources": {
     "codex": [
@@ -271,7 +350,12 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     7,
+     8,
+     9,
+     11
     ]
    }
   },
@@ -301,18 +385,21 @@
    "severity": "low",
    "scenario": "Use the double-quoted YAML app name \"Status\\t\\ePanel\". The name check accepts it as one path component and the compiler receives that filename, but escape emits the raw ESC byte in Info.plist and the agent plist, which XML 1.0 forbids. A raw carriage return in a name is also normalized to a line feed by XML, so even a parseable plist can point to a different executable. Validate characters XML cannot represent during the build and preserve representable carriage returns when serializing paths.",
    "fix": [
-    "internal/spec/node/name.go"
+    "internal/spec/node/name.go",
+    "cmd/perch/main.go"
    ],
    "size": "function",
    "cause": "XML serializer only escapes markup characters",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    7
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     7
     ]
    }
   },
@@ -466,10 +553,350 @@
      5
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "A reinstall can lose the previous app when another project installs to the same name",
+   "where": "internal/install/bundle.go:193 (publish)",
+   "severity": "medium",
+   "scenario": "Install app ID A, then reinstall A while a different project installs app ID B with the same app.name. If B checks ownership and publishes during the interval when A has moved its old bundle aside, B can claim the empty destination. A's publish and rollback then both fail against B's nonempty bundle, and A deletes its saved copy just because the destination exists. B should be refused while A owns that name, and a failed reinstall should preserve A's previous bundle.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "destination ownership is checked across an unlocked rename gap",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A locked LaunchAgent symlink passes staging and fails only after the app has been replaced",
+   "where": "internal/install/agent.go:50 (StageAgent)",
+   "severity": "medium",
+   "scenario": "A user keeps the generated LaunchAgent plist in a symlink target and marks the symlink itself immutable with macOS chflags -h uchg. On reinstall, CheckAgent accepts the symlink and StageAgent skips the lock probe, so the new bundle is published. Renaming the staged plist over the locked link then fails, leaving the new bundle paired with the old plist. An irreplaceable plist should stop the install before publishing the app.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "replacement preflight only probes regular files",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Uninstall can identify the wrong app from an edited LaunchAgent",
+   "where": "internal/install/agent.go:75 (AgentBundle)",
+   "severity": "low",
+   "scenario": "A user edits a LaunchAgent to give the executable path in Program and a custom argv[0] in ProgramArguments, then changes app.name in the spec before uninstalling. Launchd uses Program, while AgentBundle reads argv[0], rejects the custom value as a path and leaves uninstall guessing from the new name. The old app remains even though its exact path was in the plist.",
+   "size": "function",
+   "cause": "executable lookup ignores the Program key",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     11
+    ]
+   },
+   "fix": [
+    "internal/install/owner.go"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "IDs that differ only in case overwrite each other's LaunchAgent plist",
+   "where": "internal/install/agent.go:37 (StageAgent)",
+   "severity": "medium",
+   "scenario": "On a case-insensitive macOS volume, install two projects with distinct app names and IDs dev.example.Worker and dev.example.worker. Both IDs pass spec validation, but their plist paths resolve to the same file. The second install accepts and overwrites the first job's plist because staging checks its type without comparing its Label. The first job then loses its login configuration. The second install should refuse the conflicting plist before replacing anything.",
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/install/owner.go"
+   ],
+   "size": "function",
+   "cause": "pathname equality on disk substitutes for exact label ownership",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A replaceable plist owned by another user blocks installation",
+   "where": "internal/install/agent.go:51 (StageAgent)",
+   "severity": "medium",
+   "scenario": "An administrator restores a user's LaunchAgent plist as a root-owned regular file inside the user's normally writable LaunchAgents directory. With no immutable flag or restrictive ACL, the user can rename a new file over the old one via directory permissions, but cannot chmod the old file. StageAgent mistakes that chmod failure for a rename prohibition and aborts a valid reinstall.",
+   "size": "function",
+   "cause": "chmod permission is used as a proxy for rename permission",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Concurrent installs can displace an existing bundle with a different app ID",
+   "where": "internal/install/bundle.go:174 (publish)",
+   "severity": "medium",
+   "scenario": "Reinstall app A while installing app B from another project with the same app.name and a different app.id. If B checks and publishes while A has moved the old A bundle aside, B sees an empty destination and succeeds. A then fails to publish or restore over B's nonempty bundle and removes its backup because a destination exists. The installed A bundle is lost even though B should have been refused.",
+   "size": "design",
+   "cause": "destination is temporarily absent during replacement",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "Installing can recursively erase a directory whose bundle identity is missing",
+   "where": "internal/install/owner.go:58 (checkOwnerAt)",
+   "severity": "high",
+   "scenario": "A user has a partially copied or damaged Worker.app in ~/Applications with Contents/Resources still present but no Info.plist. Installing a widget named Worker treats the existing directory as available, then publish moves it aside and deletes it recursively. The installer cannot establish that the existing directory belongs to the widget and should preserve it.",
+   "fix": [
+    "internal/install/bundle.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "missing ownership metadata is treated like a missing destination",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Overlapping reloads can leave a widget stopped when it was off at login",
+   "where": "internal/install/launchctl.go:87 (bootstrap)",
+   "severity": "medium",
+   "scenario": "Run two installs of the same widget with its label disabled at login. runInstall releases the project lock before Reload. A enables and bootstraps the label, B boots it out and reads the temporarily enabled state, then A disables the label before B bootstraps. B's bootstrap fails and the widget is stopped even though each install should start it while preserving its login setting.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "reloads can interleave across the temporary enable and restore",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Copying icons onto a case-insensitive volume can silently substitute artwork",
+   "where": "internal/install/bundle.go:229 (copyIcons)",
+   "severity": "low",
+   "scenario": "A project on a case-sensitive volume supplies different Logo.png and logo.png assets and refers to both. Load validates both distinct files. Installing to ~/Applications on case-insensitive APFS writes both names to one resource entry, so at least one reference cannot display its intended artwork. The build should preserve both resources or reject the collision.",
+   "size": "function",
+   "cause": "destination aliases are silently overwritten",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Uninstall can report completion while launchd still holds the old label",
+   "where": "internal/install/launchctl.go:71 (Unload)",
+   "severity": "low",
+   "scenario": "Uninstall a running widget when bootout returns before launchd releases the label, the same sequence Reload explicitly handles. Unload reports success immediately, so the CLI removes the app and plist and announces completion while launchd can still report the agent as loaded. Unload should wait for confirmed release before the caller removes the files and reports success.",
+   "size": "function",
+   "cause": "successful bootout is treated as confirmed disappearance",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The Dock artwork reference gives a stricter size than perch requires",
+   "where": "internal/install/icns.go:28 (BuildICNS)",
+   "severity": "low",
+   "scenario": "A window app ships a 256×256 logo as menubar/AppIcon.png. The schema says the source is 1024×1024, but perch accepts and upscales square artwork at other sizes. The bundle tests explicitly expect a 512×512 source to work, so users following the reference can needlessly re-export working artwork.",
+   "fix": [
+    "docs/schema.md"
+   ],
+   "size": "line",
+   "cause": "the reference presents the recommended source size as the accepted size",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Plist staging misses a no-delete ACL, so the app can be replaced before the plist publication fails",
+   "where": "internal/install/agent.go:51 (StageAgent)",
+   "severity": "medium",
+   "scenario": "The owner sets a macOS ACL denying deletion on the existing LaunchAgent plist while leaving mode changes and new file creation permitted, then reinstalls → the chmod and temporary write succeed, the app is published, and the plist rename fails. A plist that cannot be replaced should leave the old app in place.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "successful chmod and staging do not establish replacement permission",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Uninstall can lose the recorded app when the home directory is reached through another alias",
+   "where": "internal/install/agent.go:82 (AgentBundle)",
+   "severity": "low",
+   "scenario": "Install Worker with HOME set to a symlink to the actual home directory. Rename the app in the spec and uninstall with HOME set to the actual directory. The same plist is found, but its recorded executable's bundle parent uses the symlink spelling, so AgentBundle rejects it. Uninstall falls back to the new name and removes the agent plist, leaving Worker.app behind. The direct-child check should recognize aliases of the same Applications directory.",
+   "size": "function",
+   "cause": "directory identity is tested by path string equality",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A stuck launchctl probe can keep install from finishing after Ctrl-C",
+   "where": "internal/install/launchctl.go:123 (CLI.Loaded)",
+   "severity": "medium",
+   "scenario": "During reinstall, a launchctl print request stalls waiting for an unresponsive launchd. Reload is already inside the synchronous probe, so DefaultWait's forty sleeps cannot bound the wait, and Ctrl-C reaches perch without stopping the isolated command. The user stays stuck in loading. The CLI should bound each launchctl request, including the probes made while waiting for the label to disappear.",
+   "fix": [
+    "internal/install/tool.go"
+   ],
+   "size": "design",
+   "cause": "retry count bounds sleeps only and launchctl calls lack deadlines",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "lines": 386,
- "reviewAt": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+ "reviewAt": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
  "fixMoves": [
   {
    "run": 6,
@@ -484,6 +911,13 @@
    "from": "371018a9f93be8dfe75eed7bf29dd82dc8e75f19",
    "to": "9d232bd5acd5935923aa5cdbdec0c01651acd83b",
    "changed": true
+  },
+  {
+   "run": 80,
+   "after": 5,
+   "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "to": "c2db2ddf5ceea753af164ede6cbe8d1524bc1138",
+   "changed": true
   }
  ],
  "drifts": [
@@ -493,6 +927,18 @@
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "kept": 0.911,
    "gained": 1
+  },
+  {
+   "after": 5,
+   "from": "c2db2ddf5ceea753af164ede6cbe8d1524bc1138",
+   "to": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+   "kept": 1
   }
  ],
  "spotFixes": [

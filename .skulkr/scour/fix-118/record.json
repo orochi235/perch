@@ -1,0 +1,217 @@
+{
+ "run": 118,
+ "areas": [
+  {
+   "area": "install",
+   "ledgerCommit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3d1266c7f92cd3fd5fbfef788e515c59037b60fb",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": true,
+       "files": [
+        "cmd/perch/main.go",
+        "internal/install/owner.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": true,
+       "files": [
+        "internal/install/agent.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "internal/install/owner.go"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/install/agent.go"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/install/bundle.go",
+        "cmd/perch/main.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "internal/install/launchctl.go"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/install/tool.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] IDs differing only in case overwrite each other's plist (scour): fixed d26ae89",
+       "sha": "d26ae89"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] Locked plist symlink fails only after the app is replaced (scour): fixed a1d4350. The plist is now exchanged just before the app, and put back if the app cannot be replaced.",
+       "sha": "a1d4350"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] Replaceable plist owned by another user blocks install (scour): fixed a1d4350. The chmod is gone. A root-owned plist was not tried, since that needs root; a mode 000 plist was exchanged successfully.",
+       "sha": "a1d4350"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "- [D29] No-delete ACL missed by plist staging (scour): fixed a1d4350",
+       "sha": "a1d4350"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] Uninstall ignores the plist's `Program` (scour): fixed bdc5fa7",
+       "sha": "bdc5fa7"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "- [D30] Recorded app lost when home is reached through an alias (scour): fixed fa4abc7",
+       "sha": "fa4abc7"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] Concurrent installs can displace another app's bundle (scour): fixed 5f3538a. It recurs from D12, whose ruling had no lock. Installs and uninstalls now share a per-user lock, and the app is exchanged in one step.",
+       "sha": "5f3538a"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] Reinstall can lose the previous app to another project's install (scour): fixed 5f3538a",
+       "sha": "5f3538a"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] Overlapping reloads leave an off-at-login widget stopped (scour): fixed 5f3538a",
+       "sha": "5f3538a"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "- [D26] Icons differing only in case silently overwrite each other (scour): fixed ab86c5b",
+       "sha": "ab86c5b"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] Install erases a directory with no bundle identity (scour): fixed 7f746d3. Uninstall still removes such an app when this app's own LaunchAgent plist names it.",
+       "sha": "7f746d3"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "- [D28] Docs give a stricter Dock artwork size than perch requires (scour): fixed 6f19b3c. Docs only, no test.",
+       "sha": "6f19b3c"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "- [D27] Uninstall reports completion while launchd holds the label (scour): fixed 3192899",
+       "sha": "3192899"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "- [D31] A stuck launchctl keeps install from finishing (scour): fixed 085cd1a. Each launchctl call is bounded at 10s and the reload's wait at 2s.",
+       "sha": "085cd1a"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour118-install-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.3900392,
+     "minutes": 20.4856
+    }
+   ]
+  }
+ ],
+ "commit": "3d1266c7f92cd3fd5fbfef788e515c59037b60fb",
+ "on": "main",
+ "started": "2026-12-31T01:33:52.623Z"
+}
