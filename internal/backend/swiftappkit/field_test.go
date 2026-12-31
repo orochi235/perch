@@ -549,11 +549,13 @@ func rows(_ rows: String...) -> [MenuNode] {
     results.w = WResult(RunOutcome(ok: true, code: 0, out: "{\"rows\":[" + rows.joined(separator: ",") + "]}", err: ""))
     return renderMenu(results)
 }
+// The rendered menu ends in Quit, which is no field.
+func fields() -> [NSSearchField] { menu.items.compactMap { ($0 as? FieldItem)?.field } }
 func poll(_ what: String, _ before: [MenuNode], _ after: [MenuNode]) {
     Draw.menu(before, into: menu, repoll: {})
-    for (i, item) in menu.items.enumerated() { (item as! FieldItem).field.stringValue = "text\(i)" }
+    for (i, field) in fields().enumerated() { field.stringValue = "text\(i)" }
     Draw.refresh(after, into: menu, repoll: {})
-    print(what, menu.items.map { ($0 as! FieldItem).field.stringValue })
+    print(what, fields().map(\.stringValue))
 }
 let a = #"{"name":"n","site":"A","any":{"k":1,"l":[2,"x"]}}"#, b = #"{"name":"n","site":"B","any":{"k":1,"l":[2,"x"]}}"#
 poll("another site", rows(a), rows(b))
