@@ -2,13 +2,13 @@
 
 import Foundation
 
-struct MData: Decodable, Equatable, Blank {
-    var rows: [MDataRows] = []
+struct PerchMData: Decodable, Equatable, Blank {
+    var rows: [PerchMDataRows] = []
 
     init() {}
 
-    static func == (a: MData, b: MData) -> Bool {
-        guard [MDataRows].same(a.rows, b.rows) else { return false }
+    static func == (a: PerchMData, b: PerchMData) -> Bool {
+        guard [PerchMDataRows].same(a.rows, b.rows) else { return false }
         return true
     }
 
@@ -16,13 +16,13 @@ struct MData: Decodable, Equatable, Blank {
         case key0 = "rows"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.rows = (try? c.decode([MDataRows].self, forKey: .key0)) ?? []
+        self.rows = (try? c.decode([PerchMDataRows].self, forKey: .key0)) ?? []
     }
 }
 
-struct MDataRows: Decodable, Equatable, Blank {
+struct PerchMDataRows: Decodable, Equatable, Blank {
     var text: String = ""
     var header: Bool = false
     var depth: Int = 0
@@ -30,7 +30,7 @@ struct MDataRows: Decodable, Equatable, Blank {
 
     init() {}
 
-    static func == (a: MDataRows, b: MDataRows) -> Bool {
+    static func == (a: PerchMDataRows, b: PerchMDataRows) -> Bool {
         guard String.same(a.text, b.text) else { return false }
         guard Bool.same(a.header, b.header) else { return false }
         guard Int.same(a.depth, b.depth) else { return false }
@@ -45,7 +45,7 @@ struct MDataRows: Decodable, Equatable, Blank {
         case key3 = "note"
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Swift.Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.text = (try? c.decode(String.self, forKey: .key0)) ?? ""
         self.header = (try? c.decode(Bool.self, forKey: .key1)) ?? false

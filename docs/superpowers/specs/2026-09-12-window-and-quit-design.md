@@ -203,8 +203,9 @@ already free. A call-out keeps generated code in charge.
 **No second window, no window without a menu bar, no preferences UI.** One
 status item per app was already the rule; one window is its match.
 
-**Zoom is not persisted.** The frame is, through `setFrameAutosaveName` keyed on
-`app.name`. Zoom resets to 1.0 on launch, as it does today.
+**Zoom is not persisted.** The frame is, through `setFrameAutosaveName`, in the
+preferences `app.id` picks, so a rename keeps it. Zoom resets to 1.0 on launch,
+as it does today.
 
 ## What changes
 

@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct WorkerResult {
+struct PerchWorkerResult {
     var installed = false
     var loaded = false
     var running = false
@@ -15,10 +15,10 @@ struct WorkerResult {
 }
 
 struct Results {
-    var worker = WorkerResult()
+    var worker = PerchWorkerResult()
 }
 
-extension WorkerResult {
+extension PerchWorkerResult {
     init(_ o: LaunchAgentOutcome) {
         self.init()
         installed = o.installed

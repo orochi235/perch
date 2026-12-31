@@ -4,8 +4,8 @@ The reference for the file perch reads. It is for someone writing one; for why
 the schema stops where it does, see [the design](superpowers/specs/2026-09-05-perch-design.md).
 
 A document has seven top-level keys — `app`, `watch`, `state`, `use`, `status`,
-`window` and `menu`. Only `app` is required, though an app with no `menu` offers nothing but
-its icon.
+`window` and `menu`. Only `app` is required, though an app with no `menu` shows its icon and a
+menu holding only Quit.
 
 ```yaml
 # yaml-language-server: $schema=./menubar.schema.json
@@ -89,10 +89,9 @@ menu:
 Buttons are offered in order, the first is the default, and Cancel is implicit
 and always last. Every button listed quits, so none may be named Cancel, and
 none may be blank. One whose holes give either is left out of the prompt, since
-nobody could tell it from Cancel; if that leaves none, the prompt offers the one
-named Quit. A button's action runs before the app terminates; if it fails,
-the alert names the command and the quit is canceled. With no `buttons:` the
-prompt offers one button named Quit.
+nobody could tell it from Cancel. A button's action runs before the app terminates; if it fails,
+the alert names the command and the quit is canceled. With no `buttons:`, or
+with all of them left out, the prompt offers one button named Quit.
 
 This is app policy rather than something on the Quit item, because the Dock
 tile's own Quit calls `terminate` directly and would skip anything wired to a
@@ -136,7 +135,14 @@ With a [`window:`](#window), a shortcut its menus use is refused, because the
 hotkey would take it even with the window in front: `cmd+q`, `cmd+opt+q`,
 `cmd+w`, `cmd+r`, `cmd+m`, `cmd+h`, `cmd+opt+h`, `cmd+z`, `cmd+shift+z`,
 `cmd+x`, `cmd+c`, `cmd+v` and `cmd+a`, and with `zoom:` also `cmd+0`, `cmd+-`
-and `cmd+shift+=`.
+and `cmd+shift+=`. Those are the keys on a US keyboard, and the menus go by the
+character typed, so the app checks again on the layout in use, at launch and
+whenever that changes. On a German keyboard `cmd+y` types ⌘Z, which is Undo.
+While the hotkey would take a menu's shortcut, the app runs without one and
+writes `perch: on this keyboard layout the hotkey …` to its log.
+
+A menu item's [`key:`](#indent-subtitle-and-key) cannot be the hotkey either: the
+hotkey takes it even while the menu is open, so the item would never run.
 
 No Accessibility or Input Monitoring permission is needed, and the keystroke
 goes to the app alone, not to the app in front as well. If another app already
@@ -178,6 +184,12 @@ A watch is polled before there are results to read, so `{{ }}` in its `run`,
 `http`, `exists` or `plist` is not a hole. It is passed as written, which lets
 `[docker, ps, --format, "{{json .}}"]` reach `docker` whole.
 
+An `http` URL is written as you would in a browser: perch percent-encodes what a
+URL cannot hold, such as a space or a brace, and leaves an escape already there
+alone. A host outside ASCII becomes its punycode, and one no URL can name is
+refused. A window's `url` and a `post:` with no holes in its `url` are read the
+same way.
+
 What a watch binds depends on its kind:
 
 | Kind | Binds |
@@ -197,8 +209,11 @@ empty duration rather than the default. Leave a key out to take its default.
 What each `launchagent` field means, and why there is no `.ok`, is in
 [LaunchAgents](#launchagents).
 
-A watch that fails sets `.ok` false and leaves `.data` null. It never takes the
-app down, and the menu still opens.
+A `run` or `http` watch that fails sets `.ok` false and leaves `.data` empty:
+null without a [shape](#shape), and with one the shape's zero values, which are
+`""`, `0`, `false`, empty lists, and null for `any`. Test `.ok` to tell a failure
+from an empty answer. A watch that fails never takes the app down, and the menu
+still opens.
 
 A `run` watch still going at its `timeout` is stopped, along with anything it
 started: `.ok` is false, `.code` is -1, and `.err` ends with a line saying so.
@@ -671,11 +686,11 @@ element whatever it holds.
 [LaunchAgents](#launchagents).
 
 `swift:` calls hand-written Swift. It names a static method — dotted, so your
-names cannot collide with the emitted ones: perch names what it makes from your
-watches around any type a `swift:` names. It never reads `menubar/Sources/`, so
-a type there that no `swift:` names can still clash with one it emits, and no
-type can take the name of one every app has, such as `Draw`, `Watcher` or
-`Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
+names cannot collide with the emitted ones. The types perch makes from your
+watches and uses, and those a `window:` or a `hotkey` adds, all start with
+`Perch`, so give yours in `menubar/Sources/`, which perch never reads, any other
+start. No type there can take the name of one
+every app has, such as `Draw`, `Watcher` or `Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
 as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other
 action, and raises no alert on failure: there is no exit status to inspect.
@@ -716,6 +731,8 @@ that menu opens. Enter fires the item's action with what was typed bound as
 empty field does nothing, and the text is gone the next time the menu opens.
 A poll that lands while the menu is open leaves the text alone, but clears it in
 a field under an `each:` when no row's action is still the one it was typed for.
+An action is another one when any value it reads besides `query` is, even one that
+only some text would bring in.
 A `swift:` action does not say what it does, so there the row is known by its
 label, and the text is cleared when that is gone or another row gains or loses it.
 An [`app.hotkey`](#hotkey) opens the menu straight into the first field.
@@ -1020,7 +1037,8 @@ servers:
 
 Written as an expression, it names a list whose elements carry the same
 fields, so the data decides how many badges a row gets and what they say. A
-declared shape may leave out any field but `text`:
+declared shape may leave out any field but `text`, which may be a number;
+`symbol`, `fg`, `bg` and `at` are each a `string` or `any`:
 
 ```yaml
 app: {name: servers, id: dev.example.servers.menubar, icon: network, interval: 5s}
@@ -1066,9 +1084,13 @@ the range is brought to its nearest end. `weight:` takes `ultralight`, `thin`,
 `indent:` is a level from 0 to 15, or an expression giving one, whose result
 outside the range is brought to its nearest end. `subtitle:` is a smaller second
 line under the label, with `{{ }}` holes, on macOS 14 and later. `key:` is a shortcut while the menu is open, spelled like
-[`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Only an item with an action
+[`hotkey`](#hotkey): `cmd+r`, `cmd+left`, `f1`. Its letter, digit or punctuation
+mark is the character typed, as in any Mac menu, so it follows the keyboard
+layout: `cmd+z` is the key that types a Z, where a `hotkey` is the key in the US
+Z's place. Only an item with an action
 or a `toggle:` takes one, and not an `each:` item or anything in its submenu,
-where every row would share it. Two items of one menu cannot share a shortcut
+where every row would share it. None may be the app's own `hotkey`, which would
+take it. Two items of one menu cannot share a shortcut
 either, a use's items included, unless one has a `when:` or `enabled:`, or is an
 `agent:` or `toggle:` item, which perch shows only when it can work.
 

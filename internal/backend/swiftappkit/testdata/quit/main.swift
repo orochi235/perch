@@ -41,24 +41,27 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = SvcResult(Watcher.launchAgent(label: "dev.example.svc", plist: "~/Library/LaunchAgents/dev.example.svc.plist"))
+            let r = PerchSvcResult(Watcher.launchAgent(label: "dev.example.svc", plist: "~/Library/LaunchAgents/dev.example.svc.plist"))
             sync.async {
                 next.svc = r
                 group.leave()
             }
         }
 
-        group.notify(queue: .main) { [weak self] in
-            guard let self else { return }
-            self.results = sync.sync { next }
-            self.refresh()
-            if let menu = self.statusItem.menu {
-                Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
-            }
-            self.polling = false
-            if self.pollQueued {
-                self.pollQueued = false
-                self.poll()
+        group.notify(queue: sync) { [weak self] in
+            let polled = next
+            Act.onMain {
+                guard let self else { return }
+                self.results = polled
+                self.refresh()
+                if let menu = self.statusItem.menu {
+                    Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
+                }
+                self.polling = false
+                if self.pollQueued {
+                    self.pollQueued = false
+                    self.poll()
+                }
             }
         }
     }
@@ -72,20 +75,22 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Draw.menu(renderMenu(results), into: menu) { [weak self] in self?.poll() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        Quit.should(
+        let reply = Quit.should(
             renderQuit(results),
             event: NSAppleEventManager.shared().currentAppleEvent,
             then: { [weak self] ok in
                 NSApp.reply(toApplicationShouldTerminate: ok)
                 if !ok { self?.poll() }
             })
+        if reply == .terminateCancel { poll() }
+        return reply
     }
 
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
 Watcher.stopWithApp()
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()

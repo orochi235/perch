@@ -91,7 +91,28 @@ func (s *Spec) validate() error {
 	if err := s.validateQuit(); err != nil {
 		return err
 	}
+	if err := checkItemKeys(s.Menu, s.App.Hotkey); err != nil {
+		return err
+	}
 	return s.validateItems(s.Menu, !s.App.NoGutter, "app.gutter")
+}
+
+// checkItemKeys refuses an item whose key: is app.hotkey. The system gives the
+// hotkey its keys even while the menu is open, so the item would never see them.
+// A condition on the item changes nothing: the clash is there whenever it shows.
+func checkItemKeys(items []menu.Item, h Hotkey) error {
+	if !h.IsSet() {
+		return nil
+	}
+	for _, it := range items {
+		if it.Look.Key == h {
+			return fmt.Errorf("%s.key: %s is app.hotkey, which takes it even while the menu is open, so it could never run this item; pick another", it.Path(), h)
+		}
+		if err := checkItemKeys(it.Menu, h); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // validateItems reports each item at it.Path(), where the author wrote it, so a

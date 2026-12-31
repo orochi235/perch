@@ -98,6 +98,66 @@
    "at": "2026-12-23T14:01:21.159Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.36805249999999995,
+   "minutes": 1.9958166666666666,
+   "at": "2026-12-31T00:12:16.112Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.32573610000000003,
+   "minutes": 1.76975,
+   "at": "2026-12-31T00:14:03.820Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.30799980000000005,
+   "minutes": 1.7870333333333335,
+   "at": "2026-12-31T00:15:53.170Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.36881060000000004,
+   "minutes": 1.8883833333333333,
+   "at": "2026-12-31T00:17:49.592Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.35936260000000003,
+   "minutes": 2.211216666666667,
+   "at": "2026-12-31T01:19:33.133Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -504,16 +564,151 @@
      8
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "A templated quit button can say Cancel and still quit the app",
+   "where": "internal/backend/swiftappkit/render/quit.go:62 (emitQuit)",
+   "severity": "medium",
+   "scenario": "Set a quit button's text to `{{settings.out}}` and have the settings command return `Cancel` or an empty string. Spec validation checks the literal template, then emitQuit inserts the evaluated label into a QuitChoice without checking it. The alert displays a quit choice marked Cancel or a blank choice alongside the real Cancel. Clicking the mislabeled choice terminates the app or runs its pre-quit action. The schema reserves Cancel for dismissing the prompt and forbids blank quit choices.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "internal/spec/validate.go"
+   ],
+   "size": "function",
+   "cause": "label validation happens before interpolation",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Zero-argument Swift actions reject methods callable with default arguments",
+   "where": "internal/backend/swiftappkit/render/menu.go:63 (writeHooks)",
+   "severity": "low",
+   "scenario": "Define `static func refresh(force: Bool = false)` in Sources and use `swift: Actions.refresh` on a regular menu item or a quit button. A Swift call to `Actions.refresh()` is valid, but the generated `() -> Void` binding references the method directly, where it has type `(Bool) -> Void`. The app fails to compile instead of calling the method with its default. The field variant already emits a closure containing a call, so a field handler with an extra defaulted parameter works.",
+   "size": "line",
+   "cause": "function reference drops default arguments",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A repeated search field can retain text after its action changes",
+   "where": "internal/backend/swiftappkit/render/menu.go:291 (field)",
+   "severity": "medium",
+   "scenario": "Repeat a field over a watch's shaped list of jobs with a constant placeholder and `run: [jobs, find, \"{{query}}\", \"{{query == 'query' ? 'all' : it.id}}\"]`. While someone types `build` for job A, a poll replaces A with job B. The generated field carries only an action closure and its origin. The runtime probes both closures with the fixed string `query` and sees identical argv, so it reuses the field and replaces its closure. Enter now runs the search for B. The field contract says to clear the text when no row still performs the action it was typed for.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+    "internal/backend/swiftappkit/runtime/menu/Field.swift",
+    "internal/celswift/template.go"
+   ],
+   "size": "design",
+   "cause": "action identity inferred from a single synthetic query",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Expression-backed badge lists whose declared shape gives a color field an invalid type are accepted and silently lose their colors",
+   "where": "internal/backend/swiftappkit/render/badge.go:60 (badgesFromExpr)",
+   "severity": "low",
+   "scenario": "A watch shaped as `{badges: [{text: string, bg: int}]}` supplies an integer color and a menu item sets `badges: watch.data.badges`. The build accepts the integer, converts it to a decimal string, and draws an outline when the runtime cannot resolve that string as a color. An expression naming a shaped badge list should check that a declared color field can supply the documented string.",
+   "size": "function",
+   "cause": "badge color selectors use general text coercion",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A Swift action cannot name a type declared with an escaped keyword",
+   "where": "internal/backend/swiftappkit/render/menu.go:61 (writeHooks)",
+   "severity": "low",
+   "scenario": "A source file declares an enum named `default` with backticks and a static `refresh()` method. The parser accepts `swift: default.refresh`, but the hook initializer emits the bare keyword `default` as the receiver, and the app fails to compile. The reference must spell the legal Swift identifier with backticks. The field and ordinary hook forms both emit the raw path.",
+   "size": "function",
+   "cause": "raw Swift action path emitted as source",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go"
+   ]
   }
  ],
  "lines": 944,
- "reviewAt": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+ "reviewAt": "da8917d512bcf8cf1898e42e35caa38be3596c67",
  "fixMoves": [
   {
    "run": 25,
    "after": 3,
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "changed": true
+  },
+  {
+   "run": 69,
+   "after": 8,
+   "from": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
    "changed": true
   }
  ],
@@ -523,6 +718,29 @@
    "from": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
    "to": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
    "kept": 0.993
+  },
+  {
+   "after": 8,
+   "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "to": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
+   "kept": 0.978
+  },
+  {
+   "after": 12,
+   "from": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
+   "to": "da8917d512bcf8cf1898e42e35caa38be3596c67",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "changed": false
   }
  ]
 }

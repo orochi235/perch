@@ -2,19 +2,19 @@
 
 import Foundation
 
-struct MResult {
+struct PerchMResult {
     var ok = false
     var code = -1
     var out = ""
     var err = ""
-    var data: MData = MData()
+    var data: PerchMData = PerchMData()
 }
 
 struct Results {
-    var m = MResult()
+    var m = PerchMResult()
 }
 
-extension MResult {
+extension PerchMResult {
     init(_ o: RunOutcome) {
         self.init()
         ok = o.ok
@@ -22,7 +22,7 @@ extension MResult {
         out = o.out
         err = o.err
         if o.ok {
-            data = (try? JSONDecoder().decode(MData.self, from: Data(o.out.utf8))) ?? MData()
+            data = (try? JSONDecoder().decode(PerchMData.self, from: Data(o.out.utf8))) ?? PerchMData()
         }
     }
 }

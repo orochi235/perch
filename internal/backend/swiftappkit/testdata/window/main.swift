@@ -3,7 +3,7 @@
 import AppKit
 import Foundation
 
-final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, WindowActions, NSMenuItemValidation {
+final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, PerchWindowActions, NSMenuItemValidation {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     fileprivate var results = Results()
     private var timer: Timer?
@@ -11,13 +11,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, WindowA
     private var polling = false
     private var pollQueued = false
 
-    private let window = WebWindow(
+    private let window = PerchWebWindow(
         url: "http://localhost:4747/",
         title: "dash",
         width: 1280, height: 860,
-        zoom: ZoomConfig(min: 0.5, max: 2.0, step: 0.1),
-        autosaveName: "WWindow")
-    private var mirror: MenuMirror?
+        zoom: PerchZoomConfig(min: 0.5, max: 2.0, step: 0.1),
+        autosaveName: "Window",
+        formerAutosaveName: "WWindow")
+    private var mirror: PerchMenuMirror?
 
     override init() {
         super.init()
@@ -92,17 +93,17 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate, WindowA
     private func setUpWindow() {
         window.onVisibilityChange = { [weak self] visible in self?.setDockPresence(visible) }
         Windows.handler = { [weak self] verb in self?.act(verb) }
-        let mirror = MenuMirror(
+        let mirror = PerchMenuMirror(
             nodes: { [weak self] in self.map { renderMenu($0.results) } ?? [] },
             repoll: { [weak self] in self?.poll() })
         self.mirror = mirror
-        MainMenu.install(appName: "w", canZoom: window.canZoom, mirror: mirror, target: self)
+        PerchMainMenu.install(appName: "w", canZoom: window.canZoom, mirror: mirror, target: self)
     }
 
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()

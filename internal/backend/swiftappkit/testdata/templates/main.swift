@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = HealthResult(Watcher.http("http://127.0.0.1:8787/api/health"))
+            let r = PerchHealthResult(Watcher.http("http://127.0.0.1:8787/api/health"))
             sync.async {
                 next.health = r
                 group.leave()
@@ -50,7 +50,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = DaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist"))
+            let r = PerchDaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist"))
             sync.async {
                 next.daemon.agent = r
                 group.leave()
@@ -59,24 +59,27 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = ClientAgentResult(Watcher.launchAgent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist"))
+            let r = PerchClientAgentResult(Watcher.launchAgent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist"))
             sync.async {
                 next.client.agent = r
                 group.leave()
             }
         }
 
-        group.notify(queue: .main) { [weak self] in
-            guard let self else { return }
-            self.results = sync.sync { next }
-            self.refresh()
-            if let menu = self.statusItem.menu {
-                Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
-            }
-            self.polling = false
-            if self.pollQueued {
-                self.pollQueued = false
-                self.poll()
+        group.notify(queue: sync) { [weak self] in
+            let polled = next
+            Act.onMain {
+                guard let self else { return }
+                self.results = polled
+                self.refresh()
+                if let menu = self.statusItem.menu {
+                    Draw.refresh(renderMenu(self.results), into: menu) { [weak self] in self?.poll() }
+                }
+                self.polling = false
+                if self.pollQueued {
+                    self.pollQueued = false
+                    self.poll()
+                }
             }
         }
     }
@@ -91,9 +94,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
 Watcher.stopWithApp()
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()

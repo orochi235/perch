@@ -9,9 +9,9 @@ import (
 )
 
 // Names assigns every object in every declared shape a Swift struct name
-// that is unique across the emitted file. Deriving a name from the field path
+// that is unique across the emitted file and starts with madePrefix. Deriving a name from the field path
 // alone is not enough: a field a_b and a field b nested under a both read as
-// FleetDataAB, and the second declaration is what the compiler complains about.
+// PerchFleetDataAB, and the second declaration is what the compiler complains about.
 type Names struct {
 	shape  map[*spec.Type]string
 	result map[string]string // Watch.Key() -> its result struct
@@ -22,6 +22,12 @@ type Names struct {
 // fixedTypes are the types emitted code names in an expression, by names perch
 // does not choose.
 var fixedTypes = []string{"String", "Int", "Double", "Bool", "JSONValue"}
+
+// madePrefix starts every type made from a watch or a use. menubar/Sources/ is
+// compiled in the same module and perch never reads it, so a plain name could
+// redeclare one of its types, or hide one it imports: a watch named dispatch
+// would make a DispatchData.
+const madePrefix = "Perch"
 
 func NameStructs(s *spec.Spec) Names {
 	n := Names{shape: map[*spec.Type]string{}, result: map[string]string{}, use: map[string]string{}, alias: map[string]string{}}
@@ -35,20 +41,20 @@ func NameStructs(s *spec.Spec) Names {
 	}
 	for _, t := range fixedTypes {
 		if declared[t] {
-			n.alias[t] = unique("Plain"+t, taken)
+			n.alias[t] = unique(madePrefix+"Plain"+t, taken)
 		}
 	}
 	for _, u := range s.Uses {
-		n.use[u.Name] = unique(typeStem(u.Name)+"Use", taken)
+		n.use[u.Name] = unique(madePrefix+typeStem(u.Name)+"Use", taken)
 	}
 	// Result names are claimed before shapes, so a shape never takes one out
 	// from under the watch it belongs to. Watch names differ but Exported() can
 	// flatten two of them together: a_b and aB both read as AB.
 	for _, w := range s.AllWatches() {
-		n.result[w.Key()] = unique(watchStem(w)+"Result", taken)
+		n.result[w.Key()] = unique(madePrefix+watchStem(w)+"Result", taken)
 	}
 	for _, w := range s.AllWatches() {
-		n.assign(w.Shape, watchStem(w)+"Data", taken)
+		n.assign(w.Shape, madePrefix+watchStem(w)+"Data", taken)
 	}
 	return n
 }
@@ -260,7 +266,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	if len(t.Fields) == 0 {
 		b.Line("private enum CodingKeys: CodingKey {}")
 		b.Line("")
-		b.Line("init(from decoder: Decoder) throws {")
+		b.Line("init(from decoder: Swift.Decoder) throws {")
 		b.In()
 		b.Line("_ = try decoder.container(keyedBy: CodingKeys.self)")
 		b.Out()
@@ -281,7 +287,7 @@ func emitObjects(b *Buf, t *spec.Type, n Names) {
 	b.Out()
 	b.Line("}")
 	b.Line("")
-	b.Line("init(from decoder: Decoder) throws {")
+	b.Line("init(from decoder: Swift.Decoder) throws {")
 	b.In()
 	b.Line("let c = try decoder.container(keyedBy: %s.self)", keys)
 	for i, f := range t.Fields {

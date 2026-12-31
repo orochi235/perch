@@ -1,0 +1,377 @@
+{
+ "run": 123,
+ "areas": [
+  {
+   "area": "swift.render",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+        "internal/backend/swiftappkit/runtime/menu/Look.swift"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+        "internal/backend/swiftappkit/runtime/menu/Field.swift",
+        "internal/celswift/template.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/menu.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/badge.go"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Actions.swift",
+        "internal/spec/validate.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] fixed a02446f: menu shortcuts follow the active layout (scour). Docs and comment only, as ruled.",
+       "sha": "a02446f"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] fixed 5143435: a repeated field can keep its text after its action changes (scour). The emitter now hands the runtime every value the action reads besides `query`, and those are compared. This replaces the \"query\" probe rather than adding a case to it. Resource-cost: a field under an `each:` whose action indexes untyped data by `query` turns that data into text once per row, when a poll lands while the menu is open.",
+       "sha": "5143435"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] fixed 0e76339: a Swift action cannot name a type declared with an escaped keyword (scour)",
+       "sha": "0e76339"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] fixed 0e76339: zero-argument Swift actions reject methods with default arguments (scour). A plain closure would have broken `@MainActor` methods that compile today, so the call sits in `MainActor.assumeIsolated`. That also lets a `field:` call such a method.",
+       "sha": "0e76339"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] fixed a8084e1: a badge shape with a non-string color, symbol or side is accepted (scour)",
+       "sha": "a8084e1"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] fixed 676b4cb: a templated quit button can read Cancel and still quit (scour)",
+       "sha": "676b4cb"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour123-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 68,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.4923112571428576,
+     "minutes": 11.366333333333335
+    }
+   ]
+  },
+  {
+   "area": "swift",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+     "defects": [
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/hotkey.go",
+        "internal/backend/swiftappkit/main.go",
+        "internal/backend/swiftappkit/window.go",
+        "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "internal/spec/window.go",
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "docs/schema.md",
+        "internal/backend/swiftappkit/runtime/window/Hotkey.swift"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "internal/spec/validate.go",
+        "internal/backend/swiftappkit/runtime/window/Hotkey.swift"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/main.go"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "docs/schema.md"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "internal/spec/node/url.go",
+        "internal/spec/window.go",
+        "internal/spec/watch/validate.go",
+        "internal/backend/swiftappkit/runtime/window/Window.swift",
+        "internal/install/plist.go",
+        "internal/install/bundle.go"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/window/Window.swift"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/window.go"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/runtime/Preview.swift"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] fixed 8298e1e: adding a hotkey or window can clash with an existing action type (scour). A `Sources/` file that builds perch's own `Hotkey` must now say `PerchHotkey`.",
+       "sha": "8298e1e"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] fixed 8298e1e: action types named `app` or `controller` clash with globals (scour)",
+       "sha": "8298e1e"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] fixed 2cbab46: the window shortcut check misses non-US layouts (scour). swift.runtime.window D25 had not landed here, so this change is meant to cover both.",
+       "sha": "2cbab46"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] fixed 39986f3: a global shortcut takes a menu item's identical `key:` (scour). A probe on a node (macOS 27.3) confirmed it: with the menu open the hotkey fired and the item never ran. The item did run with no hotkey registered. spec D27 had not landed here, so this change is meant to cover both.",
+       "sha": "39986f3"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] fixed a515e8e: poll results wait for menu tracking to end (scour). The new test fails on the old code.",
+       "sha": "a515e8e"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] fixed dfa5347: the schema says an app with no menu shows only an icon (scour)",
+       "sha": "dfa5347"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] fixed 3d33bea: static URLs pass the build and fail Foundation's parser on macOS 13 (scour). Checked with Foundation's strict parser on macOS 14 or later, not on macOS 13 itself. `go.mod` gains `golang.org/x/text` as an indirect requirement, which the punycode package needs.",
+       "sha": "3d33bea"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] fixed 82bf645: a renamed app loses its window frame (scour). If the rename and the first build with this fix happen together, the old frame is still lost, because its former name is unknown.",
+       "sha": "82bf645"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] fixed 385f50d: canceling Quit skips the immediate poll (scour). The new test fails on the old code.",
+       "sha": "385f50d"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] fixed 4ed1d83: preview badges skip the single-line rule (scour)",
+       "sha": "4ed1d83"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] fixed 4ed1d83: a badge that renders empty still takes space in the preview (scour)",
+       "sha": "4ed1d83"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour123-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 68,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.569237304761906,
+     "minutes": 20.83827777777778
+    }
+   ]
+  },
+  {
+   "area": "swift.code",
+   "ledgerCommit": "130c31de8590e030bdcb060701ca555df657e319",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/render/results.go"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "internal/backend/swiftappkit/swift/shapes.go"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": true,
+       "files": [
+        "internal/backend/swiftappkit/render/results.go",
+        "internal/celswift/lower.go",
+        "docs/schema.md",
+        "internal/celswift/env.go"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] fixed 8a28733: a watch can redeclare a hand-written type (scour)",
+       "sha": "8a28733"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] fixed 8a28733: a watch's shape can hide an imported type (scour)",
+       "sha": "8a28733"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] fixed b7303df: an action type named `Decoder` breaks generated shapes (scour)",
+       "sha": "b7303df"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] fixed 3bb1205: a failed watch with a shape shows zero values where the schema says null (scour). Docs only, as ruled.",
+       "sha": "3bb1205"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour123-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 68,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6615408380952383,
+     "minutes": 7.577555555555556
+    }
+   ]
+  }
+ ],
+ "commit": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T02:13:47.874Z"
+}

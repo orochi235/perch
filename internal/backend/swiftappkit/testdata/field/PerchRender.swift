@@ -2,19 +2,19 @@
 
 import Foundation
 
-struct FleetResult {
+struct PerchFleetResult {
     var ok = false
     var code = -1
     var out = ""
     var err = ""
-    var data: FleetData = FleetData()
+    var data: PerchFleetData = PerchFleetData()
 }
 
 struct Results {
-    var fleet = FleetResult()
+    var fleet = PerchFleetResult()
 }
 
-extension FleetResult {
+extension PerchFleetResult {
     init(_ o: RunOutcome) {
         self.init()
         ok = o.ok
@@ -22,7 +22,7 @@ extension FleetResult {
         out = o.out
         err = o.err
         if o.ok {
-            data = (try? JSONDecoder().decode(FleetData.self, from: Data(o.out.utf8))) ?? FleetData()
+            data = (try? JSONDecoder().decode(PerchFleetData.self, from: Data(o.out.utf8))) ?? PerchFleetData()
         }
     }
 }

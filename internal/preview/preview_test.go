@@ -640,6 +640,26 @@ menu:
 	}
 }
 
+// The page draws the badge the app would: on one line, and none for a command
+// that printed only a line break.
+func TestRenderPutsTheBadgeOnOneLine(t *testing.T) {
+	s := parse(t, `
+app: {name: b, id: dev.example.b, icon: gear, interval: 5s}
+watch: {w: {run: [echo]}}
+status: [{badge: w.out}]
+`)
+	frames := render(t, s, []State{
+		state(t, s, "two lines", `w: {out: "ready\n\n  now"}`),
+		state(t, s, "blank", `w: {out: "\n"}`),
+		state(t, s, "one line", `w: {out: "ready  now"}`),
+	})
+	for i, want := range []string{"ready now", "", "ready  now"} {
+		if got := frames[i].Face.Badge; got != want {
+			t.Errorf("%s: badge = %q, want %q", frames[i].State, got, want)
+		}
+	}
+}
+
 const fieldPreviewDoc = `
 app: {name: w, id: dev.example.w, icon: circle, interval: 10s}
 menu:

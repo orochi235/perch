@@ -71,6 +71,78 @@
    "at": "2026-12-23T13:58:20.476Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.31549879999999997,
+   "minutes": 1.9868000000000001,
+   "at": "2026-12-31T00:14:02.816Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.28493749999999995,
+   "minutes": 1.93595,
+   "at": "2026-12-31T00:16:01.105Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.29480399999999995,
+   "minutes": 1.84585,
+   "at": "2026-12-31T00:17:53.605Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.2890842,
+   "minutes": 1.6294333333333335,
+   "at": "2026-12-31T00:19:33.218Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2961764,
+   "minutes": 1.9437833333333334,
+   "at": "2026-12-31T01:05:49.419Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2991922,
+   "minutes": 1.6210333333333333,
+   "at": "2026-12-31T01:07:28.304Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -244,16 +316,119 @@
      6
     ]
    }
+  },
+  {
+   "id": "D8",
+   "claim": "A failed watch with a declared shape exposes zero values where the schema promises null",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:329 (DataTypeAndZero)",
+   "severity": "medium",
+   "scenario": "Give a JSON run watch a scalar `shape: int` and show `{{count.data}}` in the menu. When the command exits nonzero, the generated result initializes `.data` to 0 and `emitDecode` skips assignment because `o.ok` is false. The menu displays 0, the same value it displays after a successful poll that returns 0. The watch section of the schema says a failed poll leaves `.data` null, with no exception for declared shapes.",
+   "fix": [
+    "internal/backend/swiftappkit/render/results.go",
+    "internal/celswift/lower.go",
+    "docs/schema.md",
+    "internal/celswift/env.go"
+   ],
+   "size": "design",
+   "cause": "shaped watch results have no representation for absent data",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A watch can generate a Swift type name already declared in hand-written Swift, causing a redeclaration",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:32 (NameStructs)",
+   "severity": "medium",
+   "scenario": "A project has an existing `JobsResult` struct in `menubar/Sources` that its `Dashboard.show` Swift action uses. Adding a watch named `jobs` emits another module-level `JobsResult`, and the app fails to compile with a redeclaration. The allocator reserves `Dashboard`, the type explicitly named by the action, but has no visibility into the other types in Sources. Generated watch internals should have their own namespace so adding this watch works with the existing helper.",
+   "fix": [
+    "internal/backend/swiftappkit/render/results.go"
+   ],
+   "size": "design",
+   "cause": "generated structs share the user module's top-level namespace",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A Swift action type named Decoder shadows the standard Decoder protocol that generated shapes refer to, breaking every generated shape",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:284 (emitObjects)",
+   "severity": "low",
+   "scenario": "An app with a shaped watch adds `swift: Decoder.show` and defines `enum Decoder { static func show() {} }` in its Sources. Both generated object initializer paths spell the argument type `Decoder` unqualified, so it resolves to the app's action type. The initializer can no longer satisfy Decodable or call `container(keyedBy:)`. The app should compile with the generated initializer accepting Swift.Decoder.",
+   "size": "line",
+   "cause": "unqualified standard-library decoder type",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A watch can generate a shape whose name shadows an imported Swift type used by an action",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:51 (NameStructs)",
+   "severity": "low",
+   "scenario": "A watch named `dispatch` declares an object shape. An action `Exporter.show` uses `DispatchData.empty` in Sources after importing Dispatch. The generated `DispatchData` struct takes precedence over the imported type in the app module, so the action stops compiling even though its named type, Exporter, does not conflict. Generated shape names should leave access to imported types intact.",
+   "size": "design",
+   "cause": "generated types occupy the same unqualified namespace as imports",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "lines": 309,
- "reviewAt": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+ "reviewAt": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
  "fixMoves": [
   {
    "run": 25,
    "after": 3,
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "changed": true
+  },
+  {
+   "run": 69,
+   "after": 6,
+   "from": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
    "changed": true
   }
  ],
@@ -262,6 +437,18 @@
    "after": 3,
    "from": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
    "to": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
+   "kept": 1
+  },
+  {
+   "after": 6,
+   "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "to": "9f5b4d816de55da9d3fdf3754feaef7c68f67761",
+   "kept": 0.976
+  },
+  {
+   "after": 10,
+   "from": "9f5b4d816de55da9d3fdf3754feaef7c68f67761",
+   "to": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
    "kept": 1
   }
  ]

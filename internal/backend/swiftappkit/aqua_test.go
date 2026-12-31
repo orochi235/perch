@@ -43,7 +43,7 @@ func requireScreen(t *testing.T) {
 }
 
 // buildWindowProbe compiles a probe with Window.swift beside Runtime.swift, so
-// it can drive WebWindow. buildProbe alone omits it: Window.swift is emitted
+// it can drive PerchWebWindow. buildProbe alone omits it: Window.swift is emitted
 // only for a spec that declares a window.
 func buildWindowProbe(t *testing.T, source string) string {
 	t.Helper()
@@ -114,7 +114,7 @@ func policy() -> String {
     }
 }
 
-let window = WebWindow(
+let window = PerchWebWindow(
     url: "about:blank", title: "probe", width: 400, height: 300,
     zoom: nil, autosaveName: "ProbeWindow")
 window.onVisibilityChange = { visible in
@@ -158,7 +158,7 @@ print("hiddenClosed=\(policy()) \(window.isPresented)")
 
 // Close goes to whichever window is under the keyboard, which the About panel
 // can be; the dashboard's own answer to it is to hide.
-final class Actions: NSObject, WindowActions {
+final class Actions: NSObject, PerchWindowActions {
     func closeWindow() {}
     func reloadWindow() {}
     func zoomIn() {}
@@ -167,7 +167,7 @@ final class Actions: NSObject, WindowActions {
     func requestQuit() {}
 }
 let actions = Actions()
-MainMenu.install(appName: "probe", canZoom: false, mirror: MenuMirror(nodes: { [] }, repoll: {}), target: actions)
+PerchMainMenu.install(appName: "probe", canZoom: false, mirror: PerchMenuMirror(nodes: { [] }, repoll: {}), target: actions)
 let cmdW = app.mainMenu!.items.compactMap(\.submenu).flatMap(\.items).first { $0.keyEquivalent == "w" }!
 print("cmdW=\(cmdW.target == nil) \(NSStringFromSelector(cmdW.action!))")
 window.show()
@@ -222,7 +222,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
 let url = CommandLine.arguments[1]
-let window = WebWindow(
+let window = PerchWebWindow(
     url: url, title: "probe", width: 400, height: 300,
     zoom: nil, autosaveName: "ReloadProbeWindow")
 
@@ -415,7 +415,7 @@ import WebKit
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let window = WebWindow(
+let window = PerchWebWindow(
     url: CommandLine.arguments[1], title: "probe", width: 400, height: 300,
     zoom: nil, autosaveName: "NewTabProbeWindow")
 var opened: [String] = []

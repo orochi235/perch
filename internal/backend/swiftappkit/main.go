@@ -7,6 +7,7 @@ import (
 	"github.com/orochi235/perch/v2/internal/backend/swiftappkit/swift"
 	"github.com/orochi235/perch/v2/internal/celswift"
 	"github.com/orochi235/perch/v2/internal/spec"
+	"github.com/orochi235/perch/v2/internal/spec/node"
 )
 
 // emitMain writes main.swift: the app itself. It polls, hands what came back to
@@ -24,7 +25,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 
 	conformance := "NSObject, NSApplicationDelegate, NSMenuDelegate"
 	if s.Window != nil {
-		conformance += ", WindowActions, NSMenuItemValidation"
+		conformance += ", PerchWindowActions, NSMenuItemValidation"
 	}
 	b.Line("final class Controller: %s {", conformance)
 	b.In()
@@ -36,7 +37,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Line("private var polling = false")
 	b.Line("private var pollQueued = false")
 	if s.App.Hotkey.IsSet() {
-		b.Line("private var hotkey: Hotkey?")
+		b.Line("private var hotkey: %s?", hotkeyType(s))
 	}
 	b.Line("")
 	emitWindowMembers(b, s)
@@ -68,6 +69,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	if s.Window != nil {
 		b.Line("setUpWindow()")
 	}
+	// After the window's main menu is up, which a hotkey must not take from.
 	emitHotkey(b, s)
 	b.Out()
 	b.Line("}")
@@ -82,14 +84,16 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Out()
 	b.Line("}")
 	b.Line("")
-	b.Line("let app = NSApplication.shared")
-	b.Line("app.setActivationPolicy(.accessory)")
+	// Global in the module Sources/ is part of, so named as an author would not.
+	// The controller is one because NSApplication holds its delegate weakly.
+	b.Line("let perchApp = NSApplication.shared")
+	b.Line("perchApp.setActivationPolicy(.accessory)")
 	if slices.ContainsFunc(s.AllWatches(), runsCommand) {
 		b.Line("Watcher.stopWithApp()")
 	}
-	b.Line("let controller = Controller()")
-	b.Line("app.delegate = controller")
-	b.Line("app.run()")
+	b.Line("let perchController = Controller()")
+	b.Line("perchApp.delegate = perchController")
+	b.Line("perchApp.run()")
 	return b.String()
 }
 
@@ -132,10 +136,15 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 		b.Line("}")
 		b.Line("")
 	}
-	b.Line("group.notify(queue: .main) { [weak self] in")
+	// Through Act.onMain and not the main queue, which stands still while a menu
+	// opened from a block on it is up, and polling would stay true with it.
+	b.Line("group.notify(queue: sync) { [weak self] in")
+	b.In()
+	b.Line("let polled = next")
+	b.Line("Act.onMain {")
 	b.In()
 	b.Line("guard let self else { return }")
-	b.Line("self.results = sync.sync { next }")
+	b.Line("self.results = polled")
 	b.Line("self.refresh()")
 	// Any menu showing the last poll may be open, even one it left empty. A
 	// closed one is rebuilt when it opens, so filling it does no harm.
@@ -158,6 +167,8 @@ func emitPoll(b *swift.Buf, s *spec.Spec, n swift.Names) {
 	b.Line("}")
 	b.Out()
 	b.Line("}")
+	b.Out()
+	b.Line("}")
 	b.Line("")
 }
 
@@ -170,7 +181,7 @@ func runsCommand(w spec.Watch) bool {
 func watchCall(w spec.Watch, n swift.Names) string {
 	switch w.Kind {
 	case spec.WatchHTTP:
-		return fmt.Sprintf("%s(Watcher.http(%s))", n.ResultType(w), celswift.SwiftString(w.HTTP))
+		return fmt.Sprintf("%s(Watcher.http(%s))", n.ResultType(w), celswift.SwiftString(node.StrictHTTPURL(w.HTTP)))
 	case spec.WatchExists:
 		return fmt.Sprintf("%s(exists: Watcher.exists(%s))", n.ResultType(w), celswift.SwiftString(w.Exists))
 	case spec.WatchLaunchAgent:
