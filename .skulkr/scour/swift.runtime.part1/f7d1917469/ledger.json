@@ -65,6 +65,66 @@
    "at": "2026-12-31T00:02:28.638Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.34897219999999995,
+   "minutes": 2.1239833333333333,
+   "at": "2026-12-31T03:30:41.877Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.348522,
+   "minutes": 2.3707333333333334,
+   "at": "2026-12-31T03:33:13.352Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4307712,
+   "minutes": 3.2824166666666668,
+   "at": "2026-12-31T03:36:39.073Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.299674,
+   "minutes": 2.3045,
+   "at": "2026-12-31T03:39:05.077Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3414324,
+   "minutes": 2.504,
+   "at": "2026-12-31T03:41:44.005Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -447,8 +507,14 @@
    "size": "design",
    "cause": "ambiguous path and URL representation",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
    "carried": {
     "area": "swift.runtime",
     "commit": "130c31de8590e030bdcb060701ca555df657e319",
@@ -456,7 +522,8 @@
     "sightings": [
      6
     ]
-   }
+   },
+   "firstOccasion": 9
   },
   {
    "id": "D18",
@@ -698,6 +765,241 @@
      4
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "An interpolated open path can pass a NUL to the file URL initializer",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:42 (Act.refusal)",
+   "severity": "low",
+   "scenario": "A JSON watch returns a filename such as `report\\u0000.txt`, used by `open: \"/tmp/{{files.data.name}}\"`. Static path validation sees only the template. The resolved path reaches the file URL initializer and workspace without a NUL check, even though the filesystem cannot represent it and a C path can stop at the NUL. The action should refuse the resolved path and alert the user before attempting to open it.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "line",
+   "cause": "path validation stops at the template",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A preview can mark a working POST field as refused",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:132 (encoded(_:))",
+   "severity": "low",
+   "scenario": "A search field posts to `http://localhost:{{query}}/refresh`, letting the user select the port of a local development service. The parser accepts a hole in the port and the running app can POST when the user enters `8080`. Preview substitutes `query` and `http://localhost` as ports, both invalid, then marks the field refused as if no input could work.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift",
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/render/render.go",
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "design",
+   "cause": "two fixed probes stand in for all possible field inputs",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Restart reports that launchd still holds a label after its final lookup timed out",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:230 (Act.restart)",
+   "severity": "low",
+   "scenario": "Restart successfully requests bootout. The first lookup still sees the stopping job. The job then exits while launchd is slow to answer, and the last lookup uses up the two-second budget. The timeout is discarded, so the alert says launchd still held the label after two seconds based on the earlier lookup. It should say release could not be confirmed. The action should still avoid bootstrapping without confirmation.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift"
+   ],
+   "size": "function",
+   "cause": "final lookup timeout leaves the earlier loaded answer in effect",
+   "confidence": "sure",
+   "recurs": "D25",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Preview omits the refusal for a run action that resolves to environment assignments only",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:39 (Act.refusal)",
+   "severity": "low",
+   "scenario": "With `run: [\"{{config.data.command}}\"]` and a sample command of `LANG=C`, the build accepts the interpolated argv. The live action refuses to launch because the entire argv sets variables and names no command. The preview returns the action with no refusal, although the refusal is already determined by the resolved argv and requires no process lookup.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "internal/site/figure/figure.go"
+   ],
+   "size": "function",
+   "cause": "argv rejection is only available inside the process runner",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Two quick clicks on Start at Login apply the same change twice",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:194 (Act.agent)",
+   "severity": "medium",
+   "scenario": "With an installed, enabled agent, click its Start at Login toggle twice before the first action's completion poll lands. render/menu.go emits a concrete disable verb from the old poll for both clicks. The serial queue runs disable twice and leaves the agent disabled. The schema says each click flips the field, so two clicks should leave it enabled.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "design",
+   "cause": "toggle direction is captured before the queued action runs",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A POST failure can claim a redirect would drop a POST the server already received",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:156 (Act.post)",
+   "severity": "low",
+   "scenario": "A server accepts a POST and returns 303 to a receipt URL. The GET of the receipt returns HTTP 300 Multiple Choices with a preferred Location and no further redirect. The app reports that following the Location would drop the POST, even though the POST already went through and the failed response belongs to a GET. Only the redirect delegate knows when a redirect was actually refused for changing the method.",
+   "size": "function",
+   "cause": "a Location header on any 3xx is treated as a blocked POST redirect",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "An unknown dynamic menu symbol can block the documentation build",
+   "where": "internal/backend/swiftappkit/runtime/Preview.swift:138 (encoded(_: MenuNode))",
+   "severity": "medium",
+   "scenario": "A row uses `icon: \"{{it.icon}}\"` and a state fence resolves it to `unknown.example.symbol`. The app draws the row without an icon, as the schema specifies. The preview publishes the unknown name, so `figure.MissingSymbols` blocks the site build for lack of a stand-in. The frame should omit the icon and the site should draw the row.",
+   "size": "function",
+   "cause": "menu icon serialization skips symbol lookup",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Quitting during Restart can leave the LaunchAgent stopped",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:221 (Act.restart)",
+   "severity": "medium",
+   "scenario": "Select `agent: worker.restart` on a running job, then quit the app once bootout has taken effect while launchd is still releasing the label. The wait and eventual bootstrap exist only in the app's dispatch queue, so they disappear with the process and the job stays stopped. The restart already underway should finish after the app quits, as the disabled-job Start sequence does.",
+   "size": "design",
+   "cause": "restart continuation lives in the app process",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A POST URL with an out-of-range interpolated port passes the runtime preflight",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:44 (Act.refusal(_:))",
+   "severity": "low",
+   "scenario": "Use `post: {url: \"http://localhost:{{svc.data.port}}/reload\"}` with an integer port in the watch shape. A service reporting `65536` produces a URL whose scheme and host pass the Foundation checks here. The preview says it sends a POST, and the app hands the unusable endpoint to URLSession. The runtime should refuse the expanded port just as the parser refuses the same port written literally.",
+   "fix": [
+    "internal/backend/swiftappkit/http_test.go"
+   ],
+   "size": "line",
+   "cause": "runtime and build-time URL checks enforce different port rules",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "When every configured quit button is filtered out, the quit prompt offers a way to quit without running any action",
+   "where": "internal/backend/swiftappkit/runtime/Actions.swift:370 (Quit.should)",
+   "severity": "medium",
+   "scenario": "A quit rule offers only `text: \"{{svc.data.stopLabel}}\"` with `agent: worker.stop`. The label is blank in the current poll, so the button is filtered. The alert then adds a default Quit button that leaves the worker running. The schema says to leave the blank button out and describes the plain Quit default for a rule with no `buttons:`. The implicit Cancel should be the only remaining choice for this rule. The existing quit probe expects the runtime fallback for an explicitly configured button that resolves to Cancel.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime_test.go"
+   ],
+   "size": "function",
+   "cause": "fallback keyed to the filtered array instead of the configured array",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "carried": {
@@ -796,5 +1098,23 @@
   "after": 8,
   "lines": 932
  },
- "lines": 522
+ "lines": 522,
+ "reviewAt": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "fixMoves": [
+  {
+   "run": 105,
+   "after": 5,
+   "from": "f7d1917469c25bf1f6b4ecad84e640142b07984a",
+   "to": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "kept": 0.993
+  }
+ ]
 }

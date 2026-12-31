@@ -1,0 +1,530 @@
+{
+ "area": "cmd.perch.part2",
+ "commit": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+ "files": [
+  "cmd/perch/note.go",
+  "cmd/perch/sample.go",
+  "cmd/perch/stop.go"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2277262,
+   "minutes": 1.7252,
+   "at": "2026-12-31T03:45:41.450Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.23381169999999998,
+   "minutes": 1.6868666666666667,
+   "at": "2026-12-31T03:47:28.029Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.20556380000000002,
+   "minutes": 1.4611833333333333,
+   "at": "2026-12-31T03:48:58.647Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.22973649999999998,
+   "minutes": 1.3658333333333332,
+   "at": "2026-12-31T03:50:24.532Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2106657,
+   "minutes": 1.3456333333333332,
+   "at": "2026-12-31T03:51:48.577Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A terminal signal can be reported as an ordinary foreground failure",
+   "where": "cmd/perch/stop.go:62 (runChild)",
+   "severity": "low",
+   "scenario": "Press Ctrl-C in the terminal, sending SIGINT to perch and its foreground app. If the child is reaped before the parent's signal notification is delivered to the channel, caught returns nil and run reports the child's signal exit as a generic error with status 1. It should report 130, including when the child is the first to report SIGINT.",
+   "size": "function",
+   "cause": "exit handling relies solely on asynchronous parent notification",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D26",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Run can start the app after perch has already received a stop signal",
+   "where": "cmd/perch/stop.go:53 (runChild)",
+   "severity": "low",
+   "scenario": "Send SIGTERM to the CLI after runRun checks caught and before the foreground child starts. runChild starts the app unconditionally, then sees the queued signal and forwards it. The app can begin executing even though the requested stop preceded launch.",
+   "size": "function",
+   "cause": "pending stop checked only after child startup",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D31",
+    "sightings": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Foreground run leaves watch subprocesses behind on Ctrl-C",
+   "where": "cmd/perch/stop.go:61 (runChild)",
+   "severity": "medium",
+   "scenario": "Interrupt perch run while a run watch is executing a long command. The Swift runtime uses POSIX_SPAWN_SETPGROUP to put the watch in a new process group. Terminal Ctrl-C and perch's forwarded signal reach the app but miss that group. Once the app dies, its timeout loop is also gone, leaving the watch running past teardown.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift",
+    "cmd/perch/stop.go"
+   ],
+   "size": "design",
+   "cause": "abrupt app termination without coordinated subprocess cleanup",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D35",
+    "sightings": [
+     8,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The install note incorrectly predicts failures for public and loopback HTTP watches",
+   "where": "cmd/perch/note.go:21 (networkNote)",
+   "severity": "low",
+   "scenario": "Install the first-app guide's GitHub Status widget or the server recipe's 127.0.0.1 widget. The note says those connections fail and the HTTP watch has .ok false until Local Network access is granted. Public internet and loopback requests do not require that grant, so the note sends users to the wrong setting.",
+   "size": "function",
+   "cause": "permission warning scopes local-network behavior to network requests generally",
+   "confidence": "sure",
+   "recurs": "D11",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "cmd",
+    "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+    "id": "D49",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The network note treats a loopback HTTP watch as not needing Local Network access, but a redirect can make it need that access",
+   "where": "cmd/perch/note.go:20 (networkNote)",
+   "severity": "low",
+   "scenario": "A project has only an HTTP watch on a localhost gateway that redirects its health endpoint to a directly reachable LAN service. The emitted watch uses URLSession's default redirect handling and can fail at the LAN hop, but install suppresses the Local Network guidance because the initial host is localhost. The guidance needs to cover redirects from a loopback URL as well.",
+   "size": "function",
+   "cause": "classification uses only the initial URL",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "cmd/perch/note_test.go"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Shape timeout and cancellation leave descendants in separate process groups running",
+   "where": "cmd/perch/sample.go:57 (sample)",
+   "severity": "medium",
+   "scenario": "Run `perch shape --from` on a shell script with job control enabled that starts a long-running worker in the background and waits for it. On Ctrl-C or timeout, proc.Wait signals only the shell's group. The worker has a different group and can keep running after shape returns. The same command as a generated watch reaches the worker through Watcher.Family while its parent is still alive.",
+   "fix": [
+    "internal/proc/proc.go",
+    "cmd/perch/sample_test.go"
+   ],
+   "size": "design",
+   "cause": "cancellation tracks a process group without tracking descendants",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Shape and run watches repair malformed UTF-8 differently",
+   "where": "cmd/perch/sample.go:77 (sample)",
+   "severity": "low",
+   "scenario": "A command emits JSON with two consecutive invalid UTF-8 bytes, such as two Latin-1 characters, in a property name. Shape's bytes.ToValidUTF8 produces one replacement character for the invalid run, while Watcher.run's Swift UTF-8 decoder produces two. The inferred property therefore differs from the property in the watch's decoded data. Shape should infer from the same repaired text the watch reads.",
+   "size": "function",
+   "cause": "different replacement rules for adjacent invalid bytes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "One terminal Ctrl-C can invoke the foreground app's handler twice",
+   "where": "cmd/perch/stop.go:77 (runChild)",
+   "severity": "low",
+   "scenario": "Run a generated app with `perch run` from an interactive terminal. Its handwritten Swift installs a SIGINT handler to begin a graceful shutdown, with a second interrupt used to end immediately. The terminal delivers Ctrl-C to both the app and perch because they share the foreground process group. Perch then sends the app another SIGINT, so one keypress can skip the graceful shutdown.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "forwarding signals the child already receives from the terminal",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A second stop signal can be discarded before it reaches the foreground app",
+   "where": "cmd/perch/stop.go:43 (catchStops)",
+   "severity": "medium",
+   "scenario": "A supervisor sends SIGHUP and then SIGTERM to the `perch run` PID in quick succession. The app handles SIGHUP itself and keeps running. If the relay has queued SIGHUP and runChild has not consumed it yet, catchStops drops SIGTERM at its default case. The app and perch can stay up indefinitely after the supervisor has requested termination.",
+   "size": "function",
+   "cause": "single-slot relay drops pending signals of different kinds",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   },
+   "fix": [
+    "cmd/perch/stop_test.go"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "Ctrl-C while sample is draining output leaves background commands running",
+   "where": "cmd/perch/sample.go:61 (sample)",
+   "severity": "low",
+   "scenario": "Run `perch shape --from \"sh -c 'sleep 60 & echo {}'\"` and interrupt it after the shell exits, while the background sleep still holds the output pipes → proc.Wait has already returned, so the drain loop ignores cancellation, closes the pipes at the end of its grace period, and never signals the surviving process group. The CLI can return 130 while sleep continues running.",
+   "fix": [
+    "internal/proc/proc.go",
+    "cmd/perch/sample_test.go"
+   ],
+   "size": "function",
+   "cause": "cancellation is handled only while waiting for the group leader",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Shape sampling parses literal braces as action interpolation when finding the executable",
+   "where": "cmd/perch/sample.go:82 (start)",
+   "severity": "low",
+   "scenario": "Run shape with the command line `'{{name=value}}' tool`. The sampler strips the brace-delimited text when looking for an equals sign and tries to execute a file named `{{name=value}}`. With the same argv a run watch sees the equals sign, passes the setting as written, and runs tool.",
+   "size": "function",
+   "cause": "command splitter strips template holes from literal argv",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A stop received during foreground app startup can still launch the app",
+   "where": "cmd/perch/stop.go:69 (runChild)",
+   "severity": "low",
+   "scenario": "Send SIGTERM to perch after runChild's pre-start check but before c.Start has launched the app. The signal goroutine can record cancellation and queue SIGTERM in that interval. runChild still launches the executable and forwards the queued signal only after Start returns. App startup code can run even though perch had already recorded the stop. start and stop handling need a shared ordering so a recorded stop prevents launch.",
+   "size": "function",
+   "cause": "separate stop check and child start",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "carried": {
+  "area": "cmd",
+  "commit": "8100e1b92216aa05e0b38beeb66f486f5ec7fa8c",
+  "reviewAt": "4c53b2a6e6f460129f6e324c7e57b428a4538f4d",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.1486263,
+    "minutes": 2.7818833333333335,
+    "at": "2026-12-18T20:19:03.364Z",
+    "findings": 13
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.2340578,
+    "minutes": 2.6091333333333333,
+    "at": "2026-12-18T20:21:49.551Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.2032459,
+    "minutes": 4.6080000000000005,
+    "at": "2026-12-18T20:26:39.346Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.2467858,
+    "minutes": 1.3173,
+    "at": "2026-12-23T13:59:41.758Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.2193959,
+    "minutes": 1.1555000000000002,
+    "at": "2026-12-23T14:00:52.095Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.24071610000000002,
+    "minutes": 1.3555666666666668,
+    "at": "2026-12-23T14:02:13.820Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.24020039999999998,
+    "minutes": 1.3643,
+    "at": "2026-12-23T14:03:36.032Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.2316075,
+    "minutes": 1.2563166666666667,
+    "at": "2026-12-23T14:04:52.007Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.3116457,
+    "minutes": 2.1719999999999997,
+    "at": "2026-12-31T00:28:43.385Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 8
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.2872147,
+    "minutes": 1.7194333333333334,
+    "at": "2026-12-31T00:30:30.212Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.3779556,
+    "minutes": 2.893466666666667,
+    "at": "2026-12-31T00:33:25.656Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.28181490000000003,
+    "minutes": 1.7255666666666665,
+    "at": "2026-12-31T00:35:10.661Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.3308759,
+    "minutes": 2.0707,
+    "at": "2026-12-31T00:37:15.809Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 11
+   }
+  ],
+  "after": 13,
+  "lines": 511
+ },
+ "reviewAt": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
+   "kept": 1
+  }
+ ],
+ "lines": 321,
+ "spotFixes": [
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 5,
+   "from": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
+   "to": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
+   "changed": false
+  }
+ ]
+}

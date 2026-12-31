@@ -103,6 +103,78 @@
    "at": "2026-12-23T14:16:24.495Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.2167188,
+   "minutes": 1.2869,
+   "at": "2026-12-31T00:27:44.348Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2599389,
+   "minutes": 1.5969666666666666,
+   "at": "2026-12-31T00:29:22.226Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.21650830000000001,
+   "minutes": 1.3469333333333333,
+   "at": "2026-12-31T00:30:44.336Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.26962969999999997,
+   "minutes": 1.559,
+   "at": "2026-12-31T00:32:21.131Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.21466430000000003,
+   "minutes": 1.1506166666666666,
+   "at": "2026-12-31T00:33:32.181Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.252556,
+   "minutes": 1.51025,
+   "at": "2026-12-31T01:21:28.586Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -110,7 +182,7 @@
    "id": "D1",
    "claim": "Reload does nothing before the dashboard has first opened",
    "where": "internal/backend/swiftappkit/runtime/window/Window.swift:82 (WebWindow.load)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Put a `window: reload` item in the status menu and select it right after launch. The generated action calls load directly, but show has never assigned webView, so the action reports completion without issuing a request. Reload should be unavailable before there is a page to reload, or perform a load.",
    "fix": [
     "internal/backend/swiftappkit/window.go",
@@ -123,13 +195,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    10
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     10
     ]
    }
   },
@@ -538,16 +612,303 @@
      9
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "Reload can fetch a pending link's URL while the previous page is still on screen, instead of reloading the page shown",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:98 (WebWindow.reload)",
+   "severity": "medium",
+   "scenario": "Display the dashboard, click a link whose server takes several seconds to send its response, then press Cmd+R before the link commits. WKWebView.url can already reflect the provisional destination, so reload starts another request for the slow link. The schema says Reload fetches the page being shown, which is still the dashboard until commit.",
+   "size": "design",
+   "cause": "active navigation URL used as displayed page URL",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Two generated apps can register the same global shortcut without the conflict being detected",
+   "where": "internal/backend/swiftappkit/runtime/window/Hotkey.swift:41 (Hotkey.init)",
+   "severity": "medium",
+   "scenario": "Launch two generated apps with different bundle IDs and the same `cmd+shift+space` hotkey. Carbon allows different processes to register the same combination with options set to zero, so the second app can report a successful registration and both apps can receive the keystroke. The schema says the second app should run without a shortcut and log the refusal.",
+   "size": "line",
+   "cause": "nonexclusive Carbon hotkey registration",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Reload turns a displayed form result into a GET request instead of repeating the original submission",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:103 (WebWindow.request)",
+   "severity": "medium",
+   "scenario": "Submit a dashboard search form that returns its result directly from POST /search, with GET /search returning the blank search form or a 405. With the result on screen, use View > Reload. The new URLRequest defaults to GET and loses the submitted fields, so Reload replaces the result with the form or an error instead of fetching the result page again.",
+   "size": "design",
+   "cause": "reload retains only the URL",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A main-menu shortcut lookup can start live refreshes of a closed Status menu",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:217 (MenuMirror.menuNeedsUpdate)",
+   "severity": "low",
+   "scenario": "With the dashboard in front and Status closed, use a key equivalent that AppKit looks for in the main menu. AppKit can call menuNeedsUpdate to populate menus for shortcut lookup without displaying them. This marks Status open, and no close callback follows that lookup. Each subsequent poll rebuilds and reconciles the closed Status tree until it is actually opened and dismissed, duplicating the work for a large each list during ordinary dashboard use.",
+   "fix": [
+    "internal/backend/swiftappkit/window_test.go"
+   ],
+   "size": "function",
+   "cause": "menu population treated as menu tracking",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Closing the dashboard can leave its About panel visible in accessory mode",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:107 (WebWindow.hide)",
+   "severity": "low",
+   "scenario": "Open the dashboard, open About from the App menu, then use Cmd-Q or a configured window: close item. The generated close action orders out only the dashboard, then demotes and deactivates the app. The About panel can remain visible after the Dock tile and app menu disappear, leaving an app-owned window behind after the dashboard closes.",
+   "size": "function",
+   "cause": "auxiliary window omitted from dashboard teardown",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A page can open an external browser tab on an unrelated keypress",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:149 (WebWindow.webView(_:createWebViewWith:for:windowFeatures:))",
+   "severity": "medium",
+   "scenario": "A dashboard registers a keydown handler that calls window.open with an HTTPS URL. Typing a letter into a filter supplies WebKit user activation even though the user did not follow a link. Once WebKit calls the UI delegate, perch opens the URL based on its scheme alone. The schema limits external opens to links the user clicks.",
+   "size": "function",
+   "cause": "popup eligibility used as proof of link activation",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Reloading a dashboard whose URL has an anchor can do a same-document navigation instead of refetching the page",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:103 (WebWindow.request)",
+   "severity": "medium",
+   "scenario": "Follow a table-of-contents link to the dashboard's #jobs section, then choose View > Reload after the server data changes. Loading the current URL with its fragment as an ordinary navigation lets WebKit take its same-document fragment path. No HTTP request is made on that path, so the cache policy cannot deliver the fresh page the schema promises.",
+   "size": "function",
+   "cause": "ordinary fragment navigation used for reload",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A supported global hotkey can steal the window's Minimize key equivalent on a French AZERTY layout",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:331 (MainMenu.windowMenuItem)",
+   "severity": "medium",
+   "scenario": "Configure a window and app.hotkey: 'cmd+;' and use a French AZERTY input source. The parser allows the chord and the emitter registers the physical US semicolon position with Carbon. That position types m on French AZERTY, where AppKit's character-based Command-M invokes Minimize. Carbon consumes the chord globally, so the same physical keys open the status item even when the dashboard has focus.",
+   "fix": [
+    "internal/backend/swiftappkit/hotkey.go",
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+    "internal/spec/window.go"
+   ],
+   "size": "design",
+   "cause": "physical global shortcuts checked against US spellings of character-based menu shortcuts",
+   "confidence": "likely",
+   "recurs": "D15",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An app named Status gets a main-menu title that duplicates the mirrored Status menu's title",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:320 (MainMenu.mirroredMenuItem)",
+   "severity": "low",
+   "scenario": "Give a windowed status dashboard the valid app.name Status. MainMenu.install creates the application menu from that name and separately adds the fixed Status title for the mirrored actions. The menu bar displays two Status entries with different commands, defeating the distinction the mirror's title is intended to provide.",
+   "size": "function",
+   "cause": "fixed mirror title ignores the app name",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "An installed app's window can be blank for a documented HTTP dashboard URL",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:66 (WebWindow.show)",
+   "severity": "medium",
+   "scenario": "Configure an ordinary cleartext intranet dashboard at http://dashboard.example.com/ and install the app on macOS. The parser accepts the documented HTTP scheme, and WebWindow loads it in WKWebView. The installed bundle's Info.plist supplies no App Transport Security exception for web content, so ATS can reject the cleartext navigation before it commits. The window stays blank and reopening retries the same blocked request instead of showing the permitted dashboard or surfacing an error.",
+   "fix": [
+    "internal/install/plist.go",
+    "internal/install/bundle.go"
+   ],
+   "size": "design",
+   "cause": "window URL validation and installed WebKit transport policy disagree",
+   "confidence": "likely",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Restoring a cached HTTP error page can clear the retry flag, so the error page is no longer treated as a failed load",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:175 (WebWindow.webView(_:didCommit:))",
+   "severity": "medium",
+   "scenario": "A dashboard link renders a cacheable 404 page with a working link to another page. Follow that link, then use the site's history.back() control to return. When WebKit restores the 404 document from its back-forward cache without a navigation response, the provisional start resets answeredError and the commit marks the 404 healthy. Closing and reopening leaves the user on the 404 instead of fetching window.url.",
+   "size": "design",
+   "cause": "HTTP failure state only stored for the current response",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Dashboard JavaScript confirmation dialogs are never shown and silently cancel the action",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:149 (WebWindow WKUIDelegate)",
+   "severity": "medium",
+   "scenario": "A local dashboard's Restart button calls window.confirm before sending the restart request. WebWindow installs itself as the UI delegate but supplies no JavaScript confirmation handler. WebKit returns false without showing the prompt, so the user cannot confirm the action inside the dashboard.",
+   "size": "function",
+   "cause": "no UI delegate handler for JavaScript confirmation",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Reopening the window on a committed error page skips recovery while one of the page's resources is still loading",
+   "where": "internal/backend/swiftappkit/runtime/window/Window.swift:62 (WebWindow.show)",
+   "severity": "medium",
+   "scenario": "The dashboard commits a 503 HTML page whose image request is stalled. The server comes back up and can answer the dashboard URL, but the old resource request remains outstanding. Close and reopen the window during that interval. The 503 has already set pageFailed, but the web view is still loading, so the window keeps the error page and schedules no retry after loading ends. Reopening a committed HTTP error should retry the configured URL.",
+   "size": "function",
+   "cause": "retry gate conflates provisional navigation with loading a committed document",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "lines": 320,
- "reviewAt": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
+ "reviewAt": "da8917d512bcf8cf1898e42e35caa38be3596c67",
  "fixMoves": [
   {
    "run": 34,
    "after": 4,
    "from": "a8ac0d7c36427a8e453926759b84abde4d0bc5d8",
    "to": "25ca9eb53d8dab799909a13c71dc7c78908550a5",
+   "changed": true
+  },
+  {
+   "run": 71,
+   "after": 9,
+   "from": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
+   "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
    "changed": true
   }
  ],
@@ -557,6 +918,29 @@
    "from": "25ca9eb53d8dab799909a13c71dc7c78908550a5",
    "to": "db96d340c35aaacef6ac58b71e7cefdf11c55289",
    "kept": 1
+  },
+  {
+   "after": 9,
+   "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "to": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
+   "kept": 1
+  },
+  {
+   "after": 14,
+   "from": "b51e057d6ddc7faf14015d06ec0b03feceef4b62",
+   "to": "da8917d512bcf8cf1898e42e35caa38be3596c67",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D12",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "to": "7e7e9c39f3bfe6ea65ab8bd2b2a8ca08ad191c66",
+   "changed": false
   }
  ]
 }
