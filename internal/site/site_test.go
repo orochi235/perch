@@ -1065,3 +1065,27 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Errorf("render = %v, want the file that is no PNG named", err)
 	}
 }
+
+// go build follows the link before the "..", so the pages have to be read from
+// that checkout too.
+func TestBuildReadsTheCheckoutTheSystemWould(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"work/perch", "releases/perch", "releases/latest"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("../releases/latest", filepath.Join(dir, "work", "current")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	for _, root := range []string{"work/current/../perch", dir + "/work/current/../perch"} {
+		// Neither checkout has any pages, so the error names the one looked in.
+		if _, err := Build(root, "_site"); err == nil || !strings.Contains(err.Error(), dir+"/releases/perch/docs/") {
+			t.Errorf("Build(%s) = %v, want releases/perch read", root, err)
+		}
+	}
+}

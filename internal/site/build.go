@@ -39,6 +39,11 @@ func Build(root, out string) (string, error) {
 	if err := checkReplaceable(dest); err != nil {
 		return "", err
 	}
+	// One path for every reader: go build runs in root, which the system finds,
+	// and the pages are read from paths under it, where a ".." is dropped by name.
+	if root, err = resolve(root); err != nil {
+		return "", err
+	}
 	s, err := Load(root)
 	if err != nil {
 		return "", err
@@ -64,13 +69,9 @@ func resolveOutput(said string) (output, error) {
 	if said == "" {
 		return output{}, errors.New("the output directory has no name")
 	}
-	path := said
-	if !filepath.IsAbs(path) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return output{}, err
-		}
-		path = wd + "/" + path // unlike filepath.Join, which drops each ".." by name
+	path, err := absolute(said)
+	if err != nil {
+		return output{}, err
 	}
 	parent, last := filepath.Split(strings.TrimRight(path, "/"))
 	if last == "." || last == ".." {
@@ -78,6 +79,25 @@ func resolveOutput(said string) (output, error) {
 	}
 	dir, err := files.Resolve(parent)
 	return output{dir: filepath.Join(dir, last), said: said}, err
+}
+
+// resolve is files.Resolve for a path that may start from the working directory.
+func resolve(path string) (string, error) {
+	path, err := absolute(path)
+	if err != nil {
+		return "", err
+	}
+	return files.Resolve(path)
+}
+
+// absolute is path from the root, each ".." still in it: filepath.Abs drops
+// them by name, and one after a link leads elsewhere.
+func absolute(path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return path, nil
+	}
+	wd, err := os.Getwd()
+	return wd + "/" + path, err
 }
 
 // publish writes the site beside out and moves it there only once its links
