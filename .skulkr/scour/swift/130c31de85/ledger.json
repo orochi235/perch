@@ -106,6 +106,114 @@
    "at": "2026-12-23T14:23:49.749Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3239083,
+   "minutes": 1.89765,
+   "at": "2026-12-31T00:35:35.321Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4193462,
+   "minutes": 2.30685,
+   "at": "2026-12-31T00:37:54.866Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.339149,
+   "minutes": 1.6907166666666666,
+   "at": "2026-12-31T00:39:36.843Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3341447,
+   "minutes": 1.70665,
+   "at": "2026-12-31T00:41:20.202Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.375857,
+   "minutes": 2.3476333333333335,
+   "at": "2026-12-31T00:43:41.778Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4340072,
+   "minutes": 2.623266666666667,
+   "at": "2026-12-31T00:46:20.529Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3560549,
+   "minutes": 2.10945,
+   "at": "2026-12-31T01:18:41.569Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.40989710000000007,
+   "minutes": 2.7678166666666666,
+   "at": "2026-12-31T01:21:32.743Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.44120450000000005,
+   "minutes": 3.2241833333333334,
+   "at": "2026-12-31T01:24:49.807Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -431,13 +539,15 @@
    "sightings": [
     5,
     7,
-    8
+    8,
+    10
    ],
    "sources": {
     "codex": [
      5,
      7,
-     8
+     8,
+     10
     ]
    }
   },
@@ -504,11 +614,13 @@
    "confidence": "likely",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    10
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     10
     ]
    }
   },
@@ -592,28 +704,360 @@
     "internal/preview/preview.go",
     "internal/backend/swiftappkit/runtime/Preview.swift"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "sample format conflates HTTP status and transport outcome",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Closing and reopening a renamed app loses its saved window frame",
+   "where": "internal/backend/swiftappkit/window.go:30 (emitWindowMembers)",
+   "severity": "low",
+   "scenario": "Resize the Dashboard window, quit, then rebuild with the same app.id and a new app.name. The app keeps its preferences domain, but WebWindow receives a different frame autosave key and opens at the default size and position. The frame should follow the app across launches under the same ID.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/window/Window.swift"
+   ],
+   "size": "function",
+   "cause": "frame key derived from mutable display name",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     10,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Preview status badges bypass the app's single-line normalization",
+   "where": "internal/backend/swiftappkit/preview.go:49 (emitDriver)",
+   "severity": "low",
+   "scenario": "A status badge whose expression reads a command's multiline output can contain a blank line or indentation, such as \"ready\\n\\n  now\". The app's StatusButton.paint draws \"ready now\", but the preview passes the raw badge to frame(), and the website emits that text directly with nowrap styling. Even a command output consisting solely of a newline creates a preview badge element where the app draws no badge.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "line",
+   "cause": "preview serializes the badge before draw-time normalization",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    18
+   ],
+   "sources": {
+    "codex": [
+     11,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Static HTTP URLs can pass the build and fail Foundation's URL parser on macOS 13",
+   "where": "internal/backend/swiftappkit/window.go:26 (emitWindowMembers), internal/backend/swiftappkit/main.go:164 (watchCall)",
+   "severity": "medium",
+   "scenario": "A quoted URL such as \"http://localhost:4747/Monthly Report\" passes CheckHTTPURL because Go's net/url accepts the path and can escape it when serializing. Both emitters use the original string. macOS 13, the bundle's declared minimum, uses Foundation's URL parser without the automatic invalid-character encoding introduced in macOS 14. The dashboard falls back to file:/// and the HTTP watch returns a failed default outcome without a request. The build should normalize the static URL or reject it.",
+   "fix": [
+    "internal/spec/node/url.go",
+    "internal/spec/window.go",
+    "internal/spec/watch/validate.go",
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "internal/install/plist.go",
+    "internal/install/bundle.go"
+   ],
+   "size": "design",
+   "cause": "discarded parsed URL",
+   "confidence": "likely",
+   "recurs": "D7",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Swift action types named app or controller collide with generated globals",
+   "where": "internal/backend/swiftappkit/main.go:84 (emitMain)",
+   "severity": "medium",
+   "scenario": "Define `enum app { static func reload() {} }` in Sources and use `swift: app.reload` in the menu. The spec parser accepts the target and the renderer emits a reference to it, but main.swift also declares a module-scope `let app` and swiftc rejects the redeclaration. The same collision occurs with `controller`. The schema promises that a type named by a Swift action is taken into account when choosing generated names.",
+   "size": "function",
+   "cause": "unconditional global names in main.swift",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     12,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Adding a global shortcut can break an existing Swift action type",
+   "where": "internal/backend/swiftappkit/emit.go:69 (Emit)",
+   "severity": "medium",
+   "scenario": "A project uses `swift: Hotkey.configure` with its own `enum Hotkey` in Sources. It builds until the author adds `app.hotkey: cmd+shift+space`. The emitter then includes PerchHotkey.swift, whose top-level `final class Hotkey` collides with that declared action type. The same problem occurs for a project that defines `WebWindow` and adds `window:`. The emitter already reserves action types when choosing watch and shape names, but conditional runtime files bypass that protection.",
+   "fix": [
+    "internal/backend/swiftappkit/hotkey.go",
+    "internal/backend/swiftappkit/main.go",
+    "internal/backend/swiftappkit/window.go",
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+    "internal/backend/swiftappkit/runtime/window/Window.swift"
+   ],
+   "size": "design",
+   "cause": "conditional runtime types use fixed module-scope names",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The mirrored Status menu drops menu tint",
+   "where": "internal/backend/swiftappkit/window.go:45 (emitWindowSetup)",
+   "severity": "low",
+   "scenario": "Configure a window and `app.tint: {color: teal, style: chip, opacity: 0.8, menu: true}` on macOS 26 with the supported toolchain. The status item's dropdown and its submenus get the teal glass and matching foreground. Open the window and use its mirrored Status menu for the same commands. Its glass and foreground use the system appearance because the only emitted MenuGlass observer tracks the status item's own NSMenu.",
+   "fix": [
+    "internal/backend/swiftappkit/main.go",
+    "internal/backend/swiftappkit/runtime/window/Window.swift"
+   ],
+   "size": "function",
+   "cause": "tint tracking is attached to only one live menu",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A global shortcut can intercept a status menu command with the same key",
+   "where": "internal/backend/swiftappkit/hotkey.go:59 (emitHotkey)",
+   "severity": "medium",
+   "scenario": "Set `app.hotkey: cmd+shift+r` and add `{text: Refresh, key: cmd+shift+r, run: [refresh]}` to the status menu. The spec accepts both bindings. With the menu open, the Carbon registration still consumes the keystroke and the configured menu key cannot run Refresh. The window menu already has a build-time overlap check for this same interception.",
+   "fix": [
+    "internal/spec/validate.go",
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift"
+   ],
+   "size": "design",
+   "cause": "global registration overlaps a menu-local binding",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Window shortcut protection misses global hotkey collisions on non-US keyboard layouts",
+   "where": "internal/backend/swiftappkit/hotkey.go:55 (emitHotkey)",
+   "severity": "medium",
+   "scenario": "On a German QWERTZ keyboard, declare window: and app.hotkey: cmd+y. The window guard accepts it because Undo is recorded as cmd+z. The emitter registers the physical US Y position, which is Z on QWERTZ, while the Edit menu binds the character z. Pressing Command-Z in a WebKit text field opens the status menu and takes Undo. The earlier ruling assumes a conflicting global shortcut was intentionally configured, but the current schema promises to refuse window conflicts and this build accepts one.",
+   "fix": [
+    "internal/spec/window.go",
+    "internal/backend/swiftappkit/runtime/window/Window.swift",
+    "docs/schema.md",
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift"
+   ],
+   "size": "design",
+   "cause": "physical hotkey compared with character-based menu shortcut",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The schema says omitting menu leaves only an icon, but the app opens a Quit menu",
+   "where": "internal/backend/swiftappkit/main.go:194 (emitDraw)",
+   "severity": "low",
+   "scenario": "Build with only app.name, app.id, app.icon, and app.interval. Clicking the status item opens a one-row Quit menu because the parser supplies the fallback item and the emitter draws it, as the later menu section specifies. The opening paragraph of docs/schema.md instead promises an icon-only app when menu is omitted.",
+   "fix": [
+    "docs/schema.md"
+   ],
+   "size": "line",
+   "cause": "schema introduction disagrees with the default Quit rule",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Canceling a status-menu Quit skips the action's immediate poll",
+   "where": "internal/backend/swiftappkit/window.go:143 (emitQuitDelegate)",
+   "severity": "low",
+   "scenario": "Use a one-hour interval, an exists watch, and a Quit prompt. Change the watched file after the initial poll, choose the status-menu Quit action, and click Cancel. The app stays up with the old result until another action or the timer polls. The action contract says to poll when the interaction finishes. The menu's action completion does not run for Quit, and the generated delegate only polls when an asynchronous quit button fails. The built-in Cancel returns terminateCancel directly.",
+   "size": "function",
+   "cause": "repoll only attached to deferred termination replies",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A status badge that renders empty still takes up space in the docs preview",
+   "where": "internal/backend/swiftappkit/preview.go:49 (emitDriver)",
+   "severity": "low",
+   "scenario": "Set the status badge to a run watch's `out` and give the docs preview a sample with `out: \"\\n\"`, as from an empty `echo`. The live app passes the badge through `StatusButton.oneLine`, which returns an empty string. The preview passes the raw badge to `frame`, so the site emits an empty badge flex item and keeps a gap next to the icon. On a chip that wraps the badge, the gap widens the chip.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Preview.swift"
+   ],
+   "size": "line",
+   "cause": "preview bypasses live badge normalization",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Generated controllers leave their repeating timers and notification observers registered",
+   "where": "internal/backend/swiftappkit/main.go:48 (emitMain)",
+   "severity": "low",
+   "scenario": "A host or in-process probe uses the same typechecked Controller() initializer as the generated entry point, then releases the controller and creates another. Each instance leaves a repeating timer on the main run loop and four observer registrations behind. On supported macOS versions a menu-tinted spec also leaves the MenuGlass registrations behind. The weak captures let the controller go away, but the old callbacks and their tracking state remain registered for the life of the process. Releasing a controller should remove the registrations it owns.",
+   "size": "function",
+   "cause": "missing teardown of run-loop and notification registrations",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Poll results can wait for menu tracking to end before they are applied",
+   "where": "internal/backend/swiftappkit/main.go:131 (emitPoll)",
+   "severity": "medium",
+   "scenario": "While the window is open, a Sources/ hook opens the generated Status submenu with NSMenu.popUp from a DispatchQueue.main block. Keep that menu open while another process removes a file watched by exists: and used as a row's when: guard. The common-mode timer can start a poll, but publishing its result is queued behind the still-running popUp block. The row stays available until the menu closes, when the schema says it should disappear during tracking. TestOpenMenusFollowAPoll invokes the delegate and pumps eventTracking directly, which omits the blocking popUp call.",
+   "size": "function",
+   "cause": "poll publication depends on draining the same serial queue that can be blocked by menu tracking",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
     ]
    }
   }
  ],
  "lines": 552,
- "reviewAt": "8fd397c599c769afc21671d195221b8842b4924e",
+ "reviewAt": "da8917d512bcf8cf1898e42e35caa38be3596c67",
  "fixMoves": [
   {
    "run": 25,
    "after": 4,
    "from": "130c31de8590e030bdcb060701ca555df657e319",
    "to": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
+   "changed": true
+  },
+  {
+   "run": 69,
+   "after": 9,
+   "from": "8fd397c599c769afc21671d195221b8842b4924e",
+   "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
    "changed": true
   }
  ],
@@ -623,6 +1067,29 @@
    "from": "daf4b48d74e583ff45ae9f54354b3f85a5a03401",
    "to": "8fd397c599c769afc21671d195221b8842b4924e",
    "kept": 0.998
+  },
+  {
+   "after": 9,
+   "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "to": "b3cc1673af10c66a410c4e3c2976434209f30d59",
+   "kept": 0.997
+  },
+  {
+   "after": 15,
+   "from": "b3cc1673af10c66a410c4e3c2976434209f30d59",
+   "to": "da8917d512bcf8cf1898e42e35caa38be3596c67",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "changed": false
   }
  ]
 }

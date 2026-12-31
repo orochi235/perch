@@ -4,8 +4,8 @@ Repeated blind reviews of the area `swift.render` (8 files, 944 lines) at the fr
 `130c31de85`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.22, or 40 occasions have run.
-Stopped: D8 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report swift.render` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.26, or 40 occasions have run.
+Stopped: D18 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.53. `skulkr ledger report swift.render` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        4 |   1 |       14 |   6 |   3 |       19.0 |    5.0 |    18.5% | $0.32 |    $0.12 |     1.9 |
 |   7 | codex  |        4 |   1 |       15 |   6 |   3 |       20.1 |    5.1 |    16.6% | $0.35 |    $0.13 |     1.9 |
 |   8 | codex  |        3 |   2 |       17 |   8 |   3 |       26.3 |    9.3 |    21.3% | $0.31 |    $0.14 |     1.7 |
+|   9 | codex  |        3 |   3 |       20 |  11 |   3 |       37.9 |   17.9 |    27.8% | $0.37 |    $0.13 |     2.0 |
+|  10 | codex  |        3 |   1 |       21 |  10 |   5 |       30.0 |    9.0 |    22.5% | $0.33 |    $0.14 |     1.8 |
+|  11 | codex  |        3 |   1 |       22 |  11 |   3 |       40.3 |   18.3 |    24.3% | $0.31 |    $0.15 |     1.8 |
+|  12 | codex  |        3 |   0 |       22 |  10 |   4 |       33.5 |   11.5 |    20.3% | $0.37 |    $0.17 |     1.9 |
+|  13 | codex  |        3 |   0 |       22 |  10 |   3 |       37.4 |   15.4 |    19.4% | $0.36 |    $0.18 |     2.2 |
 
 ## Estimates
 
@@ -31,29 +36,34 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    28.6% |       – |
-| all sources | Chao2     |         8 |       17 |        8.0 |    9.3 |    21.3% |       – |
+| codex       | Chao2     |         5 |        5 |        5.8 |    0.8 |     8.9% |       – |
+| all sources | Chao2     |        13 |       22 |       13.0 |   15.4 |    19.4% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                               | where                                                               | first | codex | severity |
-|-----|--------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
-| D1  | Failed watches expose JSON from their failed responses                               | internal/backend/swiftappkit/render/results.go:124 (emitDecode)     |     1 |     3 | medium   |
-| D2  | Reading a fallback state recomputes earlier states exponentially                     | internal/backend/swiftappkit/render/states.go:49 (emitStateList)    |     1 |     3 | medium   |
-| D3  | A field's indent is accepted and then discarded                                      | internal/backend/swiftappkit/render/menu.go:146 (menuGen.body)      |     1 |     3 | medium   |
-| D4  | Literal badge lists reject documented placement interpolation                        | internal/backend/swiftappkit/render/badge.go:29 (itemBadges)        |     1 |     3 | medium   |
-| D5  | Quit buttons silently discard unsupported menu-item keys                             | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     1 |     1 | medium   |
-| D6  | Computed positive font sizes can render below the supported minimum                  | internal/backend/swiftappkit/render/look.go:35 (itemLook)           |     2 |     2 | low      |
-| D7  | A documented digit-bearing watch name emits an invalid Swift type                    | internal/backend/swiftappkit/render/results.go:10 (emitResultTypes) |     3 |     1 | medium   |
-| D8  | A Swift action's type can be shadowed by the generated menu array                    | internal/backend/swiftappkit/render/menu.go:269 (action)            |     4 |     5 | low      |
-| D9  | Quit button labels bypass menu text interpolation                                    | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     4 |     3 | medium   |
-| D10 | An empty each expression silently turns a repeater into a single row                 | internal/backend/swiftappkit/render/menu.go:86 (item)               |     4 |     2 | medium   |
-| D11 | Empty menu conditions silently take their omitted defaults                           | internal/backend/swiftappkit/render/look.go:42 (itemLook)           |     4 |     1 | medium   |
-| D12 | Expression-backed badges silently discard misspelled fields in declared shapes       | internal/backend/swiftappkit/render/badge.go:55 (badgesFromExpr)    |     5 |     1 | medium   |
-| D13 | LaunchAgent identity is blank while the first poll is pending                        | internal/backend/swiftappkit/render/results.go:33 (emitResultTypes) |     5 |     2 | low      |
-| D14 | Menu shortcuts follow the active keyboard layout                                     | internal/backend/swiftappkit/render/look.go:98 (keyCombo)           |     6 |     1 | medium   |
-| D15 | A POST action can advertise JSON while sending an empty body                         | internal/backend/swiftappkit/render/menu.go:279 (menuGen.action)    |     7 |     1 | medium   |
-| D16 | A poll can erase a search already being typed or move it to another field            | internal/backend/swiftappkit/render/menu.go:226 (menuGen.field)     |     8 |     1 | medium   |
-| D17 | A failed quit-button action leaves watch results stale until the next scheduled poll | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     8 |     1 | medium   |
+| id  | defect                                                                                                                             | where                                                               | first | codex | severity |
+|-----|------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
+| D1  | Failed watches expose JSON from their failed responses                                                                             | internal/backend/swiftappkit/render/results.go:124 (emitDecode)     |     1 |     3 | medium   |
+| D2  | Reading a fallback state recomputes earlier states exponentially                                                                   | internal/backend/swiftappkit/render/states.go:49 (emitStateList)    |     1 |     3 | medium   |
+| D3  | A field's indent is accepted and then discarded                                                                                    | internal/backend/swiftappkit/render/menu.go:146 (menuGen.body)      |     1 |     3 | medium   |
+| D4  | Literal badge lists reject documented placement interpolation                                                                      | internal/backend/swiftappkit/render/badge.go:29 (itemBadges)        |     1 |     3 | medium   |
+| D5  | Quit buttons silently discard unsupported menu-item keys                                                                           | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     1 |     1 | medium   |
+| D6  | Computed positive font sizes can render below the supported minimum                                                                | internal/backend/swiftappkit/render/look.go:35 (itemLook)           |     2 |     2 | low      |
+| D7  | A documented digit-bearing watch name emits an invalid Swift type                                                                  | internal/backend/swiftappkit/render/results.go:10 (emitResultTypes) |     3 |     1 | medium   |
+| D8  | A Swift action's type can be shadowed by the generated menu array                                                                  | internal/backend/swiftappkit/render/menu.go:269 (action)            |     4 |     5 | low      |
+| D9  | Quit button labels bypass menu text interpolation                                                                                  | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     4 |     3 | medium   |
+| D10 | An empty each expression silently turns a repeater into a single row                                                               | internal/backend/swiftappkit/render/menu.go:86 (item)               |     4 |     2 | medium   |
+| D11 | Empty menu conditions silently take their omitted defaults                                                                         | internal/backend/swiftappkit/render/look.go:42 (itemLook)           |     4 |     1 | medium   |
+| D12 | Expression-backed badges silently discard misspelled fields in declared shapes                                                     | internal/backend/swiftappkit/render/badge.go:55 (badgesFromExpr)    |     5 |     1 | medium   |
+| D13 | LaunchAgent identity is blank while the first poll is pending                                                                      | internal/backend/swiftappkit/render/results.go:33 (emitResultTypes) |     5 |     2 | low      |
+| D14 | Menu shortcuts follow the active keyboard layout                                                                                   | internal/backend/swiftappkit/render/look.go:98 (keyCombo)           |     6 |     1 | medium   |
+| D15 | A POST action can advertise JSON while sending an empty body                                                                       | internal/backend/swiftappkit/render/menu.go:279 (menuGen.action)    |     7 |     1 | medium   |
+| D16 | A poll can erase a search already being typed or move it to another field                                                          | internal/backend/swiftappkit/render/menu.go:226 (menuGen.field)     |     8 |     1 | medium   |
+| D17 | A failed quit-button action leaves watch results stale until the next scheduled poll                                               | internal/backend/swiftappkit/render/quit.go:49 (emitQuit)           |     8 |     1 | medium   |
+| D18 | A templated quit button can say Cancel and still quit the app                                                                      | internal/backend/swiftappkit/render/quit.go:62 (emitQuit)           |     9 |     5 | medium   |
+| D19 | Zero-argument Swift actions reject methods callable with default arguments                                                         | internal/backend/swiftappkit/render/menu.go:63 (writeHooks)         |     9 |     1 | low      |
+| D20 | A repeated search field can retain text after its action changes                                                                   | internal/backend/swiftappkit/render/menu.go:291 (field)             |     9 |     5 | medium   |
+| D21 | Expression-backed badge lists whose declared shape gives a color field an invalid type are accepted and silently lose their colors | internal/backend/swiftappkit/render/badge.go:60 (badgesFromExpr)    |    10 |     1 | low      |
+| D22 | A Swift action cannot name a type declared with an escaped keyword                                                                 | internal/backend/swiftappkit/render/menu.go:61 (writeHooks)         |    11 |     3 | low      |
