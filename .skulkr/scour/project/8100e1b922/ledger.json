@@ -151,6 +151,78 @@
    "at": "2026-12-31T00:17:12.608Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.20988449999999997,
+   "minutes": 1.4570833333333333,
+   "at": "2026-12-31T03:42:04.732Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.2221439,
+   "minutes": 1.79115,
+   "at": "2026-12-31T03:43:59.427Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.21198880000000003,
+   "minutes": 1.5952,
+   "at": "2026-12-31T03:45:43.441Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.20807040000000002,
+   "minutes": 1.4069833333333335,
+   "at": "2026-12-31T03:47:13.886Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.20374720000000002,
+   "minutes": 1.1384166666666666,
+   "at": "2026-12-31T03:48:27.019Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.21784949999999997,
+   "minutes": 1.2989833333333334,
+   "at": "2026-12-31T03:49:49.461Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -668,10 +740,244 @@
     "cmd/perch/main.go",
     "internal/files/lock_darwin.go"
    ]
+  },
+  {
+   "id": "D22",
+   "claim": "Build recovery deletes authored directories that share the staging prefix",
+   "where": "internal/project/project.go:239 (recoverKilled)",
+   "severity": "medium",
+   "scenario": "Keep a manual backup of generated Swift under menubar/.perch-build-backup/ before rebuilding. The next perch build on a local Mac classifies the backup as a killed build's staging directory and recursively deletes it, even when Generated is present. The documented replacement boundary protects authored files outside Generated.",
+   "fix": [
+    "internal/project/project_test.go",
+    "internal/project/project.go"
+   ],
+   "size": "design",
+   "cause": "staging ownership inferred from a filename prefix",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Build misses case-only collisions between Greek artwork filenames, so two distinct icons can collapse to one file",
+   "where": "internal/project/project.go:159 (checkDistinct)",
+   "severity": "low",
+   "scenario": "A checkout on a case-sensitive volume contains ΟΣ.png and ος.png in menubar/Icons, with a symbol for app.icon. These names differ only by case, including final sigma. strings.ToLower turns the capital sigma into ordinary lowercase sigma and leaves final sigma as-is, so perch build accepts and carries both despite the documented case-collision check applying to every bundled PNG.",
+   "fix": [
+    "internal/project/project_test.go",
+    "internal/project/project.go"
+   ],
+   "size": "function",
+   "cause": "lowercase keys used in place of case folding",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A validation failure prevents restoration of the last generated tree",
+   "where": "internal/project/project.go:217 (Lock)",
+   "severity": "medium",
+   "scenario": "On a volume that supports locks but requires two renames for replacement, kill a build after Generated has moved to next.last. Edit menubar.yaml and introduce a typo in a typed expression, then rerun perch build. The CLI returns the expression error from Emit before calling Lock, so recovery never puts the last generated tree back. The validation error should leave the previous output available.",
+   "fix": [
+    "cmd/perch/main.go",
+    "internal/project/project.go"
+   ],
+   "size": "design",
+   "cause": "recovery is tied to a lock acquired only after validation",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Recovery can restore a partially deleted tree in place of the last complete build",
+   "where": "internal/project/project.go:276 (newestLast)",
+   "severity": "medium",
+   "scenario": "On a volume that uses two renames, a build publishes its new Generated, then cleanup removes some old files from next.last but fails on a file with an immutable flag. Those deletions advance the old directory's mtime past the published directory's mtime. The next build retries cleanup and still cannot remove that leftover. If it is then killed just after moving Generated aside, the following build chooses the partially deleted tree by mtime and removes the staging directory holding the complete one. Recovery should restore the tree displaced by the interrupted replacement.",
+   "size": "design",
+   "cause": "directory modification time doubles as replacement order",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "internal/project/project.go",
+    "internal/files/replace.go",
+    "internal/project/project_test.go"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "A canceled build can acquire the project lock and replace its generated output",
+   "where": "internal/project/project.go:211 (Lock)",
+   "severity": "low",
+   "scenario": "Press Ctrl-C while a build waits for another build to release the lock. If the polling tick and cancellation are both ready when the holder releases the lock, files.Lock can select the tick and succeed. Project.Lock returns success despite the canceled context, and emit replaces Generated before noticing the interrupt. A build canceled while waiting should leave the holder's output in place.",
+   "size": "line",
+   "cause": "no cancellation check after lock acquisition",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     18
+    ]
+   },
+   "fix": [
+    "internal/files/lock_darwin.go",
+    "cmd/perch/main.go"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Recovery proceeds after failing to inspect the only backup",
+   "where": "internal/project/project.go:271 (newestLast)",
+   "severity": "medium",
+   "scenario": "A two-rename build dies with Generated only in .perch-build-*/next.last. A group member running the next build can write menubar/ but cannot list the original builder's private staging directory. Recovery silently treats the backup as absent, attempts cleanup and proceeds to generate new files. A successful build then leaves the stranded backup outside Generated, and a failed build still leaves Generated missing. Recovery should fail and identify the inaccessible staging directory before attempting cleanup or replacement.",
+   "fix": [
+    "internal/project/project.go"
+   ],
+   "size": "function",
+   "cause": "staging discovery ignores directory and entry inspection errors",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "On volumes without advisory locks, recovery leaves the previous build missing instead of restoring it",
+   "where": "internal/project/project.go:212 (Project.Lock)",
+   "severity": "low",
+   "scenario": "A project lives on a network volume that offers neither flock nor directory exchange. perch builds there using the fallback publish, and a kill between its two renames leaves Generated in next.last. Even when nobody else is building, later invocations skip recovery every time because flock is unsupported. A later successful build can recreate Generated, but the stranded staging directories keep accumulating and a failed build leaves Generated missing.",
+   "fix": [
+    "internal/files/lock_darwin.go",
+    "internal/files/replace.go"
+   ],
+   "size": "design",
+   "cause": "recovery depends on an available advisory lock",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "SwiftSources includes named pipes with Swift source names and passes them to the compiler",
+   "where": "internal/project/project.go:388 (Project.SwiftSources)",
+   "severity": "low",
+   "scenario": "Create a named pipe at menubar/Sources/Helpers.swift or link that filename to one, then use perch run or perch install. WithExt skips directories but includes the pipe, and SwiftSources passes its path to swiftc, which can wait for a writer when opening the source. The command should report that Helpers.swift is not a regular file before invoking the compiler.",
+   "fix": [
+    "internal/files/files.go"
+   ],
+   "size": "function",
+   "cause": "source enumeration accepts non-regular files",
+   "confidence": "likely",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Build silently skips non-file artwork paths ending in .png instead of rejecting them",
+   "where": "internal/project/project.go:100 (readIcons)",
+   "severity": "low",
+   "scenario": "Leave a directory called menubar/Icons/archive.png, or a symlink with that name to a directory, beside a valid referenced icon. perch build succeeds because WithExt excludes resolved directories before readIcons checks them. The schema says that a .png path that is not a file is refused. Referencing archive explicitly does produce an error.",
+   "fix": [
+    "internal/files/files.go",
+    "internal/project/project_test.go"
+   ],
+   "size": "function",
+   "cause": "file enumeration filters out directories before validation",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "lines": 142,
- "reviewAt": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
+ "reviewAt": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
  "fixMoves": [
   {
    "run": 8,
@@ -707,6 +1013,12 @@
    "from": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
    "to": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
    "kept": 0.981
+  },
+  {
+   "after": 13,
+   "from": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+   "to": "1cb325c6914ffb7b96df16d7047ad9ce89fbcf2d",
+   "kept": 0.964
   }
  ],
  "spotFixes": [
@@ -718,6 +1030,15 @@
    "from": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
    "to": "98ed3e720e2c65fd9b430a648cffab89cb1071b0",
    "changed": false
+  },
+  {
+   "id": "D16",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
+   "to": "afc4764a78871d93b1c1a29c35908ee1991cddd3",
+   "changed": true
   }
  ]
 }

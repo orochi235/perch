@@ -158,6 +158,42 @@
    "at": "2026-12-31T01:19:33.133Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4616481,
+   "minutes": 2.73415,
+   "at": "2026-12-31T04:27:19.736Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.36488020000000004,
+   "minutes": 2.29135,
+   "at": "2026-12-31T04:29:39.421Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5094664,
+   "minutes": 3.600433333333333,
+   "at": "2026-12-31T04:33:17.439Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -692,10 +728,134 @@
    "fix": [
     "internal/backend/swiftappkit/render/menu.go"
    ]
+  },
+  {
+   "id": "D23",
+   "claim": "An expression-backed badge whose declared shape gives the label a boolean type is accepted, builds, and displays the boolean as text",
+   "where": "internal/backend/swiftappkit/render/badge.go:56 (badgesFromExpr)",
+   "severity": "low",
+   "scenario": "Declare a JSON watch shape with `badges: [{text: bool}]` and use that list as a menu item's `badges:` expression. When the command prints `{\"badges\":[{\"text\":false}]}`, the menu draws a pill labeled “false”. The badge schema allows a declared text label to be a string or number, so the boolean declaration should fail at build time.",
+   "size": "line",
+   "cause": "Badge text bypasses declared field type checks and uses generic text coercion.",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/render/badge.go",
+    "internal/backend/swiftappkit/badge_test.go"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "An untyped expression-backed badge treats the JSON string \"false\" as plain",
+   "where": "internal/backend/swiftappkit/render/badge.go:74 (badgesFromExpr)",
+   "severity": "low",
+   "scenario": "An unshaped JSON watch supplies `{\"badges\":[{\"text\":\"Serving\",\"plain\":\"false\",\"bg\":\"green\"}]}` to `badges: w.data.badges`. The generated accessor uses CEL condition truthiness, so the nonempty string turns the pill into plain text and drops the green background. The data-driven form uses the same boolean `plain` field as the inline form. A string value should leave the default pill in place.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "function",
+   "cause": "The emitter uses general CEL truthiness to read a boolean option from a JSON record.",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A hand-written MainActor helper shadows the actor used to invoke Swift actions",
+   "where": "internal/backend/swiftappkit/render/menu.go:72 (writeHooks)",
+   "severity": "low",
+   "scenario": "Define `enum MainActor { static func refresh() {} }` in `menubar/Sources/` and use `swift: MainActor.refresh` on a menu item. The generated closure resolves both references to the helper, which has no `assumeIsolated`, so the app fails to compile. The action should call the allowed helper type inside the standard concurrency actor's `assumeIsolated`.",
+   "fix": [
+    "internal/backend/swiftappkit/render/menu.go",
+    "internal/backend/swiftappkit/swift_action_test.go"
+   ],
+   "size": "line",
+   "cause": "unqualified concurrency actor name",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An action stays clickable when its interpolated label is empty",
+   "where": "internal/backend/swiftappkit/render/menu.go:266 (menuGen.body)",
+   "severity": "medium",
+   "scenario": "Use a watch output as the sole label of a row, such as `{text: '{{label.out}}', run: [refresh]}`. `Results()` starts with `out` empty, and a successful poll can also return empty output. The renderer appends an action with an empty title and no icon, badge or subtitle. `tidy` keeps it and `Draw.item` enables it. The row should offer an action only when it has something visible to identify it.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/menu/Menu.swift",
+    "internal/celswift/template.go"
+   ],
+   "size": "function",
+   "cause": "action visibility checked only against the template source",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A global hotkey can swallow a menu item's shortcut on another keyboard layout",
+   "where": "internal/backend/swiftappkit/render/look.go:98 (keyCombo)",
+   "severity": "medium",
+   "scenario": "With a German keyboard layout, set `app.hotkey: cmd+y` and give an action `key: cmd+z` in an app without a window. Both name the same physical keystroke. The spec compares the two YAML names, the renderer emits the menu shortcut as a character, and the global Carbon hotkey consumes that key while the menu is open. The advertised menu shortcut should remain usable when the layout causes this conflict.",
+   "fix": [
+    "internal/backend/swiftappkit/hotkey.go",
+    "internal/backend/swiftappkit/runtime/window/Hotkey.swift",
+    "internal/backend/swiftappkit/runtime/window/WindowHotkey.swift"
+   ],
+   "size": "design",
+   "cause": "layout-aware conflict checking excludes status-menu shortcuts",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "lines": 944,
- "reviewAt": "da8917d512bcf8cf1898e42e35caa38be3596c67",
+ "reviewAt": "d6a987854efd0267cf7198c3dbabed91ecc9d20c",
  "fixMoves": [
   {
    "run": 25,
@@ -709,6 +869,13 @@
    "after": 8,
    "from": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
    "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "changed": true
+  },
+  {
+   "run": 123,
+   "after": 13,
+   "from": "da8917d512bcf8cf1898e42e35caa38be3596c67",
+   "to": "34855f8bd48276a91f307daea8d4f6fd94803b32",
    "changed": true
   }
  ],
@@ -730,6 +897,12 @@
    "from": "7e1f59b7e6d4cf0264833710945082f9e4c350d9",
    "to": "da8917d512bcf8cf1898e42e35caa38be3596c67",
    "kept": 1
+  },
+  {
+   "after": 13,
+   "from": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "to": "d6a987854efd0267cf7198c3dbabed91ecc9d20c",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -740,6 +913,24 @@
    "after": 8,
    "from": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
    "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "changed": false
+  },
+  {
+   "id": "D18",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "to": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "to": "34855f8bd48276a91f307daea8d4f6fd94803b32",
    "changed": false
   }
  ]

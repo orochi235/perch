@@ -4,8 +4,8 @@ Repeated blind reviews of the area `project` (1 file, 142 lines) at the frozen c
 `8100e1b922`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $1.22, or 40 occasions have run.
-Stopped: D16 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr ledger report project` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.26, or 40 occasions have run.
+Stopped: D22 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr ledger report project` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        5 |   1 |       20 |   9 |   5 |       27.4 |    7.4 |    20.3% | $0.20 |    $0.09 |     1.2 |
 |  12 | codex  |        4 |   1 |       21 |  10 |   3 |       36.3 |   15.3 |    21.6% | $0.20 |    $0.10 |     1.3 |
 |  13 | codex  |        5 |   0 |       21 |   8 |   4 |       28.4 |    7.4 |    15.1% | $0.19 |    $0.11 |     1.1 |
+|  14 | codex  |        2 |   2 |       23 |  10 |   4 |       34.6 |   11.6 |    18.5% | $0.21 |    $0.11 |     1.5 |
+|  15 | codex  |        4 |   3 |       26 |  12 |   5 |       39.4 |   13.4 |    20.6% | $0.22 |    $0.10 |     1.8 |
+|  16 | codex  |        4 |   1 |       27 |  11 |   6 |       36.5 |    9.5 |    17.4% | $0.21 |    $0.11 |     1.6 |
+|  17 | codex  |        5 |   1 |       28 |  11 |   5 |       39.4 |   11.4 |    16.3% | $0.21 |    $0.11 |     1.4 |
+|  18 | codex  |        3 |   1 |       29 |  11 |   5 |       40.4 |   11.4 |    15.6% | $0.20 |    $0.11 |     1.1 |
+|  19 | codex  |        4 |   1 |       30 |  12 |   5 |       43.6 |   13.6 |    16.2% | $0.22 |    $0.12 |     1.3 |
 
 ## Estimates
 
@@ -36,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        7 |        7.2 |    0.2 |     2.5% |       – |
-| all sources | Chao2     |        13 |       21 |       13.0 |    7.4 |    15.1% |       – |
+| codex       | Chao2     |         6 |        9 |       11.5 |    2.5 |    16.5% |       – |
+| all sources | Chao2     |        19 |       30 |       19.0 |   13.6 |    16.2% |       – |
 
 ## Defects
 
@@ -66,3 +72,12 @@ Each source's column counts the occasions that found the defect.
 | D19 | An icon path pointing to a named pipe makes the readability check block on open, hanging the build before validation | internal/project/project.go:128 (checkReadable)                               |    10 |     4 | low      |
 | D20 | An install can bundle a different PNG from the one the build validated                                               | internal/project/project.go:41 (Load), internal/project/project.go:153 (Lock) |    11 |     1 | low      |
 | D21 | Concurrent fallback publication can fail and strand an old build                                                     | internal/project/project.go:235 (publishInTwo)                                |    12 |     2 | medium   |
+| D22 | Build recovery deletes authored directories that share the staging prefix                                            | internal/project/project.go:239 (recoverKilled)                               |    14 |     5 | medium   |
+| D23 | Build misses case-only collisions between Greek artwork filenames, so two distinct icons can collapse to one file    | internal/project/project.go:159 (checkDistinct)                               |    14 |     4 | low      |
+| D24 | A validation failure prevents restoration of the last generated tree                                                 | internal/project/project.go:217 (Lock)                                        |    15 |     3 | medium   |
+| D25 | Recovery can restore a partially deleted tree in place of the last complete build                                    | internal/project/project.go:276 (newestLast)                                  |    15 |     4 | medium   |
+| D26 | A canceled build can acquire the project lock and replace its generated output                                       | internal/project/project.go:211 (Lock)                                        |    15 |     2 | low      |
+| D27 | Recovery proceeds after failing to inspect the only backup                                                           | internal/project/project.go:271 (newestLast)                                  |    16 |     1 | medium   |
+| D28 | On volumes without advisory locks, recovery leaves the previous build missing instead of restoring it                | internal/project/project.go:212 (Project.Lock)                                |    17 |     1 | low      |
+| D29 | SwiftSources includes named pipes with Swift source names and passes them to the compiler                            | internal/project/project.go:388 (Project.SwiftSources)                        |    18 |     1 | low      |
+| D30 | Build silently skips non-file artwork paths ending in .png instead of rejecting them                                 | internal/project/project.go:100 (readIcons)                                   |    19 |     1 | low      |

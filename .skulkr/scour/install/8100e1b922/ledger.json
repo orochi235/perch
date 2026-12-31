@@ -136,6 +136,66 @@
    "at": "2026-12-31T01:08:50.991Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2785993,
+   "minutes": 1.6347,
+   "at": "2026-12-31T03:30:39.937Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.2905753,
+   "minutes": 1.7607666666666666,
+   "at": "2026-12-31T03:32:34.259Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.2298304,
+   "minutes": 1.601,
+   "at": "2026-12-31T03:34:15.071Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3061442,
+   "minutes": 2.592983333333333,
+   "at": "2026-12-31T03:36:57.173Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.32453299999999996,
+   "minutes": 2.3679666666666668,
+   "at": "2026-12-31T03:40:01.910Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -342,7 +402,12 @@
     7,
     8,
     9,
-    11
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
@@ -355,7 +420,12 @@
      7,
      8,
      9,
-     11
+     11,
+     12,
+     13,
+     14,
+     15,
+     16
     ]
    }
   },
@@ -386,7 +456,8 @@
    "scenario": "Use the double-quoted YAML app name \"Status\\t\\ePanel\". The name check accepts it as one path component and the compiler receives that filename, but escape emits the raw ESC byte in Info.plist and the agent plist, which XML 1.0 forbids. A raw carriage return in a name is also normalized to a line feed by XML, so even a parseable plist can point to a different executable. Validate characters XML cannot represent during the build and preserve representable carriage returns when serializing paths.",
    "fix": [
     "internal/spec/node/name.go",
-    "cmd/perch/main.go"
+    "cmd/perch/main.go",
+    "docs/schema.md"
    ],
    "size": "function",
    "cause": "XML serializer only escapes markup characters",
@@ -394,12 +465,18 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    7
+    7,
+    12,
+    13,
+    16
    ],
    "sources": {
     "codex": [
      2,
-     7
+     7,
+     12,
+     13,
+     16
     ]
    }
   },
@@ -893,10 +970,273 @@
      11
     ]
    }
+  },
+  {
+   "id": "D32",
+   "claim": "A malformed executable path in an edited agent can claim an unrelated directory",
+   "where": "internal/install/agent.go:139 (AgentBundle)",
+   "severity": "medium",
+   "scenario": "An edited LaunchAgent for the widget points to `~/Applications/Archive.app/Contents/MacOS/helper`, where Archive.app is a folder without an Info.plist. AgentBundle accepts it even though perch would have put an executable named Archive there. Uninstall treats a plist-named bundle with ErrUnidentified as its own and recursively removes Archive.app. This path should fail the check for a perch bundle layout.",
+   "size": "line",
+   "cause": "the executable name is compared with its own basename",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A LaunchAgent plist symlink to a FIFO can hang install and uninstall",
+   "where": "internal/install/agent.go:51 (CheckAgent)",
+   "severity": "medium",
+   "scenario": "A widget's plist is a symlink whose target has been replaced with a named pipe. CheckAgent permits the link and asks plutil to read it synchronously, with no timeout. Even if plutil refuses the pipe, AgentBundle opens it for reading at line 119 and waits for a writer. The operation should reject the non-regular target without blocking.",
+   "size": "function",
+   "cause": "the file type check examines the link while both readers follow its target",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "internal/install/owner.go"
+   ]
+  },
+  {
+   "id": "D34",
+   "claim": "Publish can discard an app other than the one that passed the ownership check",
+   "where": "internal/install/bundle.go:223 (publish)",
+   "severity": "low",
+   "scenario": "While perch publishes, a Finder move or another installer puts a foreign app at the destination just before the first Lstat, then moves it away before CheckOwner, which sees the destination absent. If the foreign app is put back before the exchange, its inode matches the first Lstat and publish skips checking its identity, then deletes it. The inode used to skip revalidation should come from the ownership check that actually succeeded.",
+   "fix": [
+    "internal/install/owner.go"
+   ],
+   "size": "function",
+   "cause": "the cached inode and ownership result describe separate observations",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Installing can overwrite an unreadable LaunchAgent that has a different label",
+   "where": "internal/install/agent.go:51 (CheckAgent)",
+   "severity": "low",
+   "scenario": "On a case-insensitive volume, a valid dev.example.Worker.plist has read access removed while its directory remains writable. Installing dev.example.worker reaches the same path. CheckAgent ignores the permission error as it would a damaged plist, and publication can rename over the file because it does not require file read permission. The original label and plist should be preserved when ownership cannot be checked.",
+   "fix": [
+    "internal/install/owner.go"
+   ],
+   "size": "function",
+   "cause": "ownership checks conflate unreadable and malformed plists",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Force-killed installs leave staged files that future installs never collect",
+   "where": "internal/install/bundle.go:145 (StageBundle)",
+   "severity": "low",
+   "scenario": "Force-quit perch while swiftc is compiling an install. StageAgent has already written a temporary plist in LaunchAgents, and StageBundle has created a .perch-build- directory next to the app. Neither cleanup runs after SIGKILL. Subsequent installs create new temporary paths and leave the abandoned paths behind, so repeated interruptions accumulate files.",
+   "fix": [
+    "internal/install/agent.go",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "staging cleanup depends entirely on the original process",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A failed status lookup can discard a running widget before the reinstall fails",
+   "where": "internal/install/launchctl.go:55 (Reload)",
+   "severity": "medium",
+   "scenario": "Reinstall a loaded widget whose label is disabled at login. Bootout succeeds, then print-disabled fails transiently. bootstrap treats that error as a reason to try the ordinary bootstrap, which launchd refuses for the disabled label. The widget that was running is now stopped. Determine the login setting before unloading the running widget so a failed lookup can leave it running.",
+   "size": "function",
+   "cause": "a prerequisite for restarting a disabled label is checked after bootout",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A working edited LaunchAgent can lose the record of an app under its previous name",
+   "where": "internal/install/agent.go:140 (AgentBundle)",
+   "severity": "low",
+   "scenario": "On a case-insensitive Mac volume, a user edits the installed agent's executable path to spell its bundle suffix as .APP. The path still launches the widget. After app.name changes from Worker to Dashboard, install cannot recover Worker.app from the old plist and leaves it behind. Uninstall before reinstall likewise falls back to Dashboard.app, then deletes the plist that recorded Worker. Recognize the recorded path when the volume resolves it to the same bundle layout.",
+   "size": "function",
+   "cause": "case-sensitive lexical path validation on a case-insensitive volume",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A stale LaunchAgent record can make uninstall delete a plain file",
+   "where": "internal/install/owner.go:45 (checkOwnerAt)",
+   "severity": "medium",
+   "scenario": "After installing, the user moves the bundle elsewhere and leaves a regular file at its former .app path. The old agent plist still names that path. CheckOwner classifies ENOTDIR from looking up Contents/Info.plist as ErrUnidentified, the same result as for a partly deleted bundle. runUninstall promotes that result to Ours when the path came from the plist and deletes the file. The stale record should only allow recovery of a partly deleted bundle.",
+   "fix": [
+    "cmd/perch/main.go"
+   ],
+   "size": "function",
+   "cause": "missing bundle metadata and a non-directory bundle path share the same recovery classification",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Replacing an agent can silently displace a different agent's plist",
+   "where": "internal/install/agent.go:93 (StagedAgent.Publish)",
+   "severity": "low",
+   "scenario": "Another tool replaces a previously checked agent plist with a different label at the same path after Publish's last CheckAgent. For example, a launch-agent manager writes a case-variant label to the same filename on a case-insensitive volume. Replace returns the displaced item, but Publish never checks it and Discard removes it. The directory lock only coordinates perch processes. Publish should revalidate the displaced item and restore it if it belongs to the other agent, as bundle publishing does.",
+   "size": "function",
+   "cause": "label validation and replacement operate on potentially different files",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Saving Dock artwork during packaging can produce a mixed icon",
+   "where": "internal/install/icns.go:48 (BuildICNS)",
+   "severity": "low",
+   "scenario": "A designer exports a replacement square PNG to menubar/AppIcon.png while perch is rendering the ten sizes. Each sips invocation reopens that path, so early sizes can come from the old artwork and late sizes from the new artwork. iconutil can pack both into one valid icon that shows different artwork at different sizes. All renditions and the dimension check should use the same source snapshot.",
+   "size": "function",
+   "cause": "the dimension check and rendition commands reopen a mutable input",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A special Info.plist (such as a FIFO) can stall install and uninstall during the bundle ownership check",
+   "where": "internal/install/owner.go:45 (checkOwnerAt)",
+   "severity": "low",
+   "scenario": "A partially assembled app at the configured install path contains a FIFO at Contents/Info.plist, directly or through a symlink. Stat succeeds and the ownership check invokes plutil with no deadline. It can block waiting for a writer, including while the caller holds the LaunchAgents lock. The ownership check should refuse a nonregular Info.plist and return control.",
+   "size": "function",
+   "cause": "The ownership check ignores the file type before an unbounded read",
+   "confidence": "likely",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "An install can lose its reload to a simultaneous Start action",
+   "where": "internal/install/launchctl.go:117 (bootstrap)",
+   "severity": "low",
+   "scenario": "Reinstall a worker that is off at login while a second perch app starts that worker from its menu. After the installer unloads it, the menu action can temporarily enable and bootstrap it. The installer can observe that temporary enabled setting and take its ordinary bootstrap path, then report failure because the menu action has already loaded the label. Reload needs to coordinate with the runtime action across the unload and bootstrap sequence.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Actions.swift",
+    "cmd/perch/main.go"
+   ],
+   "size": "design",
+   "cause": "The runtime's agent actions bypass the installer lock",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "lines": 386,
- "reviewAt": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+ "reviewAt": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
  "fixMoves": [
   {
    "run": 6,
@@ -917,6 +1257,13 @@
    "after": 5,
    "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "to": "c2db2ddf5ceea753af164ede6cbe8d1524bc1138",
+   "changed": true
+  },
+  {
+   "run": 118,
+   "after": 11,
+   "from": "55f0a3e08a307bad6aaa672cc7c26c88533d3cbc",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
    "changed": true
   }
  ],
@@ -949,6 +1296,33 @@
    "after": 5,
    "from": "079f8cc3714573d1c842aa44900d229c5f41a32c",
    "to": "079f8cc3714573d1c842aa44900d229c5f41a32c",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": false
+  },
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "changed": false
+  },
+  {
+   "id": "D10",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 16,
+   "from": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
+   "to": "e1581327f1ef32de743ac5ebd50fc0aac1ec28a8",
    "changed": false
   }
  ]

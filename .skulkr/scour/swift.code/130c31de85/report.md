@@ -5,7 +5,7 @@ Repeated blind reviews of the area `swift.code` (3 files, 309 lines) at the froz
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.26, or 40 occasions have run.
-Stopped: D8 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.74. `skulkr ledger report swift.code` rewrites this file from the ledger.
+Stopped: fewer than 1 defect per thousand lines estimated unseen (0.76). The next defect should cost about $0.34. `skulkr ledger report swift.code` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        1 |   0 |       11 |   3 |   6 |       11.7 |    0.7 |     9.9% | $0.29 |    $0.23 |     1.6 |
 |  11 | codex  |        1 |   0 |       11 |   3 |   6 |       11.7 |    0.7 |     9.7% | $0.30 |    $0.25 |     1.9 |
 |  12 | codex  |        2 |   0 |       11 |   2 |   7 |       11.3 |    0.3 |     5.1% | $0.30 |    $0.28 |     1.6 |
+|  13 | codex  |        2 |   2 |       13 |   4 |   7 |       14.1 |    1.1 |    11.9% | $0.34 |    $0.26 |     2.3 |
+|  14 | codex  |        2 |   0 |       13 |   2 |   9 |       13.2 |    0.2 |     4.2% | $0.26 |    $0.28 |     1.8 |
+|  15 | codex  |        1 |   0 |       13 |   2 |   8 |       13.2 |    0.2 |     4.4% | $0.31 |    $0.31 |     1.8 |
 
 ## Estimates
 
@@ -35,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        4 |        4.4 |    0.4 |    18.5% |       – |
-| all sources | Chao2     |        12 |       11 |       12.0 |    0.3 |     5.1% |       – |
+| codex       | Chao2     |         3 |        2 |        2.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        15 |       13 |       15.0 |    0.2 |     4.4% |       – |
 
 ## Defects
 
@@ -55,3 +58,5 @@ Each source's column counts the occasions that found the defect.
 | D9  | A watch can generate a Swift type name already declared in hand-written Swift, causing a redeclaration                                 | internal/backend/swiftappkit/swift/shapes.go:32 (NameStructs)      |     8 |     1 | medium   |
 | D10 | A Swift action type named Decoder shadows the standard Decoder protocol that generated shapes refer to, breaking every generated shape | internal/backend/swiftappkit/swift/shapes.go:284 (emitObjects)     |     9 |     2 | low      |
 | D11 | A watch can generate a shape whose name shadows an imported Swift type used by an action                                               | internal/backend/swiftappkit/swift/shapes.go:51 (NameStructs)      |     9 |     1 | low      |
+| D12 | A Swift action type named CodingKey shadows the standard CodingKey protocol that generated shapes refer to, breaking shaped watches    | internal/backend/swiftappkit/swift/shapes.go:280 (emitObjects)     |    13 |     3 | medium   |
+| D13 | A Swift action type named Swift hides the Swift module that generated decoders use to qualify standard types                           | internal/backend/swiftappkit/swift/shapes.go:290 (emitObjects)     |    13 |     2 | low      |

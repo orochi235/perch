@@ -143,6 +143,42 @@
    "at": "2026-12-31T01:07:28.304Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3369737,
+   "minutes": 2.3038333333333334,
+   "at": "2026-12-31T04:27:13.732Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.25957230000000003,
+   "minutes": 1.7518666666666667,
+   "at": "2026-12-31T04:29:02.157Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.31159240000000005,
+   "minutes": 1.8349833333333334,
+   "at": "2026-12-31T04:30:55.653Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -412,10 +448,60 @@
      9
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "A Swift action type named CodingKey shadows the standard CodingKey protocol that generated shapes refer to, breaking shaped watches",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:280 (emitObjects)",
+   "severity": "medium",
+   "scenario": "Define `enum CodingKey { static func show() {} }` in Sources, add a menu action `swift: CodingKey.show`, and declare a JSON watch with `shape: {name: string}`. The private key enum is emitted with the unqualified conformance `String, CodingKey`. The app's own enum shadows the standard protocol, so Swift cannot compile the key enum or use it with the keyed decoder. The same collision exists in the empty-object branch at line 267. The watch should decode regardless of the action type's name.",
+   "size": "line",
+   "cause": "unqualified standard protocol in generated key enums",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "internal/backend/swiftappkit/swift/shapes.go"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A Swift action type named Swift hides the Swift module that generated decoders use to qualify standard types",
+   "where": "internal/backend/swiftappkit/swift/shapes.go:290 (emitObjects)",
+   "severity": "low",
+   "scenario": "Define `enum Swift { static func show() {} }` in Sources and use `swift: Swift.show` alongside a JSON watch with `shape: {name: string}`. The handwritten type and generated files share a module. The generated `Swift.Decoder` can then resolve through the handwritten type, which has no nested Decoder, and fail compilation. Both shaped-object initializers and the runtime JSONValue initializer use that spelling. The action name should not affect decoding.",
+   "fix": [
+    "internal/backend/swiftappkit/runtime/Runtime.swift"
+   ],
+   "size": "design",
+   "cause": "module qualifier can be shadowed by a handwritten type",
+   "confidence": "likely",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
   }
  ],
  "lines": 309,
- "reviewAt": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
+ "reviewAt": "d6a987854efd0267cf7198c3dbabed91ecc9d20c",
  "fixMoves": [
   {
    "run": 25,
@@ -429,6 +515,13 @@
    "after": 6,
    "from": "2d4dea1e0b25f33d8145132f0c8f64c2362f0073",
    "to": "275b21509d2f259ad60589430b3bbc0ed2ea15b4",
+   "changed": true
+  },
+  {
+   "run": 123,
+   "after": 12,
+   "from": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
+   "to": "34855f8bd48276a91f307daea8d4f6fd94803b32",
    "changed": true
   }
  ],
@@ -450,6 +543,23 @@
    "from": "9f5b4d816de55da9d3fdf3754feaef7c68f67761",
    "to": "54b01c5324cd1d9806fd65aca183da0ae0127ff4",
    "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "to": "d6a987854efd0267cf7198c3dbabed91ecc9d20c",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "to": "34855f8bd48276a91f307daea8d4f6fd94803b32",
+   "changed": false
   }
  ]
 }
