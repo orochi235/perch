@@ -176,8 +176,8 @@ fields in a document, emits no code, and is Python.
 
 ### The supported subset
 
-Field selection and indexing, literals, `== != < <= > >=`, `&& || !`, `in`,
-the ternary `? :`, and the functions `size()`, `has()`, `string()`,
+Field selection and indexing, int, double, string and bool literals,
+`== != < <= > >=`, `&& || !`, `in`, the ternary `? :`, and the functions `size()`, `has()`, `string()`,
 `startsWith()`, `contains()`. Anything else is refused at build time with the
 offending expression quoted. perch does not claim to implement CEL; it claims
 to reject what it has not implemented.
@@ -187,7 +187,7 @@ between an `int` and a `double` is refused rather than quietly widened. Both
 arms of a `? :` must have the same type. `in` against a declared list requires
 the element type to match. And `has()` on a field a shape declares is a
 build-time constant, because the shape has already said the field is there.
-There is no `null` literal.
+There is no `null`, list, map or bytes literal.
 
 Lowering targets a small `JSONValue` shim emitted into `Generated/` alongside
 the app.

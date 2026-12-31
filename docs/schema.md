@@ -748,11 +748,11 @@ time and lowers it to a plain Swift expression.
 expression perch cannot lower is a build error rather than a widget that shows
 nothing.
 
-The supported subset is field selection and indexing, literals,
-`== != < <= > >=`, `&& || !`, `in`, the ternary `? :`, and the functions
-`size()`, `has()`, `string()`, `startsWith()` and `contains()`. Anything else
-is refused with the offending expression quoted. perch does not claim to
-implement CEL; it claims to reject what it has not implemented.
+The supported subset is field selection and indexing, int, double, string
+and bool literals, `== != < <= > >=`, `&& || !`, `in`, the ternary `? :`, and
+the functions `size()`, `has()`, `string()`, `startsWith()` and `contains()`.
+Anything else is refused with the offending expression quoted. perch does not
+claim to implement CEL; it claims to reject what it has not implemented.
 
 What the typing settles:
 
@@ -789,7 +789,8 @@ What the typing settles:
 - An untyped key matches by code point, so `é` does not find a key written `e`
   with a combining accent. One object holding both spellings keeps only one.
 
-There is no `null` literal.
+There is no `null` literal, and no list, map or bytes literal either. Write
+membership in a fixed set as `x == 'a' || x == 'b'`.
 
 ## Files in a consuming repo
 
