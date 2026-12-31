@@ -39,8 +39,9 @@ const (
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
 
 	// holeAuthority is a user, host and port that may have holes, one right after
-	// a % being the rest of an escape.
-	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
+	// a % being the rest of an escape. One right after a ] may supply the :port or
+	// the start of the path, so anything may follow it.
+	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\](` + hole + `[^/?#]*)?|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
 	// schemeStart is as much of http or https as may stand ahead of a hole that
 	// supplies the rest.
 	schemeStart = `([Hh]([Tt]([Tt]([Pp][Ss]?)?)?)?)?`
