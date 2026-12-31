@@ -211,19 +211,28 @@ func enter(dir string) (string, error) {
 	return root, os.Setenv("PWD", root)
 }
 
+// lower loads the project and is the Swift for it.
+func lower(dir string) (*project.Project, []backend.File, error) {
+	p, err := project.Load(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	generated, err := swiftappkit.New().Emit(p.Spec)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
+	}
+	return p, generated, nil
+}
+
 // emit loads the project and rewrites menubar/Generated/. No other build of the
 // project touches that until unlock is called, which a command that compiles it
 // does once it has. Stops are caught from before the first file is written, so
 // that one leaves nothing half done in a directory meant to be committed, and
 // the caller releases them.
 func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err error) {
-	p, err = project.Load(dir)
+	p, _, err = lower(dir)
 	if err != nil {
 		return nil, nil, nil, err
-	}
-	generated, err := swiftappkit.New().Emit(p.Spec)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("%s: %w", p.SpecPath(), err)
 	}
 	leftover := func(left *project.Leftover) { fmt.Fprintf(e.out, "  %v\n", left) }
 	s = catchStops()
@@ -234,7 +243,14 @@ func emit(dir string, e *env) (p *project.Project, unlock func(), s *stops, err 
 		s.release()
 		return nil, nil, nil, err
 	}
-	err = e.writeGenerated(p, generated)
+	// Read again now that no other build can write: one that began later, with a
+	// newer spec, may have been here first, and this must not put the older one
+	// back. The first reading is so that a project that cannot be built neither
+	// waits nor gets a menubar/.
+	p, generated, err := lower(dir)
+	if err == nil {
+		err = e.writeGenerated(p, generated)
+	}
 	var left *project.Leftover
 	if errors.As(err, &left) {
 		leftover(left)

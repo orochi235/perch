@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/orochi235/perch/v2/internal/files"
 	"github.com/orochi235/perch/v2/internal/install"
 	"github.com/orochi235/perch/v2/internal/project"
 	"github.com/orochi235/perch/v2/internal/schema"
@@ -419,6 +420,42 @@ func TestABuildWaitsForAnotherToFinishCompiling(t *testing.T) {
 				t.Error("the second build's Generated/ still holds the first's PerchShapes.swift")
 			}
 		})
+	}
+}
+
+// What a build writes is the project as it is when its turn comes, or one that
+// read an older spec and waited would put that back over a newer build's Swift.
+func TestABuildThatWaitedReadsTheProjectAgain(t *testing.T) {
+	h := newHarness(t, exampleSpec)
+	menubar := filepath.Join(h.dir, "menubar")
+	if err := os.Mkdir(menubar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := files.LockDir(t.Context(), menubar, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	said := &signals{want: "waiting for another build", seen: make(chan struct{})}
+	status := make(chan int, 1)
+	go func() { status <- run([]string{"build", "-C", h.dir}, &env{out: said, err: said}) }()
+	<-said.seen
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "}} running", "}} under way", 1))
+	unlock()
+	if got := <-status; got != 0 {
+		t.Fatalf("status = %d\n%s", got, said.said.String())
+	}
+	var all strings.Builder
+	written, _ := filepath.Glob(filepath.Join(menubar, "Generated", "*.swift"))
+	for _, path := range written {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.Write(body)
+	}
+	if !strings.Contains(all.String(), " under way") || strings.Contains(all.String(), `}} running`) {
+		t.Error("the Swift is the older spec's")
 	}
 }
 
