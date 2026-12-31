@@ -884,11 +884,13 @@ enum Watcher {
             if body.count + data.count <= outputCap { return body.append(data) }
             isOver = true
             body = Data()
+            // Said here, since the end of a canceled task may come after the poll's own.
+            finish(dataTask.response, body, false)
             dataTask.cancel()
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            finish(task.response, body, error == nil && !isOver)
+            if !isOver { finish(task.response, body, error == nil) }
         }
     }
 
