@@ -210,7 +210,7 @@ const body = `{
           {"required": ["shape", "json"], "properties": {"json": {"enum": [false]}}}
         ]},
         "properties": {
-          "run": {"$ref": "#/definitions/argv", "description": "argv, never a shell."},
+          "run": {"$ref": "#/definitions/watchArgv", "description": "argv, never a shell."},
           "http": {"$ref": "#/definitions/httpURL", "description": "An http or https URL; .ok is a 2xx."},
           "exists": {"$ref": "#/definitions/path", "description": "Path; binds .ok only."},
           "launchagent": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "A launchd label, e.g. dev.example.worker. Binds .installed, .loaded, .running, .enabled, .pid, .label, .plist, .domain, .target."},
@@ -295,6 +295,7 @@ const body = `{
   "definitions": {
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
     "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(` + hole + `)*(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
+    "watchArgv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^=|^[^/][\\s\\S]*="}}, "description": "argv, never a shell, passed as written: {{ }} is no hole here. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as its text."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
     "httpURL": {"type": "string", "pattern": "^` + urlScheme + `://((` + urlUser + `)*@)?` + urlServer + urlTail + `$", "description": "An http or https URL with a host. A port is 1 to 65535."},
     "postURL": {"type": "string", "description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "not": {"pattern": "^` + holeBadPort + `"}, "anyOf": [{"pattern": "^` + holeStart + `(` + holeEnds + holePath + `|` + urlServer + `(/` + holePath + `)?)(\\?` + holeQuery + `)?(#` + holeFragment + `)?$"}, {"pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"pattern": "^` + urlScheme + `:/?` + hole + `"}]},
@@ -434,6 +435,9 @@ var paramHole = map[string]any{"type": "string", "pattern": `(^|[^$])\$\{[A-Za-z
 // it holds. A param further in cannot change what the string is.
 var paramFirst = unquoted(`^(` + hole + `)*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}`)
 
+// watchParamFirst is paramFirst for a watch, whose braces are text.
+const watchParamFirst = `^\$\{[A-Za-z_][A-Za-z0-9_]*\}`
+
 // unquoted is a pattern spelled as it stands inside a JSON string, as hole is,
 // decoded.
 func unquoted(pattern string) string {
@@ -521,8 +525,10 @@ func TemplateJSON() string {
 			},
 		},
 	}
-	argv := at(defs, "argv").(map[string]any)
-	argv["contains"] = map[string]any{"anyOf": []any{argv["contains"], map[string]any{"type": "string", "pattern": paramFirst}}}
+	for name, opens := range map[string]string{"argv": paramFirst, "watchArgv": watchParamFirst} {
+		argv := at(defs, name).(map[string]any)
+		argv["contains"] = map[string]any{"anyOf": []any{argv["contains"], map[string]any{"type": "string", "pattern": opens}}}
+	}
 	for _, name := range []string{"watch", "state", "status", "menu"} {
 		acceptParamsWithin(at(tmpl, "properties", name).(map[string]any))
 	}

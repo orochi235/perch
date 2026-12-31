@@ -10,11 +10,17 @@ import (
 // variables for it, as in [LANG=C, tool], unless they start with a /: those are
 // paths. The app's Watcher.run decides it the same way. Only the command has to
 // say something: an empty argument is one a command may be given.
-func CheckArgv(path string, argv []string) error {
+func CheckArgv(path string, argv []string) error { return checkArgv(path, argv, CommandAt(argv)) }
+
+// CheckArgvHoles is CheckArgv for a run: that may have {{ }} holes, an action's.
+func CheckArgvHoles(path string, argv []string) error {
+	return checkArgv(path, argv, CommandAtHoles(argv))
+}
+
+func checkArgv(path string, argv []string, command int) error {
 	if len(argv) == 0 {
 		return fmt.Errorf("%s: empty; run takes the argv of a command", path)
 	}
-	command := CommandAt(argv)
 	if command == len(argv) {
 		return fmt.Errorf("%s: sets variables but names no command to run with them", path)
 	}
@@ -31,10 +37,17 @@ func CheckArgv(path string, argv []string) error {
 
 // CommandAt is the index of the command in a run:, after the strings that set
 // variables for it, or len(argv) when they are all there is.
-func CommandAt(argv []string) int {
+func CommandAt(argv []string) int { return commandAt(argv, func(arg string) string { return arg }) }
+
+// CommandAtHoles is CommandAt for a run: that may have {{ }} holes. A = inside a
+// hole is the expression's, and says nothing of what it gives.
+func CommandAtHoles(argv []string) int {
+	return commandAt(argv, func(arg string) string { return FillHoles(arg, "") })
+}
+
+func commandAt(argv []string, known func(string) string) int {
 	command := 0
-	// A = inside a hole is the expression's, and says nothing of what it gives.
-	for command < len(argv) && SetsVariable(FillHoles(argv[command], "")) {
+	for command < len(argv) && SetsVariable(known(argv[command])) {
 		command++
 	}
 	return command

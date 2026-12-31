@@ -832,6 +832,16 @@ func TestTemplateLaunchAgentPatternTakesService(t *testing.T) {
 func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 	for _, watch := range []string{
 		`{run: [x], timeout: 2m, json: true, shape: {n: int}}`,
+		`{run: ["KEY{{a=b}}"]}`,
+		`{run: ["KEY{{a=b}}", tool]}`,
+		`{run: ["{{name=value}}"]}`,
+		`{run: ["LANG={{locale}}", "{{profile=dev}}"]}`,
+		`{run: ["{{x}}/a=b"]}`,
+		`{run: ["/opt/{{x}}=b"]}`,
+		`{run: ["=b"]}`,
+		`{run: ["a\n=b"]}`,
+		`{run: [" ", LANG=C]}`,
+		`{run: [docker, ps, --format, "{{json .}}"]}`,
 		`{http: "http://x", json: true, shape: {n: int}}`,
 		`{http: "http://x", timeout: 2m}`,
 		`{exists: /tmp/x, timeout: 2m}`,
@@ -1010,6 +1020,12 @@ func TestTemplateArgvAllowsAParam(t *testing.T) {
 		`["$${bin}=debug"]`:              false,
 		`["LANG=${lang}"]`:               false,
 		`["x${bin}=debug"]`:              false,
+	})
+	templateTakes(t, "definitions.watchArgv", map[string]bool{
+		`["${bin}=debug"]`:             true,
+		`["{{name=value}}"]`:           false,
+		`["{{name}}${bin}=debug"]`:     false,
+		`["{{name=value}}", "${bin}"]`: true,
 	})
 }
 
