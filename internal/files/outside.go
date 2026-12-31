@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Outside reports whether links lead path out of root, and to where. A path that
@@ -54,4 +55,27 @@ func realPath(path string) (string, error) {
 		return "", err
 	}
 	return filepath.EvalSymlinks(abs)
+}
+
+// Resolve is the path of what an absolute path leads to, with no links in it.
+// Links are followed before each "..", as the system does. What is not there yet
+// is where it would be made; a link to nothing is an error.
+func Resolve(path string) (string, error) {
+	at := "/"
+	for _, name := range strings.Split(path, "/") {
+		next := filepath.Join(at, name) // at has no links, so its parent by name is its parent
+		real, err := filepath.EvalSymlinks(next)
+		switch {
+		case err == nil:
+			at = real
+		case !errors.Is(err, fs.ErrNotExist):
+			return "", err
+		default:
+			if err := checkAbsent(next); err != nil {
+				return "", err
+			}
+			at = next
+		}
+	}
+	return at, nil
 }

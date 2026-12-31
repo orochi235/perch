@@ -27,31 +27,66 @@ var assets embed.FS
 
 // Build renders the site from the repo at root into out, replacing the site
 // already there once the new one is whole and its links hold. It refuses an out
-// holding anything else.
-func Build(root, out string) error {
-	if err := checkReplaceable(out); err != nil {
-		return err
+// holding anything else. It returns the absolute path of the site, since out may
+// lead elsewhere once the site is in place: "." leads to the directory replaced.
+func Build(root, out string) (string, error) {
+	dest, err := resolveOutput(out)
+	if err != nil {
+		return "", err
+	}
+	if err := checkReplaceable(dest); err != nil {
+		return "", err
 	}
 	s, err := Load(root)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer s.clean()
 	if err := s.render(root); err != nil {
-		return err
+		return "", err
 	}
-	return s.publish(root, out)
+	if err := s.publish(root, dest); err != nil {
+		return "", err
+	}
+	return dest.dir, nil
+}
+
+// output is the directory a build replaces. No link leads to dir's parent, so
+// its path can be taken apart by name; said is what the user called it.
+type output struct{ dir, said string }
+
+// resolveOutput finds the directory said names, following links before each
+// ".." as the system does. A last element that is itself a link stays one: it
+// is the link that is replaced, not what it leads to.
+func resolveOutput(said string) (output, error) {
+	if said == "" {
+		return output{}, errors.New("the output directory has no name")
+	}
+	path := said
+	if !filepath.IsAbs(path) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return output{}, err
+		}
+		path = wd + "/" + path // unlike filepath.Join, which drops each ".." by name
+	}
+	parent, last := filepath.Split(strings.TrimRight(path, "/"))
+	if last == "." || last == ".." {
+		parent, last = path, ""
+	}
+	dir, err := files.Resolve(parent)
+	return output{dir: filepath.Join(dir, last), said: said}, err
 }
 
 // publish writes the site beside out and moves it there only once its links
 // hold, so a build that fails leaves the last good site being served. The
 // directory it works in goes with it, unless that holds something of the user's.
-func (s *Site) publish(root, out string) (err error) {
-	out = filepath.Clean(out)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+func (s *Site) publish(root string, out output) (err error) {
+	parent := filepath.Dir(out.dir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	work, err := os.MkdirTemp(filepath.Dir(out), filepath.Base(out)+".tmp-")
+	work, err := os.MkdirTemp(parent, filepath.Base(out.dir)+".tmp-")
 	if err != nil {
 		return err
 	}
@@ -78,10 +113,10 @@ const marker = ".perch-site"
 // checkReplaceable refuses an out that holds anything but an earlier build,
 // since publish deletes it whole: a mistyped -o could take the docs it reads,
 // the checkout, or a site someone wrote by hand.
-func checkReplaceable(out string) error { return checkHolds(out, out) }
+func checkReplaceable(out output) error { return checkHolds(out.dir, out.said) }
 
-// checkHolds is checkReplaceable for what was at out and is now at dir.
-func checkHolds(dir, out string) error {
+// checkHolds is checkReplaceable for what is now at dir, called said.
+func checkHolds(dir, said string) error {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
 		return nil
@@ -90,7 +125,7 @@ func checkHolds(dir, out string) error {
 		return err
 	}
 	if _, err := os.Lstat(filepath.Join(dir, marker)); err != nil {
-		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", out, marker)
+		return fmt.Errorf("%s is not empty and not a built site (no %s); building would delete what it holds, so name another directory or remove it first", said, marker)
 	}
 	return nil
 }

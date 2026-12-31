@@ -32,38 +32,38 @@ func (e *strandedError) Unwrap() error { return e.err }
 // displace anything but an earlier build, and judges that by the directory it
 // displaced: out may have been filled since Build looked. A strandedError means
 // the directory holding built must be kept.
-func install(built, out string) error {
-	err := rename(built, out)
+func install(built string, out output) error {
+	err := rename(built, out.dir)
 	if err == nil {
 		return nil
 	}
-	if _, statErr := os.Lstat(out); statErr != nil {
+	if _, statErr := os.Lstat(out.dir); statErr != nil {
 		return err // nothing is in the way, so the move itself is what fails
 	}
-	if err := swap(built, out); err != nil {
+	if err := swap(built, out.dir); err != nil {
 		return err
 	}
-	refused := checkDisplaced(built, out)
+	refused := checkDisplaced(built, out.said)
 	if refused == nil {
 		return nil
 	}
-	if err := swap(built, out); err != nil {
+	if err := swap(built, out.dir); err != nil {
 		return &strandedError{filepath.Dir(built), fmt.Errorf("%w; putting it back: %w", refused, err)}
 	}
 	// Another build may have replaced this one at out in the meantime.
-	if err := checkDisplaced(built, out); err != nil {
+	if err := checkDisplaced(built, out.said); err != nil {
 		return &strandedError{filepath.Dir(built), err}
 	}
 	return refused
 }
 
-// checkDisplaced is checkReplaceable for what was at out, now at dir. Deleting
+// checkDisplaced is checkReplaceable for what was at the output called said, now at dir. Deleting
 // a link takes nothing it leads to, and a relative one leads elsewhere now.
-func checkDisplaced(dir, out string) error {
+func checkDisplaced(dir, said string) error {
 	if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return nil
 	}
-	return checkHolds(dir, out)
+	return checkHolds(dir, said)
 }
 
 // swap exchanges built and out, in one step where the system and the volume

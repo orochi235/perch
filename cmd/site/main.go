@@ -38,7 +38,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if err := site.Build(*root, *out); err != nil {
+	built, err := site.Build(*root, *out)
+	if err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}
@@ -47,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *serve == "" {
 		return 0
 	}
-	if err := serveDir(*out, *serve, stdout); err != nil {
+	if err := serveDir(built, *serve, stdout); err != nil {
 		fmt.Fprintln(stderr, "site:", err)
 		return 1
 	}

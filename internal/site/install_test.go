@@ -70,7 +70,7 @@ func TestInstallReplacesABuildWhereverItIs(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		for _, front := range []string{"first", "second"} {
 			putSite(t, built, front)
-			if err := install(built, out); err != nil {
+			if err := install(built, output{out, out}); err != nil {
 				t.Fatal(err)
 			}
 			wantFile(t, filepath.Join(out, "index.html"), front)
@@ -86,7 +86,7 @@ func TestInstallPutsBackADirectoryFilledSinceItWasChecked(t *testing.T) {
 		built, out := filepath.Join(parent, "work", "new"), filepath.Join(parent, "_site")
 		putSite(t, built, "new")
 		putFile(t, filepath.Join(out, "notes.md"), "mine")
-		err := install(built, out)
+		err := install(built, output{out, out})
 		if err == nil || !strings.Contains(err.Error(), out+" is not empty and not a built site") {
 			t.Errorf("install = %v, want %s refused", err, out)
 		}
@@ -130,7 +130,7 @@ func TestPublishKeepsTheOldSiteItCannotPutBack(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, out)
+	err := s.publish(checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)
@@ -154,7 +154,7 @@ func TestPublishKeepsFilesItCannotPutBack(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	err := s.publish(checkout, out)
+	err := s.publish(checkout, output{out, out})
 	left, _ := filepath.Glob(out + ".tmp-*")
 	if len(left) != 1 || err == nil || !strings.Contains(err.Error(), left[0]) {
 		t.Fatalf("publish = %v with %v left, want the one directory named", err, left)

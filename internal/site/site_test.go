@@ -24,7 +24,7 @@ func TestBuildRefusesToReplaceAnythingButASite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, out := range []string{repo, filepath.Join(repo, "docs"), filepath.Join(repo, "docs", "guide")} {
-		if err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+		if _, err := Build(repo, out); err == nil || !strings.Contains(err.Error(), "not a built site") {
 			t.Errorf("Build into %s: err = %v, want it refused", out, err)
 		}
 	}
@@ -49,7 +49,7 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.publish(checkout, out); err == nil || !strings.Contains(err.Error(), "#gone") {
+	if err := s.publish(checkout, output{out, out}); err == nil || !strings.Contains(err.Error(), "#gone") {
 		t.Errorf("publish = %v, want the broken link named", err)
 	}
 	if body, err := os.ReadFile(front); err != nil || string(body) != "good" {
@@ -57,6 +57,91 @@ func TestAFailedLinkCheckLeavesTheLastSite(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(parent); len(left) != 1 {
 		t.Errorf("the failed build is left beside out: %v", left)
+	}
+}
+
+// linkedPreviews is a parent holding releases/current, a link to previews/today
+// elsewhere in it, as a deploy leaves them.
+func linkedPreviews(t *testing.T) string {
+	t.Helper()
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"releases", "previews/today"} {
+		if err := os.MkdirAll(filepath.Join(parent, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("../previews/today", filepath.Join(parent, "releases", "current")); err != nil {
+		t.Fatal(err)
+	}
+	return parent
+}
+
+func TestResolveOutputFindsTheDirectoryTheSystemWould(t *testing.T) {
+	parent := linkedPreviews(t)
+	t.Chdir(filepath.Join(parent, "releases", "current"))
+	t.Setenv("PWD", filepath.Join(parent, "releases", "current")) // as a shell leaves it
+	for said, want := range map[string]string{
+		filepath.Join(parent, "releases") + "/current/../_site": "previews/_site",
+		"../../releases/current":                                "releases/current", // the link is what is replaced
+		".":                                                     "previews/today",
+		"..":                                                    "previews",
+		"../_site/":                                             "previews/_site",
+		"new/deep/../_site":                                     "previews/today/new/_site",
+	} {
+		got, err := resolveOutput(said)
+		if err != nil || got.dir != filepath.Join(parent, want) || got.said != said {
+			t.Errorf("%s: resolved to %+v, %v; want %s", said, got, err, want)
+		}
+	}
+}
+
+func TestPublishReplacesOnlyTheDirectoryThatWasChecked(t *testing.T) {
+	parent, checkout := linkedPreviews(t), t.TempDir()
+	putSite(t, filepath.Join(parent, "releases", "_site"), "earlier")
+	publishTo(t, checkout, filepath.Join(parent, "releases")+"/current/../_site")
+	wantFile(t, filepath.Join(parent, "releases", "_site", "index.html"), "earlier")
+	if _, err := os.Stat(filepath.Join(parent, "previews", "_site", marker)); err != nil {
+		t.Errorf("the directory asked for has no site: %v", err)
+	}
+}
+
+// Someone rebuilds from inside the last build.
+func TestPublishReplacesTheDirectoryItRunsIn(t *testing.T) {
+	for said, from := range map[string]string{".": "", "..": "guide"} {
+		parent, checkout := t.TempDir(), t.TempDir()
+		out := filepath.Join(parent, "_site")
+		putSite(t, out, "old")
+		putFile(t, filepath.Join(out, "guide", "index.html"), "old")
+		t.Chdir(filepath.Join(out, from))
+		publishTo(t, checkout, said)
+		if body, err := os.ReadFile(filepath.Join(out, "index.html")); err != nil || string(body) == "old" {
+			t.Errorf("-o %s: the front page is %q, %v", said, body, err)
+		}
+		if left, _ := os.ReadDir(parent); len(left) != 1 {
+			t.Errorf("-o %s: the build left %v beside the site", said, left)
+		}
+	}
+}
+
+// publishTo puts a small site at the output said names.
+func publishTo(t *testing.T, checkout, said string) {
+	t.Helper()
+	out, err := resolveOutput(said)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkReplaceable(out); err != nil {
+		t.Fatal(err)
+	}
+	s := linkedSite()
+	if err := s.render(checkout); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.publish(checkout, out); err != nil {
+		t.Fatalf("-o %s: %v", said, err)
 	}
 }
 
@@ -69,7 +154,7 @@ func TestCheckReplaceableTakesAPreviousBuild(t *testing.T) {
 	if err := s.write(checkout, out); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("a built site: %v", err)
 	}
 }
@@ -82,7 +167,7 @@ func TestCheckReplaceableRefusesAHandWrittenSite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := checkReplaceable(out); err == nil || !strings.Contains(err.Error(), "not a built site") {
+	if err := checkReplaceable(output{out, out}); err == nil || !strings.Contains(err.Error(), "not a built site") {
 		t.Errorf("checkReplaceable = %v, want it refused", err)
 	}
 }
@@ -503,17 +588,17 @@ func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 // Building replaces out whole, so one naming a checkout would delete it.
 func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 	out := t.TempDir()
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("an empty directory: %v", err)
 	}
-	if err := checkReplaceable(filepath.Join(out, "absent")); err != nil {
+	if err := checkReplaceable(output{dir: filepath.Join(out, "absent")}); err != nil {
 		t.Errorf("an absent directory: %v", err)
 	}
 	source := filepath.Join(out, "go.mod")
 	if err := os.WriteFile(source, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := Build(root, out); err == nil {
+	if _, err := Build(root, out); err == nil {
 		t.Error("built over a directory holding source")
 	}
 	if _, err := os.Stat(source); err != nil {
@@ -596,11 +681,11 @@ func TestBuildWritesEveryPageWithItsPreviews(t *testing.T) {
 		t.Skip("swiftc not on PATH")
 	}
 	out := t.TempDir()
-	if err := Build(root, out); err != nil {
+	if _, err := Build(root, out); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := checkReplaceable(out); err != nil {
+	if err := checkReplaceable(output{out, out}); err != nil {
 		t.Errorf("a second build is refused: %v", err)
 	}
 
