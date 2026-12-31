@@ -739,6 +739,13 @@ func TestSchemaAgreesWithTheParserOnWatches(t *testing.T) {
 		`{run: [x, null, y]}`,
 		`{run: [LANG=C]}`,
 		`{run: [LANG=C, x]}`,
+		`{run: [/opt/build=local]}`,
+		`{run: [""]}`,
+		`{run: ["{{MODE=prod}}"]}`,
+		`{run: ["{{x}}/a=b"]}`,
+		`{run: ["LANG={{locale}}", "{{profile=dev}}"]}`,
+		`{run: ["FILTER={{name=value}}", tool]}`,
+		`{run: [docker, ps, --format, "{{json .}}"]}`,
 		`{http: ""}`,
 		`{run: [x], shape: {n: int}}`,
 		`{run: [x], json: false, shape: {n: int}}`,
@@ -873,13 +880,15 @@ status: [{`+look+`}]
 }
 
 func TestTemplateArgvAllowsAParam(t *testing.T) {
-	templateTakes(t, "definitions.argv", map[string]bool{
-		`["${tool}"]`:            true,
-		`[sleep, "${seconds}"]`:  true,
-		`["${tool}", ~]`:         false,
-		`["${tool}", "a\0b"]`:    false,
-		`[LANG=C, "${tool}", 5]`: true,
-	})
+	for _, def := range []string{"argv", "watchArgv"} {
+		templateTakes(t, "definitions."+def, map[string]bool{
+			`["${tool}"]`:            true,
+			`[sleep, "${seconds}"]`:  true,
+			`["${tool}", ~]`:         false,
+			`["${tool}", "a\0b"]`:    false,
+			`[LANG=C, "${tool}", 5]`: true,
+		})
+	}
 }
 
 // A status rule replaces the icon and the tint separately, so either can meet the

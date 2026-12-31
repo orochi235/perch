@@ -131,6 +131,25 @@ func TestRunNeedsACommandButTakesAnEmptyArgument(t *testing.T) {
 	parse(t, app+`watch: {w: {run: [x, ""]}}`)
 }
 
+// A watch has no holes, so a = in braces sets a variable, as Watcher.run has it.
+func TestAWatchsBracesAreReadAsWritten(t *testing.T) {
+	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
+	for run, want := range map[string]string{
+		`['{{MODE=prod}}']`:                         "watch.w.run: sets variables but names no command",
+		`['FILTER={{name=value}}']`:                 "watch.w.run: sets variables but names no command",
+		`['LANG={{locale}}', '{{profile=dev}}']`:    "watch.w.run: sets variables but names no command",
+		`['{{name=value}}', '']`:                    "watch.w.run[1]: empty",
+		`['FILTER={{name=value}}', tool]`:           "",
+		`[docker, ps, --format, '{{json .}}', a=b]`: "",
+	} {
+		_, err := Parse([]byte(app + "watch: {w: {run: " + run + "}}\n"))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: err = %v, want %q", run, err, want)
+		}
+	}
+	parse(t, app+`menu: [{text: a, run: ['{{a == b ? "x" : "y"}}']}]`)
+}
+
 func TestRunRefusesANullArgument(t *testing.T) {
 	const app = "app: {name: a, id: dev.a, icon: circle, interval: 1s}\n"
 	for doc, at := range map[string]string{
