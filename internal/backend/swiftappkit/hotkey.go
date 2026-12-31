@@ -56,7 +56,7 @@ func emitHotkey(b *swift.Buf, s *spec.Spec) {
 	if !h.IsSet() {
 		return
 	}
-	b.Line("hotkey = Hotkey(key: %s, modifiers: %s) { [weak self] in", carbonKeys[h.Key], carbonModifiers(h))
+	b.Line("hotkey = PerchHotkey(key: %s, modifiers: %s) { [weak self] in", carbonKeys[h.Key], carbonModifiers(h))
 	b.In()
 	b.Line("self?.statusItem.button?.performClick(nil)")
 	b.Out()

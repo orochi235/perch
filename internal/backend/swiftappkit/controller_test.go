@@ -31,7 +31,7 @@ func runController(t *testing.T, doc, probe string) string {
 		if f.Name != "main.swift" {
 			continue
 		}
-		app, _, ok := strings.Cut(string(f.Body), "let app = NSApplication.shared\n")
+		app, _, ok := strings.Cut(string(f.Body), "let perchApp = NSApplication.shared\n")
 		if !ok {
 			t.Fatalf("main.swift does not launch the app as expected:\n%s", f.Body)
 		}

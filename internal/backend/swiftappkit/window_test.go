@@ -58,12 +58,12 @@ func TestWindowActionLowers(t *testing.T) {
 func TestWindowAppBuildsTheWindowAndMainMenu(t *testing.T) {
 	main := emit(t, windowDoc)["main.swift"]
 	for _, want := range []string{
-		`WebWindow(`,
+		`PerchWebWindow(`,
 		`url: "http://localhost:4747/"`,
 		`title: "dash"`,
 		"width: 1280, height: 860",
-		"ZoomConfig(min: 0.5, max: 2.0, step: 0.1)",
-		"MainMenu.install",
+		"PerchZoomConfig(min: 0.5, max: 2.0, step: 0.1)",
+		"PerchMainMenu.install",
 		"applicationShouldHandleReopen",
 		"setActivationPolicy(.regular)",
 		"setActivationPolicy(.accessory)",
@@ -86,7 +86,7 @@ func TestAPollRedrawsTheMirroredMenu(t *testing.T) {
 
 func TestNoWindowAppMentionsNoWindow(t *testing.T) {
 	main := emit(t, noWindowDoc)["main.swift"]
-	for _, unwanted := range []string{"WebWindow", "MainMenu", "setActivationPolicy(.regular)"} {
+	for _, unwanted := range []string{"PerchWebWindow", "PerchMainMenu", "setActivationPolicy(.regular)"} {
 		if strings.Contains(main, unwanted) {
 			t.Errorf("an app with no window: emits %q", unwanted)
 		}
@@ -130,7 +130,7 @@ const shortcutsProbe = `
 import AppKit
 
 _ = NSApplication.shared
-final class Actions: NSObject, WindowActions {
+final class Actions: NSObject, PerchWindowActions {
     func closeWindow() {}
     func reloadWindow() {}
     func zoomIn() {}
@@ -140,7 +140,7 @@ final class Actions: NSObject, WindowActions {
 }
 let actions = Actions()
 for zoom in [false, true] {
-    MainMenu.install(appName: "probe", canZoom: zoom, mirror: MenuMirror(nodes: { [] }, repoll: {}), target: actions)
+    PerchMainMenu.install(appName: "probe", canZoom: zoom, mirror: PerchMenuMirror(nodes: { [] }, repoll: {}), target: actions)
     for item in NSApp.mainMenu!.items.compactMap(\.submenu).flatMap(\.items) where !item.keyEquivalent.isEmpty {
         let mods = item.keyEquivalentModifierMask
         // A + is typed with shift, on the key named =.
@@ -185,11 +185,11 @@ func keys(_ menu: NSMenu) -> [String] {
 }
 let own = NSMenu(), mirrored = NSMenu()
 Draw.menu(nodes, into: own, repoll: {})
-MenuMirror(nodes: { nodes }, repoll: {}).menuNeedsUpdate(mirrored)
+PerchMenuMirror(nodes: { nodes }, repoll: {}).menuNeedsUpdate(mirrored)
 print(keys(own), keys(mirrored))
 
 var loaded = true
-let live = MenuMirror(nodes: {
+let live = PerchMenuMirror(nodes: {
     [.item(loaded ? "Stop" : "Start", .quit, look: Look(key: KeyCombo(key: "s", modifiers: [.command]))),
      .submenu("More", [.item(loaded ? "Restart" : "Off", .quit, look: Look(key: KeyCombo(key: "r", modifiers: [.command])))], origin: .once(1))]
 }, repoll: {})
@@ -232,7 +232,7 @@ func show(_ menu: NSMenu) -> String {
     menu.items.map { "\($0.title)[\($0.keyEquivalent)]" + ($0.submenu.map { "(" + show($0) + ")" } ?? "") }.joined(separator: " ")
 }
 let menu = NSMenu()
-let mirror = MenuMirror(nodes: nodes, repoll: {})
+let mirror = PerchMenuMirror(nodes: nodes, repoll: {})
 mirror.refresh()
 mirror.menuNeedsUpdate(menu)
 let field = menu.items[1] as! FieldItem

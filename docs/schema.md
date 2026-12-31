@@ -659,8 +659,9 @@ element whatever it holds.
 
 `swift:` calls hand-written Swift. It names a static method — dotted, so your
 names cannot collide with the emitted ones. The types perch makes from your
-watches and uses all start with `Perch`, so give yours in `menubar/Sources/`,
-which perch never reads, any other start. No type there can take the name of one
+watches and uses, and those a `window:` or a `hotkey` adds, all start with
+`Perch`, so give yours in `menubar/Sources/`, which perch never reads, any other
+start. No type there can take the name of one
 every app has, such as `Draw`, `Watcher` or `Controller`. perch emits the call without checking the method exists; `swiftc` does that when the app is built, in the same module
 as `menubar/Sources/*.swift`. So `perch build` alone will not catch a misspelled
 method, but `run` and `install` will. It re-polls afterward like every other

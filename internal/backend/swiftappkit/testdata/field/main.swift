@@ -11,7 +11,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var menuOpen = false
     private var polling = false
     private var pollQueued = false
-    private var hotkey: Hotkey?
+    private var hotkey: PerchHotkey?
 
     override init() {
         super.init()
@@ -29,7 +29,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        hotkey = Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey) { [weak self] in
+        hotkey = PerchHotkey(key: kVK_Space, modifiers: cmdKey | shiftKey) { [weak self] in
             self?.statusItem.button?.performClick(nil)
         }
         if hotkey == nil {
@@ -81,8 +81,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()

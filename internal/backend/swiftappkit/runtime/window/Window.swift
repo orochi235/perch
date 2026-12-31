@@ -3,7 +3,7 @@
 import AppKit
 import WebKit
 
-struct ZoomConfig {
+struct PerchZoomConfig {
     let min: CGFloat
     let max: CGFloat
     let step: CGFloat
@@ -11,12 +11,12 @@ struct ZoomConfig {
 
 /// One long-lived window whose WebView is hidden rather than destroyed, so
 /// reopening keeps scroll position and whatever the user had expanded.
-final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+final class PerchWebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     private let url: URL
     private let windowTitle: String
     private let width: CGFloat
     private let height: CGFloat
-    private let zoom: ZoomConfig?
+    private let zoom: PerchZoomConfig?
     private let autosaveName: String
 
     private var window: NSWindow?
@@ -35,7 +35,7 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDel
     /// Opens a link the page wants in a new tab or window.
     var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
-    init(url: String, title: String, width: Int, height: Int, zoom: ZoomConfig?, autosaveName: String) {
+    init(url: String, title: String, width: Int, height: Int, zoom: PerchZoomConfig?, autosaveName: String) {
         self.url = URL(string: url) ?? URL(fileURLWithPath: "/")
         self.windowTitle = title
         self.width = CGFloat(width)
@@ -199,7 +199,7 @@ final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDel
 /// disagree about what is possible. It
 /// leaves shortcuts out: AppKit matches the main menu's all the time, so one
 /// here would work with no menu open, and over the window's own.
-final class MenuMirror: NSObject, NSMenuDelegate {
+final class PerchMenuMirror: NSObject, NSMenuDelegate {
     private let nodes: () -> [MenuNode]
     private let gutter: Bool
     private let repoll: () -> Void
@@ -229,7 +229,7 @@ final class MenuMirror: NSObject, NSMenuDelegate {
 /// Everything the main menu can ask the app to do. @objc so NSMenuItem can
 /// drive it through target/action, and a protocol so the menu cannot reach past
 /// it into the generated Controller.
-@objc protocol WindowActions: AnyObject {
+@objc protocol PerchWindowActions: AnyObject {
     func closeWindow()
     func reloadWindow()
     func zoomIn()
@@ -241,10 +241,10 @@ final class MenuMirror: NSObject, NSMenuDelegate {
 /// The app's main menu. It only appears while the window is up — an .accessory
 /// app owns no menu bar — but it is also what makes Cmd-C work inside the
 /// WebView: the Edit items reach WKWebView through the responder chain.
-enum MainMenu {
+enum PerchMainMenu {
     /// windowsMenu is assigned only after the menu is in place; AppKit ignores
     /// the assignment otherwise and the window list silently never populates.
-    static func install(appName: String, canZoom: Bool, mirror: MenuMirror, target: WindowActions) {
+    static func install(appName: String, canZoom: Bool, mirror: PerchMenuMirror, target: PerchWindowActions) {
         let main = NSMenu()
         main.addItem(appMenuItem(appName, target))
         main.addItem(fileMenuItem(target))
@@ -257,7 +257,7 @@ enum MainMenu {
         NSApp.windowsMenu = windowItem.submenu
     }
 
-    private static func appMenuItem(_ name: String, _ target: WindowActions) -> NSMenuItem {
+    private static func appMenuItem(_ name: String, _ target: PerchWindowActions) -> NSMenuItem {
         let menu = NSMenu(title: name)
         menu.addItem(item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), target: NSApp))
         menu.addItem(.separator())
@@ -269,18 +269,18 @@ enum MainMenu {
         // polling with it, which is not what Cmd-Q usually costs. Not on
         // Shift-Cmd-Q either — the Apple menu reserves that for Log Out and
         // swallows it before the app's item ever sees the key.
-        menu.addItem(item("Quit \(name)", #selector(WindowActions.requestQuit), "q", [.command, .option], target: target))
+        menu.addItem(item("Quit \(name)", #selector(PerchWindowActions.requestQuit), "q", [.command, .option], target: target))
         return holder(menu)
     }
 
-    private static func fileMenuItem(_ target: WindowActions) -> NSMenuItem {
+    private static func fileMenuItem(_ target: PerchWindowActions) -> NSMenuItem {
         let menu = NSMenu(title: "File")
         // No target: it closes the window under the keyboard, which can be the
-        // About panel. WebWindow answers it by hiding.
+        // About panel. PerchWebWindow answers it by hiding.
         menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
         // Cmd-Q is muscle memory. Binding it visibly to "close the window" is
         // safer than leaving it on Quit and kinder than swallowing it.
-        menu.addItem(item("Close Window", #selector(WindowActions.closeWindow), "q", target: target))
+        menu.addItem(item("Close Window", #selector(PerchWindowActions.closeWindow), "q", target: target))
         return holder(menu)
     }
 
@@ -300,14 +300,14 @@ enum MainMenu {
         return holder(menu)
     }
 
-    private static func viewMenuItem(canZoom: Bool, _ target: WindowActions) -> NSMenuItem {
+    private static func viewMenuItem(canZoom: Bool, _ target: PerchWindowActions) -> NSMenuItem {
         let menu = NSMenu(title: "View")
-        menu.addItem(item("Reload", #selector(WindowActions.reloadWindow), "r", target: target))
+        menu.addItem(item("Reload", #selector(PerchWindowActions.reloadWindow), "r", target: target))
         if canZoom {
             menu.addItem(.separator())
-            menu.addItem(item("Actual Size", #selector(WindowActions.actualSize), "0", target: target))
-            menu.addItem(item("Zoom In", #selector(WindowActions.zoomIn), "+", target: target))
-            menu.addItem(item("Zoom Out", #selector(WindowActions.zoomOut), "-", target: target))
+            menu.addItem(item("Actual Size", #selector(PerchWindowActions.actualSize), "0", target: target))
+            menu.addItem(item("Zoom In", #selector(PerchWindowActions.zoomIn), "+", target: target))
+            menu.addItem(item("Zoom Out", #selector(PerchWindowActions.zoomOut), "-", target: target))
         }
         return holder(menu)
     }
@@ -317,7 +317,7 @@ enum MainMenu {
     ///
     /// Titled Status rather than the app's name, which the App menu already
     /// carries: two menus with one name is a menu bar you cannot read.
-    private static func mirroredMenuItem(_ mirror: MenuMirror) -> NSMenuItem {
+    private static func mirroredMenuItem(_ mirror: PerchMenuMirror) -> NSMenuItem {
         let menu = NSMenu(title: "Status")
         menu.delegate = mirror
         let item = NSMenuItem()

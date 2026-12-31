@@ -18,10 +18,10 @@ func emitWindowMembers(b *swift.Buf, s *spec.Spec) {
 	w := s.Window
 	zoom := "nil"
 	if w.Zoom != nil {
-		zoom = fmt.Sprintf("ZoomConfig(min: %s, max: %s, step: %s)",
+		zoom = fmt.Sprintf("PerchZoomConfig(min: %s, max: %s, step: %s)",
 			swift.Double(w.Zoom.Min), swift.Double(w.Zoom.Max), swift.Double(w.Zoom.Step))
 	}
-	b.Line("private let window = WebWindow(")
+	b.Line("private let window = PerchWebWindow(")
 	b.In()
 	b.Line("url: %s,", celswift.SwiftString(w.URL))
 	b.Line("title: %s,", celswift.SwiftString(w.Title))
@@ -29,7 +29,7 @@ func emitWindowMembers(b *swift.Buf, s *spec.Spec) {
 	b.Line("zoom: %s,", zoom)
 	b.Line("autosaveName: %s)", celswift.SwiftString(swift.Exported(s.App.Name)+"Window"))
 	b.Out()
-	b.Line("private var mirror: MenuMirror?")
+	b.Line("private var mirror: PerchMenuMirror?")
 	b.Line("")
 }
 
@@ -42,20 +42,20 @@ func emitWindowSetup(b *swift.Buf, s *spec.Spec) {
 	b.In()
 	b.Line("window.onVisibilityChange = { [weak self] visible in self?.setDockPresence(visible) }")
 	b.Line("Windows.handler = { [weak self] verb in self?.act(verb) }")
-	b.Line("let mirror = MenuMirror(")
+	b.Line("let mirror = PerchMenuMirror(")
 	b.In()
 	b.Line("nodes: { [weak self] in self.map { renderMenu($0.results) } ?? [] }%s,", gutterArg(s))
 	b.Line("repoll: { [weak self] in self?.poll() })")
 	b.Out()
 	b.Line("self.mirror = mirror")
-	b.Line("MainMenu.install(appName: %s, canZoom: window.canZoom, mirror: mirror, target: self)",
+	b.Line("PerchMainMenu.install(appName: %s, canZoom: window.canZoom, mirror: mirror, target: self)",
 		celswift.SwiftString(s.App.Name))
 	b.Out()
 	b.Line("}")
 	b.Line("")
 }
 
-// emitWindowActions writes the WindowActions conformance and the Dock policy.
+// emitWindowActions writes the PerchWindowActions conformance and the Dock policy.
 func emitWindowActions(b *swift.Buf, s *spec.Spec) {
 	if s.Window == nil {
 		return

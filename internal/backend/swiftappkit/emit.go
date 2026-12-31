@@ -31,7 +31,9 @@ var badgeSwift []byte
 //go:embed runtime/menu/Look.swift
 var lookSwift []byte
 
-// runtimeFiles is the Swift every app is built on, whatever its spec says.
+// runtimeFiles is the Swift every app is built on, whatever its spec says. The
+// files below come only with a feature, so their types start with Perch: adding
+// the feature must not clash with a type menubar/Sources/ already has.
 func runtimeFiles() []backend.File {
 	return []backend.File{
 		{Name: "Runtime.swift", Body: runtimeSwift},

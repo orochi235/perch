@@ -91,8 +91,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-let controller = Controller()
-app.delegate = controller
-app.run()
+let perchApp = NSApplication.shared
+perchApp.setActivationPolicy(.accessory)
+let perchController = Controller()
+perchApp.delegate = perchController
+perchApp.run()

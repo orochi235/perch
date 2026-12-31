@@ -14,7 +14,7 @@ func TestHotkeyRuntimeEmittedOnlyWhenDeclared(t *testing.T) {
 	if _, ok := with["PerchHotkey.swift"]; !ok {
 		t.Error("an app with app.hotkey got no Hotkey.swift")
 	}
-	if !strings.Contains(with["main.swift"], "Hotkey(key: kVK_Space, modifiers: cmdKey | shiftKey)") {
+	if !strings.Contains(with["main.swift"], "PerchHotkey(key: kVK_Space, modifiers: cmdKey | shiftKey)") {
 		t.Errorf("main.swift does not register the hotkey:\n%s", with["main.swift"])
 	}
 	if _, ok := emit(t, noWindowDoc)["PerchHotkey.swift"]; ok {
@@ -60,9 +60,9 @@ Draw.menu([.field("Search", { q in .swift({ print("submitted=\(q)"); exit(0) }) 
 status.menu = menu
 
 let mods = cmdKey | optionKey | controlKey | shiftKey
-let hotkey = Hotkey(key: kVK_F19, modifiers: mods) { status.button?.performClick(nil) }
+let hotkey = PerchHotkey(key: kVK_F19, modifiers: mods) { status.button?.performClick(nil) }
 print("registered=\(hotkey != nil)")
-print("again=\(Hotkey(key: kVK_F19, modifiers: mods) {} != nil)")
+print("again=\(PerchHotkey(key: kVK_F19, modifiers: mods) {} != nil)")
 
 let check = Timer(timeInterval: 0.5, repeats: false) { _ in
     let field = (menu.items[0] as! FieldItem).field
@@ -102,7 +102,7 @@ import Carbon.HIToolbox
 
 _ = NSApplication.shared
 var fired = 0
-let hotkey = Hotkey(key: kVK_F18, modifiers: cmdKey | optionKey | controlKey | shiftKey) { fired += 1 }
+let hotkey = PerchHotkey(key: kVK_F18, modifiers: cmdKey | optionKey | controlKey | shiftKey) { fired += 1 }
 print("registered=\(hotkey != nil)")
 
 func send(_ signature: Int, _ number: UInt32) -> OSStatus {
@@ -117,7 +117,7 @@ print("second=\(send(0x7065_7263, 2) == OSStatus(eventNotHandledErr)) fired=\(fi
 print("own=\(send(0x7065_7263, 1) == noErr) fired=\(fired)")
 
 var other = 0
-let second = Hotkey(key: kVK_F17, modifiers: cmdKey | optionKey | controlKey | shiftKey) { other += 1 }
+let second = PerchHotkey(key: kVK_F17, modifiers: cmdKey | optionKey | controlKey | shiftKey) { other += 1 }
 print("both=\(hotkey != nil && second != nil)")
 _ = send(0x7065_7263, 2)
 print("fired=\(fired) other=\(other)")

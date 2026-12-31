@@ -23,7 +23,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 
 	conformance := "NSObject, NSApplicationDelegate, NSMenuDelegate"
 	if s.Window != nil {
-		conformance += ", WindowActions, NSMenuItemValidation"
+		conformance += ", PerchWindowActions, NSMenuItemValidation"
 	}
 	b.Line("final class Controller: %s {", conformance)
 	b.In()
@@ -35,7 +35,7 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Line("private var polling = false")
 	b.Line("private var pollQueued = false")
 	if s.App.Hotkey.IsSet() {
-		b.Line("private var hotkey: Hotkey?")
+		b.Line("private var hotkey: PerchHotkey?")
 	}
 	b.Line("")
 	emitWindowMembers(b, s)
@@ -81,11 +81,13 @@ func emitMain(s *spec.Spec, n swift.Names) string {
 	b.Out()
 	b.Line("}")
 	b.Line("")
-	b.Line("let app = NSApplication.shared")
-	b.Line("app.setActivationPolicy(.accessory)")
-	b.Line("let controller = Controller()")
-	b.Line("app.delegate = controller")
-	b.Line("app.run()")
+	// Global in the module Sources/ is part of, so named as an author would not.
+	// The controller is one because NSApplication holds its delegate weakly.
+	b.Line("let perchApp = NSApplication.shared")
+	b.Line("perchApp.setActivationPolicy(.accessory)")
+	b.Line("let perchController = Controller()")
+	b.Line("perchApp.delegate = perchController")
+	b.Line("perchApp.run()")
 	return b.String()
 }
 

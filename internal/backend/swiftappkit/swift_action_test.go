@@ -135,6 +135,30 @@ enum query2 { static func find(_ text: String) {} }
 `)
 }
 
+// A window and a hotkey each bring types of their own, and main.swift has globals,
+// none of which an author can know to avoid.
+func TestAnActionsTypeMayHaveTheNameOfAFeature(t *testing.T) {
+	compileWithHand(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s, hotkey: cmd+shift+space}
+window: {url: "http://localhost:4747/", zoom: {min: 0.5, max: 2, step: 0.1}}
+menu:
+  - {text: Reload, swift: app.reload}
+  - {text: Reset, swift: controller.reset}
+  - {text: Configure, swift: Hotkey.configure}
+  - {text: Show, swift: WebWindow.show}
+  - {text: More, swift: MainMenu.more}
+`, `
+enum app { static func reload() {} }
+enum controller { static func reset() {} }
+enum Hotkey { static func configure() {} }
+enum WebWindow { static func show() {} }
+enum MainMenu { static func more() {} }
+struct MenuMirror {}
+struct ZoomConfig {}
+protocol WindowActions {}
+`)
+}
+
 // Decoder is no name of perch's, so an author may take it: what perch means by it
 // is Swift's own, in the runtime every app has and in both kinds of shape.
 func TestAnActionsTypeMayBeNamedDecoder(t *testing.T) {
