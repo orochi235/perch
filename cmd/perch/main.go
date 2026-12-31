@@ -358,8 +358,13 @@ func runInstall(args []string, e *env) error {
 	}
 	defer done()
 	// Read before the new plist takes the place of the only record of it. One
-	// that names no app of perch's has nothing here to remove.
-	was, _ := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	// that names no app of perch's has nothing here to remove; one that cannot be
+	// read may name an app nothing would then find.
+	was, err := install.AgentBundle(plistPath, filepath.Dir(bundle))
+	var unread *os.PathError
+	if errors.As(err, &unread) {
+		return fmt.Errorf("nothing was installed: %w", err)
+	}
 	if err := publishApp(built, e); err != nil {
 		return err
 	}

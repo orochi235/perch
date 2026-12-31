@@ -1130,6 +1130,35 @@ func TestInstallRemovesTheAppInstalledUnderAnEarlierName(t *testing.T) {
 	}
 }
 
+// The plist is the only record of where the app is, so an install that cannot read
+// it leaves both as they are.
+func TestInstallKeepsAPlistItCannotRead(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	h := newHarness(t, exampleSpec)
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("install: %d\n%s", got, h.stderr())
+	}
+	plist := filepath.Join(h.home, "Library", "LaunchAgents", "dev.onto.menubar.plist")
+	if err := os.Chmod(plist, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.write(project.SpecFile, strings.Replace(exampleSpec, "name: onto", "name: renamed", 1))
+	if got := h.run("install"); got != 1 || !strings.Contains(h.stderr(), "nothing was installed") {
+		t.Errorf("status = %d, stderr = %q, want a refusal", got, h.stderr())
+	}
+	if err := os.Chmod(plist, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.run("install"); got != 0 {
+		t.Fatalf("retry: %d\n%s", got, h.stderr())
+	}
+	if left, err := os.ReadDir(filepath.Join(h.home, "Applications")); err != nil || len(left) != 1 || left[0].Name() != "renamed.app" {
+		t.Errorf("~/Applications holds %v, %v; want only the renamed app", left, err)
+	}
+}
+
 // launchd runs a plist's Program where it has one, and argv[0] is then only what
 // the app is told it is called.
 func TestUninstallFindsTheAppByTheProgramLaunchdRuns(t *testing.T) {
