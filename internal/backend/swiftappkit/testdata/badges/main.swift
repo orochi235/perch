@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = MResult(Watcher.run(["echo", "{}"], timeout: 60.0))
+            let r = PerchMResult(Watcher.run(["echo", "{}"], timeout: 60.0))
             sync.async {
                 next.m = r
                 group.leave()
@@ -50,7 +50,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = LooseResult(Watcher.run(["echo", "{}"], timeout: 60.0))
+            let r = PerchLooseResult(Watcher.run(["echo", "{}"], timeout: 60.0))
             sync.async {
                 next.loose = r
                 group.leave()

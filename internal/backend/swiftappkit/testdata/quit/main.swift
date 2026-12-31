@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = SvcResult(Watcher.launchAgent(label: "dev.example.svc", plist: "~/Library/LaunchAgents/dev.example.svc.plist"))
+            let r = PerchSvcResult(Watcher.launchAgent(label: "dev.example.svc", plist: "~/Library/LaunchAgents/dev.example.svc.plist"))
             sync.async {
                 next.svc = r
                 group.leave()

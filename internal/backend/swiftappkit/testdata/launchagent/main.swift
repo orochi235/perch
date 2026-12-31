@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = WorkerResult(Watcher.launchAgent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist"))
+            let r = PerchWorkerResult(Watcher.launchAgent(label: "dev.example.worker", plist: "~/Library/LaunchAgents/dev.example.worker.plist"))
             sync.async {
                 next.worker = r
                 group.leave()

@@ -2,15 +2,15 @@
 
 import Foundation
 
-struct FleetData: Decodable, Equatable, Blank {
-    var nodes: [FleetDataNodes] = []
-    var jobs: [FleetDataJobs] = []
+struct PerchFleetData: Decodable, Equatable, Blank {
+    var nodes: [PerchFleetDataNodes] = []
+    var jobs: [PerchFleetDataJobs] = []
 
     init() {}
 
-    static func == (a: FleetData, b: FleetData) -> Bool {
-        guard [FleetDataNodes].same(a.nodes, b.nodes) else { return false }
-        guard [FleetDataJobs].same(a.jobs, b.jobs) else { return false }
+    static func == (a: PerchFleetData, b: PerchFleetData) -> Bool {
+        guard [PerchFleetDataNodes].same(a.nodes, b.nodes) else { return false }
+        guard [PerchFleetDataJobs].same(a.jobs, b.jobs) else { return false }
         return true
     }
 
@@ -21,18 +21,18 @@ struct FleetData: Decodable, Equatable, Blank {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.nodes = (try? c.decode([FleetDataNodes].self, forKey: .key0)) ?? []
-        self.jobs = (try? c.decode([FleetDataJobs].self, forKey: .key1)) ?? []
+        self.nodes = (try? c.decode([PerchFleetDataNodes].self, forKey: .key0)) ?? []
+        self.jobs = (try? c.decode([PerchFleetDataJobs].self, forKey: .key1)) ?? []
     }
 }
 
-struct FleetDataNodes: Decodable, Equatable, Blank {
+struct PerchFleetDataNodes: Decodable, Equatable, Blank {
     var name: String = ""
     var up: Bool = false
 
     init() {}
 
-    static func == (a: FleetDataNodes, b: FleetDataNodes) -> Bool {
+    static func == (a: PerchFleetDataNodes, b: PerchFleetDataNodes) -> Bool {
         guard String.same(a.name, b.name) else { return false }
         guard Bool.same(a.up, b.up) else { return false }
         return true
@@ -50,14 +50,14 @@ struct FleetDataNodes: Decodable, Equatable, Blank {
     }
 }
 
-struct FleetDataJobs: Decodable, Equatable, Blank {
+struct PerchFleetDataJobs: Decodable, Equatable, Blank {
     var id: String = ""
     var node: String = ""
     var cmd: String = ""
 
     init() {}
 
-    static func == (a: FleetDataJobs, b: FleetDataJobs) -> Bool {
+    static func == (a: PerchFleetDataJobs, b: PerchFleetDataJobs) -> Bool {
         guard String.same(a.id, b.id) else { return false }
         guard String.same(a.node, b.node) else { return false }
         guard String.same(a.cmd, b.cmd) else { return false }

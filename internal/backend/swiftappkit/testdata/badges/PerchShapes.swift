@@ -2,13 +2,13 @@
 
 import Foundation
 
-struct MData: Decodable, Equatable, Blank {
-    var rows: [MDataRows] = []
+struct PerchMData: Decodable, Equatable, Blank {
+    var rows: [PerchMDataRows] = []
 
     init() {}
 
-    static func == (a: MData, b: MData) -> Bool {
-        guard [MDataRows].same(a.rows, b.rows) else { return false }
+    static func == (a: PerchMData, b: PerchMData) -> Bool {
+        guard [PerchMDataRows].same(a.rows, b.rows) else { return false }
         return true
     }
 
@@ -18,25 +18,25 @@ struct MData: Decodable, Equatable, Blank {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.rows = (try? c.decode([MDataRows].self, forKey: .key0)) ?? []
+        self.rows = (try? c.decode([PerchMDataRows].self, forKey: .key0)) ?? []
     }
 }
 
-struct MDataRows: Decodable, Equatable, Blank {
+struct PerchMDataRows: Decodable, Equatable, Blank {
     var text: String = ""
     var state: String = ""
     var port: String = ""
     var position: String = ""
-    var badges: [MDataRowsBadges] = []
+    var badges: [PerchMDataRowsBadges] = []
 
     init() {}
 
-    static func == (a: MDataRows, b: MDataRows) -> Bool {
+    static func == (a: PerchMDataRows, b: PerchMDataRows) -> Bool {
         guard String.same(a.text, b.text) else { return false }
         guard String.same(a.state, b.state) else { return false }
         guard String.same(a.port, b.port) else { return false }
         guard String.same(a.position, b.position) else { return false }
-        guard [MDataRowsBadges].same(a.badges, b.badges) else { return false }
+        guard [PerchMDataRowsBadges].same(a.badges, b.badges) else { return false }
         return true
     }
 
@@ -54,11 +54,11 @@ struct MDataRows: Decodable, Equatable, Blank {
         self.state = (try? c.decode(String.self, forKey: .key1)) ?? ""
         self.port = (try? c.decode(String.self, forKey: .key2)) ?? ""
         self.position = (try? c.decode(String.self, forKey: .key3)) ?? ""
-        self.badges = (try? c.decode([MDataRowsBadges].self, forKey: .key4)) ?? []
+        self.badges = (try? c.decode([PerchMDataRowsBadges].self, forKey: .key4)) ?? []
     }
 }
 
-struct MDataRowsBadges: Decodable, Equatable, Blank {
+struct PerchMDataRowsBadges: Decodable, Equatable, Blank {
     var text: String = ""
     var symbol: String = ""
     var bg: String = ""
@@ -66,7 +66,7 @@ struct MDataRowsBadges: Decodable, Equatable, Blank {
 
     init() {}
 
-    static func == (a: MDataRowsBadges, b: MDataRowsBadges) -> Bool {
+    static func == (a: PerchMDataRowsBadges, b: PerchMDataRowsBadges) -> Bool {
         guard String.same(a.text, b.text) else { return false }
         guard String.same(a.symbol, b.symbol) else { return false }
         guard String.same(a.bg, b.bg) else { return false }

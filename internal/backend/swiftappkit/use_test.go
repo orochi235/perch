@@ -39,11 +39,11 @@ func TestAUseIsAStructInsideResults(t *testing.T) {
 	files := emit(t, templatesDoc)
 	for file, wants := range map[string][]string{
 		"PerchRender.swift": {
-			"struct DaemonUse {",
-			"var agent = DaemonAgentResult()",
-			"var daemon = DaemonUse()",
-			"var client = ClientUse()",
-			"extension DaemonUse {",
+			"struct PerchDaemonUse {",
+			"var agent = PerchDaemonAgentResult()",
+			"var daemon = PerchDaemonUse()",
+			"var client = PerchClientUse()",
+			"extension PerchDaemonUse {",
 			"var uninstalled: Bool {\n        return (!(self.agent.installed))\n",
 			"var stopped: Bool {\n        if (!(self.agent.installed)) { return false }\n        return (!(self.agent.loaded))\n",
 			"var state_down: Bool {\n        return (!(self.daemon.running))\n",
@@ -52,7 +52,7 @@ func TestAUseIsAStructInsideResults(t *testing.T) {
 		},
 		"main.swift": {
 			"next.daemon.agent = r",
-			`DaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon"`,
+			`PerchDaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon"`,
 		},
 	} {
 		for _, want := range wants {

@@ -41,7 +41,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = HealthResult(Watcher.http("http://127.0.0.1:8787/api/health"))
+            let r = PerchHealthResult(Watcher.http("http://127.0.0.1:8787/api/health"))
             sync.async {
                 next.health = r
                 group.leave()
@@ -50,7 +50,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = DaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist"))
+            let r = PerchDaemonAgentResult(Watcher.launchAgent(label: "dev.example.wall.daemon", plist: "~/Library/LaunchAgents/dev.example.wall.daemon.plist"))
             sync.async {
                 next.daemon.agent = r
                 group.leave()
@@ -59,7 +59,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = ClientAgentResult(Watcher.launchAgent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist"))
+            let r = PerchClientAgentResult(Watcher.launchAgent(label: "dev.example.wall.client", plist: "~/Library/LaunchAgents/dev.example.wall.client.plist"))
             sync.async {
                 next.client.agent = r
                 group.leave()

@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct SvcResult {
+struct PerchSvcResult {
     var installed = false
     var loaded = false
     var running = false
@@ -15,10 +15,10 @@ struct SvcResult {
 }
 
 struct Results {
-    var svc = SvcResult()
+    var svc = PerchSvcResult()
 }
 
-extension SvcResult {
+extension PerchSvcResult {
     init(_ o: LaunchAgentOutcome) {
         self.init()
         installed = o.installed

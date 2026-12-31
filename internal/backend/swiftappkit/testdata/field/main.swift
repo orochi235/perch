@@ -49,7 +49,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            let r = FleetResult(Watcher.run(["onto", "top", "--json"], timeout: 60.0))
+            let r = PerchFleetResult(Watcher.run(["onto", "top", "--json"], timeout: 60.0))
             sync.async {
                 next.fleet = r
                 group.leave()

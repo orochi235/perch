@@ -245,7 +245,7 @@ watch:
   JSONValue: {run: [echo, x]}
   loose: {run: [echo, "{}"], json: true}
   a: {run: [echo, x]}
-  AResult: {run: [echo, x]}
+  PerchAResult: {run: [echo, x]}
   w:
     run: [echo, "{}"]
     json: true
@@ -258,12 +258,12 @@ watch:
       strings: [string]
       loose: [any]
       kid: {n: int}
-      WDataKid: {String: string}
+      PerchWDataKid: {String: string}
 state:
   - odd: "string(String.code) == '1' || loose.data == 'x'"
   - fine:
 menu:
-  - {text: "{{w.data.String}} {{w.data.Int}} {{w.data.WDataKid.String}} {{string(a.code)}}", when: fine}
+  - {text: "{{w.data.String}} {{w.data.Int}} {{w.data.PerchWDataKid.String}} {{string(a.code)}}", when: fine}
   - {text: Quit, quit: true}
 `
 

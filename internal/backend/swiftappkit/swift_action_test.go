@@ -71,20 +71,43 @@ app:
   id: dev.example.w
   icon: gear
   interval: 5s
-  quit: [{confirm: Quit now, buttons: [{text: Save, swift: AgentUse.save}]}]
+  quit: [{confirm: Quit now, buttons: [{text: Save, swift: PerchAgentUse.save}]}]
 watch:
   jobs: {run: [x], json: true, shape: {n: int}}
   w: {run: [x], json: true, shape: {String: string}}
 use:
   agent: {service: {label: dev.example.agent}}
 menu:
-  - {text: "{{jobs.data.n}} {{w.data.String}}", swift: JobsResult.show}
-  - {text: More, menu: [{text: Data, swift: JobsData.show}, {text: Plain, swift: PlainString.show}]}
+  - {text: "{{jobs.data.n}} {{w.data.String}}", swift: PerchJobsResult.show}
+  - {text: More, menu: [{text: Data, swift: PerchJobsData.show}, {text: Plain, swift: PerchPlainString.show}]}
 `, `
-enum JobsResult { static func show() {} }
-enum JobsData { static func show() {} }
-enum PlainString { static func show() {} }
-enum AgentUse { static func save() {} }
+enum PerchJobsResult { static func show() {} }
+enum PerchJobsData { static func show() {} }
+enum PerchPlainString { static func show() {} }
+enum PerchAgentUse { static func save() {} }
+`)
+}
+
+// Sources/ holds more than the types actions name, and perch reads none of it.
+func TestEmittedTypesLeaveOtherHandWrittenTypesAlone(t *testing.T) {
+	compileWithHand(t, `
+app: {name: w, id: dev.example.w, icon: gear, interval: 5s}
+watch:
+  jobs: {run: [x], json: true, shape: {n: int}}
+  dispatch: {run: [x], json: true, shape: {n: int}}
+use:
+  agent: {service: {label: dev.example.agent}}
+menu:
+  - {text: "{{jobs.data.n}} {{dispatch.data.n}}", swift: Exporter.show}
+`, `
+import Dispatch
+
+struct JobsData { var rows: [Int] = [] }
+struct JobsResult { var data = JobsData() }
+struct AgentUse {}
+enum Exporter {
+    static func show() { _ = (DispatchData.empty.count, JobsResult().data.rows) }
+}
 `)
 }
 
