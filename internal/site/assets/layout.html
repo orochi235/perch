@@ -66,13 +66,26 @@ try {
 // Below this width site.css shows the sidebar under the article, so it moves
 // there in the document too, or Tab would reach it first.
 const narrow = matchMedia("(max-width: 940px)");
+let seen = false; // whether the focused sidebar link was on screen when last drawn
 const placeSidebar = () => {
+  const wasSeen = seen;
   const main = document.querySelector("main"), sidebar = document.querySelector(".sidebar");
   const focused = sidebar.contains(document.activeElement) && document.activeElement;
   if (narrow.matches) main.after(sidebar);
   else main.before(sidebar);
-  if (focused) focused.focus({ preventScroll: true }); // moving it dropped the focus
+  if (!focused) return;
+  focused.focus({ preventScroll: true }); // moving it dropped the focus
+  if (wasSeen) focused.scrollIntoView({ block: "nearest" });
 };
+// By the time the width has crossed, site.css has already moved the sidebar, so
+// where the link was has to be known beforehand.
+if (window.IntersectionObserver) {
+  const watch = new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; });
+  document.querySelector(".sidebar").addEventListener("focusin", (event) => {
+    watch.disconnect();
+    watch.observe(event.target);
+  });
+}
 if (narrow.addEventListener) narrow.addEventListener("change", placeSidebar);
 else narrow.addListener(placeSidebar); // Safari 13
 placeSidebar();
