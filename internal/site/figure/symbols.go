@@ -29,9 +29,11 @@ func symbolSVG(name string) (string, bool) {
 	return strings.TrimSpace(svgComment.ReplaceAllString(string(b), "")), true
 }
 
-// MissingSymbols is every symbol the frames draw that has no look-alike. It
-// fails the build rather than drawing a blank, which is what an unknown name
-// would draw in the app too.
+// MissingSymbols is every symbol the frames draw that has no look-alike, which
+// fails the build rather than drawing a blank. A menu's icons and badges come
+// without the names AppKit does not know, since the app draws nothing for one;
+// the status item's icon is never templated, so an unknown name there is a
+// mistake, and is one of these.
 func MissingSymbols(frames []preview.Frame) []string {
 	var out []string
 	noteName := func(name string) {

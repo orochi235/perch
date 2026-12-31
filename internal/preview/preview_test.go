@@ -1,6 +1,7 @@
 package preview
 
 import (
+	"encoding/json"
 	"os/exec"
 	"slices"
 	"strings"
@@ -579,18 +580,39 @@ menu:
 
 func TestRenderResolvesATemplatedIconPerElement(t *testing.T) {
 	s := parse(t, perProject)
-	out := `{"zones": [{"zone": "perch", "icon": "bird"}, {"zone": "slop", "icon": ""}]}`
+	out := `{"zones": [{"zone": "perch", "icon": "bird"}, {"zone": "slop", "icon": ""}, {"zone": "a.b", "icon": "not.a.symbol"}]}`
 	frames := render(t, s, []State{state(t, s, "two", "zones:\n  out: '"+out+"'\n")})
 
-	want := []Icon{{Symbol: "bird"}, {Symbol: ""}, {Asset: "logo-perch"}, {Asset: "logo-slop"}}
+	// The app draws no icon for a name that is no symbol's, or can be no asset's.
+	want := []*Icon{{Symbol: "bird"}, nil, nil, {Asset: "logo-perch"}, {Asset: "logo-slop"}, nil}
 	menu := frames[0].Menu
 	// Then the separator and Quit perch adds to a menu with none.
 	if len(menu) != len(want)+2 || menu[len(want)+1].Title != "Quit" {
 		t.Fatalf("got %d items, want %d and Quit: %+v", len(menu), len(want), menu)
 	}
 	for i, w := range want {
-		if menu[i].Icon == nil || *menu[i].Icon != w {
+		if got := menu[i].Icon; (got == nil) != (w == nil) || got != nil && *got != *w {
 			t.Errorf("%s's icon is %+v, want %+v", menu[i].Title, menu[i].Icon, w)
+		}
+	}
+}
+
+// The bar is one line high, so the app puts a badge on one line, or draws none.
+func TestRenderPutsTheStatusBadgeOnOneLine(t *testing.T) {
+	s := parse(t, `app: {name: t, id: dev.example.t, icon: circle, interval: 5s}
+watch:
+  n: {run: [count]}
+status:
+  - badge: "n.out"
+menu:
+  - {text: Quit, quit: true}
+`)
+	outs := map[string]string{"\n": "", "3\n": "3", "a \n\n b\u2028c": "a b c"}
+	for out, want := range outs {
+		quoted, _ := json.Marshal(out)
+		frames := render(t, s, []State{state(t, s, "any", "n:\n  out: "+string(quoted)+"\n")})
+		if got := frames[0].Face.Badge; got != want {
+			t.Errorf("a badge of %q is drawn as %q, want %q", out, got, want)
 		}
 	}
 }

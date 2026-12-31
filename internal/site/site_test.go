@@ -1,6 +1,9 @@
 package site
 
 import (
+	"image"
+	"image/png"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -317,7 +320,7 @@ func TestTitleSetsABackquotedSpanAsCode(t *testing.T) {
 
 // A heading set as code still has to be the section its slug names.
 func TestCheckSubsRefusesAHeadingThePageLacks(t *testing.T) {
-	p := &Page{URL: "menubar/builtins/", anchors: []string{"builtins", "launchagents"}, Sub: []Sub{{Title: "LaunchAgents", Anchor: "launchagents"}}}
+	p := &Page{URL: "menubar/builtins/", anchors: []anchor{{id: "builtins"}, {id: "launchagents"}}, Sub: []Sub{{Title: "LaunchAgents", Anchor: "launchagents"}}}
 	if err := checkSubs(p); err != nil {
 		t.Errorf("a heading the page has: %v", err)
 	}
@@ -334,7 +337,7 @@ func sectionPage(t *testing.T, src, slug string) *Site {
 	if err := p.parseFrom(readDocument([]byte(src))); err != nil {
 		t.Fatal(err)
 	}
-	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
+	return &Site{pages: []*Page{p}, anchors: map[string][]target{}}
 }
 
 func TestASectionIsFoundByACodeHeading(t *testing.T) {
@@ -343,8 +346,8 @@ func TestASectionIsFoundByACodeHeading(t *testing.T) {
 
 func TestASectionIsItsOwnPageWithHeadingsPromoted(t *testing.T) {
 	src := "# menubar.yaml\n\nintro\n\n## watch\n\nbody\n\n### shape\n\ndeeper\n\nstatus\n------\n\nother\n"
-	if _, line, _ := readDocument([]byte(src)).section("watch"); line != 5 {
-		t.Errorf("the section starts on line %d, want 5, where schema.md has it", line)
+	if part, _ := readDocument([]byte(src)).section("watch"); part.line != 5 {
+		t.Errorf("the section starts on line %d, want 5, where schema.md has it", part.line)
 	}
 	html := rendered(t, sectionPage(t, src, "watch"))
 	if !strings.HasPrefix(html, `<h1 id="watch">`) {
@@ -397,6 +400,30 @@ func TestEverySchemaSectionIsPublishedOnce(t *testing.T) {
 	}
 }
 
+// The later of two entries with one URL would be written over the earlier.
+func TestNavEntriesShareNeitherAPageNorItsMarkdown(t *testing.T) {
+	app := &Page{Title: "app", URL: "menubar/app/", Source: "docs/schema.md", Schema: "app"}
+	for name, c := range map[string]struct {
+		page *Page
+		want string
+	}{
+		"another section":           {&Page{Title: "new", URL: "menubar/new/", Source: "docs/schema.md", Schema: "new"}, ""},
+		"another file":              {&Page{Title: "new", URL: "new/", Source: "docs/new.md"}, ""},
+		"one URL":                   {&Page{Title: "new", URL: "menubar/app/", Source: "docs/schema.md", Schema: "new"}, `"app" and "new" one page, menubar/app/index.html`},
+		"one URL, written two ways": {&Page{Title: "new", URL: "menubar/app", Source: "docs/new.md"}, `"app" and "new" one page, menubar/app/index.html`},
+		"one section":               {&Page{Title: "new", URL: "menubar/new/", Source: "docs/schema.md", Schema: "app"}, `docs/schema.md#app twice, as "app" and "new"`},
+	} {
+		err := checkNav([]*Section{{Pages: []*Page{app}}, {Pages: []*Page{c.page}}})
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: checkNav = %v, want %q", name, err, c.want)
+		}
+	}
+	guide := func(url string) *Page { return &Page{Title: "g" + url, URL: url, Source: "docs/guide/g.md"} }
+	if err := checkNav([]*Section{{Pages: []*Page{guide("a/"), guide("b/")}}}); err == nil || !strings.Contains(err.Error(), "docs/guide/g.md twice") {
+		t.Errorf("a file listed twice: checkNav = %v, want it refused", err)
+	}
+}
+
 func TestASectionUsesALinkDefinedInAnother(t *testing.T) {
 	src := "## watch\n\nSee [the site][home].\n\n## status\n\n[home]: https://example.com\n"
 	if html := rendered(t, sectionPage(t, src, "watch")); !strings.Contains(html, `<a href="https://example.com">the site</a>`) {
@@ -430,9 +457,11 @@ func TestLinksFollowASectionToItsPage(t *testing.T) {
 func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
 	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
 	install := &Page{URL: "guide/install/", Source: "docs/install.md"}
-	s := &Site{pages: []*Page{guide, install}, anchors: map[string][]*Page{
-		"docs/guide.md#usage":     {guide},
-		"docs/install.md#signing": {install},
+	checkout := t.TempDir()
+	putFile(t, filepath.Join(checkout, "docs", "notes old.md"), "")
+	s := &Site{Root: checkout, pages: []*Page{guide, install}, anchors: map[string][]target{
+		"docs/guide.md#usage":     {{guide, "usage"}},
+		"docs/install.md#signing": {{install, "signing"}},
 	}}
 	for link, want := range map[string]string{
 		"?from=a#usage":                   "?from=a#usage",
@@ -453,12 +482,35 @@ func TestAMovedLinkKeepsItsQueryAndFragment(t *testing.T) {
 	}
 }
 
+// GitHub answers a link to nothing with a 404, which no later check sees.
+func TestALinkToARepoFileNeedsTheFile(t *testing.T) {
+	checkout := filepath.Join(t.TempDir(), "perch")
+	putFile(t, filepath.Join(checkout, "shipped", "service.yaml"), "")
+	putFile(t, filepath.Join(checkout, "..", "outside.md"), "")
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	s := &Site{Root: checkout, pages: []*Page{guide}}
+	for link, missing := range map[string]string{
+		"../shipped/service.yaml": "",
+		"../shipped/":             "",
+		"..":                      "",
+		"../shipped/servcie.yaml": "shipped/servcie.yaml",
+		"../shipped/Service.yaml": "shipped/Service.yaml",
+		"../Shipped/service.yaml": "Shipped/service.yaml",
+		"../../outside.md":        "../outside.md",
+	} {
+		_, err := s.rewrite(guide, link)
+		if missing == "" && err != nil || missing != "" && (err == nil || !strings.Contains(err.Error(), "docs/guide.md links to "+link+", but the repo has no "+missing)) {
+			t.Errorf("%s: err = %v, want missing: %q", link, err, missing)
+		}
+	}
+}
+
 // Two sections of schema.md may each have a heading of the same name.
 func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 	watch := &Page{URL: "menubar/watch/", Source: "docs/schema.md"}
 	menu := &Page{URL: "menubar/menu/", Source: "docs/schema.md"}
 	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
-	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]*Page{"docs/schema.md#usage": {watch, menu}}}
+	s := &Site{pages: []*Page{watch, menu, guide}, anchors: map[string][]target{"docs/schema.md#usage": {{watch, "usage"}, {menu, "usage-1"}}}}
 	for _, link := range []string{"#usage", "schema.md#usage"} {
 		if got, err := s.rewrite(watch, link); err != nil || got != "#usage" {
 			t.Errorf("%s from watch resolves to %q, %v, want its own heading", link, got, err)
@@ -470,20 +522,57 @@ func TestALinkPrefersItsOwnPagesHeading(t *testing.T) {
 	}
 }
 
-// The page's ids are goldmark's, so the index a link resolves against is too.
+// A fragment copied from GitHub has to work here, so the ids are GitHub's.
 func TestAnchorsAreTheIdsThePageIsGiven(t *testing.T) {
-	s := pageOf("Set below\n=========\n\n## a_b\n\n## Same\n\n## Same\n\n```sh\n# not one\n```\n")
+	s := pageOf("Set below\n=========\n\n## a_b\n\n## Café *setup*!\n\n## See [the site](https://example.com) \\& `x_y`\n\nIn a\nrow\n---\n\n## Same\n\n## Same\n\n## Same-1\n\n```sh\n# not one\n```\n")
 	if err := s.render(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	p := s.pages[0]
-	if got := strings.Join(p.anchors, " "); got != "set-below a-b same same-1" {
+	var ids []string
+	for _, a := range p.anchors {
+		ids = append(ids, a.id)
+		if !strings.Contains(p.html, `id="`+a.id+`"`) {
+			t.Errorf("no id %q in:\n%s", a.id, p.html)
+		}
+	}
+	if got := strings.Join(ids, " "); got != "set-below a_b café-setup see-the-site--x_y in-a-row same same-1 same-1-1" {
 		t.Errorf("anchors are %q", got)
 	}
-	for _, a := range p.anchors {
-		if !strings.Contains(p.html, `id="`+a+`"`) {
-			t.Errorf("no id %q in:\n%s", a, p.html)
+}
+
+// GitHub numbers a name that repeats across the whole file, however the site
+// splits it.
+func TestARepeatedHeadingKeepsItsNumberOnItsOwnPage(t *testing.T) {
+	doc := readDocument([]byte("## app\n\n### Usage\n\n## watch\n\n### Usage\n\n### Usage\n"))
+	app := &Page{URL: "app/", Source: "docs/schema.md", Schema: "app"}
+	watch := &Page{URL: "watch/", Source: "docs/schema.md", Schema: "watch"}
+	guide := &Page{URL: "guide/", Source: "docs/guide.md"}
+	for _, p := range []*Page{app, watch} {
+		if err := p.parseFrom(doc); err != nil {
+			t.Fatal(err)
 		}
+	}
+	s := &Site{pages: []*Page{app, watch, guide}, anchors: map[string][]target{}}
+	s.index()
+	for _, c := range []struct {
+		from *Page
+		link string
+		want string
+	}{
+		{guide, "schema.md#usage-1", "../watch/#usage-1"},
+		{guide, "schema.md#usage-2", "../watch/#usage-2"},
+		{app, "#usage-1", "../watch/#usage-1"},
+		{app, "#usage", "#usage"},
+		{app, "#usage-1:~:text=a%20b", "../watch/#usage-1:~:text=a%20b"},
+		{watch, "#usage", "#usage-1"},
+	} {
+		if got, err := s.rewrite(c.from, c.link); err != nil || got != c.want {
+			t.Errorf("%s from %s resolves to %q, %v, want %q", c.link, c.from.URL, got, err, c.want)
+		}
+	}
+	if _, err := s.rewrite(guide, "schema.md#usage"); err == nil || !strings.Contains(err.Error(), "app/, watch/") {
+		t.Errorf("a name on two pages: err = %v, want both named", err)
 	}
 }
 
@@ -541,8 +630,17 @@ func TestCheckLinksReadsAttributesAsABrowserDoes(t *testing.T) {
 		"capitals":                 {`<A HREF="gone.html">`, "gone.html"},
 		"a dark variant":           {`<picture><source srcset="gone~dark.png"></picture>`, "gone~dark.png"},
 		"the last of several":      {`<img srcset="a.png 1x, gone.png 2x">`, "gone.png"},
+		"a video's poster":         {`<video src="a.png" poster="gone.png"></video>`, "gone.png"},
 		"an id in single quotes":   {`<h1 id='here'><a href="#here">`, ""},
 		"an escaped id":            {`<h1 id="a&amp;b"><a href="#a%26b">`, ""},
+		"a named anchor":           {`<a name="here"></a><a href="#here">`, ""},
+		"another element's name":   {`<input name="here"><a href="#here">`, "#here"},
+		"the top, in capitals":     {`<a href="#TOP">`, ""},
+		"text under a heading":     {`<h1 id="here"><a href="#here:~:text=a%20b,c"><a href="#:~:text=d">`, ""},
+		"text under no heading":    {`<a href="#here:~:text=a">`, "#here:~:text=a"},
+		"an id in a template":      {`<template><p id="here"></template><a href="#here">`, "#here"},
+		"an id after a template":   {`<template><template></template></template><p id="here"><a href="#here">`, ""},
+		"a link in a template":     {`<template><a href="gone.html"></template>`, ""},
 		"an id that is data":       {`<h1 data-id="here"><a href="#here">`, "#here"},
 		"a data attribute":         {`<img data-src="gone.png">`, ""},
 		"a comment":                {`<!-- <a href="gone.html"> -->`, ""},
@@ -567,6 +665,7 @@ func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
 	putFile(t, filepath.Join(out, "docs", "art"), "")
 	putFile(t, filepath.Join(out, "docs", "v1.2", "index.html"), "")
 	putFile(t, filepath.Join(out, "guide", "install", "index.html"), "")
+	putFile(t, filepath.Join(out, "samples", "index.html", "example.png"), "")
 	front, app := filepath.Join(out, "index.html"), filepath.Join(out, "menubar", "app", "index.html")
 	for _, c := range []struct{ page, link, why string }{
 		{front, "docs/art", ""},
@@ -577,6 +676,7 @@ func TestCheckLinksFindsWhatAServerWould(t *testing.T) {
 		{app, "../..", ""},
 		{front, "docs/art/", "no such file"},
 		{front, "docs/", "no such file"},
+		{front, "samples/", "no such file"},
 		{front, "docs/Art", "no such file"},
 		{front, "../README.md", "outside the site"},
 		{front, "../_site/docs/art", "outside the site"},
@@ -629,6 +729,78 @@ func TestAnImageIsPublishedWithThePageShowingIt(t *testing.T) {
 	}
 }
 
+// Markdown's escapes are no part of the file's name or the URL they spell.
+func TestADestinationIsReadAsMarkdownSpellsIt(t *testing.T) {
+	for md, want := range map[string]struct{ attr, image string }{
+		"![](art/before&amp;after.png)":            {`src="../docs/guide/art/before&amp;after.png"`, "docs/guide/art/before&after.png"},
+		"![](health&#32;chart.png)":                {`src="../docs/guide/health%20chart.png"`, "docs/guide/health chart.png"},
+		`![](a\_b\(1\).png)`:                       {`src="../docs/guide/a_b%281%29.png"`, "docs/guide/a_b(1).png"},
+		"![](a&amp;lt;b.png)":                      {`src="../docs/guide/a&amp;lt;b.png"`, "docs/guide/a&lt;b.png"},
+		`[x](other.md?a=1&amp;b=\(2\)#to)`:         {`href="../other/?a=1&amp;b=(2)#to"`, ""},
+		"[x](https://example.com/?a=1&amp;lt;=2)":  {`href="https://example.com/?a=1&amp;lt;=2"`, ""},
+		`[x](https://example.com/a\\b\_c?d&copy;)`: {`href="https://example.com/a%5Cb_c?d%C2%A9"`, ""},
+	} {
+		s := pageOf(md + "\n")
+		s.pages[0].URL = "page/"
+		other := pageOf("").pages[0]
+		other.URL, other.Source = "other/", "docs/guide/other.md"
+		s.pages = append(s.pages, other)
+		if html := rendered(t, s); !strings.Contains(html, want.attr) {
+			t.Errorf("%s: no %s in %s", md, want.attr, html)
+		}
+		if got := strings.Join(s.images, " "); got != want.image {
+			t.Errorf("%s: published images are %q, want %q", md, got, want.image)
+		}
+	}
+}
+
+// Markdown takes HTML as it is written, so its URLs need what markdown's get.
+func TestRawHTMLIsRewrittenAsMarkdownIs(t *testing.T) {
+	for md, want := range map[string]struct{ html, images string }{
+		`<img  src="art/menu.png" width=320 alt='Menu'>`:                        {`<img  src="../docs/guide/art/menu.png" width=320 alt='Menu'>`, "docs/guide/art/menu.png"},
+		`a <IMG SRC=art/a&amp;b.png title="x > y"> b`:                           {`a <IMG SRC="../docs/guide/art/a&amp;b.png" title="x > y"> b`, "docs/guide/art/a&b.png"},
+		`<img srcset="a.png 1x, b,c.png 2x,d.png" alt>`:                         {`<img srcset="../docs/guide/a.png 1x, ../docs/guide/b,c.png 2x,../docs/guide/d.png" alt>`, "docs/guide/a.png docs/guide/b,c.png docs/guide/d.png"},
+		"<video src='v.mp4'\n poster = p.png>\n</video>":                        {"<video src=\"../docs/guide/v.mp4\"\nposter = \"../docs/guide/p.png\">\n</video>", "docs/guide/v.mp4 docs/guide/p.png"},
+		"- <div><a href=\"other.md#to\">x</a>\n  <a href=\"#here\">y</a></div>": {"<div><a href=\"../other/#to\">x</a>\n<a href=\"#here\">y</a></div>", ""},
+		`<a href="https://example.com/?a=1&copy=2">x</a>`:                       {`<a href="https://example.com/?a=1&copy=2">x</a>`, ""},
+		"<template>\n\n<img src=\"a.png\">\n\n</template>":                      {`<img src="a.png">`, ""},
+		"<img src alt=x>":              {"<img src alt=x>", ""},
+		"<!-- <img src=\"a.png\"> -->": {`<!-- <img src="a.png"> -->`, ""},
+	} {
+		s := pageOf(md + "\n")
+		s.pages[0].URL = "page/"
+		other := pageOf("").pages[0]
+		other.URL, other.Source = "other/", "docs/guide/other.md"
+		s.pages = append(s.pages, other)
+		if html := rendered(t, s); !strings.Contains(html, want.html) {
+			t.Errorf("%s: no %s in %s", md, want.html, html)
+		}
+		if got := strings.Join(s.images, " "); got != want.images {
+			t.Errorf("%s: published files are %q, want %q", md, got, want.images)
+		}
+	}
+}
+
+func TestRawHTMLFollowsASectionToItsPage(t *testing.T) {
+	doc := readDocument([]byte("## app\n\n<a href=\"#shape\">Shape</a> and [an example](#watch-example)\n\n" +
+		"## watch\n\n### Shape\n\nSee <span id=\"watch-example\">this</span>.\n"))
+	app := &Page{URL: "app/", Source: "docs/schema.md", Schema: "app"}
+	watch := &Page{URL: "watch/", Source: "docs/schema.md", Schema: "watch"}
+	s := &Site{pages: []*Page{app, watch}, anchors: map[string][]target{}}
+	for _, p := range s.pages {
+		if err := p.parseFrom(doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.index()
+	html := rendered(t, s)
+	for _, want := range []string{`<a href="../watch/#shape">Shape</a>`, `<a href="../watch/#watch-example">an example</a>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}
+
 func TestHelpFailsOnACommandPerchDoesNotHave(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
@@ -676,8 +848,9 @@ func TestBuildRefusesToReplaceADirectoryItDidNotBuild(t *testing.T) {
 // pageOf is a site of one page, for what a build makes of its markdown.
 func pageOf(markdown string) *Site {
 	p := &Page{Title: "Page", Source: "docs/guide/page.md"}
-	p.parse([]byte(markdown), 1, nil)
-	return &Site{pages: []*Page{p}, anchors: map[string][]*Page{}}
+	doc := readDocument([]byte(markdown))
+	p.parse(doc, span{0, len(doc.text), 1})
+	return &Site{pages: []*Page{p}, anchors: map[string][]target{}}
 }
 
 // rendered is the one page of s, drawn.
@@ -710,10 +883,9 @@ func TestRenderRefusesAnExamplePerchWouldNotBuild(t *testing.T) {
 }
 
 func TestRenderReportsAStateAtItsOwnLine(t *testing.T) {
-	src := "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
-	s := pageOf("")
-	s.pages[0].parse([]byte(src), 101, nil) // as a section schema.md has further down
-	err := s.render(t.TempDir())
+	above := strings.Repeat("\n", 100) // as in a section schema.md has further down
+	src := above + "```yaml\n" + exampleApp + "watch: {w: {run: [w]}}\n```\n\n```state up\nw: {out: hi}\n```\n\n```state down\nv: {code: 1}\n```\n"
+	err := pageOf(src).render(t.TempDir())
 	if err == nil || !strings.HasPrefix(err.Error(), "docs/guide/page.md:111: state \"down\"") {
 		t.Errorf("render = %v, want the second state's line", err)
 	}
@@ -813,7 +985,8 @@ func TestAMarkdownTableScrollsInItsOwnBox(t *testing.T) {
 func TestAPagesImageAndArtworkOfOneNameAreBothPublished(t *testing.T) {
 	checkout, out := t.TempDir(), t.TempDir()
 	putFile(t, filepath.Join(checkout, "icons", "x.png"), "the page's")
-	putFile(t, filepath.Join(iconsDir(checkout), "x.png"), "the artwork")
+	artwork := pngOf(t, 1, 1)
+	putFile(t, filepath.Join(iconsDir(checkout), "x.png"), artwork)
 	s := pageOf("![x](../../icons/x.png)\n")
 	if err := s.render(checkout); err != nil {
 		t.Fatal(err)
@@ -822,14 +995,25 @@ func TestAPagesImageAndArtworkOfOneNameAreBothPublished(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantFile(t, filepath.Join(out, "icons", "x.png"), "the page's")
-	wantFile(t, filepath.Join(iconsDir(out), "x.png"), "the artwork")
+	wantFile(t, filepath.Join(iconsDir(out), "x.png"), artwork)
+}
+
+// pngOf is a blank PNG of a size.
+func pngOf(t *testing.T, w, h int) string {
+	t.Helper()
+	var b strings.Builder
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
 }
 
 // The brackets are a pattern to filepath.Glob, and the checkout's path is not.
 func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 	checkout, out := filepath.Join(t.TempDir(), "perch [work]"), t.TempDir()
+	art := map[string]string{"wall.png": pngOf(t, 3, 2), "wall~dark.png": pngOf(t, 4, 1), "plain.png": pngOf(t, 1, 1)}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		putFile(t, filepath.Join(iconsDir(checkout), name), name)
+		putFile(t, filepath.Join(iconsDir(checkout), name), art[name])
 	}
 	s := pageOf("text\n")
 	if err := s.render(checkout); err != nil {
@@ -839,13 +1023,20 @@ func TestArtworkIsPublishedFromACheckoutWithBracketsInItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"wall.png", "wall~dark.png", "plain.png"} {
-		wantFile(t, filepath.Join(iconsDir(out), name), name)
+		wantFile(t, filepath.Join(iconsDir(out), name), art[name])
 	}
-	art := artOf(s.icons)
-	if len(art.Files) != 2 || !art.Files["wall"] || !art.Files["plain"] {
-		t.Errorf("assets are %v, want wall and plain", art.Files)
+	found, err := artOf(s.icons)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(art.Dark) != 1 || !art.Dark["wall"] {
-		t.Errorf("assets with a dark variant are %v, want wall alone", art.Dark)
+	if want := (map[string]image.Point{"wall": {X: 3, Y: 2}, "plain": {X: 1, Y: 1}}); !maps.Equal(found.Files, want) {
+		t.Errorf("assets are %v, want %v", found.Files, want)
+	}
+	if len(found.Dark) != 1 || !found.Dark["wall"] {
+		t.Errorf("assets with a dark variant are %v, want wall alone", found.Dark)
+	}
+	putFile(t, filepath.Join(iconsDir(checkout), "bad.png"), "not a png")
+	if err := pageOf("text\n").render(checkout); err == nil || !strings.Contains(err.Error(), "bad.png") {
+		t.Errorf("render = %v, want the file that is no PNG named", err)
 	}
 }

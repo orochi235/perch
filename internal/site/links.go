@@ -1,7 +1,6 @@
 package site
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,8 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/net/html"
 )
 
 // checkLinks reads the built site back and follows every link that stays on it,
@@ -22,7 +19,7 @@ func checkLinks(out string) error {
 		links []string
 	}
 	var pages []page
-	ids := map[string]map[string]bool{} // by the name of the page holding them
+	targets := map[string]map[string]bool{} // by the name of the page holding them
 	site := tree{}
 	err := filepath.WalkDir(out, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -42,7 +39,7 @@ func checkLinks(out string) error {
 			return err
 		}
 		p := page{name: name}
-		p.links, ids[name] = readPage(body)
+		p.links, targets[name] = readPage(body)
 		pages = append(pages, p)
 		return nil
 	})
@@ -58,8 +55,7 @@ func checkLinks(out string) error {
 				continue // it leaves the site
 			}
 			target, err := site.serves(p.name, u.Path)
-			// A browser takes #top to the top of any page.
-			if held, isPage := ids[target]; err == nil && isPage && u.Fragment != "" && u.Fragment != "top" && !held[u.Fragment] {
+			if held, isPage := targets[target]; err == nil && isPage && !lands(u, held) {
 				err = errors.New("no such heading")
 			}
 			if err != nil {
@@ -73,55 +69,22 @@ func checkLinks(out string) error {
 	return nil
 }
 
-// readPage is every URL a page's elements name, and every id they have.
-func readPage(body []byte) (links []string, ids map[string]bool) {
-	ids = map[string]bool{}
-	// Reading from memory, the only error is the end of the page.
-	for z := html.NewTokenizer(bytes.NewReader(body)); ; {
-		switch z.Next() {
-		case html.ErrorToken:
-			return links, ids
-		case html.StartTagToken, html.SelfClosingTagToken:
-		default:
-			continue
+// readPage is every URL a page's elements name, and every place on it a link
+// can name.
+func readPage(body []byte) (links []string, targets map[string]bool) {
+	targets = map[string]bool{}
+	for piece := range new(htmlReader).pieces(body) {
+		for _, a := range piece.attrs {
+			_, _ = mapURLs(a, func(url string) (string, error) {
+				links = append(links, url)
+				return url, nil
+			})
 		}
-		_, more := z.TagName()
-		for more {
-			var key, val []byte
-			key, val, more = z.TagAttr()
-			switch string(key) {
-			case "href", "src":
-				links = append(links, strings.TrimSpace(string(val)))
-			case "srcset":
-				links = append(links, srcsetURLs(string(val))...)
-			case "id":
-				ids[string(val)] = true
-			}
+		for _, name := range piece.targets() {
+			targets[name] = true
 		}
 	}
-}
-
-// srcsetURLs is each image a srcset offers, less its size. A comma ends one
-// only after a space or at the end of its URL, since a URL can hold commas.
-func srcsetURLs(srcset string) []string {
-	var urls []string
-	for {
-		srcset = strings.TrimLeft(srcset, ", \t\r\n\f")
-		if srcset == "" {
-			return urls
-		}
-		end := strings.IndexAny(srcset, " \t\r\n\f")
-		if end < 0 {
-			end = len(srcset)
-		}
-		url := srcset[:end]
-		srcset = srcset[end:]
-		trimmed := strings.TrimRight(url, ",")
-		urls = append(urls, trimmed)
-		if trimmed == url {
-			_, srcset, _ = strings.Cut(srcset, ",")
-		}
-	}
+	return links, targets
 }
 
 // tree is what a built site holds, by its slash-separated path from the site's
@@ -147,7 +110,8 @@ func (t tree) serves(from, link string) (string, error) {
 	isDir, ok := t[name]
 	if isDir {
 		name = path.Join(name, "index.html")
-		_, ok = t[name]
+		isDir, ok = t[name]
+		ok = ok && !isDir
 	} else if strings.HasSuffix(link, "/") {
 		ok = false // a file is not a directory to look in
 	}

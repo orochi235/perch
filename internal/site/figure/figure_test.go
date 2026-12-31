@@ -1,6 +1,7 @@
 package figure
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -196,14 +197,15 @@ func TestAnOpaqueTintCarriesTheInkThatReadsOnIt(t *testing.T) {
 		color string
 		alpha float64
 		ink   string
-	}{{"#000000", 1, "#fff"}, {"yellow", 0.6, "#000"}, {"#000000", 0.59, ""}} {
+		menu  string // the appearance the app gives the menu
+	}{{"#000000", 1, "#fff", " menu-opaque menu-dark"}, {"#777777", 0.6, "#000", " menu-opaque menu-light"}, {"#000000", 0.59, "", ""}} {
 		face := preview.Face{Tint: &preview.Tint{Color: c.color, Alpha: c.alpha, Style: "chip", Wrap: "all", Menu: true}}
 		got := HTML(Art{}, "", []preview.Frame{{Face: face}})
 		want := 0
 		if c.ink != "" {
 			want = 2 // the status item and the menu
 		}
-		if n := strings.Count(got, "--tint-ink: "+c.ink); n != want || strings.Contains(got, "menu-opaque") != (want > 0) {
+		if n := strings.Count(got, "--tint-ink: "+c.ink); n != want || !strings.Contains(got, `class="frame is-on menu-tinted`+c.menu+`"`) {
 			t.Errorf("%s at %v: want ink %q on the status item and menu:\n%s", c.color, c.alpha, c.ink, got)
 		}
 	}
@@ -256,6 +258,14 @@ func TestAnActionTheAppRefusesSaysWhy(t *testing.T) {
 	}
 }
 
+func TestAPostWithNoBodySaysOnlyWhereItGoes(t *testing.T) {
+	for body, want := range map[string]string{"": "posts to http://x/a", "{}": "posts {} to http://x/a"} {
+		if got := actionText(preview.Action{Post: &preview.Post{URL: "http://x/a", Body: body}}); got != want {
+			t.Errorf("body %q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
 func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
 	if got := actionText(preview.Action{Swift: true}); got != "runs the app's own Swift" {
 		t.Errorf("a swift: item says %q", got)
@@ -263,10 +273,22 @@ func TestASwiftItemSaysItRunsTheAppsOwn(t *testing.T) {
 }
 
 func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
-	got := iconHTML(Art{Base: "../icons/", Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
+	got := iconHTML(Art{Base: "../icons/", Files: map[string]image.Point{"wall": {X: 32, Y: 32}}, Dark: map[string]bool{"wall": true}}, preview.Icon{Asset: "wall"})
 	for _, want := range []string{`media="(prefers-color-scheme: dark)" srcset="../icons/wall~dark.png"`, `<img src="../icons/wall.png"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+}
+
+// The app fits the dark file in the light one's box, so a switch of appearance
+// moves nothing beside it.
+func TestDarkArtworkKeepsTheShapeOfTheLight(t *testing.T) {
+	art := Art{Base: "icons/", Files: map[string]image.Point{"wall": {X: 32, Y: 16}}, Dark: map[string]bool{"wall": true}}
+	for ink, dark := range map[string]string{"": `srcset="icons/wall~dark.png"`, whiteInk: `src="icons/wall~dark.png"`} {
+		art.ink = ink
+		if got := iconHTML(art, preview.Icon{Asset: "wall"}); !strings.Contains(got, dark) || !strings.Contains(got, `style="aspect-ratio: 32 / 16"`) {
+			t.Errorf("ink %q: got %s, want the dark file in the light one's shape", ink, got)
 		}
 	}
 }
@@ -275,7 +297,7 @@ func TestArtworkWithADarkVariantFollowsTheReader(t *testing.T) {
 // in, whatever the system's, and a chip that hides the bar picks for its icon.
 func TestArtworkOnAnOpaqueTintFollowsIt(t *testing.T) {
 	const byReader, light, dark = "prefers-color-scheme", `<img class="icon art" src="icons/wall.png"`, `<img class="icon art" src="icons/wall~dark.png"`
-	art := Art{Base: "icons/", Files: map[string]bool{"wall": true}, Dark: map[string]bool{"wall": true}}
+	art := Art{Base: "icons/", Files: map[string]image.Point{"wall": {X: 32, Y: 32}}, Dark: map[string]bool{"wall": true}}
 	wall := preview.Icon{Asset: "wall"}
 	for _, c := range []struct {
 		name string
@@ -333,10 +355,13 @@ func TestASubmenusArrowIsOnItsLabelsLine(t *testing.T) {
 
 func TestARunItemSaysWhereEachArgumentEnds(t *testing.T) {
 	for want, argv := range map[string][]string{
-		"runs echo hello world":           {"echo", "hello", "world"},
-		"runs echo 'hello world' ''":      {"echo", "hello world", ""},
-		`runs echo 'it'\''s' '$HOME'`:     {"echo", "it's", "$HOME"},
-		"runs open --at=1.5 http://x:1/a": {"open", "--at=1.5", "http://x:1/a"},
+		"runs echo hello world":                     {"echo", "hello", "world"},
+		"runs echo 'hello world' ''":                {"echo", "hello world", ""},
+		`runs echo 'it'\''s' '$HOME'`:               {"echo", "it's", "$HOME"},
+		"runs MSG='hi there' E='' printenv 'A=b c'": {"MSG=hi there", "E=", "printenv", "A=b c"},
+		"runs env a.b=1 'MSG=hi there' printenv":    {"a.b=1", "MSG=hi there", "printenv"},
+		"runs '/a b=c/tool'":                        {"/a b=c/tool"},
+		"runs open --at=1.5 http://x:1/a":           {"open", "--at=1.5", "http://x:1/a"},
 	} {
 		if got := actionText(preview.Action{Run: argv}); got != want {
 			t.Errorf("%q: got %s, want %s", argv, got, want)
@@ -350,6 +375,7 @@ func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
 	key := func(k string) string { return `<span class="k">` + k + `</span>` + p(":") }
 	str := func(s string) string { return `<span class="s">&#34;` + s + `&#34;</span>` }
 	num := func(s string) string { return `<span class="n">` + s + `</span>` }
+	note := func(s string) string { return `<span class="c">` + s + `</span>` }
 	for _, c := range []struct{ name, src, want string }{
 		{"a quoted key", `'text': "Quit"`, key("&#39;text&#39;") + " " + str("Quit")},
 		{"quoted keys in a flow mapping", `{"text":"Quit", "quit":true}`, p("{") + key("&#34;text&#34;") + str("Quit") + p(",") + " " + key("&#34;quit&#34;") + num("true") + p("}")},
@@ -359,11 +385,25 @@ func TestHighlightColorsAScalarAsTheParserReadsIt(t *testing.T) {
 		{"dots", "text: ...", key("text") + " ..."},
 		{"numbers", "[1e-1, 1.3e1, -2, 0.5]", p("[") + num("1e-1") + p(",") + " " + num("1.3e1") + p(",") + " " + num("-2") + p(",") + " " + num("0.5") + p("]")},
 		{"a separator", "- separator", p("-") + " " + num("separator")},
+		{"a separator in a menu", "menu:\n- separator", key("menu") + "\n" + p("-") + " " + num("separator")},
+		{"a separator in a template's menu", "menu: {default: [separator]}", key("menu") + " " + p("{") + key("default") + " " + p("[") + num("separator") + p("]") + p("}")},
+		{"a label reading separator", "- text: separator", p("-") + " " + key("text") + " separator"},
+		{"an argument reading separator", "- run: [echo, separator]", p("-") + " " + key("run") + " " + p("[") + "echo" + p(",") + " separator" + p("]")},
 		{"CRLF line endings", "app:\r\n  size: 5\r\n", key("app") + "\r\n  " + key("size") + " " + num("5") + "\r\n"},
 		{"a key after a value left out", "app:\nsize: 5", key("app") + "\n" + key("size") + " " + num("5")},
 		{"a character of several bytes", "{é: 5, b: 6}", p("{") + key("é") + " " + num("5") + p(",") + " " + key("b") + " " + num("6") + p("}")},
 		{"an anchor and a tag", "a: &x 5\nb: !!str 5\nc: *x", key("a") + " &amp;x " + num("5") + "\n" + key("b") + " !!str 5\n" + key("c") + " *x"},
 		{"a second document", "a: 1\n---\nb: 2", key("a") + " " + num("1") + "\n" + p("---") + "\n" + key("b") + " " + num("2")},
+		{"a document opened on its first line", `--- {text: "Quit", quit: true} # c`, p("---") + " " + p("{") + key("text") + " " + str("Quit") + p(",") + " " + key("quit") + " " + num("true") + p("}") + " " + note("# c")},
+		{"an explicit key", "? text\n: Quit", p("?") + " " + `<span class="k">text</span>` + "\n" + p(":") + " Quit"},
+		{"a comment after a comma", "run: [echo,# the closing ] is below\n  \"hello\"]", key("run") + " " + p("[") + "echo" + p(",") + note("# the closing ] is below") + "\n  " + str("hello") + p("]")},
+		{"a block scalar under an anchored key", "&key text: |\n  # queued jobs\nopen: x", "&amp;key " + key("text") + " |\n  # queued jobs\n" + key("open") + " x"},
+		{"a block scalar in an anchored mapping", "a: &x\n  b: |\n   # one\n  c: 1", key("a") + " &amp;x\n  " + key("b") + " |\n   # one\n  " + key("c") + " " + num("1")},
+		{"a block scalar indented by number", "&k a: |2\n   # one\n# two", "&amp;k " + key("a") + " |2\n   # one\n" + note("# two")},
+		{"an empty block scalar", "a: |\nb: 1", key("a") + " |\n" + key("b") + " " + num("1")},
+		{"a colon ending an argument", "run: [echo, ready:]", key("run") + " " + p("[") + "echo" + p(",") + " ready:" + p("]")},
+		{"a plain scalar over several lines", "a: &x one\n  two:3\n\n  - four # c\nb: 1", key("a") + " &amp;x one\n  two:3\n\n  - four " + note("# c") + "\n" + key("b") + " " + num("1")},
+		{"a comment after a comma in what does not parse", "a: b: c\nrun: [echo,# ]\n ready:]", key("a") + " " + key("b") + " c\n" + key("run") + " " + p("[") + "echo" + p(",") + note("# ]") + "\n ready:" + p("]")},
 		{"what does not parse", "a: {{ x }} b\nc: 1e-1\nd: 1.2.3", key("a") + " " + p("{") + p("{") + " x " + p("}") + p("}") + " b\n" + key("c") + " " + num("1e-1") + "\n" + key("d") + " 1.2.3"},
 	} {
 		if got := HighlightYAML(c.src); got != c.want {
@@ -383,7 +423,7 @@ func TestABadgeHasAGapOnlyBesideTheLabel(t *testing.T) {
 
 // A template can name an asset that ships no file, which the app leaves out.
 func TestAMenuItemDrawsOnlyArtworkThatIsThere(t *testing.T) {
-	art := Art{Base: "icons/", Files: map[string]bool{"wall": true}}
+	art := Art{Base: "icons/", Files: map[string]image.Point{"wall": {X: 32, Y: 32}}}
 	if got := nodeHTML(art, preview.Node{Title: "a", Icon: &preview.Icon{Asset: "wall"}}); !strings.Contains(got, `src="icons/wall.png"`) {
 		t.Errorf("the artwork is missing: %s", got)
 	}
