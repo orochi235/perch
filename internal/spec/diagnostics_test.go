@@ -321,6 +321,39 @@ func TestAPortNothingListensOnIsRefused(t *testing.T) {
 	}
 }
 
+// The app requests post.url once its holes are filled, so a hole in the host or
+// port may give the / that ends it, whatever is written behind.
+func TestAHoleMayEndAPostURLsHost(t *testing.T) {
+	const head = "app: {name: a, id: b, icon: c, interval: 1s}\n"
+	for url, refused := range map[string]bool{
+		"http://localhost:8080{{w.ok}}refresh":        false,
+		"http://localhost:{{w.ok}}refresh":            false,
+		"http://localhost{{w.ok}}items:all":           false,
+		"{{'https'}}://localhost:8080{{w.ok}}refresh": false,
+		"http://:{{w.ok}}@h{{w.ok}}refresh":           false,
+		"http://[::1]{{w.ok}}refresh":                 false,
+		"http://[::1]{{w.ok}}/refresh":                false,
+		"http://[{{w.ok}}]:8080/":                     false,
+		"http://[fe80::{{w.ok}}%25en0]/":              false,
+		"http://[{{w.ok}}refresh":                     false,
+		"http://localhost:65536{{w.ok}}refresh":       true,
+		"http://{{w.ok}}:65536/refresh":               true,
+		"http://[::1]{{w.ok}}:65536/":                 true,
+		"http://localhost{{w.ok}}items%zz":            true,
+		"http://localhost/{{w.ok ? 'a' : 'b'}}%zz":    true,
+		"http://:{{w.ok}}refresh":                     true,
+		"http://localhost:abcd/{{w.ok}}":              true,
+		"http://a b/{{w.ok}}":                         true,
+		"http://h:%{{w.ok}}/":                         true,
+		"http://[zz{{w.ok}}]/":                        true,
+	} {
+		_, err := Parse([]byte(head + "menu: [{text: a, post: {url: " + strconv.Quote(url) + "}}]\n"))
+		if (err != nil) != refused {
+			t.Errorf("%s: err = %v, want refused = %v", url, err, refused)
+		}
+	}
+}
+
 // env, which the app runs argv through, prints its environment and exits 0
 // when it is given variables and no command.
 func TestARunThatOnlySetsVariablesNamesNoCommand(t *testing.T) {

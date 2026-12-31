@@ -17,7 +17,13 @@ func JSON() string { return body }
 // a JSON string, and has no lookaround, which Go's regexp lacks. Where a string
 // marked raw holds a backslash, it can take a hole HoleEnd would not.
 const (
-	hole = `\\{\\{(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+	hole = `\\{\\{` + holeText + `(` + holeLone + `(//` + holeNote + `|/))?\\}\\}`
+
+	// holeOpen is a {{ that nothing closes, which is text like any other.
+	holeOpen = `\\{\\{` + holeText + holeLone + `(//` + holeNote + `\\}?|/?('([^'\\\\]|\\\\[\\s\\S])*|\"([^\"\\\\]|\\\\[\\s\\S])*)?\\\\?)$`
+
+	// holeText is all of a hole but an ending / or comment.
+	holeText = `(` + holeLone + `(/?([^}/'\"]|` + holeString + `)|//` + holeNote + `\\}?\\n))*`
 
 	// holeLone is any run of } and / with neither doubled, up to a last }.
 	holeLone = `\\}?(/\\})*`
@@ -50,18 +56,50 @@ const (
 	celRaw = `('''('{0,2}[^'])*'''|'[^']+'|''` + celPlain + `|\"\"\"(\"{0,2}[^\"])*\"\"\"|\"[^\"]+\"|\"\"` + celPlain + `)`
 )
 
-// The parts of an http URL's authority, as net/url takes them and
-// node.CheckHTTPURL limits them, spelled as hole is. urlUser and urlHost match
-// one character or escape.
+// The parts of an http URL, as net/url takes them and node.CheckHTTPURL limits
+// them, spelled as hole is. urlUser, urlHost, urlZone and urlPath match one
+// character or escape.
 const (
 	urlUser = `[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2}`
 	urlHost = `[^\\x00-\\x20\\x7f/?#@:\\[{}|\\\\^\\x60%]|%(25|[89A-Fa-f][0-9A-Fa-f])`
-	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25[^/?#@\\]\\x00-\\x20]+)?\\]`
+	urlZone = `[^\\x00-\\x20\\x7f/?#@\\[\\]{}|\\\\^\\x60%]|%[0-9A-Fa-f]{2}`
+	urlPath = `[^\\x00-\\x1f\\x7f%?#]|%[0-9A-Fa-f]{2}`
+	urlIPv6 = `\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*(%25(` + urlZone + `)+)?\\]`
 	urlPort = `0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])`
 
-	// holeAuthority is a user, host and port that may have holes, one right after
-	// a % being the rest of an escape.
-	holeAuthority = `(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?(\\[(` + hole + `|[^/?#@\\]{])+\\]|((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+)(:(` + urlPort + `|[0-9]*` + hole + `([0-9]|` + hole + `)*)?)?`
+	urlScheme = `[Hh][Tt][Tt][Pp][Ss]?`
+	// urlServer is the host, which a URL has to have, and its port.
+	urlServer = `(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?`
+	// urlTail is all that follows. net/url checks no escape in a query, and takes
+	// a control character in a fragment.
+	urlTail = `(/(` + urlPath + `)*)?(\\?[^\\x00-\\x1f\\x7f#]*)?(#([^%]|%[0-9A-Fa-f]{2})*)?`
+)
+
+// The same parts in a URL that may have holes, as node.CheckHTTPURLHoles reads
+// them. A hole right after a % is the rest of an escape.
+const (
+	// holeStart is the scheme, which a hole may finish, and the user.
+	holeStart = `(` + urlScheme + `|` + schemeStart + hole + `)://(((%[0-9A-Fa-f]?)?` + hole + `|` + urlUser + `)*@)?`
+	// holeIPv6 is what may stand ahead of the first hole in a bracketed host.
+	holeIPv6 = `\\[([0-9A-Fa-f]{0,4}[:.])*([0-9A-Fa-f]{0,4}|[0-9A-Fa-f]{0,4}%(25(` + urlZone + `)*(%[0-9A-Fa-f]?)?)?)`
+	// holeEnds is a host, and a port if it has one, up to a hole that may give the
+	// / that ends them, so what is written behind it may be any path.
+	holeEnds = `((` + urlHost + `)*(%[89A-Fa-f]?)?|((` + urlHost + `)+|` + urlIPv6 + `):(` + urlPort + `|0*)|` + urlIPv6 + `|` + holeIPv6 + `)` + hole
+	// holePath, holeQuery and holeFragment stop at a {{ that is no hole's.
+	holePath     = `(\\{?([^\\x00-\\x1f\\x7f%?#{]|%[0-9A-Fa-f]{2})|(\\{?%[0-9A-Fa-f]?)?` + hole + `)*(\\{|` + holeOpen + `)?`
+	holeQuery    = `(\\{?[^\\x00-\\x1f\\x7f#{]|` + hole + `)*(\\{|` + holeOpen + `)?`
+	holeFragment = `(\\{?([^%{]|%[0-9A-Fa-f]{2})|(\\{?%[0-9A-Fa-f]?)?` + hole + `)*(\\{|` + holeOpen + `)?`
+
+	// holeBadPort is a URL whose port is past 65535 by the digits written around
+	// its holes, or is a plain 0. What is written behind a hole is no path when it
+	// reads as one of these.
+	holeBadPort = holeStart + `(((%[89A-Fa-f]?)?` + hole + `|` + urlHost + `)+|(` + urlIPv6 + `|` + holeIPv6 + hole + `(` + urlZone + `|(%[0-9A-Fa-f]?)?` + hole + `)*\\])(` + hole + `)*):(0+|(0|` + hole + `)*(` +
+		`[1-9]` + holes + `([0-9]` + holes + `){5,}|[7-9]` + holes + `([0-9]` + holes + `){4}|6` + holes + `(` +
+		`[6-9]` + holes + `([0-9]` + holes + `){3}|5` + holes + `(` +
+		`[6-9]` + holes + `([0-9]` + holes + `){2}|5` + holes + `(` +
+		`[4-9]` + holes + `[0-9]` + holes + `|3` + holes + `[6-9]` + holes + `)))))([/?#]|$)`
+	holes = `(` + hole + `)*`
+
 	// schemeStart is as much of http or https as may stand ahead of a hole that
 	// supplies the rest.
 	schemeStart = `([Hh]([Tt]([Tt]([Pp][Ss]?)?)?)?)?`
@@ -252,8 +290,8 @@ const body = `{
     "shortcut": {"type": "string", "pattern": "^(((cmd|opt|ctrl|shift)\\+)*f([1-9]|1[0-9]|20)|((cmd|opt|ctrl|shift)\\+)*(cmd|opt|ctrl)\\+((cmd|opt|ctrl|shift)\\+)*([a-z0-9]|space|return|tab|escape|delete|forwarddelete|left|right|up|down|home|end|pageup|pagedown|[-=;',./\u0060\\[\\]\\\\]))$", "not": {"pattern": "cmd\\+.*cmd\\+|opt\\+.*opt\\+|ctrl\\+.*ctrl\\+|shift\\+.*shift\\+"}, "description": "Modifiers (cmd, opt, ctrl, shift), each at most once, joined by + before one key."},
     "argv": {"type": "array", "minItems": 1, "items": [{"type": ["string", "number", "boolean"], "pattern": "\\S", "not": {"type": "string", "pattern": "\\x00"}}], "additionalItems": {"type": ["string", "number", "boolean"], "not": {"type": "string", "pattern": "\\x00"}}, "contains": {"not": {"type": "string", "pattern": "^\\s*$|^(` + hole + `)*(([^={/]|\\{[^={])([^={]|\\{[^={]|` + hole + `)*)?\\{?="}}, "description": "argv, never a shell. Strings like LANG=C ahead of the command set variables for it; one that starts with / is the command. An unquoted number or boolean is passed as written."},
     "path": {"type": "string", "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$", "description": "A path, or a URL where one is opened."},
-    "httpURL": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://((` + urlUser + `)*@)?(` + urlIPv6 + `|(` + urlHost + `)+)(:(` + urlPort + `)?)?([/?#]|$)", "description": "An http or https URL with a host. A port is 1 to 65535."},
-    "postURL": {"description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "anyOf": [{"$ref": "#/definitions/httpURL"}, {"type": "string", "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|` + schemeStart + hole + `)://` + holeAuthority + `([/?#]|$)"}, {"type": "string", "pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?:/?` + hole + `"}]},
+    "httpURL": {"type": "string", "pattern": "^` + urlScheme + `://((` + urlUser + `)*@)?` + urlServer + urlTail + `$", "description": "An http or https URL with a host. A port is 1 to 65535."},
+    "postURL": {"type": "string", "description": "An http or https URL. {{ }} holes are CEL, and one ahead of the host can supply the rest of the scheme, the host or both.", "not": {"pattern": "^` + holeBadPort + `"}, "anyOf": [{"pattern": "^` + holeStart + `(` + holeEnds + holePath + `|` + urlServer + `(/` + holePath + `)?)(\\?` + holeQuery + `)?(#` + holeFragment + `)?$"}, {"pattern": "^` + schemeStart + hole + `($|[^:]|:($|[^/]|/($|[^/])))"}, {"pattern": "^` + urlScheme + `:/?` + hole + `"}]},
     "duration": {"type": "string", "pattern": "^\\+?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|\u00b5s|\u03bcs|ms|s|m|h))+$", "not": {"pattern": "^[^1-9]*$"}, "description": "A positive Go duration, e.g. 5s or 1m30s."},
     "systemColor": {"type": "string", "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]},
     "iconColor": {
